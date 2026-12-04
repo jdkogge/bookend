@@ -146,3 +146,56 @@ test("standalone classwork is scheduled on a date; deleting it removes the sched
   const left = await page.evaluate(async () => (await (await import("/src/data/scheduling.js")).listPlacements()).length);
   expect(left).toBe(0);
 });
+
+test("the Schedule box shows when the class meets, what's planned, and picks a day by click", async ({ page }) => {
+  await withSchedule(page);
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classwork.js");
+    const sg = await import("/src/data/scheduling.js");
+    const cl = await import("/src/data/classes.js");
+    const db = await import("/src/data/db.js");
+    const k = (await cl.listClasses()).find((x) => x.name === "Test Class 06");
+    // Something already planned: a 3-day unit from Nov 30.
+    const old = await c.createUnit({ grade: "5" });
+    await c.saveUnit({ ...old, title: "Drawing warm-ups" });
+    const w = await c.createItem({ unitId: old.id, startDay: 1, days: 3 });
+    await c.saveItem({ ...w, title: "Sketches" });
+    await sg.scheduleUnit(old.id, [{ classId: k.id, date: "2026-11-30" }]);
+    // The unit to schedule: 4 class days.
+    const u = await c.createUnit({ grade: "5" });
+    await c.saveUnit({ ...u, title: "Coil pots" });
+    const a = await c.createItem({ unitId: u.id, startDay: 1, days: 4 });
+    await c.saveItem({ ...a, title: "Coils" });
+    await db.setSetting("classworkSelection", { unitId: u.id, itemId: null });
+  });
+  await page.goto("/#/classwork");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Coil pots");
+  await page.keyboard.press("Shift+S");
+  const dialog = page.getByRole("dialog", { name: "Schedule Coil pots" });
+  await dialog.getByRole("button", { name: "Test Class 06" }).click();
+
+  const cal = dialog.locator(".schedule-calendar");
+  await expect(cal.getByRole("heading", { name: "When Test Class 06 meets" })).toBeVisible();
+  // Its stretches of meetings from today: Rotation 5 (Dec 1 on), then Rotation 8.
+  await expect(cal.locator(".cc-runs")).toContainText("Dec 1 – Dec 18 · 14 days, 12 free");
+  await expect(cal.locator(".cc-runs")).toContainText("Feb 16 – Mar 5");
+  await expect(cal.getByRole("heading", { name: "December 2026" })).toBeVisible();
+  // Planned days are marked; days it doesn't meet aren't buttons.
+  await expect(cal.getByRole("button", { name: /^Tue, Dec 1, Drawing warm-ups/ })).toBeVisible();
+  await expect(cal.getByRole("button", { name: /^Mon, Dec 21/ })).toHaveCount(0);
+  // The default start (Dec 1) and its 4 class days are shown as chosen.
+  await expect(cal.locator("button.cc-span")).toHaveCount(4);
+
+  // Click a free day: it becomes the start date, and the preview follows.
+  await cal.getByRole("button", { name: /^Mon, Dec 7, Nothing planned/ }).click();
+  await expect(dialog.getByLabel("Starts: Test Class 06")).toHaveValue("2026-12-07");
+  await expect(dialog).toContainText("Dec 7 – Dec 10 · 4 class days");
+  await expect(cal.getByRole("button", { name: /^Thu, Dec 10, Nothing planned, chosen/ })).toBeVisible();
+
+  // Later months, then schedule.
+  await cal.getByRole("button", { name: "Later months" }).click();
+  await expect(cal.getByRole("heading", { name: "January 2027" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Schedule", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".scheduled-row", { hasText: "Test Class 06" })).toContainText("Dec 7 – Dec 10");
+});

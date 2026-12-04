@@ -1376,7 +1376,17 @@ textarea {
 }
 
 .schedule-dialog {
-  width: min(52rem, calc(100vw - 2 * var(--space-3)));
+  width: min(64rem, calc(100vw - 2 * var(--space-3)));
+}
+
+/* Classes on the left; their dates and calendar on the right. */
+@media (min-width: 50rem) {
+  .schedule-columns {
+    display: grid;
+    grid-template-columns: minmax(13rem, 2fr) 3fr;
+    gap: var(--space-4);
+    align-items: start;
+  }
 }
 
 .class-tile-group {
@@ -3190,4 +3200,118 @@ select.flag-filter {
   overflow-y: auto;
   border: var(--border-width) solid var(--color-border);
   padding: var(--space-2) var(--space-3);
+}
+
+/* ── Schedule box: when the class meets ─── */
+.schedule-dialog tr.is-active th button {
+  color: var(--color-accent);
+}
+
+.schedule-calendar:not(:empty) {
+  margin-top: var(--space-3);
+}
+
+.cc-runs {
+  margin: 0 0 var(--space-2);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+
+.cc-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.cc-legend {
+  margin-left: var(--space-3);
+  white-space: pre-wrap;
+}
+
+.cc-months {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+@media (max-width: 40rem) {
+  .cc-months {
+    grid-template-columns: 1fr;
+  }
+}
+
+.cc-month .label {
+  margin: 0 0 var(--space-1);
+}
+
+.cc-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+}
+
+.cc-head {
+  font-size: var(--font-size-small);
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.cc-day,
+.cc-key {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2rem;
+  font-size: var(--font-size-small);
+  font-variant-numeric: tabular-nums;
+  border: var(--border-width) solid transparent;
+  padding: 0;
+}
+
+.cc-key {
+  display: inline-flex;
+  min-height: 0;
+  min-width: 1.75rem;
+  padding: 0 var(--space-1);
+}
+
+.cc-off,
+.cc-closed {
+  color: var(--color-muted);
+}
+
+.cc-closed {
+  text-decoration: line-through;
+}
+
+button.cc-day {
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.cc-meets {
+  border-color: var(--color-border-strong);
+  font-weight: 600;
+}
+
+button.cc-meets:hover {
+  background: var(--color-hover);
+}
+
+.cc-span,
+button.cc-span:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+.cc-dot {
+  position: absolute;
+  right: 3px;
+  top: -1px;
+  line-height: 1;
 }

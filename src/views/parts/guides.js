@@ -323,6 +323,8 @@ export async function openUnitGuide(unitId) {
                       const d = unitDates({ classId: id, startDate: date, shifts: {} }, items, fresh);
                       return d.start ? `${formatRange(d.start, d.end)} · ${d.days.length} class days` : "No meeting days found";
                     },
+                    span: (id, date) => unitDates({ classId: id, startDate: date, shifts: {} }, items, fresh).days,
+                    exclude: { unitId: unit.id },
                   });
                   if (entries) {
                     await scheduleUnit(unit.id, entries);
@@ -475,6 +477,7 @@ export async function openItemGuide(itemId) {
                           classes,
                           already: new Set(placements.map((p) => p.classId)),
                           defaultDate: (id) => defaultStart(id, schedule),
+                          exclude: { itemId: item.id },
                           dateLabel: "Date",
                         });
                         if (entries) {

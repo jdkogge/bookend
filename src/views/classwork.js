@@ -609,6 +609,8 @@ function createView(showDetail) {
       already: new Set(unitPlacements().map((p) => p.classId)),
       defaultDate: (classId) => defaultStart(classId, schedule),
       preview: previewUnit,
+      span: (classId, date) => unitDates({ classId, startDate: date, shifts: {} }, itemsNow(), schedule).days,
+      exclude: { unitId: unit.id },
     });
     if (!entries) return;
     await scheduleUnit(unit.id, entries);
@@ -624,6 +626,7 @@ function createView(showDetail) {
       classes,
       already: new Set(itemPlacements(item.id).map((p) => p.classId)),
       defaultDate: (classId) => defaultStart(classId, schedule),
+      exclude: { itemId: item.id },
       dateLabel: "Date",
     });
     if (!entries) return;
