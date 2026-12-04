@@ -81,11 +81,11 @@ Classwork that’s ready to grade, newest first.
 
 ## Grading
 @ .workspace-center
-Number keys set a level and move on. Add scans with U, name each page with Enter, and press V for the roster.
+Number keys enter grades. Add scans (PDFs or images) with U, assign student names to pages with Enter, and press V for the roster view.
 
 ## The student
 @ .side-panel-right
-Levels, a note, and flags (F, then a number) for the current student.
+Grades, any notes, and custom flags (F, then a number) for the current student. 
 
 # Data
 
@@ -117,7 +117,7 @@ Click a student for their stars and notes. Shift-click selects several.
 
 ## Jobs
 @ .class-jobs
-Classroom jobs rotate every week by themselves.
+Classroom jobs rotate every week by themselves. Add new jobs for everyone, by class, or to accompany specific classwork in setup.
 
 # Setup
 
