@@ -80,6 +80,11 @@ function createView(showDetail) {
   let flagArmed = false; // F was pressed: the next number picks a flag
 
   const flagsOf = (studentId) => flags.filter((f) => subs.get(studentId)?.flags?.includes(f.id));
+  // "No work yet": this classwork has scans, but none of the pages is named
+  // for the student, and they have no grade or status. Not saved: it goes
+  // away when a page is named for them, or they're graded or marked.
+  const noWorkYet = (studentId, sum) => Boolean(scan?.pages.length) && !pagesView.pageCountFor(studentId) && !sum.status && !sum.scored;
+
   const isShown = (studentId) =>
     !flagFilter || (flagFilter === "any" ? flagsOf(studentId).length > 0 : Boolean(subs.get(studentId)?.flags?.includes(flagFilter)));
 
@@ -382,7 +387,7 @@ function createView(showDetail) {
           const sum = summaries[r];
           return h(
             "tr",
-            { class: [r === row ? "is-current" : "", sum.status ? "is-out" : ""].join(" ").trim() || null, "data-student": st.id },
+            { class: [r === row ? "is-current" : "", sum.status || noWorkYet(st.id, sum) ? "is-out" : ""].join(" ").trim() || null, "data-student": st.id },
             h("th", { scope: "row", class: "grade-student", onclick: () => moveTo(r, col) }, r === row ? h("span", { "aria-hidden": "true" }, "▸ ") : null, st.name),
             slots.map((c, i) => {
               const v = sub?.scores?.[c.id];
@@ -398,7 +403,7 @@ function createView(showDetail) {
               );
             }),
             quick ? null : h("td", { class: "num" }, sum.scored ? `${round(sum.points)}/${sum.max}` : ""),
-            h("td", { class: "status-cell" }, sum.status ? STATUS_WORDS[sum.status] : sum.done ? "✓" : ""),
+            h("td", { class: "status-cell" }, sum.status ? STATUS_WORDS[sum.status] : sum.done ? "✓" : noWorkYet(st.id, sum) ? h("span", { class: "muted" }, "No work yet") : ""),
             scan?.pages.length
               ? h(
                   "td",
@@ -496,7 +501,11 @@ function createView(showDetail) {
       h(
         "p",
         { class: "grade-total" },
-        sum.status ? STATUS_WORDS[sum.status] : sum.scored ? h("span", { class: "num" }, `${round(sum.points)} / ${sum.max}`) : h("span", { class: "muted" }, "Not scored yet"),
+        sum.status
+          ? STATUS_WORDS[sum.status]
+          : sum.scored
+            ? h("span", { class: "num" }, `${round(sum.points)} / ${sum.max}`)
+            : h("span", { class: "muted" }, noWorkYet(st.id, sum) ? "No work yet (no pages named)" : "Not scored yet"),
       ),
       h("div", { class: "button-row" }, statusButton("missing", "grades-missing"), statusButton("absent", "grades-absent")),
       flags.length
@@ -825,28 +834,29 @@ function createView(showDetail) {
     else if (fresh) progressLine.append(fresh);
   }
 
-  // "· 4 pages not named · 2 students have no pages [Mark them missing]"
+  // "· 4 pages not named · 2 no work yet [Mark missing…]" (the button once
+  // every page is named, so the rest really have nothing turned in).
   function scanProgress() {
     if (!scan?.pages.length) return null;
     const unnamed = pagesView.unnamedCount();
-    const without = students.filter((st) => !pagesView.pageCountFor(st.id) && !summarize(subs.get(st.id), scoring).done);
+    const without = students.filter((st) => noWorkYet(st.id, summarize(subs.get(st.id), scoring)));
     return h(
       "span",
       { class: "scan-progress" },
       unnamed ? [" · ", h("span", { class: "num" }, String(unnamed)), ` ${unnamed === 1 ? "page" : "pages"} not named`] : null,
-      without.length && !unnamed
+      without.length
         ? [
             " · ",
             h("span", { class: "num" }, String(without.length)),
-            ` ${without.length === 1 ? "student has" : "students have"} no pages `,
-            h("button", { type: "button", class: "small-button", onclick: () => markWithoutPagesMissing() }, "Mark missing…"),
+            " no work yet ",
+            unnamed ? null : h("button", { type: "button", class: "small-button", onclick: () => markWithoutPagesMissing() }, "Mark missing…"),
           ]
         : null,
     );
   }
 
   async function markWithoutPagesMissing() {
-    const without = students.filter((st) => !pagesView.pageCountFor(st.id) && !summarize(subs.get(st.id), scoring).done);
+    const without = students.filter((st) => noWorkYet(st.id, summarize(subs.get(st.id), scoring)));
     if (!without.length) return;
     const ok = await confirmAction({
       title: `Mark ${without.length} ${without.length === 1 ? "student" : "students"} missing?`,

@@ -109,9 +109,13 @@ test("grade from the pages: the page's student is graded, then on to the next st
   await expect(rows.nth(0)).toContainText("4 Exceeds");
   await expect(rows.nth(1)).toContainText("3 Meets");
   await expect(rows.nth(0)).toContainText("2");
+  // Cara has no pages and no grade: "No work yet" (not saved) until marked.
+  await expect(rows.nth(2)).toContainText("No work yet");
+  await expect(page.locator(".scan-progress")).toContainText("1 no work yet");
   await page.getByRole("button", { name: "Mark missing…" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Mark missing" }).click();
   await expect(rows.nth(2)).toContainText("Missing");
+  await expect(rows.nth(2)).not.toContainText("No work yet");
   // Enter on a student with pages shows them.
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
