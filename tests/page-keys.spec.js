@@ -60,12 +60,20 @@ test("page keys show in the gray beside the page; Hide, and Don't show again (ba
   // It sits in the gray, left of the page, never over it.
   const [k, c] = await Promise.all([keys.boundingBox(), page.locator(".page-canvas").boundingBox()]);
   expect(k.x + k.width).toBeLessThan(c.x);
-  // Zoomed to page width, it steps aside.
+  // While it fits there, the one-line version under the film strip stays hidden.
+  const line = page.locator(".scan-footer .page-keys-line");
+  await expect(line).toBeHidden();
+  // Zoomed to page width, it steps aside, and the line shows instead.
   await page.keyboard.press("z");
   await expect(keys).toBeHidden();
+  await expect(line).toBeVisible();
+  await expect(line).toContainText("rotate");
+  await expect(line).toContainText("all keys");
   await page.keyboard.press("z");
+  await expect(line).toBeHidden();
   await keys.getByRole("button", { name: "Don’t show again" }).click();
   await expect(keys).toHaveCount(0);
+  await expect(line).toHaveCount(0);
   await page.reload();
   await page.getByRole("button", { name: /Exit ticket: color/ }).click();
   await expect(strip(page)).toHaveCount(2);
@@ -73,4 +81,17 @@ test("page keys show in the gray beside the page; Hide, and Don't show again (ba
   await page.goto("/#/settings/guides");
   await page.getByLabel(/Show page keys/).check();
   expect(await page.evaluate(() => localStorage.getItem("pageKeysOff"))).toBeNull();
+});
+
+test("a page too wide for keys beside it shows them on one line under the film strip", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await setup(page);
+  await addFiles(page, [{ name: "wide.png", mimeType: "image/png", buffer: PNG_4x2 }]);
+  await expect.poll(() => page.locator(".page-canvas").evaluate((c) => !c.hidden && c.width > 50), { timeout: 10000 }).toBe(true);
+  await expect(page.getByRole("complementary", { name: "Page keys" })).toBeHidden();
+  const line = page.locator(".scan-footer .page-keys-line");
+  await expect(line).toBeVisible();
+  // At the right, across from the scans info (it wraps below it in a narrow window).
+  const [l, footer] = await Promise.all([line.boundingBox(), page.locator(".scan-footer").boundingBox()]);
+  expect(Math.abs(l.x + l.width - (footer.x + footer.width))).toBeLessThan(2);
 });

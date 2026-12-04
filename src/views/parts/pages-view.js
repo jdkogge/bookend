@@ -86,7 +86,10 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
   const stageNote = h("div", { class: "stage-note" });
   // Key hints for the page tools, in the gray space beside the page.
   // "Hide" is for now; "Don't show again" until turned back on in Setup → Guides.
-  const keyHints = pageKeysOn() ? pageKeyHints() : null;
+  // When there's no room beside the page (wide pages, or zoomed to page
+  // width), a one-line version shows under the film strip instead.
+  const keysBrief = pageKeysOn() ? pageKeysLine() : null;
+  const keyHints = pageKeysOn() ? pageKeyHints(() => keysBrief?.remove()) : null;
   const stage = h("div", { class: "loupe", tabindex: "-1" }, canvas, stageNote, keyHints);
   const strip = h("ul", { class: "film-strip", "aria-label": "Pages" });
   const element = h("div", { class: "pages-view" }, h("div", { class: "page-bar" }, pageInfo, nameArea), stage, strip);
@@ -225,6 +228,7 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
     keyHints.hidden = false;
     const room = canvas.getBoundingClientRect().left - stage.getBoundingClientRect().left;
     keyHints.hidden = canvas.hidden || room < keyHints.offsetWidth + 24;
+    if (keysBrief) keysBrief.hidden = canvas.hidden || (!keyHints.hidden && zoom !== "width");
   }
 
   // Scans not kept in the app: ask for the file again.
@@ -468,6 +472,7 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
 
   return {
     element,
+    keysBrief, // the one-line key hints, placed under the film strip by the Grades page
     show,
     current,
     step: (by, extend = false) => sel.step(by, extend),
@@ -492,7 +497,22 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
   };
 }
 
-function pageKeyHints() {
+// The page-tool keys, the short way: "R / Shift R rotate · H hide · ...".
+function pageKeysLine() {
+  const part = (ids, text) => h("span", { class: "page-keys-part" }, ids.map((id, i) => [i ? " / " : "", keyCaps(keyFor(id))]), ` ${text}`);
+  return h(
+    "p",
+    { class: "page-keys-line small", "aria-label": "Page keys", hidden: true },
+    part(["grades-rotate", "grades-rotate-left"], "rotate"),
+    part(["grades-hide"], "hide"),
+    part(["grades-show-hidden"], "show hidden"),
+    part(["grades-zoom"], "zoom"),
+    h("span", { class: "page-keys-part" }, keyCaps("?"), " all keys"),
+  );
+}
+
+// onHide: also hide the one-line version.
+function pageKeyHints(onHide) {
   const row = (ids, text) => h("li", {}, ids.map((id, i) => [i ? " / " : "", keyCaps(keyFor(id))]), ` ${text}`);
   const box = h(
     "aside",
@@ -508,7 +528,7 @@ function pageKeyHints() {
     h(
       "p",
       { class: "page-keys-actions" },
-      h("button", { type: "button", class: "link-button", onclick: () => box.remove() }, "Hide"),
+      h("button", { type: "button", class: "link-button", onclick: () => { box.remove(); onHide(); } }, "Hide"),
       " · ",
       h(
         "button",
@@ -518,6 +538,7 @@ function pageKeyHints() {
           onclick: () => {
             setPageKeysOn(false);
             box.remove();
+            onHide();
             announce("Key hints off. Turn them back on in Settings → Guides; ? always lists them.");
           },
         },

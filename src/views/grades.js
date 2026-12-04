@@ -979,13 +979,19 @@ function createView(showDetail) {
   }
 
   // Under the film strip in Pages.
+  // On the right: the page keys, when there's no room for them beside the page.
   const scanFooter = () =>
     h(
-      "p",
-      { class: "muted small scan-footer" },
-      scanSummary(),
-      " · ",
-      h("button", { type: "button", class: "link-button", onclick: () => addScans() }, "Add more scans…"),
+      "div",
+      { class: "scan-footer" },
+      h(
+        "p",
+        { class: "muted small" },
+        scanSummary(),
+        " · ",
+        h("button", { type: "button", class: "link-button", onclick: () => addScans() }, "Add more scans…"),
+      ),
+      pagesView.keysBrief,
     );
 
   // Next to the title in Roster.

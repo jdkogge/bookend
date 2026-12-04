@@ -2437,7 +2437,31 @@ body[data-page="grades"][data-grades-view="pages"] .toolbar {
 }
 
 .scan-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
   margin: var(--space-1) 0 0;
+}
+.scan-footer p {
+  margin: 0;
+  max-width: none;
+}
+/* The page keys on one line, at the right under the film strip. */
+.scan-footer .page-keys-line {
+  margin-left: auto;
+  text-align: right;
+  color: var(--color-muted);
+}
+.page-keys-part {
+  white-space: nowrap; /* a key stays with its word */
+}
+.page-keys-part + .page-keys-part::before {
+  content: " · ";
+}
+.page-keys-line kbd {
+  margin-right: 2px;
 }
 
 /* Grades → Pages, full screen (Shift+F): the work fills the screen on a
