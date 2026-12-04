@@ -139,14 +139,14 @@ html {
   /* ▸ THE NAME'S SIZE. Change this number to make "Bookended" bigger or
      smaller (1rem = normal text size). The logo stays the same size.
      About 1.73rem makes the tallest letters reach the top of the arc. */
-  --title-size: 1.0rem;
+  --title-size: 1.3rem;
 
   /* The logo's size. */
-  --logo-height: 1.6rem;
+  --logo-height: 1.4rem;
 
   /* ▸ THE SPACE BETWEEN THE LOGO AND THE NAME. Bigger number = more space;
      0rem = touching. */
-  --logo-gap: 0.12rem;
+  --logo-gap: 0.4rem;
   font-size: var(--title-size);
   margin: 0;
   letter-spacing: 0.02em;
