@@ -1,0 +1,42 @@
+# Dependencies (re-downloaded with `npm install`)
+node_modules/
+
+# Build output (re-created with `npm run build`)
+dist/
+dist-ssr/
+*.local
+
+# Test output (Playwright)
+test-results/
+playwright-report/
+playwright/.cache/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Environment files (can contain secrets)
+.env
+.env.*
+!.env.example
+
+# Editor and OS clutter
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude Code personal settings and notes
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Student data: never commit exports, backups, or scans
+grading-studio-backup-*.json
+bookend-backup-*.json
+backups/
+scans/
+*.pdf
+
+# Personal setup files (school schedule, class names)
+setup/

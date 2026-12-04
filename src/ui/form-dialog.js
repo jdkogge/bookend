@@ -1,0 +1,98 @@
+// A small form in a dialog box, e.g. "New class".
+//
+//   const values = await openFormDialog({
+//     title: "New class",
+//     fields: [{ name: "name", label: "Name", required: true }, ...],
+//     submitLabel: "Add class",
+//   });
+//   // values is { name: ..., ... }, or null if cancelled.
+//
+// Enter submits, Esc cancels. `extraButton` adds one more button on the
+// left (e.g. "Delete class…"); choosing it returns { action: its id }.
+//
+// Field types: "text" (default), "textarea", "select", "date", "time", "number".
+// `validate(values)` can return a message to show instead of closing,
+// e.g. "The end date is before the start date."
+
+import { h } from "./dom.js";
+
+let dialogCount = 0;
+
+function fieldRow(field, id) {
+  const common = { id, name: field.name, required: field.required || false };
+  let control;
+  if (field.type === "select") {
+    control = h(
+      "select",
+      common,
+      field.options.map((o) => h("option", { value: o.value, selected: o.value === field.value }, o.label)),
+    );
+  } else if (field.type === "textarea") {
+    control = h("textarea", { ...common, rows: field.rows ?? 4, placeholder: field.placeholder }, field.value ?? "");
+  } else {
+    const type = ["date", "time", "number"].includes(field.type) ? field.type : "text";
+    control = h("input", { ...common, type, value: field.value ?? "", autocomplete: "off", min: field.min });
+  }
+  return h(
+    "div",
+    { class: "form-row" },
+    h("label", { for: id }, field.label, field.hint ? h("span", { class: "muted small" }, ` (${field.hint})`) : null),
+    control,
+  );
+}
+
+export function openFormDialog({ title, fields, submitLabel = "Save", extraButton = null, intro = null, validate = null }) {
+  return new Promise((resolve) => {
+    const n = ++dialogCount;
+    const form = h("form", { method: "dialog" });
+    let result = null;
+
+    const cancel = h("button", { type: "button" }, "Cancel");
+    const submit = h("button", { type: "submit", class: "button-strong" }, submitLabel);
+    const extra = extraButton
+      ? h("button", { type: "button", class: "button-left" }, extraButton.label)
+      : null;
+
+    const error = h("p", { class: "form-message form-error", role: "alert" });
+    // Built with h() so that empty parts (like a missing intro) are skipped.
+    form.append(
+      ...h(
+        "div",
+        {},
+        h("h2", { id: `form-title-${n}` }, title),
+        intro ? h("p", { class: "muted small" }, intro) : null,
+        fields.map((field, i) => fieldRow(field, `form-${n}-${i}`)),
+        error,
+        h("div", { class: "dialog-actions" }, extra, cancel, submit),
+      ).childNodes,
+    );
+    const dialog = h("dialog", { "aria-labelledby": `form-title-${n}` }, form);
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const values = Object.fromEntries(new FormData(form));
+      const problem = validate?.(values);
+      if (problem) {
+        error.textContent = problem;
+        return;
+      }
+      result = values;
+      resolve(result); // answer right away; the browser reports "close" a moment later
+      dialog.close();
+    });
+    cancel.addEventListener("click", () => dialog.close());
+    extra?.addEventListener("click", () => {
+      result = { action: extraButton.id };
+      resolve(result);
+      dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      dialog.remove();
+      resolve(result);
+    });
+
+    document.body.append(dialog);
+    dialog.showModal();
+    form.querySelector("input, select")?.focus();
+  });
+}

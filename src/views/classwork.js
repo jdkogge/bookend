@@ -1,0 +1,1454 @@
+// Classwork: units, each with a timeline of classwork, plus standalone
+// classwork for one-offs.
+//
+// Left panel:  units and standalone classwork, with search.
+// Main view:   the open unit (basics, timeline, objective, standards,
+//              targets, materials), or a standalone item's editor.
+// Right panel: the selected timeline item's editor, or a summary.
+//
+// Everything saves as you type. Keys on this page:
+//   N new unit · Shift+N new standalone classwork · I add classwork to the unit
+//   ↑/↓ previous/next item · ←/→ move item a day · Shift+←/→ shorter/longer
+//   Delete remove the selected item
+
+import { h, keyCaps, whileConnected, fill } from "../ui/dom.js";
+import { keyFor } from "../ui/keyboard.js";
+import { announce } from "../ui/toolbar.js";
+import { confirmAction } from "../ui/confirm.js";
+import { createAutosave, bindText } from "../ui/autosave.js";
+import { createSelection, attachListKeys, restoreFocus, selectOnClick } from "../ui/selection.js";
+import { GRADES, gradeLabel } from "../data/grades.js";
+import { getSetting, setSetting } from "../data/db.js";
+import { listClasses, currentClass } from "../data/classes.js";
+import { listStandards, listPacks } from "../data/standards.js";
+import {
+  ITEM_TYPES,
+  typeLabel,
+  isQuick,
+  listUnits,
+  saveUnit,
+  createUnit,
+  deleteUnit,
+  duplicateUnit,
+  unitName,
+  unitLength,
+  listItems,
+  listAllItems,
+  saveItem,
+  createItem,
+  deleteItems,
+  deleteUnits,
+  saveItems,
+  duplicateItem,
+  itemName,
+  listTargets,
+} from "../data/classwork.js";
+import { renderStandardsField } from "./parts/standards-field.js";
+import { renderTargetsField } from "./parts/targets-field.js";
+import { renderTimeline } from "./parts/timeline.js";
+import { openRubricEditor } from "./parts/rubric-editor.js";
+import { openScheduleDialog } from "./parts/schedule-dialog.js";
+import { openFormDialog } from "../ui/form-dialog.js";
+import { beforeUndo } from "../data/undo.js";
+import { openPickDialog } from "../ui/pick-dialog.js";
+import { openSmartFolderDialog } from "./parts/smart-folder-dialog.js";
+import { todayIso } from "../data/dates.js";
+import { openUnitGuide, openItemGuide, guidesOn } from "./parts/guides.js";
+import { listFolders, saveFolder, deleteFolder, addToFolder, removeFromFolder, ruleFields, matchesRules, contentsOf, LIBRARY } from "../data/folders.js";
+import { classLabel } from "../data/classes.js";
+import { loadSchedule } from "../data/schedule.js";
+import { formatRange, formatWithWeekday } from "../data/dates.js";
+import {
+  listPlacements,
+  savePlacement,
+  removePlacement,
+  scheduleUnit,
+  scheduleItem,
+  unitDates,
+  defaultStart,
+  shiftItem,
+  resetShift,
+  effectiveDate,
+} from "../data/scheduling.js";
+import { QUICK_PRESETS, quickScoring, rubricScoring, scoringFor, describeScoring, sortLevels } from "../data/rubrics.js";
+
+let view = null; // the page on screen, for toolbar shortcuts
+let focusWhenBuilt = null; // id of a field to focus once the editor is drawn
+
+// Remembered selection: { unitId, itemId } or { itemId } for standalone.
+const SELECTION = "classworkSelection";
+
+async function defaultGrade() {
+  return (await currentClass(await listClasses()))?.grade ?? "";
+}
+
+// New unit, opened in the editor (and the guide, unless guides are off).
+// Also used by the Calendar.
+export async function startNewUnit() {
+  const unit = await createUnit({ grade: await defaultGrade() });
+  const guide = guidesOn();
+  if (!guide) focusWhenBuilt = "u-title";
+  await setSetting(SELECTION, { unitId: unit.id, itemId: null });
+  if (guide) openUnitGuide(unit.id); // not awaited: the page carries on behind it
+  return unit;
+}
+
+async function startNewStandalone() {
+  const item = await createItem({ type: "do-now", grade: await defaultGrade() });
+  const guide = guidesOn();
+  if (!guide) focusWhenBuilt = "i-title";
+  await setSetting(SELECTION, { unitId: null, itemId: item.id });
+  if (guide) openItemGuide(item.id);
+}
+
+const field = (id, label, control, hint) =>
+  h("div", { class: "form-row" }, h("label", { for: id }, label, hint ? h("span", { class: "muted small" }, ` (${hint})`) : null), control);
+
+const section = (id, title, ...content) =>
+  h("section", { class: "panel builder-step", "aria-labelledby": id }, h("h2", { class: "label", id }, title), ...content);
+
+function gradeSelect(id, value) {
+  return h(
+    "select",
+    { id },
+    h("option", { value: "" }, "Choose a grade level"),
+    GRADES.map((g) => h("option", { value: g.id, selected: g.id === value }, g.label)),
+  );
+}
+
+// Checkboxes for picking some of the unit's standards or targets.
+function subsetChecklist(idPrefix, options, chosenIds, onToggle) {
+  if (!options.length) return h("p", { class: "muted small" }, "None in the unit yet.");
+  return h(
+    "div",
+    { class: "subset-list" },
+    options.map((o) => {
+      const box = h("input", { type: "checkbox", id: `${idPrefix}-${o.id}`, checked: chosenIds.includes(o.id) });
+      box.addEventListener("change", () => onToggle(o.id, box.checked));
+      return h("div", { class: "pick-item" }, box, h("label", { for: `${idPrefix}-${o.id}` }, o.label));
+    }),
+  );
+}
+
+function createView(showDetail) {
+  const leftBox = h("div", {});
+  const main = h("div", { class: "builder" });
+
+  // Data
+  let units = [];
+  let standalone = [];
+  let unitItems = []; // items of the open unit
+  let standards = [];
+  let packs = [];
+  let targets = [];
+  let classes = [];
+  let schedule = null; // bell schedule, rotations, no-school days...
+  let placements = []; // where units and classwork are scheduled
+
+  // What's open
+  let unit = null; // the open unit (edited in place)
+  let item = null; // the selected item (in the unit, or standalone)
+  let builtUnitId; // which unit/standalone item the main view was built for
+  let builtItemId;
+  let unitSave = null;
+  let itemSave = null;
+  let timelineBox = null;
+  let itemEditor = null; // { element, syncPosition() }
+
+  // Multi-select on the timeline and in the left list. One selected
+  // timeline item opens its editor; several show a group panel.
+  const itemSel = createSelection({ order: () => unitItems.map((i) => i.id), onChange: onTimelineSelection });
+  let selectAfterLoad = null; // an item just added or copied, to open once it's loaded
+  let leftOrder = []; // ids shown in the left list, in order
+  const kindOf = new Map(); // id -> "unit" | "item" (for the left list)
+  const listSel = createSelection({ order: () => leftOrder, onChange: onListSelection });
+
+  const flushAll = () => Promise.all([unitSave?.flush(), itemSave?.flush()]);
+  const remember = () => setSetting(SELECTION, { unitId: unit?.id ?? null, itemId: item?.id ?? null });
+
+  // ── Left panel: search and filters, Library, Folders, then the list ──
+  // Like Lightroom: pick a source on the left (a built-in Library view, a
+  // folder, a smart folder, or a folder group), narrow it with the filter
+  // bar, and the units and classwork it holds are listed below.
+  let folders = [];
+  let allItems = []; // every classwork item, for looking inside units
+  let sourceId = "lib:all";
+  const filters = { grade: "", type: "", classId: "" };
+  const collapsed = new Set(loadCollapsed());
+
+  function loadCollapsed() {
+    try {
+      return JSON.parse(localStorage.getItem("folderGroupsCollapsed")) ?? [];
+    } catch {
+      return [];
+    }
+  }
+  function saveCollapsed() {
+    try {
+      localStorage.setItem("folderGroupsCollapsed", JSON.stringify([...collapsed]));
+    } catch {
+      // not remembered; fine
+    }
+  }
+
+  const search = h("input", { type: "search", id: "classwork-search", placeholder: "Search", "aria-label": "Search classwork" });
+  const filterToggle = h("button", { type: "button", class: "small-button", "aria-expanded": "false", "aria-controls": "classwork-filters" }, "Filter");
+  const filterBox = h("div", { class: "filter-box", id: "classwork-filters", hidden: true });
+  const tree = h("nav", { class: "folder-tree", "aria-label": "Library and folders" });
+  const sourceBar = h("div", { class: "source-bar" });
+  const lists = h("div", {});
+  search.addEventListener("input", renderLeft);
+  filterToggle.addEventListener("click", () => {
+    filterBox.hidden = !filterBox.hidden;
+    filterToggle.setAttribute("aria-expanded", String(!filterBox.hidden));
+    if (!filterBox.hidden) filterBox.querySelector("select")?.focus();
+  });
+  leftBox.append(h("div", { class: "search-row" }, search, filterToggle), filterBox, tree, sourceBar, lists);
+
+  const ruleCtx = () => ({ standards, targets, classes, placements, schedule, today: todayIso() });
+
+  // Every unit (with its classwork) and standalone item, using the open
+  // one's unsaved edits.
+  function things() {
+    const byUnit = new Map();
+    for (const i of allItems) if (i.unitId) byUnit.set(i.unitId, [...(byUnit.get(i.unitId) ?? []), i]);
+    return [
+      ...units.map((u) => ({ kind: "unit", record: u.id === unit?.id ? unit : u, items: u.id === unit?.id ? itemsNow() : byUnit.get(u.id) ?? [] })),
+      ...standalone.map((i) => ({ kind: "item", record: !unit && item?.id === i.id ? item : i })),
+    ];
+  }
+
+  const sources = () => [...LIBRARY, ...folders];
+  const currentSource = () => sources().find((x) => x.id === sourceId) ?? LIBRARY[0];
+  const isUserFolder = (x) => Boolean(x?.kind);
+
+  function selectSource(id) {
+    sourceId = id;
+    setSetting("classworkFolder", id);
+    listSel.only(null, { silent: true });
+    renderLeft();
+    renderRight();
+  }
+
+  function renderFilters() {
+    const make = (id, label, anyLabel, options, key) => {
+      const select = h("select", { id }, h("option", { value: "" }, anyLabel), options.map(([v, text]) => h("option", { value: v, selected: v === filters[key] }, text)));
+      select.addEventListener("change", () => {
+        filters[key] = select.value;
+        renderLeft();
+      });
+      return h("label", { for: id, class: "filter-field" }, h("span", { class: "label-inline" }, label), select);
+    };
+    const active = Object.values(filters).filter(Boolean).length;
+    filterToggle.textContent = active ? `Filter · ${active}` : "Filter";
+    fill(
+      filterBox,
+      make("filter-grade", "Grade", "Any grade", GRADES.map((g) => [g.id, g.label]), "grade"),
+      make("filter-type", "Type", "Any type", ITEM_TYPES.map((t) => [t.id, t.label]), "type"),
+      make("filter-class", "Class", "Any class", classes.map((c) => [c.id, classLabel(c)]), "classId"),
+      active
+        ? h("button", { type: "button", class: "small-button", onclick: () => { filters.grade = filters.type = filters.classId = ""; renderLeft(); } }, "Clear filters")
+        : null,
+    );
+  }
+
+  function renderTree(all, fields) {
+    const count = (x) => contentsOf(x, all, folders, fields).length;
+    const row = (x, { depth = 0, label = x.name } = {}) => {
+      const button = h(
+        "button",
+        {
+          type: "button",
+          class: `folder-row${x.kind === "folder" ? " droppable" : ""}`,
+          "data-source": x.id,
+          "aria-pressed": String(x.id === sourceId),
+          style: depth ? `padding-left: calc(var(--space-2) + ${depth * 1.25}rem);` : null,
+          onclick: () => selectSource(x.id),
+        },
+        h("span", { class: "folder-name" }, label, x.kind === "smart" ? h("span", { class: "muted small" }, " (smart)") : null),
+        h("span", { class: "muted small num" }, String(count(x))),
+      );
+      // Drop units or classwork onto a folder to add them.
+      if (x.kind === "folder") {
+        button.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          button.classList.add("drop-target");
+        });
+        button.addEventListener("dragleave", () => button.classList.remove("drop-target"));
+        button.addEventListener("drop", async (e) => {
+          e.preventDefault();
+          button.classList.remove("drop-target");
+          const ids = JSON.parse(e.dataTransfer.getData("application/x-classwork") || "[]");
+          if (ids.length) {
+            await addToFolder(x, ids);
+            announce(`Added ${ids.length} to ${x.name}.`);
+          }
+        });
+      }
+      return h("li", {}, button);
+    };
+    const groups = folders.filter((f) => f.kind === "group");
+    const loose = folders.filter((f) => f.kind !== "group" && !groups.some((g) => g.id === f.parentId));
+    fill(
+      tree,
+      h("h3", { class: "label" }, "Library"),
+      h("ul", { class: "plain-list folder-list" }, LIBRARY.map((x) => row(x))),
+      h(
+        "div",
+        { class: "folder-heading" },
+        h("h3", { class: "label" }, "Folders"),
+        h(
+          "div",
+          { class: "folder-add" },
+          h("button", { type: "button", class: "small-button", onclick: () => newFolder("folder") }, "+ Folder"),
+          h("button", { type: "button", class: "small-button", onclick: () => newFolder("smart") }, "+ Smart"),
+          h("button", { type: "button", class: "small-button", onclick: () => newFolder("group") }, "+ Group"),
+        ),
+      ),
+      folders.length
+        ? h(
+            "ul",
+            { class: "plain-list folder-list" },
+            groups.map((g) => {
+              const open = !collapsed.has(g.id);
+              const children = folders.filter((f) => f.parentId === g.id);
+              const toggle = h(
+                "button",
+                {
+                  type: "button",
+                  class: "disclosure",
+                  "aria-expanded": String(open),
+                  "aria-label": `${open ? "Collapse" : "Expand"} ${g.name}`,
+                  onclick: () => {
+                    if (open) collapsed.add(g.id);
+                    else collapsed.delete(g.id);
+                    saveCollapsed();
+                    renderLeft();
+                  },
+                },
+                open ? "▾" : "▸",
+              );
+              const head = row(g);
+              head.prepend(toggle);
+              head.classList.add("group-row");
+              return [head, open ? children.map((f) => row(f, { depth: 1 })) : null];
+            }),
+            loose.map((f) => row(f)),
+          )
+        : h("p", { class: "muted small" }, "Make folders to group units however you like (a unit can be in several). Smart folders fill themselves."),
+    );
+  }
+
+  function renderSourceBar() {
+    const x = currentSource();
+    fill(
+      sourceBar,
+      isUserFolder(x)
+        ? h(
+            "p",
+            { class: "source-actions" },
+            h("span", { class: "small" }, x.name),
+            h("button", { type: "button", class: "small-button", onclick: () => editFolder(x) }, "Edit…"),
+            h("button", { type: "button", class: "small-button", onclick: () => removeFolder(x) }, "Delete…"),
+          )
+        : null,
+    );
+  }
+
+  function renderLeft() {
+    const fields = ruleFields(ruleCtx());
+    const all = things();
+    renderFilters();
+    renderTree(all, fields);
+    renderSourceBar();
+
+    const words = search.value.trim().toLowerCase();
+    const name = (t) => (t.kind === "unit" ? unitName(t.record) : itemName(t.record));
+    let shown = contentsOf(currentSource(), all, folders, fields);
+    if (filters.grade) shown = shown.filter((t) => fields.grade.test(t, filters.grade));
+    if (filters.type) shown = shown.filter((t) => fields.type.test(t, filters.type));
+    if (filters.classId) shown = shown.filter((t) => fields.class.test(t, filters.classId));
+    if (words) shown = shown.filter((t) => name(t).toLowerCase().includes(words));
+
+    // Several selected: show the selection. Otherwise: what's open.
+    const pressed = (id, isOpen) => String(listSel.size > 1 ? listSel.has(id) : isOpen);
+    const draggable = (button, id) => {
+      button.setAttribute("draggable", "true");
+      button.addEventListener("dragstart", (e) => {
+        const ids = listSel.has(id) && listSel.size > 1 ? listSel.list() : [id];
+        e.dataTransfer.setData("application/x-classwork", JSON.stringify(ids));
+        e.dataTransfer.effectAllowed = "copy";
+      });
+      return button;
+    };
+    const unitButton = (t) =>
+      h(
+        "li",
+        {},
+        draggable(
+          h(
+            "button",
+            { type: "button", class: "list-item", "data-id": t.record.id, "aria-pressed": pressed(t.record.id, t.record.id === unit?.id), onclick: selectOnClick(listSel, t.record.id) },
+            h("span", {}, unitName(t.record)),
+            h("span", { class: "muted small list-detail" }, t.record.grade ? gradeLabel(t.record.grade) : "No grade set"),
+          ),
+          t.record.id,
+        ),
+      );
+    const itemButton = (t) =>
+      h(
+        "li",
+        {},
+        draggable(
+          h(
+            "button",
+            { type: "button", class: "list-item", "data-id": t.record.id, "aria-pressed": pressed(t.record.id, !unit && t.record.id === item?.id), onclick: selectOnClick(listSel, t.record.id) },
+            h("span", {}, itemName(t.record)),
+            h("span", { class: "muted small list-detail" }, typeLabel(t.record.type)),
+          ),
+          t.record.id,
+        ),
+      );
+    const shownUnits = shown.filter((t) => t.kind === "unit");
+    const shownItems = shown.filter((t) => t.kind === "item");
+    leftOrder = [...shownUnits, ...shownItems].map((t) => t.record.id);
+    shownUnits.forEach((t) => kindOf.set(t.record.id, "unit"));
+    shownItems.forEach((t) => kindOf.set(t.record.id, "item"));
+    listSel.prune();
+    const hadFocus = lists.contains(document.activeElement);
+    const filtered = words || Object.values(filters).some(Boolean);
+    fill(
+      lists,
+      h("h3", { class: "label" }, "Units"),
+      h("ul", { class: "plain-list assignment-list" }, shownUnits.length ? shownUnits.map(unitButton) : h("li", { class: "muted small" }, filtered ? "None match." : "None here.")),
+      h("h3", { class: "label" }, "Standalone"),
+      h("ul", { class: "plain-list assignment-list" }, shownItems.length ? shownItems.map(itemButton) : h("li", { class: "muted small" }, filtered ? "None match." : "None here.")),
+    );
+    if (hadFocus) restoreFocus(lists, listSel);
+  }
+  attachListKeys(lists, listSel, { onDelete: (ids) => removeListThings(ids) });
+
+  // A plain click (or arrow key) opens the one selected; Shift/⌘ grow the selection.
+  function onListSelection() {
+    const ids = listSel.list();
+    if (ids.length === 1) {
+      const id = ids[0];
+      const isOpen = kindOf.get(id) === "unit" ? unit?.id === id : !unit && item?.id === id;
+      if (!isOpen) {
+        if (kindOf.get(id) === "unit") openUnit(id);
+        else openStandalone(id);
+      }
+    }
+    renderLeft();
+    renderRight();
+  }
+
+  // ── Folders ────────────────────────────
+  const groupOptions = () => [{ value: "", label: "— none —" }, ...folders.filter((f) => f.kind === "group").map((g) => ({ value: g.id, label: g.name }))];
+
+  async function newFolder(kind) {
+    if (kind === "smart") return editSmart(null);
+    const selected = listSel.size > 1 ? listSel.list() : [];
+    const values = await openFormDialog({
+      title: kind === "group" ? "New folder group" : "New folder",
+      intro:
+        kind === "group"
+          ? "A group holds folders, like a collection set."
+          : selected.length
+            ? `The ${selected.length} selected will be added to it.`
+            : "Add units and classwork by dragging them onto the folder, or with F.",
+      fields: [
+        { name: "name", label: "Name", required: true },
+        ...(kind === "folder" ? [{ name: "parentId", label: "In group", type: "select", value: "", options: groupOptions() }] : []),
+      ],
+      submitLabel: kind === "group" ? "Create group" : "Create folder",
+    });
+    if (!values) return;
+    const saved = await saveFolder({ kind, name: values.name, parentId: values.parentId || null, members: kind === "folder" ? selected : [], createdAt: new Date().toISOString() });
+    selectSource(saved.id);
+  }
+
+  async function editSmart(existing) {
+    const fields = ruleFields(ruleCtx());
+    const all = things();
+    const result = await openSmartFolderDialog({
+      existing,
+      groups: folders.filter((f) => f.kind === "group"),
+      fields,
+      countFor: (rules) => all.filter((t) => matchesRules(t, rules, fields)).length,
+    });
+    if (!result) return;
+    if (result.action === "delete") return removeFolder(existing, { confirmed: false });
+    const saved = await saveFolder({ ...result, createdAt: existing?.createdAt ?? new Date().toISOString() });
+    selectSource(saved.id);
+  }
+
+  async function editFolder(x) {
+    if (x.kind === "smart") return editSmart(x);
+    const values = await openFormDialog({
+      title: x.kind === "group" ? "Edit folder group" : "Edit folder",
+      fields: [
+        { name: "name", label: "Name", value: x.name, required: true },
+        ...(x.kind === "folder" ? [{ name: "parentId", label: "In group", type: "select", value: x.parentId ?? "", options: groupOptions() }] : []),
+      ],
+      extraButton: { id: "delete", label: x.kind === "group" ? "Delete group…" : "Delete folder…" },
+    });
+    if (!values) return;
+    if (values.action === "delete") return removeFolder(x);
+    await saveFolder({ ...x, name: values.name, parentId: x.kind === "folder" ? values.parentId || null : null });
+  }
+
+  async function removeFolder(x) {
+    const ok = await confirmAction({
+      title: `Delete ${x.name}?`,
+      message: [
+        x.kind === "group"
+          ? "Its folders stay, outside any group. No units or classwork are deleted."
+          : "Only the folder is deleted. The units and classwork in it stay in Plans.",
+      ],
+      confirmLabel: x.kind === "group" ? "Delete group" : "Delete folder",
+    });
+    if (!ok) return;
+    await deleteFolder(x);
+    if (sourceId === x.id) selectSource("lib:all");
+    announce(`Deleted ${x.name}.`);
+  }
+
+  // Add the selected (or open) units/classwork to folders, chosen from a list.
+  async function addToFolderFlow(ids = listSel.size > 1 ? listSel.list() : [unit?.id ?? item?.id].filter(Boolean)) {
+    if (!ids.length) {
+      announce("Select or open a unit or classwork first.");
+      return;
+    }
+    const manual = folders.filter((f) => f.kind === "folder");
+    if (!manual.length) {
+      announce("Make a folder first (+ Folder), then add to it.");
+      return;
+    }
+    const picked = await openPickDialog({
+      title: `Add ${ids.length === 1 ? "it" : `${ids.length}`} to folders`,
+      items: manual.map((f) => ({ id: f.id, label: f.name, detail: folders.find((g) => g.id === f.parentId)?.name ?? "" })),
+      selected: manual.filter((f) => ids.every((id) => f.members?.includes(id))).map((f) => f.id),
+    });
+    if (!picked) return;
+    for (const f of manual) {
+      if (picked.includes(f.id)) await addToFolder(f, ids);
+    }
+    announce(`Added to ${picked.length} ${picked.length === 1 ? "folder" : "folders"}.`);
+  }
+
+  async function removeListThings(ids) {
+    // In a folder, Delete takes things out of the folder (like a Lightroom
+    // collection); they stay in Classwork.
+    const source = currentSource();
+    if (source.kind === "folder") {
+      const ok = await confirmAction({
+        title: `Remove ${ids.length === 1 ? "it" : ids.length} from ${source.name}?`,
+        message: ["They stay in Plans; only this folder changes."],
+        confirmLabel: "Remove from folder",
+      });
+      if (!ok) return;
+      await removeFromFolder(source, ids);
+      listSel.only(null, { silent: true });
+      announce(`Removed from ${source.name}.`);
+      return;
+    }
+    const unitIds = ids.filter((id) => kindOf.get(id) === "unit");
+    const itemIds = ids.filter((id) => kindOf.get(id) === "item");
+    const parts = [];
+    if (unitIds.length) parts.push(`${unitIds.length} ${unitIds.length === 1 ? "unit" : "units"}`);
+    if (itemIds.length) parts.push(`${itemIds.length} standalone`);
+    const ok = await confirmAction({
+      title: `Delete ${parts.join(" and ")}?`,
+      message: [unitIds.length ? "A unit’s classwork is deleted with it. Learning targets stay in your library." : "This can’t be undone, except by importing a backup."],
+      confirmLabel: "Delete",
+    });
+    if (!ok) return;
+    const openGone = (unit && unitIds.includes(unit.id)) || (!unit && item && itemIds.includes(item.id));
+    if (openGone) {
+      unit = null;
+      item = null;
+      unitSave = null;
+      itemSave = null;
+    }
+    if (unitIds.length) await deleteUnits(unitIds);
+    if (itemIds.length) await deleteItems(itemIds);
+    listSel.only(null, { silent: true });
+    if (openGone) await setSetting(SELECTION, null);
+    announce(`Deleted ${parts.join(" and ")}.`);
+  }
+
+  // ── Right panel ────────────────────────
+  // ── Scheduling ─────────────────────────
+  const classOf = (id) => classes.find((c) => c.id === id);
+  const classText = (id) => (classOf(id) ? classLabel(classOf(id)) : "A deleted class");
+  const itemsNow = () => unitItems.map((i) => (i.id === item?.id ? item : i));
+  const unitPlacements = () => placements.filter((p) => p.kind === "unit" && p.unitId === unit?.id);
+  const itemPlacements = (id) => placements.filter((p) => p.kind === "item" && p.itemId === id);
+  const days = (n) => `${n} class ${n === 1 ? "day" : "days"}`;
+
+  // "Nov 30 – Dec 9 · 8 class days", for a class starting on a date.
+  function previewUnit(classId, date) {
+    const d = unitDates({ classId, startDate: date, shifts: {} }, itemsNow(), schedule);
+    const base = d.start ? `${formatRange(d.start, d.end)} · ${days(d.days.length)}` : "No meeting days found";
+    const note = d.warnings.find((w) => w.startsWith("Runs past"));
+    return note ? `${base} · ${note.split(";")[0]}` : base;
+  }
+
+  async function scheduleUnitFlow() {
+    if (!unit) return;
+    await unitSave?.flush();
+    if (!classes.length) {
+      announce("Add a class first (Classes tab).");
+      return;
+    }
+    const entries = await openScheduleDialog({
+      title: `Schedule ${unitName(unit)}`,
+      intro: "Click classes to choose them (Shift-click for a range). Day 1 is each class’s first meeting on or after its start date.",
+      classes,
+      already: new Set(unitPlacements().map((p) => p.classId)),
+      defaultDate: (classId) => defaultStart(classId, schedule),
+      preview: previewUnit,
+    });
+    if (!entries) return;
+    await scheduleUnit(unit.id, entries);
+    announce(`Scheduled ${unitName(unit)} for ${entries.length} ${entries.length === 1 ? "class" : "classes"}.`);
+  }
+
+  async function scheduleStandaloneFlow() {
+    if (unit || !item) return;
+    await itemSave?.flush();
+    const entries = await openScheduleDialog({
+      title: `Schedule ${itemName(item)}`,
+      intro: "Click classes to choose them (Shift-click for a range), then check each date.",
+      classes,
+      already: new Set(itemPlacements(item.id).map((p) => p.classId)),
+      defaultDate: (classId) => defaultStart(classId, schedule),
+      dateLabel: "Date",
+    });
+    if (!entries) return;
+    await scheduleItem(item.id, entries);
+    announce(`Scheduled for ${entries.length} ${entries.length === 1 ? "class" : "classes"}.`);
+  }
+
+  async function changeDate(p, label) {
+    const values = await openFormDialog({
+      title: `Change ${label.toLowerCase()} for ${classText(p.classId)}`,
+      fields: [{ name: "date", label, type: "date", value: p.startDate ?? p.date, required: true }],
+    });
+    if (!values) return;
+    await savePlacement(p.kind === "unit" ? { ...p, startDate: values.date } : { ...p, date: values.date });
+  }
+
+  async function unschedule(p, what) {
+    const ok = await confirmAction({
+      title: `Unschedule for ${classText(p.classId)}?`,
+      message: [`${what} comes off ${classText(p.classId)}’s calendar. The plan itself stays.`],
+      confirmLabel: "Remove from calendar",
+    });
+    if (ok) await removePlacement(p.id);
+  }
+
+  // The "Scheduled for" list in a unit's summary.
+  function unitScheduleSection() {
+    const rows = unitPlacements()
+      .map((p) => ({ p, d: unitDates(p, itemsNow(), schedule) }))
+      .sort((a, b) => (a.d.start ?? "").localeCompare(b.d.start ?? ""));
+    return h(
+      "div",
+      { class: "scheduled-list" },
+      h("h4", { class: "label" }, "Scheduled for"),
+      rows.length
+        ? h(
+            "ul",
+            { class: "plain-list" },
+            rows.map(({ p, d }) =>
+              h(
+                "li",
+                { class: "scheduled-row" },
+                h("p", {}, h("strong", {}, classText(p.classId))),
+                h("p", { class: "small num" }, d.start ? `${formatRange(d.start, d.end)} · ${days(d.days.length)}` : "No meeting days found"),
+                d.warnings.map((w) => h("p", { class: "small warning" }, "● ", w)),
+                h(
+                  "div",
+                  { class: "button-row" },
+                  h("button", { type: "button", class: "small-button", onclick: () => changeDate(p, "Start date") }, "Change start…"),
+                  h("button", { type: "button", class: "small-button", onclick: () => unschedule(p, unitName(unit)) }, "Unschedule…"),
+                ),
+              ),
+            ),
+          )
+        : h("p", { class: "muted small" }, "Not scheduled for any class yet."),
+      h("button", { type: "button", onclick: scheduleUnitFlow }, "Schedule for classes… ", keyCaps(keyFor("classwork-schedule"))),
+    );
+  }
+
+  // Shown when several are selected.
+  function groupPanel(title, buttons) {
+    return h(
+      "div",
+      {},
+      h("h3", { class: "summary-title" }, title),
+      h("p", { class: "muted small" }, "Shift-click selects a range; ⌘-click (Ctrl-click) adds or removes one."),
+      h("div", { class: "button-row group-actions" }, buttons),
+    );
+  }
+
+  function renderRight() {
+    if (listSel.size > 1) {
+      showDetail(
+        groupPanel(`${listSel.size} selected`, [
+          h("button", { type: "button", onclick: () => addToFolderFlow(listSel.list()) }, "Add to folder… ", keyCaps(keyFor("classwork-add-to-folder"))),
+          currentSource().kind === "folder"
+            ? h("button", { type: "button", onclick: () => removeListThings(listSel.list()) }, `Remove from ${currentSource().name}… `, keyCaps("Backspace"))
+            : h("button", { type: "button", onclick: () => removeListThings(listSel.list()) }, `Delete ${listSel.size}… `, keyCaps("Backspace")),
+          h("button", { type: "button", onclick: () => listSel.clear() }, "Clear selection ", keyCaps("Escape")),
+        ]),
+      );
+      return;
+    }
+    if (unit && itemSel.size > 1) {
+      const n = itemSel.size;
+      showDetail(
+        groupPanel(`${n} items selected`, [
+          h("button", { type: "button", onclick: () => nudge({ start: -1 }) }, "Earlier ", keyCaps(keyFor("classwork-earlier"))),
+          h("button", { type: "button", onclick: () => nudge({ start: 1 }) }, "Later ", keyCaps(keyFor("classwork-later"))),
+          h("button", { type: "button", onclick: () => nudge({ length: -1 }) }, "Shorter ", keyCaps(keyFor("classwork-shorter"))),
+          h("button", { type: "button", onclick: () => nudge({ length: 1 }) }, "Longer ", keyCaps(keyFor("classwork-longer"))),
+          h("button", { type: "button", onclick: () => removeItems(itemSel.list()) }, `Delete ${n}… `, keyCaps(keyFor("classwork-delete-item"))),
+          h("button", { type: "button", onclick: () => itemSel.clear() }, "Clear selection ", keyCaps("Escape")),
+        ]),
+      );
+      return;
+    }
+    if (unit && item) {
+      showDetail(itemEditor.element);
+      return;
+    }
+    if (unit) {
+      const chosen = standards.filter((s) => unit.standardIds.includes(s.id));
+      showDetail(
+        h(
+          "div",
+          {},
+          h("h3", { class: "summary-title" }, unitName(unit)),
+          h(
+            "dl",
+            { class: "summary" },
+            h("dt", {}, "Grade"),
+            h("dd", {}, unit.grade ? gradeLabel(unit.grade) : "—"),
+            h("dt", {}, "Length"),
+            h("dd", { class: "num" }, `${unitLength(unitItems)} class ${unitLength(unitItems) === 1 ? "day" : "days"}`),
+            h("dt", {}, "Classwork"),
+            h("dd", { class: "num" }, String(unitItems.length)),
+            h("dt", {}, "Standards"),
+            h("dd", {}, chosen.length ? chosen.map((s) => s.code).join(", ") : "None"),
+          ),
+          unitScheduleSection(),
+          h(
+            "div",
+            { class: "scheduled-list" },
+            h("h4", { class: "label" }, "Folders"),
+            h("p", { class: "small" }, folders.filter((f) => f.kind === "folder" && f.members?.includes(unit.id)).map((f) => f.name).join(", ") || h("span", { class: "muted" }, "None")),
+            h("button", { type: "button", class: "small-button", onclick: () => addToFolderFlow([unit.id]) }, "Add to folder… ", keyCaps(keyFor("classwork-add-to-folder"))),
+          ),
+          h("p", { class: "muted small" }, "Select classwork on the timeline to edit it here."),
+        ),
+      );
+      return;
+    }
+    if (item) {
+      showDetail(
+        h(
+          "div",
+          {},
+          h("h3", { class: "summary-title" }, itemName(item)),
+          h("dl", { class: "summary" }, h("dt", {}, "Type"), h("dd", {}, typeLabel(item.type)), h("dt", {}, "Grade"), h("dd", {}, item.grade ? gradeLabel(item.grade) : "—")),
+        ),
+      );
+      return;
+    }
+    showDetail(h("p", { class: "muted" }, "Select a unit or classwork."));
+  }
+
+  // ── Item editor ────────────────────────
+  // In a unit it lives in the right panel and picks from the unit's
+  // standards and targets; standalone, it fills the main view.
+  function buildItemEditor(standaloneMode) {
+    // Save this item specifically, even if another is selected by then.
+    const record = item;
+    itemSave = createAutosave(() => saveItem({ ...record }));
+    const autosave = itemSave;
+    const onEdit = (prop) => {
+      if (prop === "title") {
+        heading.textContent = itemName(item);
+        renderLeft();
+        if (unit) refreshTimeline();
+      }
+    };
+    const heading = h(standaloneMode ? "h1" : "h3", { class: standaloneMode ? "" : "summary-title" }, itemName(item));
+
+    const typeSel = h("select", { id: "i-type" }, ITEM_TYPES.map((t) => h("option", { value: t.id, selected: t.id === item.type }, t.label)));
+    const prompt = field("i-prompt", "Question", bindText(h("textarea", { id: "i-prompt", rows: 2 }), item, "prompt", { onEdit, autosave }), "what students answer");
+    prompt.hidden = !isQuick(item.type);
+    typeSel.addEventListener("change", () => {
+      item.type = typeSel.value;
+      prompt.hidden = !isQuick(item.type);
+      renderScoring(); // a type's default scoring may differ
+      heading.textContent = itemName(item);
+      if (unit) refreshTimeline();
+      renderLeft();
+      autosave.save();
+    });
+
+    const parts = [
+      h("div", {}, heading, autosave.status),
+      field("i-title", "Title", bindText(h("input", { type: "text", id: "i-title", class: "wide-input", autocomplete: "off" }), item, "title", { onEdit, autosave })),
+      field("i-type", "Type", typeSel),
+      prompt,
+    ];
+
+    let startInput = null;
+    let daysInput = null;
+    if (!standaloneMode) {
+      startInput = h("input", { type: "number", id: "i-start", min: 1, value: item.startDay, class: "num-input" });
+      daysInput = h("input", { type: "number", id: "i-days", min: 1, value: item.days, class: "num-input" });
+      const onPosition = () => {
+        item.startDay = Math.max(1, Number(startInput.value) || 1);
+        item.days = Math.max(1, Number(daysInput.value) || 1);
+        refreshTimeline();
+        refreshDates();
+        autosave.changed();
+      };
+      startInput.addEventListener("input", onPosition);
+      daysInput.addEventListener("input", onPosition);
+      startInput.addEventListener("change", () => autosave.flush());
+      daysInput.addEventListener("change", () => autosave.flush());
+      parts.push(
+        h(
+          "div",
+          { class: "field-pair" },
+          field("i-start", "Starts on day", startInput),
+          field("i-days", "Lasts", daysInput, "class days"),
+        ),
+      );
+    }
+
+    parts.push(field("i-notes", "Lesson notes", bindText(h("textarea", { id: "i-notes", rows: 4 }), item, "notes", { onEdit, autosave }), "what happens, for every class"));
+    parts.push(field("i-materials", "Materials and prep", bindText(h("textarea", { id: "i-materials", rows: 2 }), item, "materials", { onEdit, autosave }), "for this classwork; shows on the Day view"));
+
+    // ── Scoring: not graded, a quick scale, or a rubric ──
+    const scoringBox = h("div", { class: "scoring-box" });
+    // Targets this work covers (for new rubric criteria) and that criteria can link to.
+    const coveredTargets = () => item.targetIds.map((id) => targets.find((t) => t.id === id)).filter(Boolean);
+    const linkableTargets = () =>
+      (unit ? unit.targetIds : item.targetIds).map((id) => targets.find((t) => t.id === id)).filter(Boolean);
+    const modeOf = (sc) => (sc.kind === "quick" ? `quick:${sc.preset}` : sc.kind);
+    const editScoring = async () => {
+      const sc = scoringFor(item, coveredTargets());
+      if (sc.kind === "none") return;
+      const result = await openRubricEditor({
+        title: `${sc.kind === "rubric" ? "Rubric" : "Scale"}: ${itemName(item)}`,
+        scoring: sc,
+        targetOptions: linkableTargets(),
+      });
+      if (!result) return;
+      item.scoring = result;
+      autosave.save();
+      renderScoring();
+    };
+    function renderScoring() {
+      const sc = scoringFor(item, coveredTargets());
+      const mode = h(
+        "select",
+        { id: "i-scoring" },
+        [
+          ["none", "Not graded"],
+          ...QUICK_PRESETS.map((p) => [`quick:${p.id}`, `Quick: ${p.label}`]),
+          ["rubric", "Rubric"],
+        ].map(([value, label]) => h("option", { value, selected: value === modeOf(sc) }, label)),
+      );
+      mode.addEventListener("change", () => {
+        const v = mode.value;
+        item.scoring = v === "none" ? { kind: "none" } : v === "rubric" ? rubricScoring(coveredTargets()) : quickScoring(v.split(":")[1]);
+        autosave.save();
+        renderScoring();
+      });
+      fill(
+        scoringBox,
+        field("i-scoring", "How it’s scored", mode),
+        h("p", { class: "muted small scoring-summary" }, describeScoring(sc)),
+        sc.kind === "quick"
+          ? h("p", { class: "small level-line num" }, sortLevels(sc.levels).map((l) => `${l.value} ${l.label}`).join(" · "))
+          : null,
+        sc.kind === "rubric"
+          ? h("ul", { class: "small criteria-line" }, sc.criteria.map((c) => h("li", {}, c.name, Number(c.weight) !== 1 ? h("span", { class: "muted" }, ` ×${c.weight}`) : null)))
+          : null,
+        sc.kind !== "none"
+          ? h("button", { type: "button", onclick: editScoring }, sc.kind === "rubric" ? "Edit rubric… " : "Edit scale… ", keyCaps(keyFor("classwork-edit-scoring")))
+          : null,
+      );
+    }
+    renderScoring();
+    parts.push(h("h4", { class: "label" }, "Scoring"), scoringBox);
+
+    // ── When: this item's dates for each class ──
+    const datesBox = h("div", { class: "scheduled-list" });
+    function refreshDates() {
+      if (!schedule) return;
+      if (standaloneMode) {
+        const ps = itemPlacements(item.id).sort((a, b) => a.date.localeCompare(b.date));
+        fill(
+          datesBox,
+          h("h4", { class: "label" }, "Scheduled"),
+          ps.length
+            ? h(
+                "ul",
+                { class: "plain-list" },
+                ps.map((p) => {
+                  // A sub day can push it to the class's next meeting.
+                  const eff = effectiveDate(p, schedule);
+                  return h(
+                    "li",
+                    { class: "scheduled-row" },
+                    h(
+                      "p",
+                      {},
+                      h("strong", {}, classText(p.classId)),
+                      " · ",
+                      h("span", { class: "num" }, eff.date ? formatWithWeekday(eff.date) : "No date"),
+                      eff.movedFrom ? h("span", { class: "muted small" }, ` (moved from ${formatWithWeekday(eff.movedFrom)} by a sub day)`) : null,
+                    ),
+                    h(
+                      "div",
+                      { class: "button-row" },
+                      h("button", { type: "button", class: "small-button", onclick: () => changeDate(p, "Date") }, "Change date…"),
+                      h("button", { type: "button", class: "small-button", onclick: () => unschedule(p, itemName(item)) }, "Unschedule…"),
+                    ),
+                  );
+                }),
+              )
+            : h("p", { class: "muted small" }, "Not scheduled for any class yet."),
+          h("button", { type: "button", onclick: scheduleStandaloneFlow }, "Schedule… ", keyCaps(keyFor("classwork-schedule"))),
+        );
+        return;
+      }
+      const ps = unitPlacements();
+      fill(
+        datesBox,
+        h("h4", { class: "label" }, "Dates by class"),
+        ps.length
+          ? h(
+              "ul",
+              { class: "plain-list" },
+              ps.map((p) => {
+                const info = unitDates(p, itemsNow(), schedule).items.get(item.id);
+                const dates = info?.dates ?? [];
+                const when = dates.length ? (dates.length > 1 ? formatRange(dates[0], dates[dates.length - 1]) : formatWithWeekday(dates[0])) : "No date";
+                const moved = info?.shift ? ` (moved ${Math.abs(info.shift)} ${Math.abs(info.shift) === 1 ? "day" : "days"} ${info.shift > 0 ? "later" : "earlier"} for this class)` : "";
+                const name = classText(p.classId);
+                return h(
+                  "li",
+                  { class: "scheduled-row" },
+                  h("p", {}, h("strong", {}, name), " · ", h("span", { class: "num" }, when), h("span", { class: "muted small" }, moved)),
+                  h(
+                    "div",
+                    { class: "button-row" },
+                    h("button", { type: "button", class: "small-button", "aria-label": `Earlier for ${name}`, onclick: () => shiftItem(p, item.id, -1) }, "‹ Earlier"),
+                    h("button", { type: "button", class: "small-button", "aria-label": `Later for ${name}`, onclick: () => shiftItem(p, item.id, 1) }, "Later ›"),
+                    info?.shift ? h("button", { type: "button", class: "small-button", "aria-label": `Reset for ${name}`, onclick: () => resetShift(p, item.id) }, "Reset") : null,
+                  ),
+                );
+              }),
+            )
+          : h("p", { class: "muted small" }, "Schedule the unit for a class to see dates here."),
+      );
+    }
+    refreshDates();
+    parts.push(datesBox);
+
+    if (standaloneMode) {
+      const grade = gradeSelect("i-grade", item.grade);
+      grade.addEventListener("change", () => {
+        item.grade = grade.value;
+        autosave.save();
+        renderRight();
+      });
+      const stdBox = h("div", {});
+      const tgtBox = h("div", {});
+      const redraw = () => {
+        renderStandardsField(stdBox, { record: item, standards, packs, emptyText: "Optional.", onChange: () => { redraw(); autosave.save(); } });
+        renderTargetsField(tgtBox, { record: item, targets, standards, inputId: "i-new-target", onChange: () => { redraw(); autosave.save(); } });
+      };
+      redraw();
+      parts.push(field("i-grade", "Grade level", grade, "for the standards list"), h("h4", { class: "label" }, "Standards"), stdBox, h("h4", { class: "label" }, "Learning targets"), tgtBox);
+    } else {
+      const unitStandards = unit.standardIds.map((id) => standards.find((s) => s.id === id)).filter(Boolean);
+      const unitTargets = unit.targetIds.map((id) => targets.find((t) => t.id === id)).filter(Boolean);
+      const toggle = (prop) => (id, on) => {
+        item[prop] = on ? [...item[prop], id] : item[prop].filter((x) => x !== id);
+        autosave.save();
+      };
+      parts.push(
+        h("h4", { class: "label" }, "Standards it covers"),
+        subsetChecklist("i-std", unitStandards.map((s) => ({ id: s.id, label: `${s.code} ${s.text}` })), item.standardIds, toggle("standardIds")),
+        h("h4", { class: "label" }, "Targets it covers"),
+        subsetChecklist("i-tgt", unitTargets.map((t) => ({ id: t.id, label: t.text })), item.targetIds, toggle("targetIds")),
+      );
+    }
+
+    parts.push(
+      h(
+        "div",
+        { class: "button-row" },
+        h("button", { type: "button", onclick: () => duplicateSelected() }, "Duplicate"),
+        h("button", { type: "button", onclick: () => removeItems(standaloneMode ? [item.id] : itemSel.list()) }, "Delete ", keyCaps(keyFor("classwork-delete-item"))),
+      ),
+    );
+    if (!standaloneMode) parts.push(h("p", {}, h("button", { type: "button", class: "small-button", onclick: () => itemSel.clear() }, "‹ Back to unit summary")));
+
+    const element = h("div", { class: standaloneMode ? "" : "item-editor" }, ...parts);
+    return {
+      element,
+      editScoring,
+      refreshDates,
+      syncPosition() {
+        if (startInput) startInput.value = item.startDay;
+        if (daysInput) daysInput.value = item.days;
+      },
+    };
+  }
+
+  // ── Unit editor ────────────────────────
+  function refreshTimeline() {
+    if (!timelineBox) return;
+    const hadFocus = timelineBox.contains(document.activeElement);
+    const items = unitItems.map((i) => (i.id === item?.id ? item : i));
+    renderTimeline(timelineBox, { items, length: unitLength(items), isSelected: (id) => itemSel.has(id), onClick: (id, event) => itemSel.click(id, event) });
+    if (hadFocus) restoreFocus(timelineBox, itemSel);
+  }
+
+  let redrawUnitFields = null; // redraws the unit's standards and targets
+
+  function buildUnitEditor() {
+    const record = unit; // save this unit specifically
+    unitSave = createAutosave(() => saveUnit({ ...record }));
+    const autosave = unitSave;
+    const heading = h("h1", {}, unitName(unit));
+    const onEdit = (prop) => {
+      if (prop === "title") {
+        heading.textContent = unitName(unit);
+        renderLeft();
+      }
+      if (!item) renderRight();
+    };
+    const grade = gradeSelect("u-grade", unit.grade);
+    grade.addEventListener("change", () => {
+      unit.grade = grade.value;
+      autosave.save();
+      if (!item) renderRight();
+      renderLeft();
+    });
+    timelineBox = h("div", {});
+    attachListKeys(timelineBox, itemSel, { onDelete: (ids) => removeItems(ids) });
+    const stdBox = h("div", {});
+    const tgtBox = h("div", {});
+    const redraw = () => {
+      renderStandardsField(stdBox, { record: unit, standards, packs, onChange: () => { redraw(); autosave.save(); if (!item) renderRight(); } });
+      renderTargetsField(tgtBox, { record: unit, targets, standards, inputId: "u-new-target", onChange: () => { redraw(); autosave.save(); } });
+    };
+    redraw();
+    redrawUnitFields = redraw;
+
+    fill(main,
+      h("div", { class: "page-heading" }, h("div", {}, heading, autosave.status)),
+      section(
+        "u-basics",
+        "Unit",
+        field("u-title", "Title", bindText(h("input", { type: "text", id: "u-title", class: "wide-input", autocomplete: "off" }), unit, "title", { onEdit, autosave })),
+        field("u-grade", "Grade level", grade, "for the standards list"),
+      ),
+      section(
+        "u-timeline",
+        "Timeline",
+        h("p", { class: "muted small" }, "Plan in class days. When you schedule the unit for a class, day 1 becomes its start date and the rest follow that class’s meeting days."),
+        timelineBox,
+        h("div", { class: "button-row" }, h("button", { type: "button", onclick: () => addItem() }, "+ Add classwork ", keyCaps(keyFor("classwork-add-item")))),
+      ),
+      section("u-objective", "Big objective", field("u-objective-field", "Objective", bindText(h("textarea", { id: "u-objective-field", rows: 3 }), unit, "objective", { onEdit, autosave }), "what students will learn across the unit")),
+      section("u-standards", "Standards", stdBox),
+      section("u-targets", "Learning targets", tgtBox),
+      section(
+        "u-materials",
+        "Materials and links",
+        field("u-materials-field", "Materials and prep", bindText(h("textarea", { id: "u-materials-field", rows: 3 }), unit, "materials", { onEdit, autosave })),
+        field("u-links", "Links", bindText(h("textarea", { id: "u-links", rows: 3 }), unit, "links", { onEdit, autosave }), "slides, videos; one per line"),
+      ),
+      h(
+        "div",
+        { class: "button-row" },
+        h("button", { type: "button", onclick: () => duplicateTheUnit() }, "Duplicate unit"),
+        h("button", { type: "button", onclick: () => removeUnit() }, "Delete unit…"),
+      ),
+    );
+    refreshTimeline();
+  }
+
+  function buildMain() {
+    builtUnitId = unit?.id ?? null;
+    builtItemId = unit ? null : item?.id ?? null;
+    timelineBox = null;
+    unitSave = null;
+    redrawUnitFields = null;
+    if (unit) {
+      buildUnitEditor();
+    } else if (item) {
+      itemEditor = buildItemEditor(true);
+      fill(main, itemEditor.element);
+    } else {
+      fill(main,
+        h("h1", { class: "visually-hidden" }, "Plans"), // the tab already says it
+        h("p", {}, "Plan a unit once (its classwork laid out over class days), then schedule it for any class. Use standalone classwork for one-offs."),
+        h(
+          "div",
+          { class: "button-row" },
+          h("button", { type: "button", onclick: () => view.newUnit() }, "+ New unit ", keyCaps(keyFor("classwork-new-unit"))),
+          h("button", { type: "button", onclick: () => view.newStandalone() }, "+ New standalone classwork ", keyCaps(keyFor("classwork-new-standalone"))),
+        ),
+      );
+    }
+    if (focusWhenBuilt) {
+      const id = focusWhenBuilt;
+      focusWhenBuilt = null;
+      queueMicrotask(() => document.getElementById(id)?.focus());
+    }
+  }
+
+  // ── Selecting ──────────────────────────
+  async function openUnit(id) {
+    await flushAll();
+    await setSetting(SELECTION, { unitId: id, itemId: null });
+  }
+
+  async function openStandalone(id) {
+    await flushAll();
+    await setSetting(SELECTION, { unitId: null, itemId: id });
+  }
+
+  // Open one timeline item's editor (or none).
+  function openItemEditor(id) {
+    // Keep the list up to date with the item being left, so coming back
+    // to it shows its latest values even before the save has finished.
+    if (item?.unitId) unitItems = unitItems.map((i) => (i.id === item.id ? { ...item } : i));
+    itemSave?.flush(); // finishes in the background; switching happens now
+    item = id ? { ...(unitItems.find((i) => i.id === id) ?? {}) } : null;
+    if (item && !item.id) item = null;
+    itemEditor = item ? buildItemEditor(false) : null;
+    if (!item) itemSave = null;
+    if (focusWhenBuilt && item) {
+      const fieldId = focusWhenBuilt;
+      focusWhenBuilt = null;
+      queueMicrotask(() => document.getElementById(fieldId)?.focus());
+    }
+  }
+
+  function onTimelineSelection() {
+    const ids = itemSel.list();
+    const id = ids.length === 1 ? ids[0] : null;
+    if (id !== (item?.id ?? null)) openItemEditor(id);
+    refreshTimeline();
+    renderRight();
+    remember();
+  }
+
+  // ── Actions ────────────────────────────
+  async function addItem() {
+    if (!unit) return;
+    const last = unitItems.reduce((max, i) => Math.max(max, i.startDay + i.days - 1), 0);
+    await itemSave?.flush();
+    const created = await createItem({ unitId: unit.id, startDay: last + 1 || 1 });
+    const guide = guidesOn();
+    if (!guide) focusWhenBuilt = "i-title";
+    selectAfterLoad = created.id;
+    if (guide) openItemGuide(created.id);
+    await setSetting(SELECTION, { unitId: unit.id, itemId: created.id });
+  }
+
+  async function duplicateSelected() {
+    await itemSave?.flush();
+    const copy = await duplicateItem(item);
+    selectAfterLoad = copy.id;
+    await setSetting(SELECTION, { unitId: unit?.id ?? null, itemId: copy.id });
+    announce("Duplicated. You’re now editing the copy.");
+  }
+
+  // Delete one or several items, with one confirmation.
+  async function removeItems(ids) {
+    if (!ids.length) return;
+    const one = ids.length === 1 ? (item?.id === ids[0] ? item : unitItems.find((i) => i.id === ids[0])) : null;
+    const name = one ? itemName(one) : `${ids.length} items`;
+    const ok = await confirmAction({
+      title: `Delete ${name}?`,
+      message: ["This removes " + (one ? "it" : "them") + " from the " + (unit ? "unit’s timeline." : "classwork list.")],
+      confirmLabel: "Delete",
+    });
+    if (!ok) return;
+    if (item && ids.includes(item.id)) {
+      item = null;
+      itemSave = null;
+      itemEditor = null;
+    }
+    await deleteItems(ids);
+    itemSel.only(null, { silent: true });
+    await setSetting(SELECTION, { unitId: unit?.id ?? null, itemId: null });
+    announce(`Deleted ${name}.`);
+  }
+
+  async function duplicateTheUnit() {
+    await flushAll();
+    const copy = await duplicateUnit(unit);
+    await setSetting(SELECTION, { unitId: copy.id, itemId: null });
+    announce("Duplicated the unit and its classwork. You’re now editing the copy.");
+  }
+
+  async function removeUnit() {
+    const ok = await confirmAction({
+      title: `Delete ${unitName(unit)}?`,
+      message: [`This deletes the unit and its ${unitItems.length} classwork ${unitItems.length === 1 ? "item" : "items"}. Learning targets stay in your library.`],
+      confirmLabel: "Delete unit",
+    });
+    if (!ok) return;
+    const name = unitName(unit);
+    const id = unit.id;
+    unit = null;
+    item = null;
+    unitSave = null;
+    itemSave = null;
+    await deleteUnit(id);
+    await setSetting(SELECTION, null);
+    announce(`Deleted ${name}.`);
+  }
+
+  // Keyboard: move through timeline items (Shift grows the selection).
+  function stepItem(direction, extend = false) {
+    if (!unit || !unitItems.length) return;
+    itemSel.step(direction, extend);
+    restoreFocus(timelineBox, itemSel);
+  }
+
+  // Move or resize every selected item. A group moving earlier stops
+  // when its first item reaches day 1, so the items keep their spacing.
+  function nudge({ start = 0, length = 0 }) {
+    const ids = itemSel.list();
+    if (!unit || !ids.length) return;
+    const records = ids.map((id) => (item?.id === id ? item : unitItems.find((i) => i.id === id))).filter(Boolean);
+    if (start < 0 && records.some((r) => r.startDay + start < 1)) return;
+    for (const r of records) {
+      r.startDay += start;
+      r.days = Math.max(1, r.days + length);
+    }
+    if (records.length === 1 && item && records[0] === item) {
+      itemEditor?.syncPosition();
+      itemEditor?.refreshDates();
+      itemSave.changed();
+    } else {
+      unitItems = unitItems.map((i) => records.find((r) => r.id === i.id) ?? i);
+      saveItems(records.filter((r) => r !== item));
+      if (item && records.includes(item)) itemSave.changed();
+    }
+    refreshTimeline();
+    restoreFocus(timelineBox, itemSel);
+  }
+
+  // ── Loading ────────────────────────────
+  let loading = null;
+  let again = false;
+  function refresh() {
+    if (loading) {
+      again = true;
+      return loading;
+    }
+    loading = (async () => {
+      do {
+        again = false;
+        await load();
+      } while (again);
+      loading = null;
+    })();
+    return loading;
+  }
+
+  let rebuildNext = false; // set by Undo: rebuild editors from the restored data
+
+  async function load() {
+    // Decide at the start: a load already under way when Undo happened has
+    // old data, so only a load that starts afterwards may rebuild.
+    const forceRebuild = rebuildNext;
+    rebuildNext = false;
+    let freshTargets;
+    let savedSource;
+    [units, standalone, standards, packs, freshTargets, classes, schedule, placements, folders, allItems, savedSource] = await Promise.all([
+      listUnits(),
+      listItems(null),
+      listStandards(),
+      listPacks(),
+      listTargets(),
+      listClasses(),
+      loadSchedule(),
+      listPlacements(),
+      listFolders(),
+      listAllItems(),
+      getSetting("classworkFolder"),
+    ]);
+    if (savedSource && sources().some((x) => x.id === savedSource)) sourceId = savedSource;
+    // Update the target list in place, so fields drawn earlier see new targets.
+    targets.splice(0, targets.length, ...freshTargets);
+    // Open what was open last; if it's gone, the newest unit (or standalone item).
+    const wanted = (await getSetting(SELECTION)) ?? {};
+    let nextUnit = wanted.unitId ? units.find((u) => u.id === wanted.unitId) ?? null : null;
+    let nextItem = !wanted.unitId && wanted.itemId ? standalone.find((i) => i.id === wanted.itemId) ?? null : null;
+    if (!nextUnit && !nextItem) {
+      nextUnit = units[0] ?? null;
+      nextItem = nextUnit ? null : standalone[0] ?? null;
+    }
+
+    unitItems = nextUnit ? await listItems(nextUnit.id) : [];
+
+    const mainChanged = forceRebuild || (nextUnit?.id ?? null) !== builtUnitId || (!nextUnit && (nextItem?.id ?? null) !== builtItemId);
+    if (mainChanged) {
+      unit = nextUnit ? { ...nextUnit } : null;
+      item = nextItem ? { ...nextItem } : null;
+      itemSel.only(null, { silent: true }); // a new unit starts with nothing selected
+      buildMain();
+    }
+    // Keep the left list's selection on what's open (unless several are selected).
+    if (listSel.size <= 1) listSel.only(unit?.id ?? item?.id ?? null, { silent: true });
+
+    // Which timeline item is selected (inside a unit).
+    if (unit) {
+      // The page owns the selection while it's open. The remembered item
+      // is used only when the unit is first shown (e.g. reopening the app),
+      // and an item just added or copied is opened once it has loaded.
+      itemSel.prune();
+      const openId = mainChanged ? wanted.itemId : selectAfterLoad;
+      const toOpen = openId ? unitItems.find((i) => i.id === openId) : null;
+      if (toOpen) {
+        selectAfterLoad = null;
+        itemSel.only(toOpen.id, { silent: true });
+        openItemEditor(toOpen.id);
+      } else if (item && !unitItems.some((i) => i.id === item.id)) {
+        openItemEditor(null); // the open item was deleted
+      }
+      refreshTimeline();
+    }
+    if (!mainChanged) redrawUnitFields?.(); // e.g. a target just added
+    itemEditor?.refreshDates(); // e.g. just scheduled or shifted
+    renderLeft();
+    renderRight();
+  }
+
+  whileConnected(main, "datachange", refresh);
+  whileConnected(main, "settingschange", refresh);
+  whileConnected(main, "visibilitychange", () => document.visibilityState === "hidden" && flushAll());
+  // Undo: first save anything still being typed (so it's its own step),
+  // and afterwards rebuild the editors from the restored data.
+  const stopBeforeUndo = beforeUndo(() => (main.isConnected ? flushAll() : stopBeforeUndo()));
+  whileConnected(main, "undoapplied", () => {
+    rebuildNext = true; // the next load (which starts after the undo) rebuilds
+    refresh();
+  });
+  // A guide saved straight to the records: rebuild the editors from them.
+  whileConnected(main, "recordsreplaced", () => {
+    rebuildNext = true;
+    refresh();
+  });
+  const onPageHide = () => (main.isConnected ? flushAll() : window.removeEventListener("pagehide", onPageHide));
+  window.addEventListener("pagehide", onPageHide);
+
+  return {
+    leftBox,
+    main,
+    refresh,
+    flushAll,
+    async newUnit() {
+      await flushAll();
+      await startNewUnit();
+    },
+    async newStandalone() {
+      await flushAll();
+      await startNewStandalone();
+    },
+    addItem,
+    stepItem,
+    nudge,
+    removeSelected: () => removeItems(unit ? itemSel.list() : item ? [item.id] : []),
+    editScoring: () => itemEditor?.editScoring(),
+    schedule: () => (unit ? scheduleUnitFlow() : scheduleStandaloneFlow()),
+    addToFolder: () => addToFolderFlow(),
+  };
+}
+
+export const classworkPage = {
+  path: "classwork",
+  cheatSheet: [
+    {
+      title: "Making",
+      rows: [
+        { ids: ["classwork-new-unit"], text: "New unit" },
+        { ids: ["classwork-add-item"], text: "Add classwork to the open unit" },
+        { ids: ["classwork-new-standalone"], text: "New standalone classwork" },
+      ],
+    },
+    {
+      title: "The selected item",
+      rows: [
+        { ids: ["classwork-edit-scoring"], text: "Edit its rubric or scale" },
+        { ids: ["classwork-schedule"], text: "Schedule it for classes" },
+        { ids: ["classwork-add-to-folder"], text: "Add it to folders" },
+        { ids: ["classwork-delete-item"], text: "Delete it" },
+      ],
+    },
+    {
+      title: "Timeline",
+      rows: [
+        { ids: ["classwork-prev-item", "classwork-next-item"], text: "Previous / next item" },
+        { ids: ["classwork-extend-up", "classwork-extend-down"], text: "Select the previous / next item too" },
+        { ids: ["classwork-earlier", "classwork-later"], text: "Move a day earlier / later" },
+        { ids: ["classwork-shorter", "classwork-longer"], text: "A day shorter / longer" },
+      ],
+    },
+  ],
+  aliases: ["assignments"], // the tab's old name
+  title: "Plans",
+  glyph: "✎",
+  shortcut: "p",
+  actions: [
+    { id: "classwork-new-unit", key: "n", label: "+ New unit", description: "New unit", run: () => view?.newUnit() },
+    { id: "classwork-add-item", key: "i", label: "+ Add classwork", description: "Add classwork to the open unit", run: () => view?.addItem() },
+    { id: "classwork-new-standalone", key: "Shift+N", label: "+ Standalone", description: "New standalone classwork", run: () => view?.newStandalone() },
+    { id: "classwork-add-to-folder", key: "f", label: "Add to folder…", description: "Add the selected (or open) unit or classwork to folders", run: () => view?.addToFolder() },
+    { id: "classwork-schedule", key: "Shift+S", label: "Schedule…", description: "Schedule the open unit (or standalone classwork) for classes", run: () => view?.schedule() },
+    { id: "classwork-edit-scoring", key: "e", label: "Edit rubric", description: "Edit the selected classwork’s rubric or scale", run: () => view?.editScoring() },
+    { id: "classwork-next-item", key: "ArrowDown", description: "Next item on the timeline", run: () => view?.stepItem(1), toolbar: false },
+    { id: "classwork-prev-item", key: "ArrowUp", description: "Previous item on the timeline", run: () => view?.stepItem(-1), toolbar: false },
+    { id: "classwork-later", key: "ArrowRight", description: "Move the item a day later", run: () => view?.nudge({ start: 1 }), toolbar: false },
+    { id: "classwork-earlier", key: "ArrowLeft", description: "Move the item a day earlier", run: () => view?.nudge({ start: -1 }), toolbar: false },
+    { id: "classwork-longer", key: "Shift+ArrowRight", description: "Make the item a day longer", run: () => view?.nudge({ length: 1 }), toolbar: false },
+    { id: "classwork-shorter", key: "Shift+ArrowLeft", description: "Make the item a day shorter", run: () => view?.nudge({ length: -1 }), toolbar: false },
+    { id: "classwork-extend-down", key: "Shift+ArrowDown", description: "Add the next item to the selection", run: () => view?.stepItem(1, true), toolbar: false },
+    { id: "classwork-extend-up", key: "Shift+ArrowUp", description: "Add the previous item to the selection", run: () => view?.stepItem(-1, true), toolbar: false },
+    { id: "classwork-delete-item", key: "Backspace", description: "Delete the selected items", run: () => view?.removeSelected(), toolbar: false },
+  ],
+  render: ({ showDetail }) => {
+    view?.flushAll(); // save anything left from a previous visit
+    view = createView(showDetail);
+    view.refresh();
+    return {
+      leftTitle: "Classwork",
+      left: view.leftBox,
+      main: view.main,
+      rightTitle: "Details",
+      right: h("p", { class: "muted" }, "Select a unit or classwork."),
+    };
+  },
+};

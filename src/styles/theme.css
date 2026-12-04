@@ -1,0 +1,133 @@
+/*
+  Theme: every color, font, and spacing value lives here.
+  Light is the default. Dark applies when <html data-theme="dark">.
+  The small script in index.html sets data-theme before the page draws,
+  using the saved choice or, if none, the system setting.
+*/
+
+:root {
+  /* Type. Swap the font by changing this one line. */
+  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-size: 1rem;
+  --font-size-small: 0.875rem;
+  --font-size-label: 0.75rem;
+  --line-height: 1.5;
+
+  /* Spacing scale. Use only these steps. */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2rem;
+  --space-6: 3rem;
+
+  --border-width: 1px;
+
+  /* Light theme colors */
+  --color-bg: #f7f5f0;          /* off-white page */
+  --color-panel: #f7f5f0;       /* panels share the page color; borders give structure */
+  --color-text: #1a1a1a;        /* near-black */
+  --color-muted: #595752;       /* secondary text, 6.6:1 on bg */
+  --color-border: #b3b0a8;      /* thin panel borders */
+  --color-border-strong: #6b6964; /* inputs and keys, 4.9:1 on bg */
+  --color-accent: #1f4e8c;      /* the one accent: links, current page, 8:1 on bg */
+  --color-focus: #1f4e8c;
+
+  /* Neutral gray behind student work, the same in both themes,
+     so the UI color doesn't skew how artwork looks. */
+  --color-surround: #808080;
+
+  /* Flags: the only real color in the app. Each also has its own shape
+     (● ▲ ◆ ■ ★ ✚), so none is told apart by color alone. 4.5:1 or
+     better on the page in both themes. */
+  --flag-red: #b3261e;
+  --flag-orange: #a34c00;
+  --flag-yellow: #7a6000;
+  --flag-green: #2b6e2f;
+  --flag-blue: #1d5bb8;
+  --flag-purple: #7a3a9e;
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --color-bg: #141414;          /* near-black page */
+  --color-panel: #141414;
+  --color-text: #ecebe6;        /* off-white */
+  --color-muted: #a8a6a0;       /* 7.9:1 on bg */
+  --color-border: #4a4a48;
+  --color-border-strong: #8a8884; /* 5.6:1 on bg */
+  --color-accent: #8fb3e8;      /* 9:1 on bg */
+  --color-focus: #8fb3e8;
+
+  --flag-red: #ff8a80;
+  --flag-orange: #ffab5e;
+  --flag-yellow: #f2cf55;
+  --flag-green: #7ed387;
+  --flag-blue: #8cb8ff;
+  --flag-purple: #d0a4f5;
+
+  color-scheme: dark;
+}
+
+/* ── Appearance options (Settings → Appearance) ───────────────
+   Set on <html> as data-font, data-bg, data-accent, data-panels by
+   index.html and src/ui/appearance.js. Every combination was checked
+   for readable contrast (text 4.5:1 or better) in both themes. */
+
+/* Fonts: all already on the computer; nothing is downloaded. */
+:root[data-font="charter"] {
+  --font-body: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+}
+:root[data-font="georgia"] {
+  --font-body: Georgia, "Times New Roman", serif;
+}
+:root[data-font="sans"] {
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+:root[data-font="typewriter"] {
+  --font-body: "American Typewriter", "Courier Prime", "Courier New", Courier, monospace;
+}
+
+/* Backgrounds (warm is the default, defined above) */
+:root[data-bg="neutral"] { --color-bg: #f6f6f5; --color-panel: #f6f6f5; }
+:root[data-bg="cool"] { --color-bg: #f3f5f8; --color-panel: #f3f5f8; }
+:root[data-bg="paper"] { --color-bg: #f9f4e7; --color-panel: #f9f4e7; }
+:root[data-theme="dark"][data-bg="neutral"] { --color-bg: #131313; --color-panel: #131313; }
+:root[data-theme="dark"][data-bg="cool"] { --color-bg: #11151b; --color-panel: #11151b; }
+:root[data-theme="dark"][data-bg="paper"] { --color-bg: #171410; --color-panel: #171410; }
+
+/* Highlight color (blue is the default, defined above) */
+:root[data-accent="green"] { --color-accent: #285f33; --color-focus: #285f33; }
+:root[data-accent="teal"] { --color-accent: #1d6466; --color-focus: #1d6466; }
+:root[data-accent="purple"] { --color-accent: #5b3f8c; --color-focus: #5b3f8c; }
+:root[data-accent="brick"] { --color-accent: #963a28; --color-focus: #963a28; }
+:root[data-accent="ink"] { --color-accent: #333333; --color-focus: #333333; }
+:root[data-theme="dark"][data-accent="green"] { --color-accent: #8fcf9c; --color-focus: #8fcf9c; }
+:root[data-theme="dark"][data-accent="teal"] { --color-accent: #7fcfd0; --color-focus: #7fcfd0; }
+:root[data-theme="dark"][data-accent="purple"] { --color-accent: #b9a4e6; --color-focus: #b9a4e6; }
+:root[data-theme="dark"][data-accent="brick"] { --color-accent: #f0a08e; --color-focus: #f0a08e; }
+:root[data-theme="dark"][data-accent="ink"] { --color-accent: #d6d4ce; --color-focus: #d6d4ce; }
+
+/* Shades worked out from the background: hover, side panels, and
+   highlights inside side panels. Light themes mix in black, dark mix
+   in white. Panel contrast changes how much. */
+:root {
+  --tone: black;
+  --hover-mix: 5%;
+  --side-mix: 3.5%;
+  --side-hover-mix: 8%;
+  --color-hover: color-mix(in srgb, var(--color-bg), var(--tone) var(--hover-mix));
+  --color-side: color-mix(in srgb, var(--color-bg), var(--tone) var(--side-mix));
+  --color-side-hover: color-mix(in srgb, var(--color-bg), var(--tone) var(--side-hover-mix));
+}
+:root[data-theme="dark"] {
+  --tone: white;
+  --hover-mix: 7%;
+  --side-mix: 4.5%;
+  --side-hover-mix: 10%;
+}
+:root[data-panels="none"] { --side-mix: 0%; --side-hover-mix: 5%; }
+:root[data-panels="strong"] { --side-mix: 8%; --side-hover-mix: 13%; }
+:root[data-theme="dark"][data-panels="none"] { --side-mix: 0%; --side-hover-mix: 7%; }
+:root[data-theme="dark"][data-panels="strong"] { --side-mix: 10%; --side-hover-mix: 16%; }

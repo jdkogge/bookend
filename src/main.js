@@ -1,0 +1,182 @@
+// App start: draw the header, show the right page, set up shortcuts.
+//
+// Pages are chosen by the part of the address after "#", for example
+// #/calendar. This works on any simple web host with no server setup.
+//
+// Each page (in src/views) describes:
+//   path, title, glyph, shortcut   for its tab
+//   actions                        toolbar buttons, each with a shortcut
+//   render({ showDetail })         returns what goes in the left panel,
+//                                  main view, and right panel
+
+import "./styles/theme.css";
+import "./styles/base.css";
+
+import { h, fill } from "./ui/dom.js";
+import { initTheme, toggleTheme } from "./ui/theme.js";
+import { initKeyboard, registerShortcut, setActiveScope } from "./ui/keyboard.js";
+import { openCheatSheet } from "./ui/cheatsheet.js";
+import { renderHeader, markCurrentPage } from "./ui/header.js";
+import { renderToolbar } from "./ui/toolbar.js";
+import { createWorkspace } from "./ui/layout.js";
+import { goTo, onNavigate } from "./ui/navigate.js";
+import { createBackupReminder } from "./ui/backup-reminder.js";
+import { requestPersistentStorage } from "./data/db.js";
+import { createProblemNotices } from "./ui/problems.js";
+import { exportWorkspace } from "./data/backup.js";
+import { undoNow, redoNow } from "./ui/undo-buttons.js";
+import { isMac } from "./ui/selection.js";
+import { initDropdowns } from "./ui/dropdown.js";
+import { calendarPage } from "./views/calendar.js";
+import { classworkPage } from "./views/classwork.js";
+import { classesPage } from "./views/classes.js";
+import { gradesPage } from "./views/grades.js";
+import { dataPage } from "./views/data.js";
+import { settingsPage } from "./views/settings.js";
+import { welcomePage, maybeWelcome } from "./views/welcome.js";
+import { aboutPage, aboutSeen, showPhonePage } from "./views/about.js";
+import { licensesPage } from "./views/licenses.js";
+import { setCheatSheetLayout, setEverywhereLayout } from "./ui/cheatsheet.js";
+
+const tabs = [calendarPage, classworkPage, classesPage, gradesPage, dataPage];
+const pages = [...tabs, settingsPage, welcomePage, aboutPage, licensesPage];
+const defaultPage = calendarPage;
+
+let workspace = null; // the current page's panels, if it has them
+let currentPath = null; // the page being shown
+
+// ── Shortcuts ──────────────────────────────
+registerShortcut({ id: "cheatsheet", key: "?", description: "Show keyboard shortcuts", action: openCheatSheet });
+registerShortcut({ id: "theme", key: "Shift+T", description: "Switch light/dark theme", action: toggleTheme });
+registerShortcut({ id: "backup", key: "Shift+B", description: "Back up now (export everything)", action: exportWorkspace });
+// Undo/redo app changes (inside a text box, the browser undoes typing instead).
+registerShortcut({ id: "undo", key: isMac ? "Meta+z" : "Ctrl+z", description: "Undo the last change", action: undoNow });
+registerShortcut({ id: "redo", key: isMac ? "Meta+Shift+Z" : "Ctrl+y", description: "Redo", action: redoNow });
+if (!isMac) registerShortcut({ id: "redo-2", key: "Ctrl+Shift+Z", description: "Redo", action: redoNow, hidden: true });
+registerShortcut({
+  id: "toggle-left",
+  key: "[",
+  group: "Panels",
+  description: "Hide or show the left panel",
+  action: () => workspace?.togglePanel("left"),
+});
+registerShortcut({
+  id: "toggle-right",
+  key: "]",
+  group: "Panels",
+  description: "Hide or show the right panel",
+  action: () => workspace?.togglePanel("right"),
+});
+
+// How the ? sheet groups the shortcuts that work on every page.
+setEverywhereLayout([
+  { title: "Go to", rows: pages.filter((p) => p.shortcut).map((p) => ({ ids: [`go-${p.path}`], text: p.title })) },
+  {
+    title: "General",
+    rows: [
+      { ids: ["undo", "redo"], text: "Undo / redo" },
+      { ids: ["cheatsheet"], text: "This list of shortcuts" },
+      { ids: ["theme"], text: "Light / dark theme" },
+      { ids: ["backup"], text: "Back up now" },
+    ],
+  },
+  { title: "Panels", rows: [{ ids: ["toggle-left", "toggle-right"], text: "Hide or show the left / right panel" }] },
+]);
+
+for (const page of pages) {
+  setCheatSheetLayout(page.path, `On this page: ${page.title}`, page.cheatSheet ?? []);
+  if (page.shortcut) {
+    registerShortcut({
+      id: `go-${page.path}`,
+      key: page.shortcut,
+      group: "Go to",
+      description: page.title,
+      action: () => goTo(page.path),
+    });
+  }
+  for (const action of page.actions) {
+    registerShortcut({
+      id: action.id,
+      key: action.key,
+      group: page.title,
+      scope: page.path,
+      description: action.description,
+      hidden: action.hidden,
+      action: action.run,
+    });
+  }
+}
+
+// ── Layout ─────────────────────────────────
+const toolbarSlot = h("div", { class: "toolbar-slot" });
+const main = h("main", { id: "main", tabindex: "-1" });
+document
+  .getElementById("app")
+  .append(renderHeader(tabs, settingsPage), toolbarSlot, ...createProblemNotices(), createBackupReminder(), main);
+
+// Ask the browser not to clear our data when space is low.
+requestPersistentStorage().catch(() => {});
+
+// Scroll to a section of the page, e.g. #/settings/bell-schedule.
+function showSection(id) {
+  const target = id && document.getElementById(id);
+  if (!target) return;
+  // Collapsed settings sections (around or at the target) open.
+  for (let el = target; el; el = el.parentElement) if (typeof el.open === "function") el.open();
+  target.scrollIntoView({ block: "start" });
+  const toggle = target.querySelector(".collapsible-toggle");
+  if (toggle) {
+    toggle.focus({ preventScroll: true });
+    return;
+  }
+  const heading = target.querySelector("h2");
+  heading?.setAttribute("tabindex", "-1");
+  heading?.focus({ preventScroll: true });
+}
+
+function showPage() {
+  // "#/settings/bell-schedule" -> page "settings", section "bell-schedule"
+  const [path, section] = location.hash.replace(/^#\/?/, "").split("/");
+  const page = pages.find((p) => p.path === path || p.aliases?.includes(path)) ?? defaultPage;
+  if (page.path === currentPath) {
+    showSection(section); // same page: just move to the section
+    return;
+  }
+  currentPath = page.path;
+  setActiveScope(page.path);
+  document.body.dataset.page = page.path; // lets CSS style one page (e.g. Grades)
+
+  const runAction = (id) => page.actions.find((a) => a.id === id)?.run();
+  fill(toolbarSlot, renderToolbar(page.actions, runAction));
+
+  // showDetail is passed to the page before the workspace exists,
+  // so it looks the workspace up when it's actually called.
+  const parts = page.render({ showDetail: (content) => workspace?.showDetail(content) });
+  if (parts.left || parts.right) {
+    workspace = createWorkspace(page.path, parts);
+    fill(main, workspace.element);
+  } else {
+    workspace = null;
+    fill(main, h("div", { class: "single-page" }, parts.main));
+  }
+
+  markCurrentPage(page.path);
+  document.title = `${page.title} · Bookend`;
+  // Move focus to the new page so screen readers and Tab start there.
+  main.focus({ preventScroll: true });
+  if (section) showSection(section);
+  else window.scrollTo(0, 0);
+}
+
+window.addEventListener("hashchange", showPage);
+onNavigate(showPage);
+initTheme();
+initKeyboard();
+initDropdowns();
+showPage();
+
+// The first visit on a computer starts at About (then the welcome box);
+// after that, a brand-new teacher (an empty app) gets the welcome box.
+if (!aboutSeen()) goTo("about");
+else maybeWelcome().catch(() => {}); // storage problems are explained elsewhere
+showPhonePage();

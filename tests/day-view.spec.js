@@ -1,0 +1,91 @@
+import { test, expect } from "@playwright/test";
+
+// Thursday Dec 3, 2026. Class 3A (period 1, 8:00) and 4B (period 2, 9:00)
+// meet every day. 3A has a unit with materials and an exit ticket today;
+// Ben was missing Ticket 1, Cara was absent on it, Ana has a check-in note.
+async function setup(page) {
+  await page.clock.install({ time: new Date("2026-12-03T07:00:00") });
+  await page.goto("/#/calendar");
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classes.js");
+    const w = await import("/src/data/classwork.js");
+    const s = await import("/src/data/scheduling.js");
+    const sc = await import("/src/data/scores.js");
+    const sch = await import("/src/data/schedule.js");
+    const n = await import("/src/data/student-notes.js");
+    const j = await import("/src/data/jobs.js");
+    const db = await import("/src/data/db.js");
+    await sch.saveScheduleSettings({ kind: "regular", yearStart: "2026-08-24", yearEnd: "2027-06-10" });
+    const p1 = await sch.savePeriod({ name: "Period 1", start: "08:00", end: "08:50" });
+    const p2 = await sch.savePeriod({ name: "Period 2", start: "09:00", end: "09:50" });
+    const a = await c.saveClass({ name: "3A", grade: "3" });
+    const b = await c.saveClass({ name: "4B", grade: "4" });
+    await sch.saveGroup({ name: "Everyday", slots: [{ periodId: p1.id, classId: a.id }, { periodId: p2.id, classId: b.id }] });
+    await c.addStudents(a.id, ["Ana", "Ben", "Cara"]);
+    const st = (await c.listStudents(a.id)).sort((x, y) => x.name.localeCompare(y.name));
+    const unit = await w.createUnit?.({ grade: "3" });
+    if (unit) await w.saveUnit({ ...unit, title: "Coil pots", materials: "Clay, slip" });
+    const t1 = await w.createItem({ type: "exit-ticket", grade: "3" });
+    await w.saveItem({ ...t1, title: "Ticket 1" });
+    await s.scheduleItem(t1.id, [{ classId: a.id, date: "2026-12-01" }]);
+    const t2 = await w.createItem({ type: "exit-ticket", grade: "3" });
+    await w.saveItem({ ...t2, title: "Ticket 2", prompt: "What is slip?", materials: "Index cards" });
+    await s.scheduleItem(t2.id, [{ classId: a.id, date: "2026-12-03" }]);
+    const saved = (await w.listAllItems()).find((i) => i.id === t1.id);
+    const scoring = sc.itemScoring(saved, []);
+    await sc.saveSubmission({ itemId: t1.id, classId: a.id, studentId: st[0].id, status: null, scores: { quick: 3 }, flags: ["starter-flag-1"] }, { item: saved, scoring });
+    await sc.saveSubmission({ itemId: t1.id, classId: a.id, studentId: st[1].id, status: "missing", scores: {} }, { item: saved, scoring });
+    await sc.saveSubmission({ itemId: t1.id, classId: a.id, studentId: st[2].id, status: "absent", scores: {} }, { item: saved, scoring });
+    await n.addNote({ classId: a.id, studentId: st[0].id, date: "2026-12-02", text: "Talk about the broken pot", checkIn: true });
+    await j.addJob("Materials");
+    await db.setSetting("calendarView", "day");
+  });
+  await page.reload();
+}
+
+test("the Day view lists each class in bell order with work, materials, jobs and check-ins", async ({ page }) => {
+  await setup(page);
+  const it = page.locator(".itinerary");
+  await expect(it.getByRole("heading", { level: 2 })).toHaveText(/Thursday, December 3/);
+  const blocks = it.locator(".it-class");
+  await expect(blocks).toHaveCount(2);
+  const a = blocks.nth(0);
+  await expect(a).toContainText("8:00–8:50");
+  await expect(a).toContainText("3A");
+  await expect(a).toContainText("Ticket 2");
+  await expect(a).toContainText("“What is slip?”");
+  await expect(a).toContainText("Index cards");
+  await expect(a).toContainText(/Materials: \w+/);
+  await expect(a).toContainText("Ana (note: Talk about the broken pot; needs conversation)");
+  await expect(a).toContainText("Ben (missing: Ticket 1)");
+  await expect(a).toContainText("Cara (absent last time)");
+  await expect(blocks.nth(1)).toContainText("4B");
+  await expect(blocks.nth(1)).toContainText("Nothing planned");
+
+  // → skips the weekend: Friday, then Monday.
+  await page.keyboard.press("ArrowRight");
+  await expect(it.getByRole("heading", { level: 2 })).toHaveText(/Friday/);
+  await page.keyboard.press("ArrowRight");
+  await expect(it.getByRole("heading", { level: 2 })).toHaveText(/Monday/);
+  // V cycles back to Week.
+  await page.keyboard.press("v");
+  await expect(page.locator(".cal-week")).toBeVisible();
+});
+
+test("print: full page or two days as half pages", async ({ page }) => {
+  await setup(page);
+  await page.evaluate(() => {
+    window.print = () => {
+      window.printed = document.querySelector(".itinerary-print").outerHTML;
+    };
+  });
+  await page.keyboard.press("Shift+P");
+  const dialog = page.getByRole("dialog", { name: "Print the day" });
+  await dialog.getByRole("radio", { name: /Two days/ }).check();
+  await dialog.getByRole("button", { name: "Print" }).click();
+  const html = await page.evaluate(() => window.printed);
+  expect(html).toContain("is-half");
+  expect(html).toContain("Thursday");
+  expect(html).toContain("Friday");
+  expect((html.match(/it-page/g) ?? []).length).toBe(1);
+});

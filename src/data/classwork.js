@@ -1,0 +1,196 @@
+// Units and classwork.
+//
+// unit: { id, title, grade, objective, standardIds, targetIds,
+//         materials, links, createdAt }
+//   A unit of work, e.g. "Coil pots", planned once and used by any class.
+//
+// item: { id, unitId, title, type, startDay, days, prompt, notes,
+//         standardIds, targetIds, grade, createdAt }
+//   One piece of classwork. In a unit, it sits on the unit's timeline:
+//   it starts on class day `startDay` (1 = the unit's first day) and lasts
+//   `days` class days. Items may overlap. A standalone item has
+//   unitId = null and its own grade (for choosing standards).
+//   prompt: the question, for do-nows and exit tickets
+//   notes:  lesson notes ("Day 2: practice rolling coils")
+//
+// target: { id, text, standardIds }  an "I can..." statement in the library
+//
+// (Items are kept in the "assignments" store, their name before units.)
+
+import { getAll, get, put, remove, write } from "./db.js";
+import { removeScansWhere } from "./scans.js";
+
+export const ITEM_TYPES = [
+  { id: "lesson", label: "Lesson / work day" },
+  { id: "do-now", label: "Do-now / warm-up", quick: true },
+  { id: "exit-ticket", label: "Exit ticket", quick: true },
+  { id: "quiz", label: "Quiz / test" },
+  { id: "project-work", label: "Project work" },
+  { id: "critique", label: "Critique" },
+  { id: "reading-response", label: "Reading response" },
+  { id: "other", label: "Other" },
+];
+
+export const typeLabel = (id) => ITEM_TYPES.find((t) => t.id === id)?.label ?? "Other";
+export const isQuick = (type) => Boolean(ITEM_TYPES.find((t) => t.id === type)?.quick);
+
+const newest = (a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
+
+// ── Units ──────────────────────────────────
+
+export async function listUnits() {
+  return (await getAll("units")).sort(newest);
+}
+
+export const getUnit = (id) => get("units", id);
+export const saveUnit = (u, options) => put("units", u, options);
+
+export function createUnit({ grade = "" } = {}) {
+  return saveUnit({
+    title: "",
+    grade,
+    objective: "",
+    standardIds: [],
+    targetIds: [],
+    materials: "",
+    links: "",
+    createdAt: new Date().toISOString(),
+  }, { label: "New unit" });
+}
+
+// Remove scheduled placements that point at deleted units or items
+// (inside the same save step as the delete, so nothing is left dangling).
+async function removePlacements(tx, { unitIds = [], itemIds = [] }) {
+  const store = tx.objectStore("scheduled");
+  for (const p of await store.getAll()) {
+    if (unitIds.includes(p.unitId) || itemIds.includes(p.itemId)) await store.delete(p.id);
+  }
+}
+
+// Remove the grades for deleted classwork (in the same save step).
+async function removeSubmissions(tx, itemIds) {
+  const store = tx.objectStore("submissions");
+  for (const itemId of itemIds) {
+    for (const key of await store.index("itemId").getAllKeys(itemId)) await store.delete(key);
+  }
+  await removeScansWhere(tx, (scan) => itemIds.includes(scan.itemId));
+}
+
+// Deletes the unit, its classwork, and where it was scheduled, in one step.
+export function deleteUnit(unitId) {
+  return deleteUnits([unitId]);
+}
+
+// Copies the unit and all its classwork.
+export async function duplicateUnit(unit) {
+  const items = await listItems(unit.id);
+  const { id, updatedAt, ...copy } = unit;
+  const now = new Date().toISOString();
+  const saved = await saveUnit({ ...copy, title: `${unit.title || "Untitled unit"} (copy)`, createdAt: now });
+  for (const item of items) {
+    const { id: itemId, updatedAt: u, ...itemCopy } = item;
+    await saveItem({ ...itemCopy, unitId: saved.id, createdAt: now });
+  }
+  return saved;
+}
+
+export function unitName(u) {
+  return u.title?.trim() || "Untitled unit";
+}
+
+// How many class days the unit's timeline spans (at least 1).
+export function unitLength(items) {
+  return Math.max(1, ...items.map((i) => (i.startDay ?? 1) + (i.days ?? 1) - 1));
+}
+
+// ── Classwork items ────────────────────────
+
+// Every classwork item (in units and standalone).
+export const listAllItems = () => getAll("assignments");
+
+// A unit's items in timeline order, or (with no unitId) standalone items.
+export async function listItems(unitId = null) {
+  const all = await getAll("assignments");
+  const mine = all.filter((i) => (i.unitId ?? null) === unitId);
+  return unitId
+    ? mine.sort((a, b) => a.startDay - b.startDay || (a.createdAt ?? "").localeCompare(b.createdAt ?? ""))
+    : mine.sort(newest);
+}
+
+export const getItem = (id) => get("assignments", id);
+export const saveItem = (item, options) => put("assignments", item, options);
+export const deleteItem = (id) => deleteItems([id]);
+
+export function createItem({ unitId = null, type = "lesson", startDay = 1, days = 1, grade = "" } = {}) {
+  return saveItem({
+    unitId,
+    title: "",
+    type,
+    startDay,
+    days,
+    prompt: "",
+    notes: "",
+    standardIds: [],
+    targetIds: [],
+    grade,
+    createdAt: new Date().toISOString(),
+  }, { label: "New classwork" });
+}
+
+export async function duplicateItem(item) {
+  const { id, updatedAt, ...copy } = item;
+  return saveItem({ ...copy, title: `${item.title || typeLabel(item.type)} (copy)`, createdAt: new Date().toISOString() });
+}
+
+// "Untitled do-now" when no title yet.
+export function itemName(item) {
+  return item.title?.trim() || `Untitled ${typeLabel(item.type).split(" /")[0].toLowerCase()}`;
+}
+
+// ── Learning targets ───────────────────────
+
+export async function listTargets() {
+  return (await getAll("targets")).sort((a, b) => a.text.localeCompare(b.text));
+}
+
+export const saveTarget = (t) => put("targets", { ...t, text: t.text.trim(), standardIds: t.standardIds ?? [] });
+export const deleteTarget = (id) => remove("targets", id);
+
+// Targets linked to any of these standards come first, then the rest.
+export function sortTargetsFor(targets, standardIds) {
+  const linked = (t) => t.standardIds?.some((id) => standardIds.includes(id));
+  return [...targets.filter(linked), ...targets.filter((t) => !linked(t))];
+}
+
+// ── Several at once ────────────────────────
+
+// Delete several classwork items (and where they were scheduled) in one step.
+export async function deleteItems(ids) {
+  await write(["assignments", "scheduled", "submissions", "scans", "scanFiles"], async (tx) => {
+    for (const id of ids) await tx.objectStore("assignments").delete(id);
+    await removePlacements(tx, { itemIds: ids });
+    await removeSubmissions(tx, ids);
+  }, { label: `Delete ${ids.length === 1 ? "classwork" : `${ids.length} classwork items`}` });
+}
+
+// Delete several units (with their classwork and schedules) in one step.
+export async function deleteUnits(ids) {
+  await write(["units", "assignments", "scheduled", "submissions", "scans", "scanFiles"], async (tx) => {
+    const items = tx.objectStore("assignments");
+    for (const unitId of ids) {
+      const itemIds = await items.index("unitId").getAllKeys(unitId);
+      await removeSubmissions(tx, itemIds);
+      for (const key of itemIds) await items.delete(key);
+      await tx.objectStore("units").delete(unitId);
+    }
+    await removePlacements(tx, { unitIds: ids });
+  }, { label: `Delete ${ids.length === 1 ? "unit" : `${ids.length} units`}` });
+}
+
+// Save several items at once (e.g. after moving a group on the timeline).
+export async function saveItems(items) {
+  const now = new Date().toISOString();
+  await write(["assignments"], async (tx) => {
+    for (const item of items) await tx.objectStore("assignments").put({ ...item, updatedAt: now });
+  }, { label: "Move classwork" });
+}

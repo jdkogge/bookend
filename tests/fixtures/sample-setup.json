@@ -1,0 +1,323 @@
+{
+  "app": "grading-studio",
+  "kind": "setup",
+  "formatVersion": 1,
+  "title": "Test schedule (same dates as SY27, made-up class names)",
+  "stores": {
+    "periods": [
+      {
+        "id": "p1",
+        "name": "Period 1",
+        "start": "07:55",
+        "end": "08:55"
+      },
+      {
+        "id": "p2",
+        "name": "Period 2",
+        "start": "08:55",
+        "end": "09:55"
+      },
+      {
+        "id": "p3",
+        "name": "Period 3",
+        "start": "12:45",
+        "end": "13:45"
+      },
+      {
+        "id": "p4",
+        "name": "Period 4",
+        "start": "13:45",
+        "end": "14:45"
+      }
+    ],
+    "classes": [
+      {
+        "id": "c8",
+        "name": "Test Class 01",
+        "grade": "8",
+        "room": ""
+      },
+      {
+        "id": "c6",
+        "name": "Test Class 02",
+        "grade": "6",
+        "room": ""
+      },
+      {
+        "id": "cK",
+        "name": "Test Class 03",
+        "grade": "K",
+        "room": ""
+      },
+      {
+        "id": "c3",
+        "name": "Test Class 04",
+        "grade": "3",
+        "room": ""
+      },
+      {
+        "id": "c7m",
+        "name": "Test Class 05",
+        "grade": "7",
+        "room": ""
+      },
+      {
+        "id": "c5s",
+        "name": "Test Class 06",
+        "grade": "5",
+        "room": ""
+      },
+      {
+        "id": "c1",
+        "name": "Test Class 07",
+        "grade": "1",
+        "room": ""
+      },
+      {
+        "id": "c4t",
+        "name": "Test Class 08",
+        "grade": "4",
+        "room": ""
+      },
+      {
+        "id": "c7y",
+        "name": "Test Class 09",
+        "grade": "7",
+        "room": ""
+      },
+      {
+        "id": "c5g",
+        "name": "Test Class 10",
+        "grade": "5",
+        "room": ""
+      },
+      {
+        "id": "c2",
+        "name": "Test Class 11",
+        "grade": "2",
+        "room": ""
+      },
+      {
+        "id": "c4p",
+        "name": "Test Class 12",
+        "grade": "4",
+        "room": ""
+      }
+    ],
+    "groups": [
+      {
+        "id": "gA",
+        "name": "A",
+        "slots": [
+          {
+            "periodId": "p1",
+            "classId": "c8"
+          },
+          {
+            "periodId": "p2",
+            "classId": "c6"
+          },
+          {
+            "periodId": "p3",
+            "classId": "cK"
+          },
+          {
+            "periodId": "p4",
+            "classId": "c3"
+          }
+        ]
+      },
+      {
+        "id": "gB",
+        "name": "B",
+        "slots": [
+          {
+            "periodId": "p1",
+            "classId": "c7m"
+          },
+          {
+            "periodId": "p2",
+            "classId": "c5s"
+          },
+          {
+            "periodId": "p3",
+            "classId": "c1"
+          },
+          {
+            "periodId": "p4",
+            "classId": "c4t"
+          }
+        ]
+      },
+      {
+        "id": "gC",
+        "name": "C",
+        "slots": [
+          {
+            "periodId": "p1",
+            "classId": "c7y"
+          },
+          {
+            "periodId": "p2",
+            "classId": "c5g"
+          },
+          {
+            "periodId": "p3",
+            "classId": "c2"
+          },
+          {
+            "periodId": "p4",
+            "classId": "c4p"
+          }
+        ]
+      }
+    ],
+    "rotations": [
+      {
+        "id": "r4",
+        "number": 4,
+        "start": "2026-10-26",
+        "end": "2026-11-20",
+        "groupId": "gA"
+      },
+      {
+        "id": "r5",
+        "number": 5,
+        "start": "2026-11-30",
+        "end": "2026-12-18",
+        "groupId": "gB"
+      },
+      {
+        "id": "r6",
+        "number": 6,
+        "start": "2027-01-05",
+        "end": "2027-01-22",
+        "groupId": "gC"
+      },
+      {
+        "id": "r7",
+        "number": 7,
+        "start": "2027-01-25",
+        "end": "2027-02-12",
+        "groupId": "gA"
+      },
+      {
+        "id": "r8",
+        "number": 8,
+        "start": "2027-02-16",
+        "end": "2027-03-05",
+        "groupId": "gB"
+      },
+      {
+        "id": "r9",
+        "number": 9,
+        "start": "2027-03-08",
+        "end": "2027-04-02",
+        "groupId": "gC"
+      },
+      {
+        "id": "r10",
+        "number": 10,
+        "start": "2027-04-05",
+        "end": "2027-04-23",
+        "groupId": "gA"
+      },
+      {
+        "id": "r11",
+        "number": 11,
+        "start": "2027-04-26",
+        "end": "2027-05-14",
+        "groupId": "gB"
+      },
+      {
+        "id": "r12",
+        "number": 12,
+        "start": "2027-05-17",
+        "end": "2027-06-11",
+        "groupId": "gC"
+      }
+    ],
+    "noSchoolDays": [
+      {
+        "id": "n0",
+        "start": "2026-11-02",
+        "end": "2026-11-02",
+        "label": "Parent-Teacher Conferences"
+      },
+      {
+        "id": "n1",
+        "start": "2026-11-03",
+        "end": "2026-11-03",
+        "label": "Election Day"
+      },
+      {
+        "id": "n2",
+        "start": "2026-11-11",
+        "end": "2026-11-11",
+        "label": "PD Day"
+      },
+      {
+        "id": "n3",
+        "start": "2027-01-18",
+        "end": "2027-01-18",
+        "label": "MLK Day"
+      },
+      {
+        "id": "n4",
+        "start": "2027-01-29",
+        "end": "2027-01-29",
+        "label": "PD Day"
+      },
+      {
+        "id": "n5",
+        "start": "2027-02-23",
+        "end": "2027-02-23",
+        "label": "PD Day"
+      },
+      {
+        "id": "n6",
+        "start": "2027-03-22",
+        "end": "2027-03-26",
+        "label": "Spring Break"
+      },
+      {
+        "id": "n7",
+        "start": "2027-04-06",
+        "end": "2027-04-06",
+        "label": "PD Day"
+      },
+      {
+        "id": "n8",
+        "start": "2027-04-12",
+        "end": "2027-04-12",
+        "label": "Parent-Teacher Conferences"
+      },
+      {
+        "id": "n9",
+        "start": "2027-05-31",
+        "end": "2027-05-31",
+        "label": "Memorial Day"
+      }
+    ],
+    "terms": [
+      {
+        "id": "q2",
+        "name": "Q2",
+        "start": "",
+        "end": "2027-01-22"
+      },
+      {
+        "id": "q3",
+        "name": "Q3",
+        "start": "2027-01-25",
+        "end": "2027-04-02"
+      },
+      {
+        "id": "q4",
+        "name": "Q4",
+        "start": "2027-04-05",
+        "end": "2027-06-11"
+      }
+    ]
+  }
+}

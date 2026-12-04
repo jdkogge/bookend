@@ -1,0 +1,63 @@
+{
+ "app": "grading-studio",
+ "kind": "setup",
+ "formatVersion": 1,
+ "title": "Test standards",
+ "stores": {
+  "standardPacks": [
+   {
+    "id": "tp",
+    "name": "Test Pack",
+    "subject": "Test",
+    "source": "tests",
+    "attribution": "Made-up standards for tests.",
+    "anchors": []
+   }
+  ],
+  "standards": [
+   {
+    "id": "t-T:1.K",
+    "packId": "tp",
+    "code": "T:1.K",
+    "text": "Count objects.",
+    "level": "K",
+    "grades": [
+     "K"
+    ]
+   },
+   {
+    "id": "t-T:1.3",
+    "packId": "tp",
+    "code": "T:1.3",
+    "text": "Compare fractions.",
+    "level": "3rd",
+    "grades": [
+     "3"
+    ]
+   },
+   {
+    "id": "t-T:2.3",
+    "packId": "tp",
+    "code": "T:2.3",
+    "text": "Describe a shape.",
+    "level": "3rd",
+    "grades": [
+     "3"
+    ]
+   },
+   {
+    "id": "t-T:1.HS",
+    "packId": "tp",
+    "code": "T:1.HS",
+    "text": "Prove a theorem.",
+    "level": "HS",
+    "grades": [
+     "9",
+     "10",
+     "11",
+     "12"
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,3193 @@
+/*
+  Base styles: layout, type, panels, buttons, keys.
+  Colors and sizes come from theme.css variables only.
+*/
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font-body);
+  font-size: 100%;
+  line-height: var(--line-height);
+  background: var(--color-bg);
+  color: var(--color-text);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: normal;
+  line-height: 1.25;
+  margin: 0 0 var(--space-3);
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+
+h2 {
+  font-size: 1.125rem;
+}
+
+p {
+  margin: 0 0 var(--space-3);
+  max-width: 65ch;
+}
+
+a {
+  color: var(--color-accent);
+}
+
+/* Numbers in scores and data line up in columns */
+.num,
+table {
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+/* Small uppercase section labels, with a decorative rule.
+   The "/ ''" part tells screen readers to skip the dashes. */
+.label {
+  font-size: var(--font-size-label);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-muted);
+  margin: 0 0 var(--space-2);
+}
+
+.label::before {
+  content: "── ";
+  content: "── " / "";
+}
+
+/* Visible keyboard focus everywhere */
+:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* Anything marked hidden stays hidden, whatever other styles say */
+[hidden] {
+  display: none !important;
+}
+
+/* Screen-reader-only text */
+/* Keep room for the page's scrollbar even when there's nothing to scroll,
+   so the layout doesn't shift sideways when one appears. */
+html {
+  scrollbar-gutter: stable;
+}
+
+/* Scrollbars: thin, on a see-through track, in the border gray, so a
+   scrolling panel doesn't show a white bar beside it (in either theme). */
+* {
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--color-border-strong);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── Layout ─────────────────────────────── */
+
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  /* The logo, "Bookend", and the tab labels share one bottom line. */
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.app-title {
+  font-size: 1rem;
+  margin: 0;
+  letter-spacing: 0.02em;
+}
+
+.app-title {
+  display: flex;
+  align-items: baseline; /* the logo's bottom sits on the text's baseline */
+  gap: 0.45em;
+  /* Lifted by the tabs' bottom padding and underline, so the name's
+     baseline matches the tab labels'. */
+  padding-bottom: calc(var(--space-1) + 2px + var(--title-nudge, 0px));
+  line-height: 1.2;
+}
+
+/* The logo (assets/logo.png, black on transparent) used as a stencil, so
+   it's drawn in the text color and follows light and dark themes. */
+.app-logo {
+  width: 1.6em;
+  height: 1.6em;
+  flex: none;
+  background: currentColor;
+  -webkit-mask: url("../assets/logo.png") center / contain no-repeat;
+  mask: url("../assets/logo.png") center / contain no-repeat;
+  /* logo.png has a thin empty margin (32 of 1024 px); move the drawing's
+     own bottom edge onto the baseline. */
+  position: relative;
+  top: calc(1.6em * 32 / 1024);
+}
+
+/* Page tabs: glyph above label, like Lightroom's module picker */
+.app-tabs ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.app-tabs a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--color-muted);
+  text-decoration: none;
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 2px solid transparent;
+}
+
+.tab-glyph {
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+
+.tab-label {
+  font-size: var(--font-size-small);
+  line-height: 1.2;
+}
+
+.app-tabs a:hover {
+  color: var(--color-text);
+}
+
+.app-tabs a[aria-current="page"] {
+  color: var(--color-accent);
+  border-bottom-color: var(--color-accent);
+}
+
+.header-tools {
+  align-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-left: auto;
+}
+
+.header-link {
+  font-size: var(--font-size-small);
+  color: var(--color-text);
+  text-decoration: none;
+  border-bottom: var(--border-width) solid transparent;
+}
+
+.header-link:hover {
+  border-bottom-color: var(--color-border-strong);
+}
+
+.header-link[aria-current="page"] {
+  color: var(--color-accent);
+  border-bottom-color: var(--color-accent);
+}
+
+/* Toolbar row: actions for the current page */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  min-height: 2.5rem;
+  padding: var(--space-1) var(--space-4);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.toolbar-empty:has(.toolbar-status:empty) {
+  display: none;
+}
+
+.toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.toolbar-status {
+  margin: 0;
+  font-size: var(--font-size-small);
+}
+
+main:focus {
+  outline: none;
+}
+
+/* Workspace: left panel │ main view │ right panel */
+.workspace {
+  --left-width: 15rem;
+  --right-width: 19rem;
+  --collapsed-width: 2.25rem;
+  display: grid;
+  grid-template-columns: var(--left-width) minmax(0, 1fr) var(--right-width);
+  min-height: calc(100vh - 7rem);
+}
+
+.workspace.left-hidden {
+  grid-template-columns: var(--collapsed-width) minmax(0, 1fr) var(--right-width);
+}
+
+.workspace.right-hidden {
+  grid-template-columns: var(--left-width) minmax(0, 1fr) var(--collapsed-width);
+}
+
+.workspace.left-hidden.right-hidden {
+  grid-template-columns: var(--collapsed-width) minmax(0, 1fr) var(--collapsed-width);
+}
+
+.side-panel {
+  padding: var(--space-3);
+  min-width: 0;
+  background: var(--color-side);
+  /* Highlights inside the panel use a shade that shows on its background */
+  --color-hover: var(--color-side-hover);
+}
+
+.side-panel-left {
+  border-right: var(--border-width) solid var(--color-border);
+}
+
+.side-panel-right {
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.side-panel-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.side-panel-header .label {
+  margin: 0;
+}
+
+.panel-toggle {
+  border-color: transparent;
+  color: var(--color-muted);
+  font-size: 1.125rem;
+  line-height: 1;
+  padding: var(--space-1) var(--space-2);
+}
+
+.panel-toggle:hover {
+  color: var(--color-text);
+}
+
+/* A hidden panel shrinks to a thin strip showing only its toggle */
+.left-hidden .side-panel-left,
+.right-hidden .side-panel-right {
+  padding: var(--space-3) 0;
+}
+
+.left-hidden .side-panel-left .label,
+.right-hidden .side-panel-right .label {
+  display: none;
+}
+
+.left-hidden .side-panel-left .side-panel-header,
+.right-hidden .side-panel-right .side-panel-header {
+  justify-content: center;
+}
+
+.workspace-center {
+  padding: var(--space-4);
+  min-width: 0;
+}
+
+.single-page {
+  padding: var(--space-4);
+  max-width: 60rem;
+}
+
+/* On narrow screens, stack the panels above and below the main view */
+@media (max-width: 50rem) {
+  .workspace,
+  .workspace.left-hidden,
+  .workspace.right-hidden,
+  .workspace.left-hidden.right-hidden {
+    grid-template-columns: 1fr;
+  }
+
+  .side-panel-left,
+  .side-panel-right {
+    border: 0;
+    border-bottom: var(--border-width) solid var(--color-border);
+  }
+
+  .side-panel-right {
+    order: 3;
+    border-top: var(--border-width) solid var(--color-border);
+  }
+
+  .left-hidden .side-panel-left .label,
+  .right-hidden .side-panel-right .label {
+    display: block;
+  }
+}
+
+/* Lists you can select from */
+.plain-list {
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+}
+
+.plain-list li {
+  padding: var(--space-1) 0;
+}
+
+.list-item {
+  width: 100%;
+  text-align: left;
+  font-size: var(--font-size);
+  border-color: transparent;
+  padding: var(--space-1) var(--space-2);
+}
+
+.list-item[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.list-item[aria-pressed="true"]::before {
+  content: "▸ ";
+  content: "▸ " / "";
+}
+
+/* Compact label: value summary in the right panel */
+.summary-title {
+  font-size: 1rem;
+  margin-bottom: var(--space-2);
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--font-size-small);
+}
+
+.summary dt {
+  color: var(--color-muted);
+}
+
+.summary dd {
+  margin: 0;
+}
+
+.steps li {
+  margin-bottom: var(--space-1);
+}
+
+.small {
+  font-size: var(--font-size-small);
+}
+
+/* Panels are outlined boxes: no shadows, no rounded corners */
+.panel {
+  border: var(--border-width) solid var(--color-border);
+  background: var(--color-panel);
+  padding: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+/* ── Controls ───────────────────────────── */
+
+button {
+  font: inherit;
+  font-size: var(--font-size-small);
+  color: var(--color-text);
+  background: transparent;
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: 0;
+  padding: var(--space-1) var(--space-2);
+  cursor: pointer;
+}
+
+button:hover {
+  background: var(--color-hover);
+}
+
+/* Keyboard keys shown as small bordered boxes */
+kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0 0.35em;
+  font-family: var(--font-body);
+  font-size: var(--font-size-label);
+  line-height: 1.5;
+  text-align: center;
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: 2px;
+  color: var(--color-text);
+}
+
+/* ── Shortcut cheat sheet ───────────────── */
+
+dialog {
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: var(--border-width) solid var(--color-border-strong);
+  padding: var(--space-4);
+  width: min(36rem, calc(100vw - 2 * var(--space-3)));
+  max-height: calc(100vh - 2 * var(--space-5));
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.dialog-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.dialog-header h2 {
+  margin: 0;
+}
+
+/* The ? sheet: this page's groups, then "Everywhere", each in columns */
+dialog.cheatsheet {
+  width: min(56rem, calc(100vw - 2 * var(--space-3)));
+}
+
+.cheat-part + .cheat-part {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.cheat-heading {
+  font-size: 1rem;
+  margin: 0 0 var(--space-3);
+}
+
+.cheatsheet > .muted:last-child {
+  margin: var(--space-4) 0 0;
+}
+
+.cheat-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
+  gap: var(--space-3) var(--space-5);
+}
+
+.shortcut-group {
+  break-inside: avoid;
+}
+
+.shortcut-group .label {
+  margin: 0 0 var(--space-2);
+}
+
+.shortcut-list {
+  display: grid;
+  /* Key column: at least 7.5rem (so groups line up), wider when needed */
+  grid-template-columns: minmax(7.5rem, max-content) 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--font-size-small);
+}
+
+.shortcut-list dt {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.shortcut-list dd {
+  margin: 0;
+}
+
+/* ── Notices (backup reminder, storage warning) ── */
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: var(--border-width) solid var(--color-border);
+  font-size: var(--font-size-small);
+}
+
+.notice p {
+  margin: 0;
+}
+
+.notice-mark {
+  color: var(--color-accent);
+}
+
+.notice-actions,
+.button-row,
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.button-row {
+  margin-bottom: var(--space-3);
+}
+
+.dialog-actions {
+  justify-content: flex-end;
+  margin-top: var(--space-4);
+}
+
+/* The main button in a confirmation: filled, so it stands out */
+.button-strong {
+  background: var(--color-text);
+  color: var(--color-bg);
+  border-color: var(--color-text);
+}
+
+.button-strong:hover {
+  background: var(--color-muted);
+  border-color: var(--color-muted);
+}
+
+.form-message:empty {
+  display: none;
+}
+
+.form-message {
+  font-size: var(--font-size-small);
+}
+
+select,
+input {
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: 0;
+  padding: var(--space-1) var(--space-2);
+}
+
+/* Dropdowns: square boxes like every other field, with a small ▾ drawn
+   in CSS (two gradients) instead of the browser's own rounded menu. */
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 1.75rem;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--color-text) 50%),
+    linear-gradient(135deg, var(--color-text) 50%, transparent 50%);
+  background-position:
+    calc(100% - 0.85rem) 55%,
+    calc(100% - 0.85rem + 4px) 55%;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+select:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Our own dropdown list (ui/dropdown.js), instead of the browser's menu:
+   a square box with a thin border, one line per choice. */
+.dropdown-list {
+  position: fixed;
+  z-index: 50;
+  margin: 0;
+  padding: var(--space-1) 0;
+  list-style: none;
+  overflow-y: auto;
+  box-sizing: border-box;
+  max-width: calc(100vw - 8px);
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: var(--border-width) solid var(--color-border-strong);
+}
+.dropdown-list li {
+  padding: 0.2rem var(--space-3) 0.2rem 1.6rem;
+  white-space: nowrap;
+  cursor: pointer;
+  position: relative;
+}
+.dropdown-list li.is-current::before {
+  content: "✓";
+  position: absolute;
+  left: 0.5rem;
+}
+.dropdown-list li.is-active {
+  background: var(--color-hover);
+}
+.dropdown-list li.is-disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+select.is-open {
+  border-color: var(--color-text);
+}
+
+.summary {
+  margin-bottom: var(--space-3);
+}
+
+/* Checkboxes and radio buttons: drawn by us (thin border, ✓ / ●) instead of
+   the browser's blue ones, and a bit larger so they're easy to hit. */
+input[type="checkbox"],
+input[type="radio"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  display: inline-grid;
+  place-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0 0.4em 0 0;
+  padding: 0;
+  vertical-align: middle;
+  align-self: center;
+  position: relative;
+  top: -0.1em;
+  background: var(--color-bg);
+  border: var(--border-width) solid var(--color-border-strong);
+  cursor: pointer;
+}
+
+input[type="radio"] {
+  border-radius: 50%;
+}
+
+input[type="checkbox"]::before,
+input[type="radio"]::before {
+  content: "";
+  line-height: 1;
+  color: var(--color-text);
+}
+
+input[type="checkbox"]:checked,
+input[type="checkbox"]:indeterminate,
+input[type="radio"]:checked {
+  border-color: var(--color-text);
+}
+
+input[type="checkbox"]:checked::before {
+  content: "✓";
+  font-size: 1rem;
+  font-weight: bold;
+}
+
+input[type="checkbox"]:indeterminate::before {
+  content: "–";
+  font-weight: bold;
+}
+
+input[type="radio"]:checked::before {
+  content: "";
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--color-text);
+}
+
+input[type="checkbox"]:disabled,
+input[type="radio"]:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Rename box in a side panel: label above, full-width field, room for buttons */
+.rename-form input[type="text"] {
+  display: block;
+  width: 100%;
+  margin: var(--space-1) 0 var(--space-3);
+}
+
+/* ── Forms ──────────────────────────────── */
+.form-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+}
+
+.form-row input,
+.form-row select,
+.wide-input {
+  width: 100%;
+  max-width: 28rem;
+}
+
+.dialog-actions .button-left {
+  margin-right: auto;
+}
+
+.label-inline {
+  font-size: var(--font-size-label);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-muted);
+}
+
+
+
+/* ── Classes page ───────────────────────── */
+.page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.page-heading h1 {
+  margin-bottom: var(--space-1);
+}
+
+.add-students {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-3) 0 var(--space-4);
+}
+
+.add-students p {
+  margin: 0;
+}
+
+.roster {
+  columns: 2 14rem;
+  column-gap: var(--space-4);
+}
+
+.roster li {
+  break-inside: avoid;
+}
+
+.side-panel .label + .plain-list {
+  margin-bottom: var(--space-4);
+}
+
+/* ── Tables (schedule settings) ─────────── */
+.table-wrap {
+  overflow-x: auto;
+  margin-bottom: var(--space-3);
+}
+
+.data-table {
+  border-collapse: collapse;
+  font-size: var(--font-size-small);
+  width: 100%;
+}
+
+.data-table th,
+.data-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: var(--space-1) var(--space-3) var(--space-1) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.data-table thead th {
+  font-size: var(--font-size-label);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-muted);
+  font-weight: normal;
+}
+
+.data-table tbody th {
+  font-weight: normal;
+}
+
+.row-past {
+  color: var(--color-muted);
+}
+
+.now-mark {
+  color: var(--color-accent);
+  white-space: nowrap;
+}
+
+.row-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Edit buttons show "Edit" but tell screen readers what they edit */
+.small-button {
+  font-size: var(--font-size-label);
+  padding: 0 var(--space-2);
+}
+
+.compact-list li {
+  padding: 2px 0;
+}
+
+.form-error {
+  color: var(--color-text);
+  border-left: 2px solid var(--color-accent);
+  padding-left: var(--space-2);
+}
+
+.group-block {
+  margin-bottom: var(--space-3);
+}
+
+.group-block p {
+  margin-bottom: var(--space-1);
+}
+
+/* ── Getting started checklist ──────────── */
+.checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.check-item {
+  display: grid;
+  grid-template-columns: 1.5rem 1fr;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.check-item:last-child {
+  border-bottom: 0;
+}
+
+.check-item p {
+  margin: 0;
+}
+
+.check-title {
+  font-size: 1rem;
+}
+
+.check-mark {
+  color: var(--color-muted);
+}
+
+.check-item.done .check-mark {
+  color: var(--color-accent);
+}
+
+/* ── Standards library ──────────────────── */
+.pack-list li {
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.pack-list p {
+  margin: 0;
+}
+
+.attribution {
+  max-width: 70ch;
+}
+
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-2);
+  font-size: var(--font-size-small);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+textarea {
+  font: inherit;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: 0;
+  padding: var(--space-1) var(--space-2);
+  width: 100%;
+  resize: vertical;
+}
+
+/* ── Assignment builder ─────────────────── */
+.builder-step .form-row:last-child {
+  margin-bottom: 0;
+}
+
+.field-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+}
+
+.save-status {
+  display: inline-block;
+  min-height: 1.5em;
+}
+
+.list-item .list-detail {
+  display: block;
+}
+
+.chip-list {
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+}
+
+/* A chosen standard or target: code, text, and a remove button */
+.chip {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+  padding: var(--space-1) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+  font-size: var(--font-size-small);
+}
+
+.chip:not(:has(.chip-code)) {
+  grid-template-columns: 1fr auto;
+}
+
+.chip-code {
+  white-space: nowrap;
+}
+
+.chip-remove {
+  border-color: transparent;
+  padding: 0 var(--space-2);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+/* ── Pick dialog (standards, targets) ───── */
+.pick-dialog {
+  width: min(48rem, calc(100vw - 2 * var(--space-3)));
+}
+
+.pick-list {
+  max-height: 55vh;
+  overflow-y: auto;
+  border-top: var(--border-width) solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border);
+  padding: var(--space-2) 0;
+}
+
+.pick-group {
+  border: 0;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+}
+
+.pick-item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-2);
+  align-items: baseline;
+  padding: var(--space-1) 0;
+}
+
+.pick-item label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  cursor: pointer;
+}
+
+.pick-label {
+  overflow-wrap: anywhere;
+}
+
+.pick-detail {
+  font-size: var(--font-size-small);
+  color: var(--color-muted);
+  flex: 1 1 20rem;
+}
+
+/* ── Unit timeline ──────────────────────── */
+.timeline-wrap {
+  overflow-x: auto;
+  margin-bottom: var(--space-3);
+}
+
+.timeline-grid {
+  display: grid;
+  gap: 2px 0;
+  align-items: stretch;
+  min-width: min-content;
+}
+
+.timeline-day {
+  font-size: var(--font-size-label);
+  color: var(--color-muted);
+  text-align: center;
+  border-left: var(--border-width) solid var(--color-border);
+  padding-bottom: var(--space-1);
+}
+
+.timeline-label {
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  border-color: transparent;
+  padding: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.timeline-label[aria-pressed="true"] {
+  border-color: var(--color-accent);
+}
+
+.timeline-name {
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.timeline-label[aria-pressed="true"] .timeline-name {
+  color: var(--color-accent);
+}
+
+.timeline-type {
+  font-size: var(--font-size-label);
+  color: var(--color-muted);
+}
+
+/* The bar: a flat outlined band across the item's days */
+.timeline-bar {
+  margin: var(--space-1) 1px;
+  border: var(--border-width) solid var(--color-border-strong);
+  background: var(--color-hover);
+  cursor: pointer;
+}
+
+.timeline-bar.selected {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+/* One-day do-nows and exit tickets: a diamond instead of a bar */
+.timeline-bar.timeline-mark {
+  border: 0;
+  background: transparent;
+  text-align: center;
+  color: var(--color-text);
+  align-self: center;
+}
+
+.timeline-bar.timeline-mark.selected {
+  background: transparent;
+  color: var(--color-accent);
+}
+
+.num-input {
+  width: 6rem;
+}
+
+.subset-list {
+  margin-bottom: var(--space-3);
+  font-size: var(--font-size-small);
+}
+
+.item-editor h4,
+.builder h4 {
+  margin: var(--space-3) 0 var(--space-1);
+}
+
+#classwork-search,
+#assignment-search {
+  width: 100%;
+  margin-bottom: var(--space-3);
+}
+
+/* ── Multi-select ───────────────────────── */
+.chip {
+  grid-template-columns: 1fr auto;
+}
+
+.chip-main {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+  text-align: left;
+  border-color: transparent;
+  padding: var(--space-1) var(--space-2);
+}
+
+.chip-main:not(:has(.chip-code)) {
+  grid-template-columns: 1fr;
+}
+
+/* Selected things: accent outline and text, a light tint */
+.chip.selected .chip-main,
+.list-item[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  background: var(--color-hover);
+}
+
+.selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+}
+
+/* Standards library: each standard is a selectable tile */
+.std-tiles {
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.std-tile-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--space-2);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.std-tile {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, auto) 3.5rem 1fr;
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+  text-align: left;
+  border-color: transparent;
+  padding: var(--space-2);
+  font-size: var(--font-size-small);
+}
+
+.std-code {
+  white-space: nowrap;
+}
+
+.std-grade {
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.std-tile-row.retired .std-tile {
+  color: var(--color-muted);
+}
+
+.std-tile-row.selected .std-tile {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  background: var(--color-hover);
+}
+
+/* The Edit button stays quiet until the row is hovered or selected */
+.std-edit {
+  opacity: 0.55;
+}
+
+.std-tile-row:hover .std-edit,
+.std-tile-row.selected .std-edit,
+.std-edit:focus-visible {
+  opacity: 1;
+}
+
+.selection-hint {
+  margin: 0 0 var(--space-2);
+}
+
+@media (max-width: 40rem) {
+  .std-tile {
+    grid-template-columns: auto 1fr;
+  }
+  .std-text {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ── Rubric editor ──────────────────────── */
+.rubric-dialog {
+  width: min(78rem, calc(100vw - 2 * var(--space-3)));
+}
+
+.rubric-wrap {
+  overflow-x: auto;
+  margin-bottom: var(--space-3);
+}
+
+.rubric-grid {
+  min-width: min-content;
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.rubric-row {
+  display: grid;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.rubric-row > * {
+  padding: var(--space-2);
+  border-left: var(--border-width) solid var(--color-border);
+  min-width: 0;
+}
+
+.rubric-row > :first-child {
+  border-left: 0;
+  padding-left: 0;
+}
+
+.rubric-head .label {
+  align-self: end;
+}
+
+.level-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.level-label {
+  width: 100%;
+}
+
+.level-value-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.level-value {
+  width: 4.5rem;
+}
+
+.criterion-cell textarea,
+.rubric-cell textarea {
+  font-size: var(--font-size-small);
+}
+
+.criterion-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.weight-input {
+  width: 4rem;
+}
+
+.quick-levels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 24rem;
+}
+
+.quick-levels .level-head {
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.scoring-summary,
+.level-line {
+  margin-bottom: var(--space-2);
+}
+
+.criteria-line {
+  margin: 0 0 var(--space-2);
+  padding-left: var(--space-4);
+}
+
+/* ── Scheduling ─────────────────────────── */
+.scheduled-list {
+  margin-top: var(--space-3);
+}
+
+.scheduled-row {
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.scheduled-row p {
+  margin: 0 0 var(--space-1);
+}
+
+.scheduled-row .button-row {
+  margin: 0;
+}
+
+.warning {
+  color: var(--color-text);
+}
+
+.schedule-dialog {
+  width: min(52rem, calc(100vw - 2 * var(--space-3)));
+}
+
+.class-tile-group {
+  margin-bottom: var(--space-2);
+}
+
+.class-tile-group .label {
+  margin-bottom: var(--space-1);
+}
+
+.tile-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.class-tile {
+  font-size: var(--font-size-small);
+  padding: var(--space-1) var(--space-3);
+}
+
+.class-tile[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  background: var(--color-hover);
+}
+
+.class-tile.done {
+  border: var(--border-width) dashed var(--color-border);
+  color: var(--color-muted);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-small);
+}
+
+/* ── Undo, typing hint ──────────────────── */
+.undo-buttons {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.undo-button:disabled {
+  color: var(--color-muted);
+  border-color: var(--color-border);
+  cursor: default;
+}
+
+.undo-button:disabled:hover {
+  background: transparent;
+}
+
+.typing-hint {
+  display: none;
+  margin: 0 0 0 auto;
+}
+
+body.is-typing .typing-hint {
+  display: block;
+}
+
+body.is-typing .toolbar-empty {
+  display: flex;
+}
+
+/* ── Hearts ─────────────────────────────── */
+.heart-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  font-size: var(--font-size-small);
+}
+
+.heart-count {
+  color: var(--color-accent);
+  white-space: nowrap;
+}
+
+/* Name on the left (after the ▸ when selected), hearts pushed right */
+.roster .list-item {
+  display: flex;
+  justify-content: flex-start;
+  align-items: baseline;
+  gap: 0;
+}
+
+.roster .heart-count {
+  margin-left: auto;
+  padding-left: var(--space-2);
+}
+
+.roster .heart-count {
+  font-size: var(--font-size-small);
+}
+
+.heart-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.heart-row .heart-count {
+  font-size: 1.25rem;
+}
+
+.hearts-dialog {
+  width: min(32rem, calc(100vw - 2 * var(--space-3)));
+}
+
+.hearts-table td.num {
+  text-align: right;
+}
+
+.total-row th,
+.total-row td {
+  border-top: var(--border-width) solid var(--color-border-strong);
+}
+
+/* Printing a summary: only the print area shows, always light. */
+.print-area {
+  display: none;
+}
+
+@media print {
+  body.printing > :not(.print-area) {
+    display: none !important;
+  }
+
+  body.printing .print-area {
+    display: block;
+    color: #000;
+    background: #fff;
+    font-family: var(--font-body);
+  }
+}
+
+/* ── Sub days ───────────────────────────── */
+.sub-dialog {
+  width: min(44rem, calc(100vw - 2 * var(--space-3)));
+}
+
+.plain-fieldset {
+  border: 0;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+}
+
+.plain-fieldset legend {
+  margin-bottom: var(--space-1);
+}
+
+.check-label {
+  display: block;
+  padding: 2px 0;
+}
+
+.sub-periods {
+  margin: var(--space-1) 0 0 var(--space-4);
+}
+
+.sub-affected {
+  margin-bottom: var(--space-3);
+}
+
+/* ── Classwork folders and filters ──────── */
+.search-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: stretch;
+  margin-bottom: var(--space-2);
+}
+
+.search-row #classwork-search {
+  margin-bottom: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.filter-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) 0 var(--space-3);
+  border-bottom: var(--border-width) solid var(--color-border);
+  margin-bottom: var(--space-2);
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.filter-field select {
+  font-size: var(--font-size-small);
+}
+
+.folder-tree {
+  margin-bottom: var(--space-2);
+}
+
+.folder-list {
+  margin-bottom: var(--space-2);
+}
+
+.folder-list li {
+  padding: 0;
+  display: flex;
+  align-items: center;
+}
+
+.folder-row {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  text-align: left;
+  border-color: transparent;
+  padding: 2px var(--space-2);
+  font-size: var(--font-size-small);
+  min-width: 0;
+}
+
+.folder-name {
+  overflow-wrap: anywhere;
+}
+
+.folder-row[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  background: var(--color-hover);
+}
+
+.folder-row.drop-target {
+  border-style: dashed;
+  border-color: var(--color-accent);
+}
+
+.disclosure {
+  border-color: transparent;
+  padding: 0 var(--space-1);
+  color: var(--color-muted);
+}
+
+.folder-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1);
+}
+
+.folder-add {
+  display: flex;
+  gap: 2px;
+}
+
+.source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-1) 0;
+  border-top: var(--border-width) solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.list-item[draggable="true"] {
+  cursor: grab;
+}
+
+/* Smart folder editor */
+.smart-dialog {
+  width: min(46rem, calc(100vw - 2 * var(--space-3)));
+}
+
+.rule-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.rule-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.rule-row select,
+.rule-row input {
+  font-size: var(--font-size-small);
+}
+
+/* ── Calendar ───────────────────────────── */
+.cal-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.cal-title h2 {
+  margin: 0;
+}
+
+.cal-week {
+  display: grid;
+  min-width: min-content;
+  border-top: var(--border-width) solid var(--color-border);
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.cal-week > * {
+  border-right: var(--border-width) solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border);
+  padding: var(--space-1);
+  min-width: 0;
+}
+
+.cal-day-head {
+  font-size: var(--font-size-small);
+  padding: var(--space-1) var(--space-2);
+}
+
+.cal-day-head.today {
+  color: var(--color-accent);
+  border-bottom: 2px solid var(--color-accent);
+}
+
+.cal-period {
+  font-size: var(--font-size-label);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-muted);
+  padding: var(--space-2);
+}
+
+.cal-slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.cal-slot.closed {
+  background: var(--color-hover);
+}
+
+.cal-cell {
+  border: var(--border-width) solid var(--color-border);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-small);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+
+.cal-cell.selected {
+  border-color: var(--color-accent);
+  background: var(--color-hover);
+}
+
+.cal-cell.drop-target {
+  border-style: dashed;
+  border-color: var(--color-accent);
+}
+
+.cal-cell p {
+  margin: 0;
+}
+
+.cal-class {
+  border: 0;
+  padding: 0;
+  text-align: left;
+  font-size: var(--font-size-small);
+  font-weight: 600;
+  color: var(--color-text);
+  background: transparent;
+}
+
+.cal-class:hover {
+  text-decoration: underline;
+  background: transparent;
+}
+
+.cal-unit {
+  overflow-wrap: anywhere;
+}
+
+.cal-item {
+  text-align: left;
+  border-color: transparent;
+  padding: 0 var(--space-1);
+  margin-left: calc(-1 * var(--space-1));
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+  cursor: grab;
+}
+
+.cal-item[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.cal-note {
+  color: var(--color-muted);
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+/* Sub days: an outlined label (not color alone) */
+.cal-sub {
+  font-size: var(--font-size-label);
+  letter-spacing: 0.04em;
+}
+
+.cal-cell .cal-sub {
+  align-self: flex-start;
+  border: var(--border-width) solid var(--color-text);
+  padding: 0 var(--space-1);
+}
+
+/* Month */
+.cal-month {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  border-top: var(--border-width) solid var(--color-border);
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.cal-month-head {
+  font-size: var(--font-size-label);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-muted);
+  padding: var(--space-1) var(--space-2);
+  border-right: var(--border-width) solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border);
+  margin: 0;
+}
+
+.cal-month-day {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  min-height: 6.5rem;
+  border: 0;
+  border-right: var(--border-width) solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-label);
+  min-width: 0;
+}
+
+.cal-month-day.outside {
+  color: var(--color-muted);
+}
+
+.cal-month-day.closed {
+  background: var(--color-hover);
+}
+
+.cal-month-day.today .cal-month-date {
+  color: var(--color-accent);
+  font-weight: 600;
+}
+
+.cal-month-day ul li {
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+
+/* Sub day labels on the calendar are buttons: click to edit */
+.cal-sub-button,
+.cal-head-sub {
+  font-family: var(--font-body);
+  background: transparent;
+  cursor: pointer;
+}
+
+.cal-sub-button {
+  align-self: flex-start;
+  border: var(--border-width) solid var(--color-text);
+  padding: 0 var(--space-1);
+  font-size: var(--font-size-label);
+}
+
+.cal-head-sub {
+  margin-left: var(--space-1);
+  border: var(--border-width) solid var(--color-text);
+  padding: 0 var(--space-1);
+  font-size: var(--font-size-label);
+}
+
+.cal-sub-button:hover,
+.cal-head-sub:hover {
+  background: var(--color-hover);
+}
+
+/* ── Guides (wizards) ───────────────────── */
+.wizard {
+  width: min(56rem, calc(100vw - 2 * var(--space-3)));
+}
+
+.wizard-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.wizard-head h2 {
+  margin-bottom: var(--space-2);
+}
+
+.link-button {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--color-muted);
+  text-decoration: underline;
+}
+
+.wizard-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  list-style: none;
+  margin: 0 0 var(--space-3);
+  padding: 0 0 var(--space-2);
+  border-bottom: var(--border-width) solid var(--color-border);
+  font-size: var(--font-size-small);
+  color: var(--color-muted);
+}
+
+.wizard-steps li.current {
+  color: var(--color-accent);
+  border-bottom: 2px solid var(--color-accent);
+}
+
+.wizard-step-title {
+  font-size: 1.125rem;
+  margin-bottom: var(--space-1);
+}
+
+.wizard-body {
+  min-height: 12rem;
+  max-height: 55vh;
+  overflow-y: auto;
+  padding: var(--space-2) 0;
+}
+
+.guide-table {
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.guide-head,
+.guide-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) minmax(8rem, 12rem) 5rem 5rem 2rem;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.guide-head {
+  font-size: var(--font-size-label);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-muted);
+}
+
+.guide-row input,
+.guide-row select {
+  font-size: var(--font-size-small);
+  min-width: 0;
+}
+
+.guide-preview {
+  margin-top: var(--space-3);
+}
+
+.guide-scoring {
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.guide-scoring p {
+  margin: 0 0 var(--space-1);
+}
+
+/* Key hints inside the filled (dark) button take its text color */
+.button-strong kbd {
+  color: inherit;
+  border-color: currentColor;
+}
+
+/* In flex rows the space inside "▸ " collapses, so give the marker a gap */
+.roster .list-item[aria-pressed="true"]::before {
+  margin-right: 0.35em;
+}
+
+/* Settings → Appearance */
+.appearance-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0 var(--space-4);
+}
+
+/* ── Grades ─────────────────────────────── */
+.grade-task .list-detail {
+  margin-top: 2px;
+}
+
+.task-list + .label {
+  margin-top: var(--space-4);
+}
+
+.grade-progress {
+  margin: var(--space-3) 0 var(--space-1);
+}
+
+.grade-keys .keys {
+  margin-right: 2px;
+}
+
+.grade-grid-wrap {
+  overflow-x: auto;
+  margin-top: var(--space-3);
+}
+
+.grade-grid {
+  width: auto;
+  min-width: 24rem;
+  font-size: var(--font-size);
+}
+
+.grade-grid th,
+.grade-grid td {
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+  cursor: pointer;
+}
+
+.grade-grid thead th {
+  cursor: default;
+  white-space: nowrap;
+}
+
+.grade-grid .score-col,
+.grade-grid .score-cell {
+  text-align: center;
+  min-width: 3.5rem;
+}
+
+.grade-grid tr.is-current > * {
+  background: var(--color-hover);
+}
+
+.grade-grid tr.is-current .grade-student {
+  color: var(--color-accent);
+}
+
+/* The cell that number keys will fill: outlined, like a focus ring */
+.grade-grid td.is-active {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.grade-grid tr.is-out td.score-cell {
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+
+.status-cell {
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.grade-total {
+  font-size: 1.25rem;
+  margin: var(--space-2) 0;
+}
+
+.grade-detail .button-row {
+  margin-bottom: var(--space-3);
+}
+
+.criterion-block {
+  border-top: var(--border-width) solid var(--color-border);
+  padding: var(--space-2) 0 var(--space-3);
+}
+
+.criterion-block.is-active .criterion-name::before {
+  content: "▸ ";
+  content: "▸ " / "";
+  color: var(--color-accent);
+}
+
+.criterion-name {
+  font-size: var(--font-size);
+  font-weight: normal;
+  margin: 0 0 var(--space-2);
+}
+
+.level-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.level-button {
+  text-align: left;
+}
+
+.level-button[aria-pressed="true"] {
+  border-color: var(--color-text);
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+
+.descriptor {
+  margin: var(--space-2) 0 0;
+}
+
+.grade-note {
+  margin-top: var(--space-3);
+}
+
+/* ── Scans: pages view ──────────────────── */
+.scan-tools {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+}
+
+.scan-tools p {
+  margin: 0;
+}
+
+.view-switch {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.view-switch .small-button[aria-pressed="true"] {
+  border-color: var(--color-text);
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+
+.grades.is-drop-target {
+  outline: 2px dashed var(--color-accent);
+  outline-offset: -6px;
+}
+
+.page-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-2) 0;
+}
+
+.page-info {
+  margin: 0;
+}
+
+.page-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.page-name-box {
+  position: relative;
+}
+
+.page-name-box input {
+  width: 16rem;
+}
+
+/* Name suggestions: a plain bordered list under the name box */
+.name-suggestions {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--color-bg);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-top: 0;
+}
+
+.name-suggestions li {
+  padding: var(--space-1) var(--space-2);
+  cursor: pointer;
+}
+
+.name-suggestions li[aria-selected="true"] {
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+
+.name-suggestions li[aria-selected="true"] .muted {
+  color: inherit;
+}
+
+/* The large view: the page on a neutral gray, in both themes */
+.loupe {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: max(20rem, calc(100vh - 25rem));
+  padding: var(--space-3);
+  overflow: auto;
+  background: var(--color-surround);
+}
+
+.loupe.is-zoomed {
+  align-items: flex-start;
+}
+
+.page-canvas {
+  display: block;
+  flex: none;
+  background: white;
+}
+
+.stage-note:empty {
+  display: none;
+}
+
+.reopen {
+  max-width: 28rem;
+  padding: var(--space-3);
+  background: var(--color-bg);
+  border: var(--border-width) solid var(--color-border-strong);
+}
+
+/* Film strip: thumbnails in a row, scrolling sideways */
+.film-strip {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2) 0;
+  list-style: none;
+  overflow-x: auto;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 6.5rem;
+  padding: var(--space-1);
+  border: var(--border-width) solid transparent;
+  background: transparent;
+  font-size: var(--font-size-label);
+}
+
+.thumb-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 5.5rem;
+  background: var(--color-surround);
+}
+
+.thumb-img {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.thumb-img:not([src]) {
+  visibility: hidden;
+}
+
+.thumb-name {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.thumb[aria-pressed="true"] {
+  border-color: var(--color-border-strong);
+  background: var(--color-hover);
+}
+
+.thumb[aria-current="true"] {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.thumb.is-unnamed .thumb-name {
+  color: var(--color-muted);
+}
+
+.thumb.is-hidden .thumb-frame {
+  opacity: 0.35;
+}
+
+.add-scans-dialog .check-label {
+  margin-top: var(--space-3);
+}
+
+/* Search boxes used as plain text boxes (so Safari doesn't offer Contacts):
+   look like every other box, without Safari's rounded search style or the
+   little clear (×) button. */
+input.plain-search {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+input.plain-search::-webkit-search-cancel-button,
+input.plain-search::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+/* Pages view: a one-line header, and the page fills the rest of the screen */
+.grades.is-pages {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Grades in Pages: the toolbar row is hidden to give the page more room.
+   It stays readable by screen readers (its status area announces messages);
+   the messages show in the Grades header line instead. */
+body[data-page="grades"][data-grades-view="pages"] .toolbar {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* …and the side panels scroll inside themselves instead of the page, always
+   keeping room for their scrollbar so their width never changes. */
+@media (min-width: 50.01rem) {
+  body[data-page="grades"][data-grades-view="pages"] .workspace {
+    min-height: 0;
+  }
+
+  body[data-page="grades"][data-grades-view="pages"] .side-panel {
+    height: var(--grades-panel-height, auto);
+    overflow-y: scroll;
+  }
+}
+
+.grade-message {
+  color: var(--color-accent);
+}
+
+.grade-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.grade-head h1 {
+  font-size: 1.25rem;
+  margin: 0;
+}
+
+.grade-head .grade-progress {
+  margin: 0 0 0 auto;
+}
+
+.grades.is-pages .pages-view {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.grades.is-pages .page-bar {
+  margin: var(--space-2) 0;
+}
+
+.grades.is-pages .loupe {
+  flex: 1;
+  height: auto;
+  min-height: 14rem;
+  padding: var(--space-2);
+}
+
+.grades.is-pages .thumb-frame {
+  height: 4.5rem;
+}
+
+.scan-footer {
+  margin: var(--space-1) 0 0;
+}
+
+/* ── Flags ─────────────────────────────────
+   A flag shows as its shape in its color (data/flags.js, ui/flag-mark.js). */
+.flag-mark {
+  font-variant-numeric: normal;
+  line-height: 1;
+}
+.flag-red { color: var(--flag-red); }
+.flag-orange { color: var(--flag-orange); }
+.flag-yellow { color: var(--flag-yellow); }
+.flag-green { color: var(--flag-green); }
+.flag-blue { color: var(--flag-blue); }
+.flag-purple { color: var(--flag-purple); }
+
+.flag-marks {
+  display: inline-flex;
+  gap: 0.2rem;
+}
+
+.thumb-flags {
+  display: flex;
+  justify-content: center;
+  gap: 0.15rem;
+  min-height: 1em;
+  font-size: 0.8rem;
+}
+
+.flag-cell {
+  white-space: nowrap;
+}
+
+/* Right panel: one button per flag. */
+.flag-buttons {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 var(--space-3);
+}
+.flag-button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  text-align: left;
+}
+.flag-button .flag-name {
+  flex: 1;
+}
+.flag-button[aria-pressed="true"] {
+  border-color: var(--color-text);
+  background: var(--color-hover);
+}
+.flag-button[aria-pressed="false"] .flag-mark {
+  opacity: 0.55;
+}
+
+.flag-filter-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+select.flag-filter {
+  font-size: var(--font-size-small);
+}
+
+/* Settings → Flags */
+.flag-list {
+  margin: var(--space-3) 0;
+}
+.flag-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+}
+.flag-row .flag-mark {
+  width: 1.2em;
+  text-align: center;
+  font-size: 1.1rem;
+}
+.flag-name-input {
+  width: 16rem;
+  max-width: 100%;
+}
+
+/* ── Settings page ─────────────────────────
+   Every section in groups, each collapsible to one line (ui/collapsible.js). */
+.settings-page {
+  max-width: 56rem;
+}
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+}
+.settings-group {
+  margin-bottom: var(--space-4);
+}
+.settings-group-title {
+  margin: 0 0 var(--space-1);
+}
+
+/* A collapsible section: the header row is the toggle. */
+.panel.collapsible {
+  padding: 0;
+  margin-bottom: -1px; /* neighbors share one border line */
+}
+.panel.collapsible + .panel.collapsible {
+  border-top-color: var(--color-border);
+}
+.collapsible-head {
+  display: flex;
+}
+.collapsible-head h2 {
+  margin: 0;
+  flex: 1;
+  font-size: inherit;
+  font-weight: normal;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--color-text);
+}
+.collapsible-head h2::before {
+  content: none; /* the caret takes the place of the label's dash */
+}
+.collapsible-toggle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  border: 0;
+  background: none;
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.collapsible-head .collapsible-toggle {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+}
+.collapsible-glyph {
+  flex: none;
+  width: 1.4rem;
+  text-align: center;
+  color: var(--color-muted);
+}
+.collapsible-title {
+  flex: none;
+  min-width: 11rem;
+}
+.collapsible-head:hover {
+  background: var(--color-hover);
+}
+.collapsible-caret::before {
+  content: "▾";
+  display: inline-block;
+  width: 0.8em;
+}
+.is-collapsed > .collapsible-head .collapsible-caret::before,
+.disclosure.is-collapsed .collapsible-caret::before {
+  content: "▸";
+}
+.collapsible-body {
+  padding: 0 var(--space-3) var(--space-3) calc(var(--space-3) + 0.8em + 1.4rem + 2 * var(--space-2));
+}
+
+/* A smaller one inside a section (e.g. Browse standards). */
+.disclosure {
+  margin-top: var(--space-3);
+  border-top: var(--border-width) solid var(--color-border);
+}
+.disclosure-heading {
+  margin: 0;
+  font-size: inherit;
+  font-weight: normal;
+}
+.disclosure-toggle {
+  padding: var(--space-2) 0;
+}
+.disclosure-body {
+  padding-top: var(--space-1);
+}
+
+/* The cloud folder recommendation (ui/cloud-tip.js). */
+.cloud-tip {
+  border-left: 2px solid var(--color-border-strong);
+  padding-left: var(--space-2);
+  max-width: 40rem;
+}
+
+/* Settings → Storage: how full the app is. */
+.space-bar {
+  height: 0.75rem;
+  max-width: 28rem;
+  border: var(--border-width) solid var(--color-border-strong);
+  margin-top: var(--space-2);
+}
+.space-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--color-text);
+}
+.space-bar.is-over {
+  border-width: 2px;
+}
+.space-text {
+  margin-top: var(--space-1);
+}
+.storage-table {
+  margin: var(--space-2) 0;
+}
+.storage-actions {
+  white-space: nowrap;
+  text-align: right;
+}
+.storage-actions .small-button + .small-button {
+  margin-left: var(--space-1);
+}
+.collapsible-body > h3:first-child {
+  margin-top: var(--space-2);
+}
+
+/* ── Data tab ──────────────────────────────── */
+.data-filters {
+  display: grid;
+  gap: var(--space-2);
+}
+.data-filters select {
+  width: 100%;
+}
+.data-list {
+  margin-top: var(--space-3);
+}
+.data-summary {
+  margin: var(--space-2) 0 0;
+}
+.data-grid th,
+.data-grid td {
+  padding: var(--space-1) var(--space-2);
+  white-space: nowrap;
+}
+.data-grid thead th {
+  text-transform: none;
+  letter-spacing: normal;
+  vertical-align: bottom;
+}
+.data-task-head {
+  min-width: 5rem;
+  max-width: 8rem;
+  white-space: normal;
+}
+.data-task-head > span {
+  display: block;
+}
+/* Classwork names: up to two lines, then "…" (full name on hover). */
+.data-task-name {
+  font-weight: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.25;
+}
+.data-grid .data-overall {
+  font-weight: bold;
+  border-right: var(--border-width) solid var(--color-border);
+}
+.data-grid td.is-missing {
+  font-weight: bold;
+}
+.data-grid td.is-absent {
+  color: var(--color-muted);
+}
+.data-grid tr.is-current {
+  background: var(--color-hover);
+}
+.data-grid tfoot th,
+.data-grid tfoot td {
+  border-top: var(--border-width) solid var(--color-border-strong);
+}
+
+/* Data: a student's page */
+.data-section {
+  margin-top: var(--space-5);
+  max-width: 50rem;
+}
+.data-section > h2 {
+  margin-bottom: var(--space-2);
+}
+.data-student-table td {
+  padding: var(--space-1) var(--space-3) var(--space-1) 0;
+}
+.data-student-table tr.is-missing td:nth-child(3) {
+  font-weight: bold;
+}
+.data-student-table tr.is-absent td {
+  color: var(--color-muted);
+}
+.standard-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 10rem 7rem;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+.standard-bar-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar-track {
+  display: block;
+  height: 0.6rem;
+  border: var(--border-width) solid var(--color-border-strong);
+}
+.bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--color-text);
+}
+.data-notes li {
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+.data-notes p {
+  margin: 0;
+}
+.data-note {
+  white-space: pre-wrap;
+  margin-top: var(--space-1) !important;
+}
+.data-missing li {
+  padding: 2px 0;
+}
+
+/* The scores-over-time chart (ui/score-chart.js) */
+.chart-wrap {
+  position: relative;
+  overflow-x: auto;
+  margin-bottom: var(--space-3);
+}
+.score-chart {
+  display: block;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.chart-grid line {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+.chart-grid text,
+.chart-x,
+.chart-overall text {
+  fill: var(--color-muted);
+}
+.chart-overall line {
+  stroke: var(--color-muted);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+.chart-line {
+  fill: none;
+  stroke: var(--color-text);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.chart-dot {
+  fill: var(--color-text);
+  stroke: var(--color-bg);
+  stroke-width: 2;
+}
+.chart-hit {
+  fill: transparent;
+}
+.chart-missing {
+  fill: var(--color-text);
+  font-weight: bold;
+}
+.chart-absent {
+  fill: var(--color-muted);
+}
+.chart-point:focus {
+  outline: none;
+}
+.chart-point:focus .chart-hit,
+.chart-point:hover .chart-hit {
+  stroke: var(--color-focus);
+  stroke-width: 1.5;
+}
+.chart-tip {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 10px));
+  background: var(--color-bg);
+  border: var(--border-width) solid var(--color-border-strong);
+  padding: 2px var(--space-2);
+  font-size: var(--font-size-small);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Data: insights on the class overview */
+.data-insights {
+  margin-top: var(--space-4);
+  max-width: 60rem;
+}
+.data-insights > .label {
+  margin-bottom: var(--space-2);
+}
+.insight-notes {
+  margin-top: var(--space-3);
+}
+.insight-notes li {
+  padding: 2px 0;
+}
+.insight-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  border: var(--border-width) solid var(--color-border);
+  border-bottom: 0;
+  border-right: 0;
+}
+.insight {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border-right: var(--border-width) solid var(--color-border);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+.insight-title {
+  font-size: inherit;
+  font-weight: bold;
+  margin: 0 0 var(--space-1);
+}
+.insight li {
+  padding: 2px 0;
+}
+.insight-detail {
+  margin: 0 0 var(--space-1);
+}
+.data-grid-title {
+  margin-top: var(--space-4);
+}
+
+/* Data: the Export grades box */
+.export-dialog {
+  width: min(36rem, calc(100vw - 2rem));
+}
+.export-fieldset {
+  border: 0;
+  border-top: var(--border-width) solid var(--color-border);
+  padding: var(--space-2) 0 var(--space-3);
+  margin: 0;
+}
+.export-fieldset legend {
+  padding-right: var(--space-2);
+}
+.export-fieldset .check-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  margin: var(--space-1) 0;
+}
+.export-classes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+}
+.export-pick {
+  max-height: 12rem;
+  overflow-y: auto;
+  padding-left: var(--space-4);
+}
+.export-dialog button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Settings → Backup: Start over */
+.start-over {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--color-border);
+}
+.welcome-dialog {
+  width: min(34rem, calc(100vw - 2rem));
+}
+.welcome-dialog .dialog-actions {
+  flex-wrap: wrap;
+}
+
+/* Classes: a student's notes */
+.student-notes {
+  margin: var(--space-3) 0;
+  border-top: var(--border-width) solid var(--color-border);
+  padding-top: var(--space-2);
+}
+.student-notes h4 {
+  margin: var(--space-2) 0 var(--space-1);
+}
+.student-notes textarea {
+  width: 100%;
+}
+.note-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 var(--space-2);
+}
+.note-list .note {
+  border-top: var(--border-width) solid var(--color-border);
+  padding: var(--space-1) 0;
+}
+.note-meta,
+.note-text {
+  margin: 0;
+}
+.note-text {
+  white-space: pre-wrap;
+}
+.note.is-check-in .note-check,
+.check-in-mark {
+  color: var(--color-accent);
+}
+.check-in-mark {
+  margin-left: var(--space-1);
+  font-size: 0.75em;
+}
+
+/* Classes: jobs */
+.class-jobs {
+  margin-top: var(--space-4);
+  max-width: 40rem;
+}
+.class-jobs-nav {
+  align-items: center;
+}
+
+/* Schedule → Day: the itinerary */
+.itinerary {
+  max-width: 48rem;
+}
+.it-date {
+  margin: var(--space-2) 0 var(--space-3);
+}
+.it-print-button {
+  margin-left: var(--space-3);
+}
+.it-class {
+  border-top: var(--border-width) solid var(--color-border);
+  padding: var(--space-2) 0 var(--space-3);
+  break-inside: avoid;
+}
+.it-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-1);
+}
+.it-time {
+  min-width: 6.5rem;
+  color: var(--color-muted);
+}
+.it-name {
+  font-weight: bold;
+}
+.it-rows {
+  margin: 0;
+}
+.it-row {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr;
+  gap: var(--space-2);
+  padding: 2px 0;
+}
+.it-row dt {
+  color: var(--color-muted);
+  font-size: 0.85em;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding-top: 0.15em;
+}
+.it-row dd {
+  margin: 0;
+}
+.it-question {
+  font-style: italic;
+}
+
+@page {
+  size: letter;
+  margin: 0.4in;
+}
+@media print {
+  .itinerary-print .it-page {
+    break-after: page;
+  }
+  .itinerary-print .it-page:last-child {
+    break-after: auto;
+  }
+  .itinerary-print .itinerary {
+    max-width: none;
+    font-size: 10pt;
+  }
+  .itinerary-print .it-class {
+    border-top-color: #999;
+  }
+  .itinerary-print .it-row dt,
+  .itinerary-print .it-time,
+  .itinerary-print .muted {
+    color: #444;
+  }
+  /* Two days on one sheet: each gets half the page (10in of 11in after margins / 2). */
+  .itinerary-print.is-half .it-print-day {
+    height: 4.95in;
+    overflow: hidden;
+    box-sizing: border-box;
+  }
+  .itinerary-print.is-half .it-print-day + .it-print-day {
+    border-top: 1px dashed #999;
+    padding-top: 0.1in;
+  }
+  .itinerary-print.is-half .itinerary {
+    font-size: 8pt;
+    columns: 2;
+    column-gap: 0.25in;
+  }
+  .itinerary-print.is-half .it-date {
+    column-span: all;
+    margin: 0 0 0.05in;
+    font-size: 11pt;
+  }
+  .itinerary-print.is-half .it-class {
+    padding: 0.03in 0 0.06in;
+  }
+  .itinerary-print.is-half .it-row {
+    grid-template-columns: 0.75in 1fr;
+    gap: 0.05in;
+    padding: 0;
+  }
+  .itinerary-print.is-half .it-time {
+    min-width: 0;
+  }
+}
+.it-rows ul {
+  margin: 0;
+}
+.it-rows li {
+  padding: 1px 0;
+  margin: 0;
+}
+@media print {
+  .itinerary-print .small {
+    font-size: inherit;
+  }
+  .itinerary-print .it-rows li {
+    padding: 0;
+  }
+}
+
+/* About (from about.md) and the phone page */
+.about-text {
+  max-width: 60rem;
+}
+.about-text h1 {
+  margin-top: 0;
+}
+.about-intro {
+  max-width: 40rem;
+  font-size: 1.1rem;
+  margin-bottom: var(--space-4);
+}
+.about-section {
+  border: var(--border-width) solid var(--color-border);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.about-section h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+.about-section h2 .label {
+  margin: 0;
+}
+.about-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  flex: none;
+  font-size: 1.3rem;
+  line-height: 1;
+  font-weight: normal;
+  color: var(--color-accent);
+}
+/* The icon stands in for the label's "──". */
+.about-section h2 .label::before {
+  content: none;
+}
+.about-open {
+  margin-top: var(--space-4);
+}
+.about-section > :last-child {
+  margin-bottom: 0;
+}
+/* Wide windows: sections step left and right, each about 60% wide,
+   so the eye zigzags down the page. */
+@media (min-width: 50rem) {
+  .about-section {
+    width: 60%;
+  }
+  .about-section:nth-child(even) {
+    margin-left: auto;
+  }
+}
+.phone-page {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-3);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+.phone-note {
+  border: var(--border-width) solid var(--color-border-strong);
+  padding: var(--space-2) var(--space-3);
+}
+
+/* Grades → Pages: page-tool keys in the gray space beside the page.
+   Dark text on the neutral gray in both themes (about 5:1). */
+.page-keys {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 1;
+  font-size: var(--font-size-small);
+  color: #111;
+  line-height: 1.9;
+}
+.page-keys kbd {
+  color: #111;
+  border-color: #111;
+  margin-right: 2px;
+}
+.page-keys .link-button {
+  color: #111;
+  font-size: inherit;
+}
+.page-keys-actions {
+  margin: var(--space-1) 0 0;
+}
+/* Zoomed to page width, the page fills the gray: keep the hints out of the way. */
+.loupe.is-zoomed .page-keys {
+  display: none;
+}
+
+/* About: a highlighted line ("> text" in about.md) */
+.md-highlight {
+  color: var(--color-accent);
+}
+
+/* About's small print, and the Licenses page */
+.about-credit {
+  margin-top: var(--space-4);
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--color-border);
+  max-width: 60rem;
+}
+.licenses-page {
+  max-width: 48rem;
+}
+.license {
+  margin-top: var(--space-4);
+}
+.license-text {
+  white-space: pre-wrap;
+  font-family: var(--font-body);
+  font-size: var(--font-size-small);
+  max-height: 20rem;
+  overflow-y: auto;
+  border: var(--border-width) solid var(--color-border);
+  padding: var(--space-2) var(--space-3);
+}

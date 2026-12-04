@@ -1,0 +1,207 @@
+import { test, expect } from "@playwright/test";
+import path from "node:path";
+
+const FIXTURE = path.join(import.meta.dirname, "fixtures", "sample-standards.json");
+const heading = (page) => page.getByRole("heading", { level: 1 });
+const details = (page) => page.getByRole("complementary", { name: "Details" });
+const timeline = (page) => page.getByRole("region", { name: "Timeline" });
+const saved = (page, where = page) => expect(where.getByRole("status").filter({ hasText: "Saved" }).first()).toBeVisible();
+
+async function loadStandards(page) {
+  await page.goto("/#/settings");
+  await page.locator('#backup input[type="file"]').setInputFiles(FIXTURE);
+  await page.getByRole("button", { name: "Add setup" }).click();
+  await expect(page.getByText(/Added 1 standards pack/)).toBeVisible();
+}
+
+async function newUnit(page, title, { goto = true } = {}) {
+  if (goto) await page.goto("/#/classwork");
+
+  await expect(page.locator('[data-path="classwork"]').first()).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("n");
+  await expect(page.getByLabel("Title")).toBeFocused();
+  await page.keyboard.type(title);
+  await expect(heading(page)).toHaveText(title);
+  await page.getByLabel("Title").blur();
+}
+
+// Add classwork to the open unit (I), name it, optionally set type/start/length.
+async function addItem(page, title, { type, start, days } = {}) {
+  await page.keyboard.press("i");
+  const editor = details(page);
+  await expect(editor.getByLabel("Title")).toBeFocused();
+  await page.keyboard.type(title);
+  if (type) await editor.getByLabel("Type").selectOption({ label: type });
+  if (start) await editor.getByLabel("Starts on day").fill(String(start));
+  if (days) await editor.getByLabel(/Lasts/).fill(String(days));
+  await page.keyboard.press("Escape"); // leave the field so shortcuts work
+  await saved(page, editor);
+}
+
+test("old #/assignments links open Plans", async ({ page }) => {
+  await page.goto("/#/assignments");
+  await expect(heading(page)).toHaveText("Plans");
+});
+
+test("a unit with a timeline of overlapping classwork", async ({ page }) => {
+  await newUnit(page, "Coil pots");
+  await addItem(page, "Intro");
+  await addItem(page, "Coil practice", { start: 2, days: 2 });
+  await addItem(page, "Exit ticket: coils", { type: "Exit ticket", start: 3 });
+  await addItem(page, "Build the pot", { type: "Project work", start: 4, days: 4 });
+
+  const rows = timeline(page).locator(".timeline-label");
+  await expect(rows).toHaveCount(4);
+  // Screen readers hear the days; the bars sit in the right columns.
+  await expect(timeline(page).getByRole("button", { name: "Coil practice, Lesson / work day, days 2 to 3" })).toBeVisible();
+  await expect(timeline(page).getByRole("button", { name: "Exit ticket: coils, Exit ticket, day 3" })).toBeVisible();
+  const build = timeline(page).locator(".timeline-bar").nth(3);
+  await expect(build).toHaveAttribute("style", /grid-column: 5 \/ span 4/);
+  await expect(timeline(page).locator(".timeline-mark")).toHaveText("◆");
+
+  // Unit summary works out the length.
+  await details(page).getByRole("button", { name: "‹ Back to unit summary" }).click();
+  await expect(details(page)).toContainText("7 class days");
+
+  await page.reload();
+  await expect(timeline(page).locator(".timeline-label")).toHaveCount(4);
+});
+
+test("keyboard: select items, move them, change their length", async ({ page }) => {
+  await newUnit(page, "Keys");
+  await addItem(page, "A");
+  await addItem(page, "B", { start: 2 });
+  await timeline(page).getByRole("button", { name: /^A,/ }).click();
+  await page.keyboard.press("ArrowDown");
+  await expect(details(page).getByLabel("Title")).toHaveValue("B");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(details(page).getByLabel("Starts on day")).toHaveValue("4");
+  await expect(details(page).getByLabel(/Lasts/)).toHaveValue("2");
+  await expect(timeline(page).getByRole("button", { name: "B, Lesson / work day, days 4 to 5" })).toBeVisible();
+  await saved(page, details(page));
+  await page.reload();
+  await expect(timeline(page).getByRole("button", { name: "B, Lesson / work day, days 4 to 5" })).toBeVisible();
+
+  // Delete asks first.
+  await timeline(page).getByRole("button", { name: /^B,/ }).click();
+  await page.keyboard.press("Backspace");
+  await page.getByRole("dialog", { name: "Delete B?" }).getByRole("button", { name: "Delete" }).click();
+  await expect(timeline(page).locator(".timeline-label")).toHaveCount(1);
+});
+
+test("unit standards and targets; items pick from the unit's", async ({ page }) => {
+  await loadStandards(page);
+  await newUnit(page, "Fractions");
+  await page.getByLabel("Grade level").selectOption({ label: "3rd grade" });
+  await page.getByRole("region", { name: "Standards" }).getByRole("button", { name: "Choose standards…" }).click();
+  const picker = page.getByRole("dialog", { name: "Choose standards" });
+  await expect(picker.locator(".pick-item")).toHaveCount(2);
+  await picker.getByLabel(/T:1\.3/).check();
+  await picker.getByLabel(/T:2\.3/).check();
+  await picker.getByRole("button", { name: "Done" }).click();
+
+  const targets = page.getByRole("region", { name: "Learning targets" });
+  await targets.getByLabel(/Write a new target/).fill("I can compare fractions.");
+  await page.keyboard.press("Enter");
+  await expect(targets.locator(".chip")).toHaveCount(1);
+  await targets.getByLabel(/Write a new target/).blur();
+
+  await addItem(page, "Fraction quiz", { type: "Quiz / test" });
+  await details(page).getByLabel(/T:1\.3/).check();
+  await details(page).getByLabel("I can compare fractions.").check();
+  await saved(page, details(page));
+  await page.reload();
+  await timeline(page).getByRole("button", { name: /^Fraction quiz,/ }).click();
+  await expect(details(page).getByLabel(/T:1\.3/)).toBeChecked();
+  await expect(details(page).getByLabel(/T:2\.3/)).not.toBeChecked();
+});
+
+test("standalone classwork with its own grade, standards, and question", async ({ page }) => {
+  await loadStandards(page);
+  await page.goto("/#/classwork");
+
+  await expect(page.locator('[data-path="classwork"]').first()).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Shift+N");
+  await expect(page.getByLabel("Title")).toBeFocused();
+  await page.keyboard.type("Friday warm-up");
+  await page.getByLabel(/Question/).fill("What did you make this week?");
+  await page.getByLabel("Grade level").selectOption({ label: "Kindergarten" });
+  await page.getByRole("button", { name: "Choose standards…" }).click();
+  await expect(page.getByRole("dialog").locator(".pick-item")).toHaveText([/T:1\.K/]);
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await saved(page);
+
+  const left = page.getByRole("complementary", { name: "Classwork" });
+  await expect(left.getByRole("button", { name: /Friday warm-up/ })).toBeVisible();
+  await page.reload();
+  await expect(heading(page)).toHaveText("Friday warm-up");
+  await expect(page.getByLabel(/Question/)).toHaveValue("What did you make this week?");
+});
+
+test("duplicate and delete a unit with its classwork", async ({ page }) => {
+  await newUnit(page, "Masks");
+  await addItem(page, "Sketch");
+  await addItem(page, "Sculpt", { start: 2, days: 3 });
+  await page.getByRole("button", { name: "Duplicate unit" }).click();
+  await expect(heading(page)).toHaveText("Masks (copy)");
+  await expect(timeline(page).locator(".timeline-label")).toHaveCount(2);
+
+  await page.getByRole("button", { name: "Delete unit…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete Masks (copy)?" });
+  await expect(dialog).toContainText("2 classwork items");
+  await dialog.getByRole("button", { name: "Delete unit" }).click();
+  await expect(heading(page)).toHaveText("Masks");
+  const count = await page.evaluate(async () => (await import("/src/data/classwork.js")).listUnits().then((u) => u.length));
+  expect(count).toBe(1);
+});
+
+test("assignments from before units are converted, nothing lost", async ({ context }) => {
+  // A browser that used the app before units existed (database version 4).
+  const old = await context.newPage();
+  await old.goto("/src/ui/dom.js");
+  await old.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const request = indexedDB.open("grading-studio", 4);
+        request.onupgradeneeded = () => {
+          const store = request.result.createObjectStore("assignments", { keyPath: "id" });
+          store.put({ id: "p1", title: "Coil pots", type: "project", grade: "5", prompt: "", objective: "Build a pot.", standardIds: [], targetIds: [], materials: "Clay", links: "", createdAt: "2026-12-01T00:00:00Z" });
+          store.put({ id: "d1", title: "Warm-up", type: "do-now", grade: "5", prompt: "What is clay?", objective: "", standardIds: [], targetIds: [], materials: "", links: "", createdAt: "2026-12-02T00:00:00Z" });
+        };
+        request.onsuccess = () => {
+          request.result.close();
+          resolve();
+        };
+      }),
+  );
+  await old.close();
+
+  const page = await context.newPage();
+  await page.goto("/#/classwork");
+  const left = page.getByRole("complementary", { name: "Classwork" });
+  await expect(left.locator(".assignment-list").first()).toContainText("Coil pots");
+  await expect(left.locator(".assignment-list").nth(1)).toContainText("Warm-up");
+  await expect(heading(page)).toHaveText("Coil pots");
+  await expect(page.getByLabel(/Objective/)).toHaveValue("Build a pot.");
+  await left.getByRole("button", { name: /Warm-up/ }).click();
+  await expect(page.getByLabel(/Question/)).toHaveValue("What is clay?");
+});
+
+test("text being typed in a new target survives a background save", async ({ page }) => {
+  await newUnit(page, "Typing");
+  const input = page.getByRole("region", { name: "Learning targets" }).getByLabel(/Write a new target/);
+  await input.fill("I can keep typ");
+  // Something else saves meanwhile (as autosave or another tab would).
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classwork.js");
+    const [u] = await c.listUnits();
+    await c.saveUnit({ ...u, materials: "Clay" });
+  });
+  await expect(input).toHaveValue("I can keep typ");
+  await input.press("End");
+  await page.keyboard.type("ing.");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Learning targets" }).locator(".chip")).toHaveText([/I can keep typing\./]);
+});

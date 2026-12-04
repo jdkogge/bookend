@@ -1,0 +1,26 @@
+{
+  "cookies": [],
+  "origins": [
+    {
+      "origin": "http://localhost:5199",
+      "localStorage": [
+        {
+          "name": "guidesOff",
+          "value": "1"
+        },
+        {
+          "name": "openSections",
+          "value": "[\"appearance\", \"guides\", \"backup\", \"storage\", \"school-year\", \"bell-schedule\", \"rotation-groups\", \"rotations\", \"no-school\", \"grading-periods\", \"sub-days\", \"standards\", \"flags\", \"jobs\", \"standards-browse\"]"
+        },
+        {
+          "name": "welcomeSeen",
+          "value": "1"
+        },
+        {
+          "name": "aboutSeen",
+          "value": "1"
+        }
+      ]
+    }
+  ]
+}

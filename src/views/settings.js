@@ -1,0 +1,539 @@
+// Settings: appearance, backups and storage, the school calendar,
+// standards, and flags. Every section collapses to one line: symbol, name,
+// and description (which are open is remembered on this computer).
+
+import { h, keyCaps, whileConnected, fill } from "../ui/dom.js";
+import { keyFor } from "../ui/keyboard.js";
+import { confirmAction } from "../ui/confirm.js";
+import { formatDateTime, formatDate, daysAgo } from "../ui/format.js";
+import { countAll, isStoragePersistent, setSetting, getAll } from "../data/db.js";
+import { backupStatus, exportWorkspace, readBackupFile, importWorkspace, importSetup, eraseWorkspace } from "../data/backup.js";
+import { announce } from "../ui/toolbar.js";
+import { clearUndo } from "../data/undo.js";
+import { guidesOn, setGuidesOn, pageKeysOn, setPageKeysOn } from "./parts/guides.js";
+import { APPEARANCE, getAppearance, setAppearance, resetAppearance } from "../ui/appearance.js";
+import { getThemeChoice, setThemeChoice } from "../ui/theme.js";
+
+// Appearance: changes show right away; saved for this computer.
+function appearanceSection() {
+  const body = h("div", { class: "appearance-grid" });
+  function draw() {
+    const values = getAppearance();
+    const select = (id, label, options, value, onChange) => {
+      const s = h("select", { id }, options.map(([v, text]) => h("option", { value: v, selected: v === value }, text)));
+      s.addEventListener("change", () => onChange(s.value));
+      return h("div", { class: "form-row" }, h("label", { for: id }, label), s);
+    };
+    fill(
+      body,
+      select("look-theme", "Theme", [["system", "Match this computer"], ["light", "Light"], ["dark", "Dark"]], getThemeChoice(), (v) => setThemeChoice(v)),
+      APPEARANCE.map((a) => select(`look-${a.key}`, a.label, a.options, values[a.key], (v) => setAppearance(a.key, v))),
+    );
+  }
+  draw();
+  document.addEventListener("themechange", () => body.isConnected && draw());
+  return h(
+    "section",
+    { class: "panel", id: "appearance", "aria-labelledby": "appearance-heading" },
+    h("h2", { class: "label", id: "appearance-heading" }, "Appearance"),
+    h("p", { class: "muted small" }, "Changes show right away and are saved for this computer. Every color combination keeps text readable."),
+    body,
+    h(
+      "button",
+      {
+        type: "button",
+        class: "small-button",
+        onclick: () => {
+          resetAppearance();
+          setThemeChoice("system");
+          draw();
+        },
+      },
+      "Back to the defaults",
+    ),
+  );
+}
+import { scheduleSections } from "./schedule-settings.js";
+import { makeCollapsible } from "../ui/collapsible.js";
+import { scanUsage, scanLimitBytes, setScanLimit, otherDataBytes, browserEstimate, SCAN_LIMIT_CHOICES } from "../data/storage-use.js";
+import { removeScan, formatSize } from "../data/scans.js";
+import { taskKey } from "../data/scores.js";
+import { itemName } from "../data/classwork.js";
+import { classLabel } from "../data/classes.js";
+import { goTo } from "../ui/navigate.js";
+import { cloudFolderTip } from "../ui/cloud-tip.js";
+import { standardsSection } from "./standards-settings.js";
+import { flagsSection } from "./flags-settings.js";
+import { jobsSection } from "./jobs-settings.js";
+
+const COUNT_LABELS = [
+  ["classes", "class", "classes"],
+  ["students", "student", "students"],
+  ["units", "unit", "units"],
+  ["assignments", "classwork item", "classwork items"],
+  ["submissions", "grade", "grades"],
+  ["scans", "set of scans", "sets of scans"],
+  ["scanFiles", "scanned file kept in the app", "scanned files kept in the app"],
+  ["flags", "flag", "flags"],
+  ["studentNotes", "student note", "student notes"],
+  ["jobs", "job", "jobs"],
+  ["standardPacks", "standards pack", "standards packs"],
+  ["standards", "standard", "standards"],
+  ["targets", "learning target", "learning targets"],
+  ["rubrics", "rubric", "rubrics"],
+  ["periods", "period", "periods"],
+  ["groups", "class schedule", "class schedules"],
+  ["rotations", "rotation or semester", "rotations or semesters"],
+  ["noSchoolDays", "no-school day", "no-school days"],
+  ["terms", "grading period", "grading periods"],
+];
+
+// "12 classes · 4 periods ...". With skipZeros, kinds with none are left out.
+function countsText(counts, { skipZeros = false } = {}) {
+  return COUNT_LABELS.filter(([store]) => !skipZeros || counts[store])
+    .map(([store, one, many]) => {
+      const n = counts[store] ?? 0;
+      return `${n} ${n === 1 ? one : many}`;
+    })
+    .join(" · ");
+}
+
+function backupSection() {
+  const status = h("dl", { class: "summary" });
+  const message = h("p", { class: "form-message", role: "alert" });
+  const reminderSelect = h(
+    "select",
+    { id: "reminder-days" },
+    [1, 3, 7, 14].map((days) => h("option", { value: String(days) }, days === 1 ? "1 day" : `${days} days`)),
+  );
+  reminderSelect.addEventListener("change", () => setSetting("backupReminderDays", Number(reminderSelect.value)));
+
+  const fileInput = h("input", { type: "file", accept: ".json,application/json", hidden: true });
+  fileInput.addEventListener("change", async () => {
+    const file = fileInput.files[0];
+    fileInput.value = ""; // so choosing the same file again still works
+    if (file) await startImport(file, message);
+  });
+
+  const section = h(
+    "section",
+    { class: "panel", id: "backup", "aria-labelledby": "backup-heading" },
+    h("h2", { class: "label", id: "backup-heading" }, "Backup"),
+    status,
+    h(
+      "div",
+      { class: "button-row" },
+      h("button", { type: "button", onclick: exportWorkspace }, "Export backup ", keyCaps(keyFor("backup"))),
+      h("button", { type: "button", onclick: () => fileInput.click() }, "Import backup or setup file…"),
+      fileInput,
+    ),
+    message,
+    h(
+      "p",
+      {},
+      h("label", { for: "reminder-days" }, "Remind me to back up after "),
+      reminderSelect,
+      " of unsaved changes.",
+    ),
+    cloudFolderTip(),
+    h(
+      "p",
+      { class: "muted small" },
+      "A backup is one .json file with everything in the app, including student names. ",
+      "Your browser may save it to Downloads: move it into your cloud folder, or set the browser to ask where to save downloads. ",
+      "To move to another computer, import it there from the same folder.",
+    ),
+    h(
+      "div",
+      { class: "start-over" },
+      h("h3", { class: "label" }, "Start over"),
+      h("p", { class: "muted small" }, "Erase everything in the app on this computer (classes, plans, grades, scans, standards, settings) and begin again. Your look (theme, font, colors) stays."),
+      h("button", { type: "button", onclick: startOver }, "Start over…"),
+    ),
+  );
+
+  async function refresh() {
+    const s = await backupStatus();
+    reminderSelect.value = String(s.reminderDays);
+    fill(status,
+      h("dt", {}, "Last backup"),
+      h("dd", {}, s.lastBackupAt ? formatDateTime(s.lastBackupAt) : "Never"),
+      h("dt", {}, "Not backed up"),
+      h(
+        "dd",
+        {},
+        s.changesSinceBackupAt
+          ? `Changes since ${formatDate(s.changesSinceBackupAt)} (${daysAgo(s.changesSinceBackupAt)})`
+          : "Nothing. Everything is in your last backup.",
+      ),
+    );
+  }
+  whileConnected(section, "settingschange", refresh);
+  whileConnected(section, "datachange", refresh);
+  whileConnected(section, "visibilitychange", refresh); // "3 days ago" stays current
+  refresh();
+  return section;
+}
+
+// Erase everything, after a backup offer and typing ERASE.
+async function startOver() {
+  const current = await countAll();
+  const box = h("input", { type: "text", class: "plain-search", id: "erase-confirm", autocomplete: "off", spellcheck: "false" });
+  const cancel = h("button", { type: "button" }, "Cancel");
+  const erase = h("button", { type: "button", class: "button-strong", disabled: true }, "Erase everything");
+  const dialog = h(
+    "dialog",
+    { "aria-labelledby": "start-over-title" },
+    h("h2", { id: "start-over-title" }, "Start over?"),
+    h("p", {}, h("strong", {}, "In the app now: "), (countsText(current, { skipZeros: true }) || "nothing") + "."),
+    h("p", {}, "All of it will be erased from this computer. This can’t be undone, except by importing a backup."),
+    h("p", {}, h("button", { type: "button", onclick: exportWorkspace }, "Export a backup first")),
+    h("p", {}, h("label", { for: "erase-confirm" }, "Type ERASE to confirm "), box),
+    h("div", { class: "dialog-actions" }, cancel, erase),
+  );
+  box.addEventListener("input", () => (erase.disabled = box.value.trim().toUpperCase() !== "ERASE"));
+  box.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !erase.disabled) erase.click();
+  });
+  cancel.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", () => dialog.remove());
+  erase.addEventListener("click", async () => {
+    erase.disabled = true;
+    try {
+      await eraseWorkspace();
+    } catch (error) {
+      dialog.close();
+      announce("Couldn’t erase: " + error.message);
+      return;
+    }
+    clearUndo();
+    // Reopen fresh: every page rebuilds and the welcome box appears.
+    history.replaceState(null, "", location.pathname);
+    location.reload();
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+  cancel.focus();
+}
+
+async function startImport(file, message) {
+  message.textContent = "";
+  let result;
+  try {
+    result = await readBackupFile(file);
+  } catch (error) {
+    message.textContent = error.message;
+    return;
+  }
+  if (result.setup) return startSetupImport(result, message);
+  const { backup, counts } = result;
+  const current = await countAll();
+
+  const ok = await confirmAction({
+    title: "Replace everything with this backup?",
+    message: [
+      h("p", {}, h("strong", {}, "Backup from " + formatDateTime(backup.exportedAt) + ": "), countsText(counts) + "."),
+      h("p", {}, h("strong", {}, "In the app now: "), countsText(current) + "."),
+      h("p", {}, "Everything currently in the app will be replaced. This can’t be undone."),
+    ],
+    extra: h(
+      "p",
+      {},
+      h("button", { type: "button", onclick: exportWorkspace }, "Export current data first"),
+    ),
+    confirmLabel: "Replace everything",
+  });
+  if (!ok) return;
+
+  try {
+    await importWorkspace(backup);
+    clearUndo(); // everything underneath changed
+    message.textContent = "Backup imported.";
+  } catch (error) {
+    message.textContent = "The backup couldn’t be imported, and nothing was changed. " + error.message;
+  }
+}
+
+// A setup file adds to what's there; nothing is replaced.
+async function startSetupImport({ setup, counts }, message) {
+  const ok = await confirmAction({
+    title: "Add this setup to the app?",
+    message: [
+      h("p", {}, h("strong", {}, (setup.title ?? "Setup file") + ": "), countsText(counts, { skipZeros: true }) + "."),
+      h("p", {}, "These are added to what’s already in the app. Anything already there with the same name, rotation number, or date is skipped. Nothing is deleted."),
+    ],
+    confirmLabel: "Add setup",
+  });
+  if (!ok) return;
+  try {
+    const { added, skipped } = await importSetup(setup);
+    const skippedText = countsText(skipped, { skipZeros: true });
+    message.textContent =
+      `Added ${countsText(added, { skipZeros: true }) || "nothing new"}.` + (skippedText ? ` Skipped (already there): ${skippedText}.` : "");
+  } catch (error) {
+    message.textContent = "The setup file couldn’t be imported, and nothing was changed. " + error.message;
+  }
+}
+
+function storageSection() {
+  const scansPart = h("div", { class: "storage-scans" });
+  const scanList = h("div", {});
+  const otherLine = h("dd", {});
+  const browserLine = h("dd", {});
+  const protection = h("dd", {});
+  const contents = h("dd", { class: "num" });
+  const limitSelect = h(
+    "select",
+    { id: "scan-limit" },
+    SCAN_LIMIT_CHOICES.map((mb) => h("option", { value: String(mb) }, `${mb} MB`)),
+  );
+  limitSelect.addEventListener("change", async () => {
+    await setScanLimit(Number(limitSelect.value));
+    refresh();
+  });
+
+  const section = h(
+    "section",
+    { class: "panel", id: "storage", "aria-labelledby": "storage-heading" },
+    h("h2", { class: "label", id: "storage-heading" }, "Storage"),
+    h("h3", { class: "label" }, "Scans kept in the app"),
+    scansPart,
+    h(
+      "p",
+      { class: "small" },
+      h("label", { for: "scan-limit" }, "Limit "),
+      limitSelect,
+    ),
+    h(
+      "p",
+      { class: "muted small" },
+      "The limit keeps backups working: a backup holds every scan kept in the app, and above about 400 MB of scans, browsers can’t make one. ",
+      "Keep what you’re grading now in the app, and the rest in your cloud folder.",
+    ),
+    scanList,
+    h(
+      "dl",
+      { class: "summary" },
+      h("dt", {}, "Everything else"),
+      otherLine,
+      h("dt", {}, "In the app"),
+      contents,
+      h("dt", {}, "This browser"),
+      browserLine,
+      h("dt", {}, "Protection"),
+      protection,
+    ),
+  );
+
+  async function refresh() {
+    const [usage, limit, other, estimate, counts, persistent, items, classes] = await Promise.all([
+      scanUsage(),
+      scanLimitBytes(),
+      otherDataBytes(),
+      browserEstimate(),
+      countAll(),
+      isStoragePersistent(),
+      getAll("assignments"),
+      getAll("classes"),
+    ]);
+    limitSelect.value = String(Math.round(limit / 1e6));
+    const share = Math.min(1, usage.total / limit);
+    const over = usage.total > limit;
+    const nameOf = (scan) => {
+      const item = items.find((i) => i.id === scan.itemId);
+      const klass = classes.find((k) => k.id === scan.classId);
+      return `${item ? itemName(item) : "Deleted classwork"} · ${klass ? classLabel(klass) : "deleted class"}`;
+    };
+    fill(
+      scansPart,
+      h(
+        "div",
+        {
+          class: ["space-bar", over ? "is-over" : ""].join(" ").trim(),
+          role: "meter",
+          "aria-label": "Scans kept in the app",
+          "aria-valuemin": "0",
+          "aria-valuemax": String(limit),
+          "aria-valuenow": String(Math.min(usage.total, limit)),
+          "aria-valuetext": `${formatSize(usage.total)} of ${formatSize(limit)}`,
+        },
+        h("span", { class: "space-bar-fill", style: `width: ${(share * 100).toFixed(1)}%` }),
+      ),
+      h(
+        "p",
+        { class: "small space-text" },
+        h("span", { class: "num" }, usage.total ? formatSize(usage.total) : "0 MB"),
+        " of ",
+        h("span", { class: "num" }, formatSize(limit)),
+        over ? h("strong", {}, " · over the limit: new scans are added without a copy") : ` · ${formatSize(Math.max(0, limit - usage.total))} free`,
+      ),
+    );
+    fill(
+      scanList,
+      usage.byScan.length
+        ? h(
+            "table",
+            { class: "data-table storage-table", "aria-label": "Scans kept in the app, largest first" },
+            h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Classwork · class"), h("th", { scope: "col", class: "num" }, "Size"), h("th", { scope: "col" }, h("span", { class: "visually-hidden" }, "Actions")))),
+            h(
+              "tbody",
+              {},
+              usage.byScan.map(({ scan, bytes }) =>
+                h(
+                  "tr",
+                  {},
+                  h("td", {}, nameOf(scan), h("span", { class: "muted small" }, ` · ${scan.pages.length} ${scan.pages.length === 1 ? "page" : "pages"}`)),
+                  h("td", { class: "num" }, formatSize(bytes)),
+                  h(
+                    "td",
+                    { class: "storage-actions" },
+                    h(
+                      "button",
+                      {
+                        type: "button",
+                        class: "small-button",
+                        "aria-label": `Open ${nameOf(scan)} in Grades`,
+                        onclick: async () => {
+                          await setSetting("gradesTask", taskKey(scan.itemId, scan.classId));
+                          goTo("grades");
+                        },
+                      },
+                      "Open",
+                    ),
+                    h(
+                      "button",
+                      {
+                        type: "button",
+                        class: "small-button",
+                        "aria-label": `Remove scans for ${nameOf(scan)}`,
+                        onclick: async () => {
+                          const ok = await confirmAction({
+                            title: "Remove these scans?",
+                            message: [
+                              `${nameOf(scan)}: ${scan.pages.length} pages (${formatSize(bytes)}) are removed from the app. Grades, notes, and flags stay.`,
+                              "Your own files (like the ones in your cloud folder) aren’t touched. Undo brings the scans back.",
+                            ],
+                            confirmLabel: "Remove scans",
+                          });
+                          if (ok) await removeScan(scan);
+                        },
+                      },
+                      "Remove…",
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          )
+        : h("p", { class: "muted small" }, "No scans are kept in the app."),
+    );
+    otherLine.textContent = `${formatSize(other)} (classes, rosters, plans, grades, settings)`;
+    browserLine.textContent = estimate
+      ? `Using ${formatSize(estimate.usage)} · allows up to ${formatSize(estimate.quota)}`
+      : "This browser doesn’t say how much it allows.";
+    contents.textContent = countsText(counts, { skipZeros: true }) || "Nothing yet";
+    protection.textContent = persistent
+      ? "Protected from automatic clearing. Still keep backups."
+      : "Data may be cleared if the computer is low on space, or (in Safari) if the app isn’t opened for a while. Keep backups.";
+  }
+  whileConnected(section, "datachange", refresh);
+  whileConnected(section, "settingschange", refresh);
+  refresh();
+  return section;
+}
+
+function guidesSection() {
+  const box = h("input", { type: "checkbox", id: "guides-on", checked: guidesOn() });
+  box.addEventListener("change", () => setGuidesOn(box.checked));
+  const keys = h("input", { type: "checkbox", id: "page-keys-on", checked: pageKeysOn() });
+  keys.addEventListener("change", () => setPageKeysOn(keys.checked));
+  return h(
+    "section",
+    { class: "panel", id: "guides", "aria-labelledby": "guides-heading" },
+    h("h2", { class: "label", id: "guides-heading" }, "Guides"),
+    h("label", { for: "guides-on", class: "check-label" }, box, " Show a step-by-step guide when making a new unit or classwork"),
+    h("label", { for: "page-keys-on", class: "check-label" }, keys, " Show page keys (rotate, hide, zoom) beside the page in Grades"),
+    h("p", { class: "muted small" }, "Each guide can be skipped. This setting is for this computer."),
+  );
+}
+
+// Every section, in groups: [id, glyph, title, one-line description].
+// The title is for reading here; the section's own heading is shown.
+const GROUPS = [
+  {
+    title: "This computer",
+    sections: [
+      ["appearance", "◐", "Appearance", "Theme, font, and colors"],
+      ["guides", "→", "Guides", "Step-by-step help for new plans"],
+    ],
+  },
+  {
+    title: "Your data",
+    sections: [
+      ["backup", "⇅", "Backup", "Save or restore everything as one file"],
+      ["storage", "▣", "Storage", "Space used, and a limit for scans"],
+    ],
+  },
+  {
+    title: "School calendar",
+    sections: [
+      ["school-year", "▦", "School year", "First and last day, kind of schedule"],
+      ["bell-schedule", "◷", "Bell schedule", "Periods and their times"],
+      ["rotation-groups", "☷", "Class schedule", "Which classes meet when"],
+      ["rotations", "↻", "Rotations or semesters", "When your classes change"],
+      ["no-school", "⊘", "No-school days", "Holidays, breaks, PD days"],
+      ["grading-periods", "▤", "Grading periods", "Quarters, trimesters, semesters"],
+      ["sub-days", "⇄", "Sub days", "Days a sub covers your classes"],
+    ],
+  },
+  {
+    title: "Teaching",
+    sections: [
+      ["standards", "§", "Standards", "The standards you plan with"],
+      ["flags", "⚑", "Flags", "Your markers for student work"],
+      ["jobs", "☐", "Jobs", "Classroom jobs that rotate each week"],
+    ],
+  },
+];
+
+export const settingsPage = {
+  path: "settings",
+  title: "Settings",
+  shortcut: ",",
+  actions: [],
+  // Settings is a single page with no side panels: every section in
+  // groups, each one line (symbol, name, description) until opened.
+  render: () => {
+    const built = [appearanceSection(), guidesSection(), backupSection(), storageSection(), ...scheduleSections(), standardsSection(), flagsSection(), jobsSection()];
+    const byId = new Map(built.map((el) => [el.id, el]));
+    const all = [];
+
+    return {
+      main: h(
+        "div",
+        { class: "settings-page" },
+        h("h1", { class: "visually-hidden" }, "Settings"), // the tab already says it
+        h(
+          "p",
+          { class: "settings-actions small" },
+          h("button", { type: "button", class: "small-button", onclick: () => all.forEach((el) => el.open()) }, "Expand all"),
+          h("button", { type: "button", class: "small-button", onclick: () => all.forEach((el) => el.close()) }, "Collapse all"),
+          h("a", { href: "#/welcome" }, "Getting started checklist"),
+        ),
+        GROUPS.map((group) =>
+          h(
+            "div",
+            { class: "settings-group" },
+            h("p", { class: "label settings-group-title", "aria-hidden": "true" }, group.title),
+            group.sections.map(([id, glyph, , description]) => {
+              const el = byId.get(id);
+              if (!el) return null;
+              all.push(makeCollapsible(el, { glyph, description }));
+              return el;
+            }),
+          ),
+        ),
+      ),
+    };
+  },
+};

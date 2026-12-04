@@ -1,0 +1,93 @@
+// Lightroom-style workspace: left panel │ main view │ right panel.
+//
+// Each page fills in the three areas. Side panels can be hidden with
+// [ and ] (or their buttons), and the app remembers which are hidden
+// for each page.
+//
+// The right panel is the "detail" panel: when something is selected
+// (an assignment, a student), the page calls showDetail() with its summary.
+
+import { h, fill } from "./dom.js";
+
+const STORAGE_KEY = "panels";
+
+function loadPanelState() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function savePanelState(state) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Storage blocked: panels still work, they just won't be remembered.
+  }
+}
+
+function sidePanel(side, title, content) {
+  const body = h("div", { class: "side-panel-body", id: `${side}-panel-body` }, content);
+  const toggle = h("button", {
+    type: "button",
+    class: "panel-toggle",
+    "aria-controls": body.id,
+  });
+  const heading = h("h2", { class: "label" }, title);
+  const panel = h(
+    "aside",
+    { class: `side-panel side-panel-${side}`, "aria-label": title },
+    h("div", { class: "side-panel-header" }, side === "left" ? [heading, toggle] : [toggle, heading]),
+    body,
+  );
+  return { panel, body, toggle };
+}
+
+export function createWorkspace(pagePath, { leftTitle, left, main, rightTitle, right }) {
+  const state = loadPanelState();
+  const hidden = state[pagePath] ?? { left: false, right: false };
+
+  const leftPanel = sidePanel("left", leftTitle, left);
+  const rightPanel = sidePanel("right", rightTitle, right);
+  const center = h("div", { class: "workspace-center" }, main);
+  const element = h("div", { class: "workspace" }, leftPanel.panel, center, rightPanel.panel);
+
+  function update() {
+    for (const [side, parts] of [
+      ["left", leftPanel],
+      ["right", rightPanel],
+    ]) {
+      const isHidden = hidden[side];
+      element.classList.toggle(`${side}-hidden`, isHidden);
+      parts.body.hidden = isHidden;
+      parts.toggle.setAttribute("aria-expanded", String(!isHidden));
+      parts.toggle.setAttribute("aria-label", `${isHidden ? "Show" : "Hide"} ${side} panel`);
+      // Arrow points the way the panel will move.
+      const pointsOut = side === "left" ? "‹" : "›";
+      const pointsIn = side === "left" ? "›" : "‹";
+      parts.toggle.textContent = isHidden ? pointsIn : pointsOut;
+    }
+  }
+
+  function togglePanel(side) {
+    hidden[side] = !hidden[side];
+    savePanelState({ ...loadPanelState(), [pagePath]: hidden });
+    update();
+  }
+
+  leftPanel.toggle.addEventListener("click", () => togglePanel("left"));
+  rightPanel.toggle.addEventListener("click", () => togglePanel("right"));
+  update();
+
+  return {
+    element,
+    togglePanel,
+    // Replace the right panel's content with a summary of the selection.
+    showDetail(content) {
+      // Re-adding what's already shown would drop keyboard focus from it.
+      if (rightPanel.body.childNodes.length === 1 && rightPanel.body.firstChild === content) return;
+      fill(rightPanel.body, content);
+    },
+  };
+}

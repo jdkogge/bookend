@@ -1,0 +1,191 @@
+import { test, expect } from "@playwright/test";
+import path from "node:path";
+
+const SETUP = path.join(import.meta.dirname, "fixtures", "sample-setup.json");
+const left = (page) => page.getByRole("complementary", { name: "Classwork" });
+const tree = (page) => page.getByRole("navigation", { name: "Library and folders" });
+const unitsList = (page) => left(page).locator(".assignment-list").first().getByRole("button");
+const standaloneList = (page) => left(page).locator(".assignment-list").nth(1).getByRole("button");
+const source = (page, name) => tree(page).getByRole("button", { name: new RegExp(`^${name}`) });
+
+// Three units (two 5th grade, one 3rd) and a standalone do-now.
+async function someClasswork(page) {
+  await page.clock.install({ time: new Date("2026-12-01T09:00:00") });
+  await page.goto("/#/settings");
+  await page.locator('#backup input[type="file"]').setInputFiles(SETUP);
+  await page.getByRole("button", { name: "Add setup" }).click();
+  await expect(page.getByText(/Added 12 classes/)).toBeVisible();
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classwork.js");
+    const sg = await import("/src/data/scheduling.js");
+    const cl = await import("/src/data/classes.js");
+    const mk = async (title, grade, type) => {
+      const u = await c.createUnit({ grade });
+      await c.saveUnit({ ...u, title });
+      const i = await c.createItem({ unitId: u.id, type, days: 3 });
+      await c.saveItem({ ...i, title: `${title} work` });
+      return u;
+    };
+    const coil = await mk("Coil pots", "5", "project-work");
+    await mk("Masks", "5", "critique");
+    await mk("Color wheel", "3", "lesson");
+    const d = await c.createItem({ type: "do-now", grade: "5" });
+    await c.saveItem({ ...d, title: "Warm-up" });
+    const k = (await cl.listClasses()).find((x) => x.name === "Test Class 06");
+    await sg.scheduleUnit(coil.id, [{ classId: k.id, date: "2026-12-01" }]);
+  });
+  await page.goto("/#/classwork");
+  await expect(unitsList(page)).toHaveCount(3);
+}
+
+test("Library views and the filter bar narrow the list", async ({ page }) => {
+  await someClasswork(page);
+  await expect(source(page, "All classwork")).toContainText("4");
+  await source(page, "Standalone").click();
+  await expect(standaloneList(page)).toHaveText([/Warm-up/]);
+  await expect(unitsList(page)).toHaveCount(0);
+  await source(page, "Scheduled this week").click();
+  await expect(unitsList(page)).toHaveText([/Coil pots/]);
+  await source(page, "Not scheduled").click();
+  await expect(unitsList(page)).toHaveCount(2);
+
+  await source(page, "All classwork").click();
+  await left(page).getByRole("button", { name: "Filter" }).click();
+  await left(page).getByLabel("Grade").selectOption({ label: "5th grade" });
+  await expect(unitsList(page)).toHaveText([/Coil pots|Masks/, /Coil pots|Masks/]);
+  await left(page).getByLabel("Type").selectOption({ label: "Critique" });
+  await expect(unitsList(page)).toHaveText([/Masks/]);
+  await expect(left(page).getByRole("button", { name: "Filter · 2" })).toBeVisible();
+  await left(page).getByRole("button", { name: "Clear filters" }).click();
+  await expect(unitsList(page)).toHaveCount(3);
+});
+
+test("folders: a unit can be in several; removing from a folder doesn't delete it", async ({ page }) => {
+  await someClasswork(page);
+  await tree(page).getByRole("button", { name: "+ Folder" }).click();
+  let dialog = page.getByRole("dialog", { name: "New folder" });
+  await dialog.getByLabel("Name").fill("Clay");
+  await dialog.getByRole("button", { name: "Create folder" }).click();
+  await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "true");
+  await expect(unitsList(page)).toHaveCount(0);
+
+  // Select two units in All classwork, then F to add them to Clay.
+  await source(page, "All classwork").click();
+  await unitsList(page).filter({ hasText: "Coil pots" }).click();
+  await unitsList(page).filter({ hasText: "Masks" }).click({ modifiers: ["ControlOrMeta"] });
+  await page.keyboard.press("f");
+  const picker = page.getByRole("dialog", { name: "Add 2 to folders" });
+  await picker.getByLabel("Clay").check();
+  await picker.getByRole("button", { name: "Done" }).click();
+  await expect(source(page, "Clay")).toContainText("2");
+
+  // A second folder can hold the same unit. (Select just one unit first:
+  // a new folder takes in whatever is selected.)
+  await unitsList(page).filter({ hasText: "Color wheel" }).click();
+  await tree(page).getByRole("button", { name: "+ Folder" }).click();
+  dialog = page.getByRole("dialog", { name: "New folder" });
+  await dialog.getByLabel("Name").fill("Favorites");
+  await dialog.getByRole("button", { name: "Create folder" }).click();
+  await source(page, "All classwork").click();
+  await unitsList(page).filter({ hasText: "Coil pots" }).click();
+  await page.keyboard.press("f");
+  await page.getByRole("dialog").getByLabel("Favorites").check();
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+  await expect(source(page, "Favorites")).toContainText("1");
+  await expect(source(page, "Clay")).toContainText("2");
+
+  // In a folder, Delete removes from the folder only.
+  await source(page, "Clay").click();
+  await unitsList(page).filter({ hasText: "Masks" }).click();
+  await page.keyboard.press("Backspace");
+  await page.getByRole("dialog", { name: "Remove it from Clay?" }).getByRole("button", { name: "Remove from folder" }).click();
+  await expect(unitsList(page)).toHaveText([/Coil pots/]);
+  await source(page, "All classwork").click();
+  await expect(unitsList(page)).toHaveCount(3);
+});
+
+test("smart folders fill themselves from rules and keep up", async ({ page }) => {
+  await someClasswork(page);
+  await tree(page).getByRole("button", { name: "+ Smart" }).click();
+  const dialog = page.getByRole("dialog", { name: "New smart folder" });
+  await dialog.getByLabel("Name").fill("5th grade, not scheduled");
+  await dialog.getByLabel("Rule 1 value").selectOption({ label: "5th grade" });
+  await dialog.getByRole("button", { name: "+ Add rule" }).click();
+  await dialog.getByLabel("Rule 2 field").selectOption({ label: "Scheduled" });
+  await dialog.getByLabel("Rule 2 value").selectOption({ label: "for no class yet" });
+  await expect(dialog.getByRole("status")).toHaveText("2 match right now."); // Masks + the do-now
+  await dialog.getByRole("button", { name: "Create smart folder" }).click();
+
+  await expect(source(page, "5th grade, not scheduled")).toHaveAttribute("aria-pressed", "true");
+  await expect(unitsList(page)).toHaveText([/Masks/]);
+  await expect(standaloneList(page)).toHaveText([/Warm-up/]);
+
+  // Scheduling Masks takes it out automatically.
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classwork.js");
+    const sg = await import("/src/data/scheduling.js");
+    const cl = await import("/src/data/classes.js");
+    const masks = (await c.listUnits()).find((u) => u.title === "Masks");
+    const k = (await cl.listClasses())[0];
+    await sg.scheduleUnit(masks.id, [{ classId: k.id, date: "2026-12-07" }]);
+  });
+  await expect(unitsList(page)).toHaveCount(0);
+
+  // "Any" matching, and a text rule.
+  await tree(page).getByRole("button", { name: "+ Smart" }).click();
+  const d2 = page.getByRole("dialog", { name: "New smart folder" });
+  await d2.getByLabel("Name").fill("Clay or masks");
+  await d2.getByLabel("Match").selectOption("any");
+  await d2.getByLabel("Rule 1 field").selectOption({ label: "Title, objective, or notes contain" });
+  await d2.getByLabel("Rule 1 value").fill("coil");
+  await d2.getByRole("button", { name: "+ Add rule" }).click();
+  await d2.getByLabel("Rule 2 field").selectOption({ label: "Has classwork of type" });
+  await d2.getByLabel("Rule 2 value").selectOption({ label: "Critique" });
+  await d2.getByRole("button", { name: "Create smart folder" }).click();
+  await expect(unitsList(page)).toHaveText([/Coil pots|Masks/, /Coil pots|Masks/]);
+});
+
+test("folder groups hold folders, collapse, and show everything inside", async ({ page }) => {
+  await someClasswork(page);
+  await tree(page).getByRole("button", { name: "+ Group" }).click();
+  await page.getByRole("dialog", { name: "New folder group" }).getByLabel("Name").fill("SY27");
+  await page.getByRole("dialog").getByRole("button", { name: "Create group" }).click();
+  await tree(page).getByRole("button", { name: "+ Folder" }).click();
+  const dialog = page.getByRole("dialog", { name: "New folder" });
+  await dialog.getByLabel("Name").fill("Clay");
+  await dialog.getByLabel("In group").selectOption({ label: "SY27" });
+  await dialog.getByRole("button", { name: "Create folder" }).click();
+  await page.evaluate(async () => {
+    const f = await import("/src/data/folders.js");
+    const c = await import("/src/data/classwork.js");
+    const clay = (await f.listFolders()).find((x) => x.name === "Clay");
+    const coil = (await c.listUnits()).find((u) => u.title === "Coil pots");
+    await f.addToFolder(clay, [coil.id]);
+  });
+  await source(page, "SY27").click();
+  await expect(unitsList(page)).toHaveText([/Coil pots/]);
+  await tree(page).getByRole("button", { name: "Collapse SY27" }).click();
+  await expect(source(page, "Clay")).toBeHidden();
+  await page.reload();
+  await expect(source(page, "Clay")).toBeHidden(); // remembered
+  await tree(page).getByRole("button", { name: "Expand SY27" }).click();
+  await expect(source(page, "Clay")).toBeVisible();
+
+  // Deleting the group keeps its folder.
+  await source(page, "SY27").click();
+  await left(page).locator(".source-actions").getByRole("button", { name: "Delete…" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete group" }).click();
+  await expect(source(page, "Clay")).toBeVisible();
+  await expect(source(page, "All classwork")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("dragging units onto a folder adds them", async ({ page }) => {
+  await someClasswork(page);
+  await page.evaluate(async () => {
+    const f = await import("/src/data/folders.js");
+    await f.saveFolder({ kind: "folder", name: "Clay", members: [] });
+  });
+  await expect(source(page, "Clay")).toBeVisible();
+  await unitsList(page).filter({ hasText: "Coil pots" }).dragTo(source(page, "Clay"));
+  await expect(source(page, "Clay")).toContainText("1");
+});

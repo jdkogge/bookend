@@ -1,0 +1,1297 @@
+// Grades: grade a piece of classwork for one class, student by student.
+//
+// Left panel:  everything there is to grade (graded classwork on each class
+//              it's scheduled for), newest first, with how many are done.
+// Main view:   the class roster as a grid: one row per student, one column
+//              per rubric criterion (or one "Score" column for a quick scale).
+// Right panel: the selected student: levels for each criterion with their
+//              descriptions, missing/absent, total, and a note.
+//
+// Two views of the main area (V switches):
+//   Roster: the grid. ↑/↓ student, ←/→ criterion.
+//   Pages:  scanned pages (PDFs, photos) with a film strip; see
+//           parts/pages-view.js. ←/→ page, ↑/↓ criterion, Enter names a page.
+// Both: 0-9 set the level (then move on), ⌫ clear, M missing, A absent,
+// N note, U add scans, Shift+↑/↓ previous/next classwork, F then 1-9
+// toggles a flag (flags are set up in Settings → Flags).
+// Without scans (e.g. projects graded in person) only the roster is used.
+
+import { h, fill, keyCaps, whileConnected } from "../ui/dom.js";
+import { keyFor } from "../ui/keyboard.js";
+import { announce } from "../ui/toolbar.js";
+import { createAutosave } from "../ui/autosave.js";
+import { getAll, getSetting, setSetting, newId } from "../data/db.js";
+import { beforeUndo } from "../data/undo.js";
+import { classLabel } from "../data/classes.js";
+import { itemName, unitName, typeLabel } from "../data/classwork.js";
+import { sortLevels, describeScoring } from "../data/rubrics.js";
+import { formatWithWeekday, todayIso } from "../data/dates.js";
+import { listTasks, listAllSubmissions, itemScoring, scoreSlots, summarize, saveSubmission, saveSubmissions } from "../data/scores.js";
+import { addScanFiles, removeScan, saveScan, formatSize, canRememberFiles } from "../data/scans.js";
+import { confirmAction } from "../ui/confirm.js";
+import { createPagesView } from "./parts/pages-view.js";
+import { CLOUD_EXAMPLES } from "../ui/cloud-tip.js";
+import { scanUsage, scanLimitBytes, estimateKeptSize } from "../data/storage-use.js";
+import { listFlags, flagColor } from "../data/flags.js";
+import { flagMark, flagMarks, flagKeys } from "../ui/flag-mark.js";
+
+let view = null;
+
+const STATUS_WORDS = { missing: "Missing", absent: "Absent" };
+
+// Device preferences (this computer only).
+const pref = (key, fallback) => {
+  try {
+    return localStorage.getItem(key) ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+const setPref = (key, value) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // not remembered; still works for now
+  }
+};
+
+function createView(showDetail) {
+  const left = h("div", {});
+  const main = h("div", { class: "grades" });
+
+  // Everything loaded from the database.
+  let tasks = [];
+  let classes = [];
+  let studentsByClass = new Map();
+  let allSubs = [];
+  let targets = [];
+  let classFilter = ""; // "" = all classes
+  let flags = []; // the teacher's flags, in order (F 1, F 2...)
+
+  // The open task and where we are in it.
+  let task = null;
+  let scoring = null;
+  let slots = [];
+  let students = [];
+  let subs = new Map(); // studentId -> submission
+  let row = 0; // the current student (in Pages: the current page's student, or -1)
+  let col = 0;
+  let flagFilter = ""; // show: "" everyone, "any" flagged students, or one flag's id
+  let flagArmed = false; // F was pressed: the next number picks a flag
+
+  const flagsOf = (studentId) => flags.filter((f) => subs.get(studentId)?.flags?.includes(f.id));
+  const isShown = (studentId) =>
+    !flagFilter || (flagFilter === "any" ? flagsOf(studentId).length > 0 : Boolean(subs.get(studentId)?.flags?.includes(flagFilter)));
+
+  // Scans.
+  let scans = [];
+  let scan = null; // the open task's scans, if any
+  let mode = "roster"; // "roster" or "pages"
+  const pagesView = createPagesView({
+    onSave: saveScanChange,
+    onCurrentChange: pageChanged,
+    flagsFor: flagsOf,
+    showPage: (page) => !flagFilter || Boolean(page.studentId && isShown(page.studentId)),
+  });
+  const progressLine = h("p", { class: "grade-progress small" });
+  // Messages ("Name this page first") while the toolbar is hidden. Screen
+  // readers still hear them from the toolbar's own status area.
+  const message = h("span", { class: "grade-message small", "aria-hidden": "true" });
+  const pagesMode = () => mode === "pages" && Boolean(scan?.pages.length);
+
+  // Our own saves shouldn't trigger a reload; Undo's should.
+  let inFlight = 0;
+  let chain = Promise.resolve();
+
+  // ── Loading ──────────────────────────────
+
+  async function load() {
+    const [t, c, s, subsAll, tg, savedTask, savedClass, sc, fl] = await Promise.all([
+      listTasks(),
+      getAll("classes"),
+      getAll("students"),
+      listAllSubmissions(),
+      getAll("targets"),
+      getSetting("gradesTask"),
+      getSetting("gradesClass", ""),
+      getAll("scans"),
+      listFlags(),
+    ]);
+    scans = sc;
+    flags = fl;
+    if (flagFilter && flagFilter !== "any" && !flags.some((f) => f.id === flagFilter)) flagFilter = "";
+    tasks = t;
+    classes = c.sort((a, b) => classLabel(a).localeCompare(classLabel(b)));
+    studentsByClass = new Map();
+    for (const st of s.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (!studentsByClass.has(st.classId)) studentsByClass.set(st.classId, []);
+      studentsByClass.get(st.classId).push(st);
+    }
+    allSubs = subsAll;
+    targets = tg;
+    classFilter = classes.some((k) => k.id === savedClass) ? savedClass : "";
+    const keep = task?.key ?? savedTask;
+    // After Undo, show the saved note (unless it's being typed in right now).
+    if (document.activeElement !== noteBox) noteStudent = null;
+    const keepStudent = students[row]?.id;
+    openTask(tasks.find((x) => x.key === keep) ?? null, { studentId: keepStudent, keepCol: true, remember: false });
+  }
+
+  let reloadTimer = null;
+  function reloadSoon() {
+    clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(() => load().catch(() => {}), 30);
+  }
+
+  // ── Tasks (left panel) ───────────────────
+
+  const classOf = (id) => classes.find((k) => k.id === id);
+  const visibleTasks = () => sortTasks(tasks.filter((t) => classOf(t.classId) && (!classFilter || t.classId === classFilter)));
+
+  function sortTasks(list) {
+    // Newest first; classwork with no date (not scheduled) last.
+    return [...list].sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "") || classLabel(classOf(a.classId)).localeCompare(classLabel(classOf(b.classId))));
+  }
+
+  function progressOf(t) {
+    const roster = studentsByClass.get(t.classId) ?? [];
+    const sc = itemScoring(t.item, targets);
+    const mine = allSubs.filter((s) => s.itemId === t.itemId && s.classId === t.classId);
+    const done = roster.filter((st) => summarize(mine.find((s) => s.studentId === st.id), sc).done).length;
+    return { done, of: roster.length };
+  }
+
+  function renderLeft() {
+    const select = h(
+      "select",
+      { id: "grades-class", "aria-label": "Show classwork for" },
+      h("option", { value: "" }, "All classes"),
+      classes.map((k) => h("option", { value: k.id, selected: k.id === classFilter }, classLabel(k))),
+    );
+    select.addEventListener("change", () => {
+      classFilter = select.value;
+      setSetting("gradesClass", classFilter);
+      renderLeft();
+    });
+
+    const today = todayIso();
+    const list = visibleTasks();
+    const ready = list.filter((t) => !t.date || t.date <= today);
+    const coming = list.filter((t) => t.date && t.date > today).reverse(); // soonest first
+
+    const taskButton = (t) => {
+      const { done, of } = progressOf(t);
+      const when = t.date ? formatWithWeekday(t.date) : "Not scheduled";
+      return h(
+        "li",
+        {},
+        h(
+          "button",
+          {
+            type: "button",
+            class: "list-item grade-task",
+            "aria-pressed": String(t.key === task?.key),
+            "data-key": t.key,
+            onclick: () => openTask(t),
+          },
+          h("span", {}, itemName(t.item)),
+          h("span", { class: "list-detail muted small" }, `${classLabel(classOf(t.classId))} · ${when} · `, h("span", { class: "num" }, `${done}/${of}`), " done"),
+        ),
+      );
+    };
+
+    fill(
+      left,
+      h("div", { class: "filter-row" }, select),
+      !list.length
+        ? h("p", { class: "muted small" }, "Nothing to grade yet. Graded classwork shows up here once it’s scheduled for a class (Plans → Schedule…).")
+        : [
+            h("h3", { class: "label" }, "Ready to grade"),
+            ready.length ? h("ul", { class: "plain-list task-list", "aria-label": "Ready to grade" }, ready.map(taskButton)) : h("p", { class: "muted small" }, "Nothing yet."),
+            coming.length ? [h("h3", { class: "label" }, "Coming up"), h("ul", { class: "plain-list task-list", "aria-label": "Coming up" }, coming.map(taskButton))] : null,
+          ],
+    );
+  }
+
+  // ── Opening a task ───────────────────────
+
+  function openTask(t, { studentId = null, keepCol = false, remember = true } = {}) {
+    flushNote();
+    const switched = t?.key !== task?.key;
+    task = t;
+    if (remember) setSetting("gradesTask", t?.key ?? null);
+    if (t) {
+      scoring = itemScoring(t.item, targets);
+      slots = scoreSlots(scoring);
+      students = studentsByClass.get(t.classId) ?? [];
+      subs = new Map(allSubs.filter((s) => s.itemId === t.itemId && s.classId === t.classId).map((s) => [s.studentId, s]));
+      scan = scans.find((x) => x.itemId === t.itemId && x.classId === t.classId) ?? null;
+      if (switched) mode = scan?.pages.length ? pref("gradesView", "pages") : "roster";
+      if (scan) pagesView.show(scan, students);
+      const found = students.findIndex((s) => s.id === studentId);
+      row = found >= 0 ? found : switched ? 0 : Math.min(row, Math.max(0, students.length - 1));
+      if (switched || !keepCol) col = 0;
+      col = Math.min(col, Math.max(0, slots.length - 1));
+    } else {
+      scoring = null;
+      slots = [];
+      students = [];
+      subs = new Map();
+      row = 0;
+      col = 0;
+      scan = null;
+    }
+    if (switched) {
+      noteStudent = null;
+      flagFilter = "";
+    }
+    if (pagesMode()) row = studentIndexOf(pagesView.current());
+    else keepRowShown();
+    renderLeft();
+    renderMain();
+    renderDetail();
+  }
+
+  function stepTask(by) {
+    const list = visibleTasks();
+    if (!list.length) return;
+    const i = list.findIndex((t) => t.key === task?.key);
+    const next = list[Math.max(0, Math.min(list.length - 1, i === -1 ? 0 : i + by))];
+    openTask(next);
+    left.querySelector(`[data-key="${CSS.escape(next.key)}"]`)?.scrollIntoView({ block: "nearest" });
+  }
+
+  // ── Main view: the grid ──────────────────
+
+  const levels = () => sortLevels(scoring?.levels ?? []);
+  const levelLabel = (value) => levels().find((l) => l.value === value)?.label ?? "";
+
+  function renderMain() {
+    // In Pages the toolbar row is hidden for room (its buttons are in the
+    // right panel, the header line, and under the film strip).
+    const showingPages = Boolean(task && students.length && pagesMode());
+    document.body.dataset.gradesView = showingPages ? "pages" : "roster";
+    if (!showingPages) {
+      main.style.height = "";
+      main.classList.remove("is-pages");
+    }
+    if (!task) {
+      fill(
+        main,
+        h("h1", { class: "visually-hidden" }, "Grades"),
+        h("p", { class: "muted" }, tasks.length ? "Choose classwork on the left to grade it." : "Nothing to grade yet."),
+        h(
+          "p",
+          { class: "muted small" },
+          "Graded classwork (anything with a rubric or quick scale) appears on the left once it’s scheduled for a class.",
+        ),
+      );
+      return;
+    }
+    const klass = classOf(task.classId);
+    const summaries = students.map((s) => summarize(subs.get(s.id), scoring));
+    const done = summaries.filter((x) => x.done).length;
+    const missing = summaries.filter((x) => x.status === "missing").length;
+    const absent = summaries.filter((x) => x.status === "absent").length;
+    const scored = summaries.filter((x) => !x.status && x.scored === x.of && x.of);
+    const average = scored.length ? scored.reduce((sum, x) => sum + x.points, 0) / scored.length : null;
+
+    const head = h(
+      "div",
+      { class: "page-heading" },
+      h(
+        "div",
+        {},
+        h("h1", {}, itemName(task.item)),
+        h(
+          "p",
+          { class: "muted small" },
+          [classLabel(klass), task.unit ? unitName(task.unit) : "Standalone", typeLabel(task.item.type), task.date ? `Due ${formatWithWeekday(task.date)}` : "Not scheduled"].join(" · "),
+        ),
+        h("p", { class: "muted small" }, describeScoring(scoring)),
+      ),
+    );
+
+    fill(
+      progressLine,
+      h("span", { class: "num" }, `${done} of ${students.length}`),
+      " done",
+      missing ? [" · ", h("span", { class: "num" }, String(missing)), " missing"] : null,
+      absent ? [" · ", h("span", { class: "num" }, String(absent)), " absent"] : null,
+      average !== null ? [" · average ", h("span", { class: "num" }, `${round(average)} / ${summaries[0]?.max ?? 0}`)] : null,
+      scanProgress(),
+    );
+
+    head.append(scanTools());
+    const filterControl = flagFilterControl();
+
+    if (!students.length) {
+      main.classList.remove("is-pages");
+      fill(main, head, h("p", { class: "muted" }, "This class has no students yet. Add them in the Classes tab."));
+      return;
+    }
+
+    // Pages: one short line on top, so the page itself gets the room.
+    // (Every key is on the ? cheat sheet.)
+    main.classList.toggle("is-pages", pagesMode());
+    if (pagesMode()) {
+      message.textContent = "";
+      fill(
+        main,
+        h(
+          "div",
+          { class: "grade-head" },
+          h("h1", {}, itemName(task.item)),
+          h("span", { class: "muted small" }, [classLabel(klass), task.date ? `due ${formatWithWeekday(task.date)}` : "not scheduled"].join(" · ")),
+          message,
+          progressLine,
+          flagFilterControl(),
+          viewSwitch(),
+        ),
+        pagesView.element,
+        scanFooter(),
+      );
+      fitHeight();
+      return;
+    }
+
+    const quick = scoring.kind === "quick";
+    const table = h(
+      "table",
+      { class: "data-table grade-grid", "aria-label": "Grades" },
+      h(
+        "thead",
+        {},
+        h(
+          "tr",
+          {},
+          h("th", { scope: "col" }, "Student"),
+          slots.map((c, i) => h("th", { scope: "col", class: "num score-col", title: c.name, "data-col": i }, quick ? "Score" : shortName(c.name, i))),
+          quick ? null : h("th", { scope: "col", class: "num" }, "Total"),
+          h("th", { scope: "col" }, "Status"),
+          scan?.pages.length ? h("th", { scope: "col", class: "num" }, "Pages") : null,
+          flags.length ? h("th", { scope: "col" }, "Flags") : null,
+        ),
+      ),
+      h(
+        "tbody",
+        {},
+        students.map((st, r) => {
+          if (!isShown(st.id)) return null;
+          const sub = subs.get(st.id);
+          const sum = summaries[r];
+          return h(
+            "tr",
+            { class: [r === row ? "is-current" : "", sum.status ? "is-out" : ""].join(" ").trim() || null, "data-student": st.id },
+            h("th", { scope: "row", class: "grade-student", onclick: () => moveTo(r, col) }, r === row ? h("span", { "aria-hidden": "true" }, "▸ ") : null, st.name),
+            slots.map((c, i) => {
+              const v = sub?.scores?.[c.id];
+              const active = r === row && i === col;
+              return h(
+                "td",
+                {
+                  class: ["num", "score-cell", active ? "is-active" : ""].join(" ").trim(),
+                  "aria-current": active ? "true" : null,
+                  onclick: () => moveTo(r, i),
+                },
+                typeof v === "number" ? (quick ? `${v} ${levelLabel(v)}` : String(v)) : h("span", { class: "muted", "aria-label": "not scored" }, "·"),
+              );
+            }),
+            quick ? null : h("td", { class: "num" }, sum.scored ? `${round(sum.points)}/${sum.max}` : ""),
+            h("td", { class: "status-cell" }, sum.status ? STATUS_WORDS[sum.status] : sum.done ? "✓" : ""),
+            scan?.pages.length
+              ? h(
+                  "td",
+                  { class: "num" },
+                  pagesView.pageCountFor(st.id)
+                    ? h("button", { type: "button", class: "link-button", "aria-label": `Show ${st.name}’s pages`, onclick: () => showStudentPages(st.id) }, String(pagesView.pageCountFor(st.id)))
+                    : h("span", { class: "muted" }, "0"),
+                )
+              : null,
+            flags.length ? h("td", { class: "flag-cell" }, flagMarks(flagsOf(st.id))) : null,
+          );
+        }),
+      ),
+    );
+    const shownCount = students.filter((st) => isShown(st.id)).length;
+
+    const hint = h(
+      "p",
+      { class: "muted small grade-keys" },
+      keyCaps("ArrowUp"), keyCaps("ArrowDown"), " student",
+      quick ? null : [" · ", keyCaps("ArrowLeft"), keyCaps("ArrowRight"), " criterion"],
+      " · ", levelHint(),
+    );
+
+    fill(
+      main,
+      head,
+      progressLine,
+      hint,
+      filterControl ? h("div", { class: "flag-filter-row" }, filterControl, flagFilter ? h("span", { class: "muted small" }, `Showing ${shownCount} of ${students.length}`) : null) : null,
+      shownCount ? h("div", { class: "grade-grid-wrap" }, table) : h("p", { class: "muted" }, "No students match. Choose “All students” to see the whole class."),
+    );
+    main.querySelector("tr.is-current")?.scrollIntoView({ block: "nearest" });
+  }
+
+  const levelHint = () => [
+    h("kbd", {}, levels().length ? `${levels()[levels().length - 1].value}–${levels()[0].value}` : "0–9"), " level",
+    " · ", keyCaps(keyFor("grades-missing")), " missing · ", keyCaps(keyFor("grades-absent")), " absent · ", keyCaps(keyFor("grades-note")), " note",
+    flags.length ? [" · ", keyCaps(keyFor("grades-flag")), " flag"] : null,
+  ];
+
+  // Column headings: the criterion's first words, so the grid stays narrow.
+  function shortName(name, i) {
+    const words = String(name || `Criterion ${i + 1}`).split(/\s+/);
+    const short = words.slice(0, 3).join(" ");
+    return words.length > 3 ? `${short}…` : short;
+  }
+
+  const round = (n) => Math.round(n * 10) / 10;
+
+  // ── Right panel: one student ─────────────
+
+  let noteStudent = null; // whose note box is showing (kept while typing)
+  let noteBox = null;
+  let noteAutosave = null;
+  const detailTop = h("div", {});
+  const detail = h("div", { class: "grade-detail" }, detailTop);
+
+  function renderDetail() {
+    const st = students[row];
+    if (task && pagesMode() && !st) {
+      noteStudent = null;
+      const page = pagesView.current();
+      showDetail(
+        h(
+          "div",
+          {},
+          h("h3", { class: "summary-title" }, page ? "Page not named yet" : "No page"),
+          page ? h("p", { class: "small" }, "Press ", keyCaps("Enter"), " and type the student’s name, or ", keyCaps(keyFor("grades-same-student")), " for the same student as the page before.") : null,
+          page ? h("p", { class: "muted small" }, "Blank page or not student work? Hide it with ", keyCaps(keyFor("grades-hide")), ".") : null,
+        ),
+      );
+      return;
+    }
+    if (!task || !st) {
+      noteStudent = null;
+      showDetail(h("p", { class: "muted" }, task ? "No students in this class." : "Choose classwork to grade."));
+      return;
+    }
+    const sub = subs.get(st.id);
+    const sum = summarize(sub, scoring);
+    const quick = scoring.kind === "quick";
+
+    const statusButton = (status, keyId) =>
+      h(
+        "button",
+        { type: "button", class: "small-button", "aria-pressed": String(sum.status === status), onclick: () => toggleStatus(status) },
+        STATUS_WORDS[status], " ", keyCaps(keyFor(keyId)),
+      );
+
+    fill(
+      detailTop,
+      h("h3", { class: "summary-title" }, st.name),
+      h("p", { class: "muted small" }, `Student ${row + 1} of ${students.length}`, pagesMode() ? ` · ${pagesView.pageCountFor(st.id)} ${pagesView.pageCountFor(st.id) === 1 ? "page" : "pages"}` : ""),
+      h(
+        "p",
+        { class: "grade-total" },
+        sum.status ? STATUS_WORDS[sum.status] : sum.scored ? h("span", { class: "num" }, `${round(sum.points)} / ${sum.max}`) : h("span", { class: "muted" }, "Not scored yet"),
+      ),
+      h("div", { class: "button-row" }, statusButton("missing", "grades-missing"), statusButton("absent", "grades-absent")),
+      flags.length
+        ? h(
+            "div",
+            { class: "flag-buttons", role: "group", "aria-label": "Flags" },
+            flags.map((f, i) =>
+              h(
+                "button",
+                { type: "button", class: "small-button flag-button", "aria-pressed": String(Boolean(sub?.flags?.includes(f.id))), onclick: () => toggleFlag(i + 1) },
+                flagMark(f), " ", h("span", { class: "flag-name" }, f.name), " ", flagKeys(i),
+              ),
+            ),
+          )
+        : null,
+      slots.map((c, i) => {
+        const v = sub?.scores?.[c.id];
+        const chosen = levels().find((l) => l.value === v);
+        return h(
+          "section",
+          { class: ["criterion-block", i === col ? "is-active" : ""].join(" ").trim(), "aria-label": quick ? "Score" : c.name },
+          quick ? null : h("h4", { class: "criterion-name" }, c.name, Number(c.weight) !== 1 ? h("span", { class: "muted small" }, ` × ${c.weight}`) : null),
+          h(
+            "div",
+            { class: "level-buttons" },
+            levels().map((l) =>
+              h(
+                "button",
+                {
+                  type: "button",
+                  class: "small-button level-button",
+                  "aria-pressed": String(v === l.value),
+                  title: (!quick && c.descriptors?.[l.value]) || l.label,
+                  onclick: () => {
+                    col = i;
+                    setScore(l.value, { advance: false });
+                  },
+                },
+                h("span", { class: "num" }, String(l.value)), " ", l.label,
+              ),
+            ),
+          ),
+          chosen && !quick && c.descriptors?.[chosen.value] ? h("p", { class: "small descriptor" }, c.descriptors[chosen.value]) : null,
+        );
+      }),
+    );
+
+    // The note box is only rebuilt when the student changes, so typing is never lost.
+    if (noteStudent !== st.id) {
+      noteAutosave?.flush();
+      noteStudent = st.id;
+      const record = () => current(st.id);
+      noteBox = h("textarea", { id: "grade-note", rows: 4, class: "wide-input" });
+      noteBox.value = sub?.note ?? "";
+      noteAutosave = createAutosave(() => {
+        const next = { ...record(), note: noteBox.value };
+        subs.set(st.id, next);
+        return save(next, "Edit");
+      });
+      noteBox.addEventListener("input", () => noteAutosave.changed());
+      noteBox.addEventListener("change", () => noteAutosave.flush());
+      fill(
+        detail,
+        detailTop,
+        h("div", { class: "form-row grade-note" }, h("label", { for: "grade-note" }, "Note ", keyCaps(keyFor("grades-note"))), noteBox, noteAutosave.status),
+      );
+    }
+    showDetail(detail);
+  }
+
+  function flushNote() {
+    return noteAutosave?.flush();
+  }
+
+  // ── Changing grades ──────────────────────
+
+  // The student's submission (a new, unsaved one if there's none yet).
+  function current(studentId) {
+    return (
+      subs.get(studentId) ?? {
+        id: newId(),
+        itemId: task.itemId,
+        classId: task.classId,
+        studentId,
+        status: null,
+        scores: {},
+        note: "",
+      }
+    );
+  }
+
+  // Saves run one after another, in the order made.
+  function save(record, label) {
+    inFlight++;
+    const { item } = task;
+    const sc = scoring;
+    chain = chain
+      .then(() => saveSubmission(record, { item, scoring: sc, label }))
+      .catch(() => announce("Couldn’t save. Check the notice at the top of the page."))
+      .finally(() => {
+        inFlight--;
+      });
+    // Keep the shared list in step, for the progress counts on the left.
+    allSubs = [...allSubs.filter((s) => s.id !== record.id), record];
+    return chain;
+  }
+
+  function changed() {
+    renderLeft();
+    renderMain();
+    renderDetail();
+  }
+
+  // In Pages, grading needs the page to be named first.
+  function needStudent() {
+    if (!task || !students.length) return false;
+    if (students[row]) return true;
+    if (pagesMode()) announce(pagesView.current() ? "Name this page first (Enter)." : "No page to grade.");
+    return false;
+  }
+
+  // After grading a student: in Roster the next row, in Pages the next
+  // student's first page.
+  function nextStudent() {
+    if (pagesMode()) {
+      if (!pagesView.nextStudentPage()) announce("That was the last named page.");
+      col = 0;
+      return;
+    }
+    const next = nextShown(row, 1);
+    if (next !== row) {
+      row = next;
+      col = 0;
+    }
+  }
+
+  // The next student shown (by: 1 down, -1 up), skipping ones the flag
+  // filter hides; stays put at the end.
+  function nextShown(from, by) {
+    for (let i = from + by; i >= 0 && i < students.length; i += by) if (isShown(students[i].id)) return i;
+    return from;
+  }
+
+  // In the roster, keep the current student one that's shown.
+  function keepRowShown() {
+    if (pagesMode() || !students.length || isShown(students[row]?.id)) return;
+    const down = nextShown(row, 1);
+    row = down !== row ? down : nextShown(row, -1);
+  }
+
+  // ── Flags ────────────────────────────────
+
+  // F: the next number key toggles that flag (instead of setting a level).
+  function armFlag() {
+    if (!task) return;
+    if (!flags.length) {
+      announce("No flags yet. Add them in Settings → Flags.");
+      return;
+    }
+    flagArmed = true;
+    announce(`Flag: ${flags.map((f, i) => `${i + 1} ${f.name}`).join(" · ")}`);
+  }
+
+  function digit(n) {
+    if (!flagArmed) return setScore(n);
+    flagArmed = false;
+    toggleFlag(n);
+  }
+
+  function toggleFlag(n) {
+    const flag = flags[n - 1];
+    if (!flag) {
+      announce(`There’s no flag ${n}. Flags are numbered 1–${flags.length} (Settings → Flags).`);
+      return;
+    }
+    if (!needStudent()) return;
+    const st = students[row];
+    const sub = current(st.id);
+    const had = Boolean(sub.flags?.includes(flag.id));
+    const next = { ...sub, flags: had ? sub.flags.filter((id) => id !== flag.id) : [...(sub.flags ?? []), flag.id] };
+    subs.set(st.id, next);
+    save(next, had ? `Remove flag from ${st.name}` : `Flag ${st.name}`);
+    announce(had ? `${st.name}: no longer “${flag.name}”.` : `${st.name}: ${flag.name}.`);
+    if (scan) {
+      if (flagFilter) pagesView.refilter();
+      else pagesView.refreshStrip();
+    }
+    keepRowShown();
+    changed();
+  }
+
+  // "Show: Everyone / Any flag / ● Needs conversation..."
+  function flagFilterControl() {
+    if (!flags.length) return null;
+    const select = h(
+      "select",
+      { id: "grades-flag-filter", class: "flag-filter", "aria-label": "Show students" },
+      h("option", { value: "" }, "All students"),
+      h("option", { value: "any", selected: flagFilter === "any" }, "Any flag"),
+      flags.map((f) => h("option", { value: f.id, selected: flagFilter === f.id }, `${flagColor(f).shape} ${f.name}`)),
+    );
+    select.addEventListener("change", () => setFlagFilter(select.value));
+    return select;
+  }
+
+  function setFlagFilter(value) {
+    flagFilter = value;
+    if (scan) pagesView.refilter();
+    if (pagesMode()) row = studentIndexOf(pagesView.current());
+    else keepRowShown();
+    renderMain();
+    renderDetail();
+  }
+
+  // F then anything but a number: forget the F.
+  const disarm = (event) => {
+    if (!main.isConnected) {
+      document.removeEventListener("keydown", disarm, true);
+      document.removeEventListener("pointerdown", disarm, true);
+      return;
+    }
+    if (!flagArmed) return;
+    if (event.type === "keydown") {
+      if (["Shift", "Meta", "Control", "Alt", "CapsLock"].includes(event.key)) return;
+      const typing = event.target instanceof Element && event.target.matches("input, textarea, select, [contenteditable]");
+      if (/^[0-9]$/.test(event.key) && !typing) return;
+    }
+    flagArmed = false;
+  };
+  document.addEventListener("keydown", disarm, true);
+  document.addEventListener("pointerdown", disarm, true);
+
+  function setScore(value, { advance = true } = {}) {
+    if (!needStudent()) return;
+    const level = levels().find((l) => l.value === value);
+    if (!level) {
+      announce(`This ${scoring.kind === "quick" ? "scale" : "rubric"} has no level ${value}.`);
+      return;
+    }
+    const st = students[row];
+    const sub = current(st.id);
+    const slot = slots[col];
+    const next = { ...sub, status: null, scores: { ...sub.scores, [slot.id]: value }, gradedAt: new Date().toISOString() };
+    subs.set(st.id, next);
+    save(next, `Grade ${st.name}`);
+    announce(`${st.name}: ${scoring.kind === "quick" ? "" : `${slot.name}: `}${value} ${level.label}`);
+    if (advance) {
+      if (col < slots.length - 1) col++;
+      else nextStudent();
+    }
+    changed();
+  }
+
+  function clearScore() {
+    if (!needStudent()) return;
+    const st = students[row];
+    const sub = subs.get(st.id);
+    const slot = slots[col];
+    if (!sub || typeof sub.scores?.[slot.id] !== "number") return;
+    const scores = { ...sub.scores };
+    delete scores[slot.id];
+    const next = { ...sub, scores };
+    subs.set(st.id, next);
+    save(next, `Clear grade for ${st.name}`);
+    announce(`Cleared.`);
+    changed();
+  }
+
+  function toggleStatus(status) {
+    if (!needStudent()) return;
+    const st = students[row];
+    const sub = current(st.id);
+    const turningOn = sub.status !== status;
+    const next = { ...sub, status: turningOn ? status : null };
+    subs.set(st.id, next);
+    save(next, turningOn ? `Mark ${st.name} ${status}` : `Unmark ${st.name} ${status}`);
+    announce(turningOn ? `${st.name}: ${status}.` : `${st.name}: no longer ${status}.`);
+    if (turningOn) nextStudent();
+    changed();
+  }
+
+  function moveTo(r, c) {
+    if (!task) return;
+    if (!pagesMode()) row = Math.max(0, Math.min(students.length - 1, r));
+    col = Math.max(0, Math.min(slots.length - 1, c));
+    if (pagesMode()) {
+      renderDetail();
+      return;
+    }
+    renderMain();
+    renderDetail();
+  }
+
+  // ── Scans ────────────────────────────────
+
+  const studentIndexOf = (page) => (page?.studentId ? students.findIndex((s) => s.id === page.studentId) : -1);
+
+  // The pages view moved to another page.
+  function pageChanged(page) {
+    if (!pagesMode()) return;
+    const next = studentIndexOf(page);
+    if (next !== row) col = 0;
+    row = next;
+    renderDetail();
+  }
+
+  // The pages view changed the scans (names, rotation, hiding).
+  function saveScanChange(next, label) {
+    scan = next;
+    scans = [...scans.filter((x) => x.id !== next.id), next];
+    inFlight++;
+    chain = chain
+      .then(() => saveScan(next, label))
+      .catch(() => announce("Couldn’t save. Check the notice at the top of the page."))
+      .finally(() => {
+        inFlight--;
+      });
+    renderProgress();
+  }
+
+  function renderProgress() {
+    if (!task) return;
+    const old = progressLine.querySelector(".scan-progress");
+    const fresh = scanProgress();
+    if (old) old.replaceWith(fresh ?? "");
+    else if (fresh) progressLine.append(fresh);
+  }
+
+  // "· 4 pages not named · 2 students have no pages [Mark them missing]"
+  function scanProgress() {
+    if (!scan?.pages.length) return null;
+    const unnamed = pagesView.unnamedCount();
+    const without = students.filter((st) => !pagesView.pageCountFor(st.id) && !summarize(subs.get(st.id), scoring).done);
+    return h(
+      "span",
+      { class: "scan-progress" },
+      unnamed ? [" · ", h("span", { class: "num" }, String(unnamed)), ` ${unnamed === 1 ? "page" : "pages"} not named`] : null,
+      without.length && !unnamed
+        ? [
+            " · ",
+            h("span", { class: "num" }, String(without.length)),
+            ` ${without.length === 1 ? "student has" : "students have"} no pages `,
+            h("button", { type: "button", class: "small-button", onclick: () => markWithoutPagesMissing() }, "Mark missing…"),
+          ]
+        : null,
+    );
+  }
+
+  async function markWithoutPagesMissing() {
+    const without = students.filter((st) => !pagesView.pageCountFor(st.id) && !summarize(subs.get(st.id), scoring).done);
+    if (!without.length) return;
+    const ok = await confirmAction({
+      title: `Mark ${without.length} ${without.length === 1 ? "student" : "students"} missing?`,
+      message: [`No pages are named for: ${without.map((s) => s.name).join(", ")}.`, "You can change any of them later (M)."],
+      confirmLabel: "Mark missing",
+    });
+    if (!ok) return;
+    const records = without.map((st) => ({ ...current(st.id), status: "missing" }));
+    for (const r of records) subs.set(r.studentId, r);
+    allSubs = [...allSubs.filter((s) => !records.some((r) => r.id === s.id)), ...records];
+    inFlight++;
+    try {
+      await saveSubmissions(records, { item: task.item, scoring, label: `Mark ${records.length} missing` });
+    } finally {
+      inFlight--;
+    }
+    announce(`Marked ${records.length} missing.`);
+    changed();
+  }
+
+  // Buttons next to the title: add scans, switch view, remove scans.
+  const viewSwitch = () =>
+    h(
+      "div",
+      { class: "view-switch", role: "group", "aria-label": "View" },
+      h("button", { type: "button", class: "small-button", "aria-pressed": String(mode === "pages"), onclick: () => setMode("pages") }, "Pages"),
+      h("button", { type: "button", class: "small-button", "aria-pressed": String(mode === "roster"), onclick: () => setMode("roster") }, "Roster"),
+      " ",
+      keyCaps(keyFor("grades-view")),
+    );
+
+  // "9 pages · kept in the app (6.2 MB) · Remove scans…"
+  function scanSummary() {
+    const kept = scan.files.filter((f) => f.where === "app");
+    const size = kept.reduce((n, f) => n + f.size, 0);
+    return [
+      `${scan.pages.length} ${scan.pages.length === 1 ? "page" : "pages"} · `,
+      kept.length === scan.files.length ? `kept in the app (${formatSize(size)})` : kept.length ? `some kept in the app (${formatSize(size)}), some on this computer` : "kept on your computer, not in the app",
+      " · ",
+      h("button", { type: "button", class: "link-button", onclick: () => removeScans() }, "Remove scans…"),
+    ];
+  }
+
+  // Under the film strip in Pages.
+  const scanFooter = () =>
+    h(
+      "p",
+      { class: "muted small scan-footer" },
+      scanSummary(),
+      " · ",
+      h("button", { type: "button", class: "link-button", onclick: () => addScans() }, "Add more scans…"),
+    );
+
+  // Next to the title in Roster.
+  function scanTools() {
+    const has = Boolean(scan?.pages.length);
+    return h(
+      "div",
+      { class: "scan-tools" },
+      has ? viewSwitch() : null,
+      h("button", { type: "button", class: "small-button", onclick: () => addScans() }, has ? "Add more scans… " : "Add scans… ", keyCaps(keyFor("grades-add-scans"))),
+      has ? h("p", { class: "muted small" }, scanSummary()) : null,
+    );
+  }
+
+  function setMode(next) {
+    if (!scan?.pages.length) {
+      announce("Add scans to see pages.");
+      return;
+    }
+    mode = next;
+    setPref("gradesView", mode);
+    if (pagesMode()) {
+      // Show the page of the student you were on in the roster.
+      const st = students[row];
+      if (!(st && pagesView.current()?.studentId === st.id) && st) pagesView.goToStudent(st.id);
+      row = studentIndexOf(pagesView.current());
+    } else if (row < 0) {
+      row = 0;
+    }
+    renderMain();
+    renderDetail();
+  }
+
+  function showStudentPages(studentId) {
+    mode = "pages";
+    setPref("gradesView", mode);
+    pagesView.goToStudent(studentId);
+    row = studentIndexOf(pagesView.current());
+    renderMain();
+    renderDetail();
+  }
+
+  // Ask what to add and where to keep it, then add.
+  function addScans(dropped = null) {
+    if (!task) {
+      announce("Choose classwork on the left first.");
+      return;
+    }
+    const keepBox = h("input", { type: "checkbox", id: "keep-scans", checked: pref("keepScans", "1") === "1" });
+    const picker = h("input", { type: "file", multiple: true, accept: "application/pdf,.pdf,image/*,.heic,.heif", hidden: true });
+    const message = h("p", { class: "small", role: "status" });
+    // How full the app is (Settings → Storage has the limit).
+    const space = h("p", { class: "muted small" });
+    Promise.all([scanUsage(), scanLimitBytes()]).then(([usage, limit]) => {
+      fill(space, `Scans kept in the app: ${formatSize(usage.total)} of your ${formatSize(limit)} limit (`, h("a", { href: "#/settings/storage" }, "Storage"), ").");
+    });
+    const choose = h("button", { type: "button", class: "button-strong" }, "Choose files…");
+    const cancel = h("button", { type: "button" }, "Cancel");
+    const dialog = h(
+      "dialog",
+      { class: "add-scans-dialog", "aria-labelledby": "add-scans-title" },
+      h("h2", { id: "add-scans-title" }, `Add scans: ${itemName(task.item)}`),
+      h("p", { class: "muted small" }, classLabel(classOf(task.classId))),
+      h("p", {}, "Choose one or more PDFs or photos (one class’s stack). Pages are added in order; you’ll name them next."),
+      h("p", { class: "small cloud-tip" }, h("strong", {}, "Tip: "), `save scans into a cloud folder first, like ${CLOUD_EXAMPLES}, and add them from there. The originals then stay safe and open on your other computers.`),
+      h(
+        "label",
+        { class: "check-label", for: "keep-scans" },
+        keepBox,
+        "Keep a copy in the app",
+      ),
+      h(
+        "p",
+        { class: "muted small" },
+        "The pages are then also in your backups and open even without the original file. Unchecked, the app only remembers the file, and it stays in your folder",
+        canRememberFiles() ? " (Chrome reopens it for you)." : " (Safari asks you to pick it again each time).",
+      ),
+      space,
+      message,
+      h("div", { class: "dialog-actions" }, cancel, choose),
+      picker,
+    );
+    keepBox.addEventListener("change", () => setPref("keepScans", keepBox.checked ? "1" : "0"));
+    cancel.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => dialog.remove());
+
+    const add = async (files, handles = null) => {
+      if (!files.length) return;
+      // Keeping these would go over the limit: offer to add them without a copy.
+      let keep = keepBox.checked;
+      if (keep) {
+        const [usage, limit] = await Promise.all([scanUsage(), scanLimitBytes()]);
+        const adding = estimateKeptSize(files);
+        if (usage.total + adding > limit) {
+          const ok = await confirmAction({
+            title: "That’s over your limit for scans in the app",
+            message: [
+              `Scans kept in the app: ${formatSize(usage.total)} of ${formatSize(limit)}. These files add about ${formatSize(adding)}.`,
+              "Add them without keeping a copy: they stay in your folder (ideally your cloud folder) and open from there. Or cancel, and remove older scans or change the limit in Settings → Storage.",
+            ],
+            confirmLabel: "Add without a copy",
+          });
+          if (!ok) {
+            message.textContent = "Nothing added.";
+            return;
+          }
+          keep = false;
+        }
+      }
+      choose.disabled = true;
+      cancel.disabled = true;
+      message.textContent = `Adding ${files.length} ${files.length === 1 ? "file" : "files"}…`;
+      const t = task;
+      inFlight++;
+      let result;
+      try {
+        result = await addScanFiles({ itemId: t.itemId, classId: t.classId, files, handles, keep });
+      } catch (error) {
+        result = { scan: null, problems: [`Couldn’t add the files (${error?.message ?? "unknown problem"}).`] };
+      } finally {
+        inFlight--;
+      }
+      dialog.close();
+      if (result.scan) {
+        scans = [...scans.filter((x) => x.id !== result.scan.id), result.scan];
+        if (task?.key === t.key) {
+          scan = result.scan;
+          mode = "pages";
+          setPref("gradesView", mode);
+          pagesView.show(scan, students);
+          row = studentIndexOf(pagesView.current());
+          renderMain();
+          renderDetail();
+        }
+      }
+      if (result.problems.length) {
+        await confirmAction({ title: "Some files weren’t added", message: result.problems, confirmLabel: "OK", cancelLabel: "Close" });
+      } else if (result.scan) {
+        announce("Added. Press Enter to name the first page.");
+      }
+    };
+
+    picker.addEventListener("change", () => add([...picker.files]));
+    choose.addEventListener("click", async () => {
+      // Files left on the computer: in Chrome, remember them so they reopen.
+      if (!keepBox.checked && canRememberFiles()) {
+        try {
+          const handles = await window.showOpenFilePicker({
+            multiple: true,
+            types: [{ description: "PDFs and pictures", accept: { "application/pdf": [".pdf"], "image/*": [".jpg", ".jpeg", ".png", ".heic", ".webp"] } }],
+          });
+          const files = await Promise.all(handles.map((x) => x.getFile()));
+          await add(files, handles);
+        } catch {
+          // cancelled
+        }
+        return;
+      }
+      picker.click();
+    });
+
+    document.body.append(dialog);
+    dialog.showModal();
+    if (dropped) add(dropped);
+    else choose.focus();
+  }
+
+  async function removeScans() {
+    if (!scan) return;
+    const ok = await confirmAction({
+      title: "Remove these scans?",
+      message: [`All ${scan.pages.length} pages and their names are removed from the app. Grades and notes stay.`, "Your own files on the computer aren’t touched. Undo brings the scans back."],
+      confirmLabel: "Remove scans",
+    });
+    if (!ok) return;
+    const old = scan;
+    inFlight++;
+    try {
+      await removeScan(old);
+    } finally {
+      inFlight--;
+    }
+    scans = scans.filter((x) => x.id !== old.id);
+    scan = null;
+    mode = "roster";
+    if (row < 0) row = 0;
+    announce("Scans removed.");
+    renderMain();
+    renderDetail();
+  }
+
+  // Dropping files on the main area adds them.
+  main.addEventListener("dragover", (event) => {
+    if (!task || !event.dataTransfer?.types?.includes("Files")) return;
+    event.preventDefault();
+    main.classList.add("is-drop-target");
+  });
+  main.addEventListener("dragleave", (event) => {
+    if (event.target === main) main.classList.remove("is-drop-target");
+  });
+  main.addEventListener("drop", (event) => {
+    main.classList.remove("is-drop-target");
+    if (!task || !event.dataTransfer?.files?.length) return;
+    event.preventDefault();
+    addScans([...event.dataTransfer.files]);
+  });
+
+  // Arrow keys mean different things in the two views.
+  function arrow(direction, extend = false) {
+    if (pagesMode()) {
+      if (direction === "left" || direction === "right") pagesView.step(direction === "right" ? 1 : -1, extend);
+      else moveTo(row, col + (direction === "down" ? 1 : -1));
+      return;
+    }
+    if (direction === "up" || direction === "down") moveTo(nextShown(row, direction === "down" ? 1 : -1), col);
+    else moveTo(row, col + (direction === "right" ? 1 : -1));
+  }
+
+  function pagesOnly(run) {
+    return (...args) => {
+      if (!pagesMode()) {
+        announce(scan?.pages.length ? "Switch to Pages first (V)." : "Add scans first (U).");
+        return;
+      }
+      run(...args);
+    };
+  }
+
+  function enter() {
+    // A focused button (reached with Tab) gets pressed, as usual.
+    const focused = document.activeElement;
+    if (focused instanceof HTMLButtonElement && !focused.classList.contains("thumb")) {
+      focused.click();
+      return;
+    }
+    if (pagesMode()) pagesView.focusName();
+    else if (students[row] && pagesView.pageCountFor(students[row].id)) showStudentPages(students[row].id);
+  }
+
+  // Pages: the page area runs from where it starts down to the bottom of
+  // the window (so it fits even with a notice above it).
+  // The side panels get the same treatment and scroll on their own, so the
+  // page never scrolls (a page scrollbar coming and going would shift the
+  // layout as you move between pages).
+  function fitHeight() {
+    if (!pagesMode() || !main.isConnected) return;
+    const top = main.getBoundingClientRect().top + window.scrollY;
+    const padding = parseFloat(getComputedStyle(main.parentElement).paddingBottom) || 0;
+    main.style.height = `${Math.max(420, window.innerHeight - top - padding)}px`;
+    const workspaceTop = main.closest(".workspace")?.getBoundingClientRect().top + window.scrollY;
+    document.body.style.setProperty("--grades-panel-height", `${Math.max(420, window.innerHeight - workspaceTop)}px`);
+  }
+  const onResize = () => (main.isConnected ? fitHeight() : window.removeEventListener("resize", onResize));
+  window.addEventListener("resize", onResize);
+  whileConnected(main, "announce", (event) => {
+    message.textContent = event.detail;
+    clearTimeout(messageTimer);
+    messageTimer = setTimeout(() => (message.textContent = ""), 6000);
+  });
+  let messageTimer = null;
+
+  // ── Wiring ───────────────────────────────
+
+  const stopBeforeUndo = beforeUndo(() => (main.isConnected ? flushNote() : stopBeforeUndo()));
+  whileConnected(main, "datachange", () => {
+    if (!inFlight) reloadSoon();
+  });
+
+  return {
+    left,
+    main,
+    load,
+    arrow,
+    stepTask,
+    enter,
+    addScans: () => addScans(),
+    toggleView: () => setMode(mode === "pages" ? "roster" : "pages"),
+    sameStudent: pagesOnly(() => pagesView.sameAsPrevious()),
+    clearName: pagesOnly(() => pagesView.clearName()),
+    rotate: pagesOnly((by) => pagesView.rotate(by)),
+    toggleHidden: pagesOnly(() => pagesView.toggleHidden()),
+    toggleShowHidden: pagesOnly(() => pagesView.toggleShowHidden()),
+    zoom: pagesOnly(() => pagesView.toggleZoom()),
+    escape: () => pagesMode() && pagesView.clearSelection(),
+    setScore,
+    digit,
+    armFlag,
+    clearScore,
+    toggleStatus,
+    focusNote: () => {
+      if (!noteBox?.isConnected) return;
+      noteBox.focus();
+    },
+  };
+}
+
+const digit = (n) => ({
+  id: `grades-level-${n}`,
+  key: String(n),
+  description: n === 0 ? "Set the level (type its number, 0–9), then move on" : `Set level ${n}`,
+  run: () => view?.digit(n),
+  toolbar: false,
+  hidden: n !== 0,
+});
+
+export const gradesPage = {
+  path: "grades",
+  cheatSheet: [
+    {
+      title: "Grading",
+      rows: [
+        { keys: "0–9", text: "Set the level, then move on", covers: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `grades-level-${n}`) },
+        { ids: ["grades-clear"], text: "Clear the score" },
+        { ids: ["grades-missing"], text: "Missing (again to undo)" },
+        { ids: ["grades-absent"], text: "Absent (again to undo)" },
+        { ids: ["grades-note"], text: "Write a note" },
+        { ids: ["grades-flag"], text: "Flag: F, then the flag’s number (again to remove)" },
+      ],
+    },
+    {
+      title: "Moving around",
+      rows: [
+        { ids: ["grades-up", "grades-down"], text: "Roster: previous / next student · Pages: criterion" },
+        { ids: ["grades-left", "grades-right"], text: "Roster: criterion · Pages: previous / next page" },
+        { ids: ["grades-prev-task", "grades-next-task"], text: "Previous / next classwork in the list" },
+      ],
+    },
+    {
+      title: "Naming pages",
+      rows: [
+        { ids: ["grades-enter"], text: "Type the student, Enter to pick" },
+        { ids: ["grades-same-student"], text: "Same student as the page before" },
+        { ids: ["grades-clear-name"], text: "Clear the selected pages’ names" },
+      ],
+    },
+    {
+      title: "Page tools",
+      rows: [
+        { ids: ["grades-rotate", "grades-rotate-left"], text: "Rotate right / left" },
+        { ids: ["grades-hide"], text: "Hide or show (blank pages)" },
+        { ids: ["grades-show-hidden"], text: "Show hidden pages too" },
+        { ids: ["grades-zoom"], text: "Whole page or page width" },
+        { ids: ["grades-extend-left", "grades-extend-right"], text: "Select more pages" },
+        { ids: ["grades-escape"], text: "Select just this page" },
+      ],
+    },
+    {
+      title: "Views and scans",
+      rows: [
+        { ids: ["grades-view"], text: "Pages or roster" },
+        { ids: ["grades-add-scans"], text: "Add scans (PDFs or photos)" },
+      ],
+    },
+  ],
+  title: "Grades",
+  glyph: "✓",
+  shortcut: "g",
+  actions: [
+    { id: "grades-missing", key: "m", label: "Missing", description: "Mark the student missing (again to undo)", run: () => view?.toggleStatus("missing") },
+    { id: "grades-absent", key: "a", label: "Absent", description: "Mark the student absent (again to undo)", run: () => view?.toggleStatus("absent") },
+    { id: "grades-flag", key: "f", label: "Flag", description: "Flag the student: F, then the flag’s number", run: () => view?.armFlag(), toolbar: false },
+    { id: "grades-note", key: "n", label: "Note", description: "Write a note about this student’s work", run: () => view?.focusNote() },
+    { id: "grades-add-scans", key: "u", label: "Add scans…", description: "Add scans (PDFs or photos) for this classwork", run: () => view?.addScans() },
+    { id: "grades-view", key: "v", label: "Pages / Roster", description: "Switch between pages and the roster", run: () => view?.toggleView() },
+    { id: "grades-down", key: "ArrowDown", description: "Roster: next student · Pages: next criterion", run: () => view?.arrow("down"), toolbar: false },
+    { id: "grades-up", key: "ArrowUp", description: "Roster: previous student · Pages: previous criterion", run: () => view?.arrow("up"), toolbar: false },
+    { id: "grades-right", key: "ArrowRight", description: "Roster: next criterion · Pages: next page", run: () => view?.arrow("right"), toolbar: false },
+    { id: "grades-left", key: "ArrowLeft", description: "Roster: previous criterion · Pages: previous page", run: () => view?.arrow("left"), toolbar: false },
+    { id: "grades-extend-right", key: "Shift+ArrowRight", description: "Pages: select the next page too", run: () => view?.arrow("right", true), toolbar: false },
+    { id: "grades-extend-left", key: "Shift+ArrowLeft", description: "Pages: select the previous page too", run: () => view?.arrow("left", true), toolbar: false },
+    { id: "grades-enter", key: "Enter", description: "Pages: name this page · Roster: show the student’s pages", run: () => view?.enter(), toolbar: false },
+    { id: "grades-same-student", key: "=", description: "Pages: same student as the page before", run: () => view?.sameStudent(), toolbar: false },
+    { id: "grades-clear-name", key: "Shift+Backspace", description: "Pages: clear the selected pages’ names", run: () => view?.clearName(), toolbar: false },
+    { id: "grades-rotate", key: "r", description: "Pages: rotate the selected pages right", run: () => view?.rotate(90), toolbar: false },
+    { id: "grades-rotate-left", key: "Shift+R", description: "Pages: rotate the selected pages left", run: () => view?.rotate(-90), toolbar: false },
+    { id: "grades-hide", key: "h", description: "Pages: hide or show the selected pages (blank pages)", run: () => view?.toggleHidden(), toolbar: false },
+    { id: "grades-show-hidden", key: "Shift+H", description: "Pages: show hidden pages too (dimmed)", run: () => view?.toggleShowHidden(), toolbar: false },
+    { id: "grades-zoom", key: "z", description: "Pages: zoom between whole page and page width", run: () => view?.zoom(), toolbar: false },
+    { id: "grades-escape", key: "Escape", description: "Pages: select just the current page", run: () => view?.escape(), toolbar: false },
+    { id: "grades-prev-task", key: "Shift+ArrowUp", description: "Previous classwork in the list", run: () => view?.stepTask(-1), toolbar: false },
+    { id: "grades-next-task", key: "Shift+ArrowDown", description: "Next classwork in the list", run: () => view?.stepTask(1), toolbar: false },
+    { id: "grades-clear", key: "Backspace", description: "Clear the score", run: () => view?.clearScore(), toolbar: false },
+    ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit),
+  ],
+  render: ({ showDetail }) => {
+    view = createView(showDetail);
+    view.load().catch(() => {});
+    return {
+      leftTitle: "To grade",
+      left: view.left,
+      main: view.main,
+      rightTitle: "Student",
+      right: h("p", { class: "muted" }, "Choose classwork to grade."),
+    };
+  },
+};
+

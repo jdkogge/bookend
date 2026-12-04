@@ -1,0 +1,32 @@
+// The toolbar row under the tabs: quick actions for the current page,
+// each showing its shortcut key.
+// A small status area announces messages (also read by screen readers).
+
+import { h, keyCaps } from "./dom.js";
+import { keyFor } from "./keyboard.js";
+
+// Shown (by CSS) only while the cursor is in a text field.
+const typingHint = () => h("p", { class: "typing-hint muted small" }, "Typing · ", keyCaps("Escape"), " to use shortcuts");
+
+const status = h("p", { class: "toolbar-status muted", role: "status" });
+
+export function announce(message) {
+  status.textContent = message;
+  // Pages that hide the toolbar can show the message elsewhere.
+  document.dispatchEvent(new CustomEvent("announce", { detail: message }));
+}
+
+// actions: [{ id, label }] — ids match registered shortcuts.
+// Each action's click runs the same thing as its shortcut.
+// Actions marked `toolbar: false` (like arrow keys) only appear in the ? cheat sheet.
+export function renderToolbar(allActions, runAction) {
+  status.textContent = "";
+  const actions = allActions.filter((action) => action.toolbar !== false);
+  const buttons = actions.map((action) => {
+    const key = keyFor(action.id);
+    return h("button", { type: "button", onclick: () => runAction(action.id) }, action.label, key ? [" ", keyCaps(key)] : null);
+  });
+  // A page with no actions gets no toolbar row, but keeps the status
+  // area so messages can still be announced.
+  return h("div", { class: actions.length ? "toolbar" : "toolbar toolbar-empty" }, h("div", { class: "toolbar-actions" }, buttons), status, typingHint());
+}

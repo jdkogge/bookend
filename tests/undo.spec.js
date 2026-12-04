@@ -1,0 +1,99 @@
+import { test, expect } from "@playwright/test";
+
+const undoButton = (page) => page.getByRole("button", { name: /^Undo/ });
+const redoButton = (page) => page.getByRole("button", { name: /^Redo/ });
+const status = (page) => page.locator(".toolbar-status");
+const timelineRows = (page) => page.getByRole("region", { name: "Timeline" }).locator(".timeline-label");
+
+async function unitWithItems(page) {
+  await page.goto("/#/classwork");
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classwork.js");
+    const db = await import("/src/data/db.js");
+    const u = await c.createUnit({ grade: "3" });
+    await c.saveUnit({ ...u, title: "Unit" });
+    for (const [i, title] of ["A", "B", "C"].entries()) {
+      const item = await c.createItem({ unitId: u.id, startDay: i + 1 });
+      await c.saveItem({ ...item, title });
+    }
+    await db.setSetting("classworkSelection", { unitId: u.id, itemId: null });
+  });
+  await page.reload();
+  await expect(timelineRows(page)).toHaveCount(3);
+}
+
+test("undo and redo a delete, with the buttons and with the keyboard", async ({ page }) => {
+  await unitWithItems(page);
+  await timelineRows(page).nth(0).click();
+  await timelineRows(page).nth(2).click({ modifiers: ["Shift"] });
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace"); // ⌫ ⌫ quick delete
+  await expect(timelineRows(page)).toHaveCount(0);
+  await expect(undoButton(page)).toHaveAccessibleName("Undo: Delete 3 classwork items");
+
+  await undoButton(page).click();
+  await expect(timelineRows(page)).toHaveCount(3);
+  await expect(status(page)).toHaveText("Undid: Delete 3 classwork items");
+
+  await redoButton(page).click();
+  await expect(timelineRows(page)).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(timelineRows(page)).toHaveCount(3);
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+Shift+Z" : "Control+y");
+  await expect(timelineRows(page)).toHaveCount(0);
+});
+
+test("typing a title is one undo step, separate from creating the unit", async ({ page }) => {
+  await page.goto("/#/classwork");
+  await expect(undoButton(page)).toBeDisabled();
+  await page.keyboard.press("n");
+  await expect(page.getByLabel("Title")).toBeFocused();
+  await page.keyboard.type("Coil pots");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+  await expect(undoButton(page)).toHaveAccessibleName("Undo: Edit");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(page.getByLabel("Title")).toHaveValue(""); // the unit is still there, untitled
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Untitled unit");
+  await expect(undoButton(page)).toHaveAccessibleName("Undo: New unit");
+});
+
+test("⌘Z inside a text box undoes typing there, not app changes", async ({ page }) => {
+  await unitWithItems(page);
+  await timelineRows(page).nth(0).click();
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await expect(timelineRows(page)).toHaveCount(2);
+  const title = page.getByLabel("Title");
+  await title.click();
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(timelineRows(page)).toHaveCount(2); // the delete is not undone
+});
+
+test("undo removing students, and scheduling", async ({ page }) => {
+  await page.goto("/#/classes");
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classes.js");
+    const k = await c.saveClass({ name: "3A", grade: "3" });
+    await c.setCurrentClassId(k.id);
+    await c.addStudents(k.id, ["Ana", "Ben", "Cara"]);
+  });
+  const roster = page.getByRole("list", { name: "Roster" }).getByRole("button");
+  await roster.nth(0).click();
+  await roster.nth(1).click({ modifiers: ["Shift"] });
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await expect(roster).toHaveText(["Cara"]);
+  await undoButton(page).click();
+  await expect(roster).toHaveText(["Ana", "Ben", "Cara"]);
+});
+
+test("while typing, the toolbar hints that Esc gets back to shortcuts", async ({ page }) => {
+  await page.goto("/#/classwork");
+  const hint = page.locator(".typing-hint");
+  await expect(hint).toBeHidden();
+  await page.keyboard.press("n");
+  await expect(hint).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(hint).toBeHidden();
+});

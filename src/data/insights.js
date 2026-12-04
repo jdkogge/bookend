@@ -1,0 +1,292 @@
+// The numbers behind the Data tab: results per student and classwork,
+// averages, and (later) patterns. Kept apart from the page so the math is
+// easy to read and test.
+//
+// A "result" is one student's grade on one piece of classwork:
+//   { task, studentId, sub, status: null | "missing" | "absent",
+//     points, max, percent (0-100, or null until fully scored), done }
+//
+// How grades add up (points or percent, as in most gradebooks):
+//   a piece of work counts once every criterion is scored: points ÷ max.
+//   Overall = all points ÷ all max points. Missing counts as 0 points;
+//   absent doesn't count at all.
+
+import { getAll } from "./db.js";
+import { listTasks, listAllSubmissions, itemScoring, summarize } from "./scores.js";
+import { listFlags } from "./flags.js";
+import { loadSchedule } from "./schedule.js";
+import { addDays, todayIso, formatRange } from "./dates.js";
+
+// Everything the Data tab needs, loaded at once.
+export async function loadGradeData() {
+  const [tasks, subs, targets, standards, classes, students, schedule, flags] = await Promise.all([
+    listTasks(),
+    listAllSubmissions(),
+    getAll("targets"),
+    getAll("standards"),
+    getAll("classes"),
+    getAll("students"),
+    loadSchedule(),
+    listFlags(),
+  ]);
+  return { tasks, subs, targets, standards, classes, students, schedule, flags };
+}
+
+// ── Periods ────────────────────────────────
+
+// The periods to look at: the whole year, each grading period, the last 4
+// weeks. A grading period without a start begins the day after the one
+// before it (or on the first day of school).
+//   [{ id, label, start (or null), end (or null) }]
+export function periodChoices(schedule, today = todayIso()) {
+  const choices = [{ id: "year", label: "Whole year", start: null, end: null }];
+  let previousEnd = null;
+  for (const term of schedule.terms.filter((t) => t.end)) {
+    const start = term.start || (previousEnd ? addDays(previousEnd, 1) : schedule.settings.yearStart || null);
+    choices.push({ id: `term:${term.id}`, label: `${term.name} (${start ? formatRange(start, term.end) : `to ${term.end}`})`, start, end: term.end });
+    previousEnd = term.end;
+  }
+  choices.push({ id: "recent", label: "Last 4 weeks", start: addDays(today, -27), end: today });
+  return choices;
+}
+
+// Is a task in the period? Work with no date (not scheduled) only shows
+// in the whole year.
+export function inPeriod(task, period) {
+  if (!period || period.id === "year") return true;
+  if (!task.date) return false;
+  return (!period.start || task.date >= period.start) && (!period.end || task.date <= period.end);
+}
+
+// ── Results ────────────────────────────────
+
+const round1 = (n) => Math.round(n * 10) / 10;
+
+export function resultOf(task, sub, targets) {
+  const scoring = itemScoring(task.item, targets);
+  const sum = summarize(sub, scoring);
+  const complete = !sum.status && sum.of > 0 && sum.scored === sum.of;
+  return {
+    task,
+    studentId: sub?.studentId ?? null,
+    sub: sub ?? null,
+    status: sum.status,
+    points: sum.points,
+    max: sum.max,
+    percent: complete && sum.max ? (sum.points / sum.max) * 100 : null,
+    done: sum.done,
+    started: sum.scored > 0,
+  };
+}
+
+// The graded classwork for one class in a period, oldest first.
+export function classTasks(data, classId, period) {
+  return data.tasks
+    .filter((t) => t.classId === classId && inPeriod(t, period))
+    .sort((a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999") || (a.item.title ?? "").localeCompare(b.item.title ?? ""));
+}
+
+export function classStudents(data, classId) {
+  return data.students.filter((s) => s.classId === classId).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// Results for every student on every task: Map studentId -> Map taskKey -> result.
+export function resultGrid(data, students, tasks) {
+  const subByKey = new Map(data.subs.map((s) => [`${s.itemId}|${s.classId}|${s.studentId}`, s]));
+  const grid = new Map();
+  for (const st of students) {
+    const row = new Map();
+    for (const t of tasks) {
+      const sub = subByKey.get(`${t.itemId}|${t.classId}|${st.id}`);
+      row.set(t.key, { ...resultOf(t, sub, data.targets), studentId: st.id });
+    }
+    grid.set(st.id, row);
+  }
+  return grid;
+}
+
+// Overall for a set of results: all points ÷ all max points, with missing
+// as 0 and absent left out. null if nothing counts yet.
+export function overall(results) {
+  let points = 0;
+  let max = 0;
+  for (const r of results) {
+    if (r.status === "absent") continue;
+    if (r.status === "missing") {
+      max += r.max;
+      continue;
+    }
+    if (r.percent === null) continue;
+    points += r.points;
+    max += r.max;
+  }
+  return max ? round1((points / max) * 100) : null;
+}
+
+// The class average on one task: the mean of the students' percents
+// (fully scored work only).
+export function taskAverage(results) {
+  const percents = results.map((r) => r.percent).filter((p) => p !== null);
+  return percents.length ? round1(percents.reduce((a, b) => a + b, 0) / percents.length) : null;
+}
+
+export const countStatus = (results, status) => results.filter((r) => r.status === status).length;
+
+// ── By standard ────────────────────────────
+
+// How a student (or a class) is doing on each standard and learning target,
+// from fully scored work:
+//   rubric: each criterion's level ÷ the top level counts toward the
+//           criterion's learning targets and those targets' standards (a
+//           criterion with no targets counts toward the classwork's own);
+//   quick scale: the score counts toward the classwork's standards and targets.
+// Missing and absent work isn't evidence either way, so it's left out.
+//   { standards: [{ standard, percent, pieces }], targets: [{ target, percent, pieces }] }
+export function standardScores(data, results) {
+  const targetById = new Map(data.targets.map((t) => [t.id, t]));
+  const standardById = new Map(data.standards.map((s) => [s.id, s]));
+  const tally = (map, id, fraction, taskKey) => {
+    const entry = map.get(id) ?? { sum: 0, n: 0, tasks: new Set() };
+    entry.sum += fraction;
+    entry.n += 1;
+    entry.tasks.add(taskKey);
+    map.set(id, entry);
+  };
+  const byStandard = new Map();
+  const byTarget = new Map();
+  const credit = (targetIds, standardIds, fraction, key) => {
+    const standards = new Set(standardIds);
+    for (const tid of targetIds) {
+      if (!targetById.has(tid)) continue;
+      tally(byTarget, tid, fraction, key);
+      for (const sid of targetById.get(tid).standardIds ?? []) standards.add(sid);
+    }
+    for (const sid of standards) if (standardById.has(sid)) tally(byStandard, sid, fraction, key);
+  };
+
+  for (const r of results) {
+    if (r.percent === null || !r.sub) continue;
+    const item = r.task.item;
+    const scoring = itemScoring(item, data.targets);
+    const top = Math.max(0, ...(scoring.levels ?? []).map((l) => l.value));
+    if (scoring.kind === "rubric" && top) {
+      for (const c of scoring.criteria) {
+        const level = r.sub.scores?.[c.id];
+        if (typeof level !== "number") continue;
+        const own = c.targetIds?.length ? [c.targetIds, []] : [item.targetIds ?? [], item.standardIds ?? []];
+        credit(own[0], own[1], level / top, r.task.key);
+      }
+    } else {
+      credit(item.targetIds ?? [], item.standardIds ?? [], r.percent / 100, r.task.key);
+    }
+  }
+
+  const finish = (map, lookup, name) =>
+    [...map.entries()].map(([id, e]) => ({ [name]: lookup.get(id), percent: round1((e.sum / e.n) * 100), pieces: e.tasks.size }));
+  return {
+    standards: finish(byStandard, standardById, "standard").sort((a, b) => a.standard.code.localeCompare(b.standard.code, undefined, { numeric: true })),
+    targets: finish(byTarget, targetById, "target").sort((a, b) => a.target.text.localeCompare(b.target.text)),
+  };
+}
+
+// ── Insights (patterns in a class) ─────────
+// The thresholds, in one place to adjust.
+export const SLIPPING = { recent: 3, minScored: 5, drop: 15 }; // last 3 vs earlier, 15+ points lower
+export const STREAK = 2; // missing this many in a row, most recent first
+export const OFTEN_ABSENT = 2; // absent this many times in the period
+export const HARD_BELOW = 70; // class average under 70% counts as hard
+
+const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
+const byDate = (a, b) => (a.task.date ?? "9999").localeCompare(b.task.date ?? "9999");
+
+// Students whose last few scores are well below their earlier ones.
+//   [{ student, earlier, recent, drop }], biggest drop first
+export function slippingStudents(students, grid) {
+  const out = [];
+  for (const student of students) {
+    const scored = [...grid.get(student.id).values()].filter((r) => r.percent !== null && r.task.date).sort(byDate);
+    if (scored.length < SLIPPING.minScored) continue;
+    const recent = mean(scored.slice(-SLIPPING.recent).map((r) => r.percent));
+    const earlier = mean(scored.slice(0, -SLIPPING.recent).map((r) => r.percent));
+    if (earlier - recent >= SLIPPING.drop) out.push({ student, earlier: round1(earlier), recent: round1(recent), drop: round1(earlier - recent) });
+  }
+  return out.sort((a, b) => b.drop - a.drop);
+}
+
+// Students whose most recent graded work is missing, several in a row
+// (absences and work not graded yet are skipped over, not counted).
+//   [{ student, count, items: [task] }], longest first
+export function missingStreaks(students, grid) {
+  const out = [];
+  for (const student of students) {
+    const done = [...grid.get(student.id).values()].filter((r) => r.done && r.status !== "absent").sort(byDate).reverse();
+    let count = 0;
+    while (count < done.length && done[count].status === "missing") count++;
+    if (count >= STREAK) out.push({ student, count, items: done.slice(0, count).map((r) => r.task) });
+  }
+  return out.sort((a, b) => b.count - a.count);
+}
+
+export function oftenAbsent(students, grid) {
+  return students
+    .map((student) => ({ student, count: [...grid.get(student.id).values()].filter((r) => r.status === "absent").length }))
+    .filter((x) => x.count >= OFTEN_ABSENT)
+    .sort((a, b) => b.count - a.count);
+}
+
+// Where the class scores lowest: standards (from standardScores) and
+// rubric criteria (each criterion on each piece of work), under HARD_BELOW.
+//   { standards: [{ standard, percent, pieces }], criteria: [{ name, task, percent, scored }] }
+export function hardestSpots(data, results) {
+  const standards = standardScores(data, results).standards.filter((s) => s.percent < HARD_BELOW).sort((a, b) => a.percent - b.percent);
+  const criteria = new Map();
+  for (const r of results) {
+    if (r.percent === null || !r.sub) continue;
+    const scoring = itemScoring(r.task.item, data.targets);
+    if (scoring.kind !== "rubric") continue;
+    const top = Math.max(0, ...scoring.levels.map((l) => l.value));
+    if (!top) continue;
+    for (const c of scoring.criteria) {
+      const level = r.sub.scores?.[c.id];
+      if (typeof level !== "number") continue;
+      const key = `${r.task.key}|${c.id}`;
+      const entry = criteria.get(key) ?? { name: c.name || "Criterion", task: r.task, sum: 0, n: 0 };
+      entry.sum += level / top;
+      entry.n += 1;
+      criteria.set(key, entry);
+    }
+  }
+  return {
+    standards,
+    criteria: [...criteria.values()]
+      .map((e) => ({ name: e.name, task: e.task, percent: round1((e.sum / e.n) * 100), scored: e.n }))
+      .filter((c) => c.percent < HARD_BELOW)
+      .sort((a, b) => a.percent - b.percent),
+  };
+}
+
+// For each flag: who has it most, and which units collect it.
+//   [{ flag, total, students: [{ student, count }], units: [{ name, count }] }]
+export function flagPatterns(data, students, results) {
+  const studentById = new Map(students.map((s) => [s.id, s]));
+  return data.flags
+    .map((flag) => {
+      const perStudent = new Map();
+      const perUnit = new Map();
+      let total = 0;
+      for (const r of results) {
+        if (!r.sub?.flags?.includes(flag.id)) continue;
+        total++;
+        perStudent.set(r.studentId, (perStudent.get(r.studentId) ?? 0) + 1);
+        const unit = r.task.unit ? r.task.unit.title || "Untitled unit" : "Standalone classwork";
+        perUnit.set(unit, (perUnit.get(unit) ?? 0) + 1);
+      }
+      return {
+        flag,
+        total,
+        students: [...perStudent.entries()].filter(([id]) => studentById.has(id)).map(([id, count]) => ({ student: studentById.get(id), count })).sort((a, b) => b.count - a.count),
+        units: [...perUnit.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
+      };
+    })
+    .filter((p) => p.total > 0);
+}
