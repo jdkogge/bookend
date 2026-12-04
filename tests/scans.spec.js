@@ -232,3 +232,33 @@ test("PDFs still draw in browsers a version behind (e.g. Safari 18)", async ({ p
   await expect(strip(page)).toHaveCount(2);
   await expect.poll(() => drawn(page), { timeout: 10000 }).toBe(true);
 });
+
+test("full screen (Shift+F): just the work and a thin bar; grading keys still work; Esc leaves", async ({ page }) => {
+  await setup(page);
+  await addFiles(page, [pdf(["Ben", "Ana"])]);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("ben");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await strip(page).first().click();
+
+  await page.keyboard.press("Shift+F");
+  await expect(page.locator("body")).toHaveClass(/grades-focus/);
+  const bar = page.locator(".focus-bar");
+  await expect(bar).toContainText("Ben");
+  await expect(bar).toContainText("not scored");
+  // The work covers the window; the header and panels are behind it.
+  const box = await page.locator(".grades.is-pages").boundingBox();
+  const size = page.viewportSize();
+  expect(box.x).toBe(0);
+  expect(box.y).toBe(0);
+  expect(Math.round(box.width)).toBe(size.width);
+  await expect(page.locator(".film-strip")).toBeHidden();
+
+  await page.keyboard.press("3");
+  await expect(bar).toContainText(/Total 3/);
+
+  await page.keyboard.press("Escape");
+  await expect(page.locator("body")).not.toHaveClass(/grades-focus/);
+  await expect(page.locator(".film-strip")).toBeVisible();
+});

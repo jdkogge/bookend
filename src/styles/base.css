@@ -2425,6 +2425,62 @@ body[data-page="grades"][data-grades-view="pages"] .toolbar {
   margin: var(--space-1) 0 0;
 }
 
+/* Grades → Pages, full screen (Shift+F): the work fills the screen on a
+   dark neutral gray; the page line and a thin bar at the bottom stay,
+   small and dim. Same colors in both themes. */
+body.grades-focus,
+html:has(body.grades-focus) {
+  overflow: hidden;
+  scrollbar-gutter: auto; /* no empty scrollbar strip at the side */
+}
+body.grades-focus .grades.is-pages {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  height: auto !important; /* (not the fitted height) */
+  margin: 0;
+  padding: var(--space-1) var(--space-3) var(--space-1);
+  background: #262626;
+  color: #c8c8c8;
+}
+body.grades-focus .grade-head,
+body.grades-focus .film-strip,
+body.grades-focus .page-keys {
+  display: none;
+}
+body.grades-focus .page-bar {
+  margin: 0 0 var(--space-1);
+  font-size: 0.85rem;
+}
+body.grades-focus .page-bar .muted,
+body.grades-focus .page-bar .label-inline,
+body.grades-focus .focus-dim {
+  color: #9a9a9a;
+}
+body.grades-focus .page-name-box input {
+  background: #333;
+  color: #e6e6e6;
+  border-color: #666;
+}
+body.grades-focus .page-bar kbd {
+  color: #c8c8c8;
+  border-color: #666;
+}
+body.grades-focus .loupe {
+  background: #3a3a3a;
+  padding: var(--space-1);
+}
+.focus-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  align-items: baseline;
+  padding: var(--space-1) 0 0;
+}
+.focus-leave {
+  margin-left: auto;
+}
+
 /* ── Flags ─────────────────────────────────
    A flag shows as its shape in its color (data/flags.js, ui/flag-mark.js). */
 .flag-mark {

@@ -483,6 +483,7 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
     clearSelection: () => sel.only(sel.focus),
     refilter,
     refreshStrip: () => renderStrip(),
+    redraw: () => drawCurrent(), // after the stage changes size (full screen)
     get hasPages() {
       return Boolean(scan?.pages.length);
     },

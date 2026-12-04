@@ -104,6 +104,12 @@ function createView(showDetail) {
   const message = h("span", { class: "grade-message small", "aria-hidden": "true" });
   const pagesMode = () => mode === "pages" && Boolean(scan?.pages.length);
 
+  // Full screen (Shift+F, in Pages): the page fills the screen on dark gray;
+  // only the page line and a thin bar (student, criterion, score) stay.
+  // All grading keys still work. Esc or Shift+F leaves.
+  let focus = false;
+  const focusBar = h("div", { class: "focus-bar small" });
+
   // Our own saves shouldn't trigger a reload; Undo's should.
   let inFlight = 0;
   let chain = Promise.resolve();
@@ -276,6 +282,7 @@ function createView(showDetail) {
     // right panel, the header line, and under the film strip).
     const showingPages = Boolean(task && students.length && pagesMode());
     document.body.dataset.gradesView = showingPages ? "pages" : "roster";
+    if (focus && !showingPages) return setFocus(false); // full screen is for Pages only
     if (!showingPages) {
       main.style.height = "";
       main.classList.remove("is-pages");
@@ -354,8 +361,9 @@ function createView(showDetail) {
           viewSwitch(),
         ),
         pagesView.element,
-        scanFooter(),
+        focus ? focusBar : scanFooter(),
       );
+      renderFocusBar();
       fitHeight();
       return;
     }
@@ -462,7 +470,69 @@ function createView(showDetail) {
   const detailTop = h("div", {});
   const detail = h("div", { class: "grade-detail" }, detailTop);
 
+  // The thin bar at the bottom of the full-screen view.
+  function renderFocusBar() {
+    if (!focus) return;
+    const st = students[row];
+    const sum = st ? summarize(subs.get(st.id), scoring) : null;
+    const slot = slots[col];
+    const value = st && slot ? subs.get(st.id)?.scores?.[slot.id] : undefined;
+    fill(
+      focusBar,
+      h("strong", {}, st ? st.name : "Page not named yet"),
+      st && slot
+        ? h("span", {}, scoring.kind === "quick" ? "Score" : slot.name, ": ", typeof value === "number" ? h("span", { class: "num" }, `${value} ${levelLabel(value)}`) : h("span", { class: "focus-dim" }, "not scored"))
+        : null,
+      sum ? h("span", { class: "num" }, sum.status ? STATUS_WORDS[sum.status] : sum.scored ? `Total ${round(sum.points)} / ${sum.max}` : "") : null,
+      h("span", { class: "focus-dim focus-leave" }, "Esc leaves full screen"),
+    );
+  }
+
+  function toggleFocus() {
+    if (!focus && !pagesMode()) {
+      announce("Full screen is for grading from pages: add scans, then press V for Pages.");
+      return;
+    }
+    setFocus(!focus);
+  }
+
+  function setFocus(on) {
+    if (on === focus) return;
+    focus = on;
+    document.body.classList.toggle("grades-focus", on);
+    const root = document.documentElement;
+    if (on) {
+      // The real full screen where the browser allows it; otherwise the
+      // page still fills the window.
+      const request = root.requestFullscreen ?? root.webkitRequestFullscreen;
+      try {
+        Promise.resolve(request?.call(root)).catch(() => {});
+      } catch {
+        // fine: fills the window instead
+      }
+      window.addEventListener("hashchange", () => setFocus(false), { once: true });
+    } else if (document.fullscreenElement || document.webkitFullscreenElement) {
+      (document.exitFullscreen ?? document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+    }
+    renderMain();
+    requestAnimationFrame(() => pagesView.redraw());
+  }
+
+  // Leaving the browser's full screen (its own Esc) leaves ours too.
+  const onFullscreenChange = () => {
+    if (!main.isConnected) {
+      document.removeEventListener("fullscreenchange", onFullscreenChange);
+      document.removeEventListener("webkitfullscreenchange", onFullscreenChange);
+      return;
+    }
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) setFocus(false);
+    else pagesView.redraw();
+  };
+  document.addEventListener("fullscreenchange", onFullscreenChange);
+  document.addEventListener("webkitfullscreenchange", onFullscreenChange);
+
   function renderDetail() {
+    renderFocusBar();
     const st = students[row];
     if (task && pagesMode() && !st) {
       noteStudent = null;
@@ -1160,7 +1230,11 @@ function createView(showDetail) {
     const workspaceTop = main.closest(".workspace")?.getBoundingClientRect().top + window.scrollY;
     document.body.style.setProperty("--grades-panel-height", `${Math.max(420, window.innerHeight - workspaceTop)}px`);
   }
-  const onResize = () => (main.isConnected ? fitHeight() : window.removeEventListener("resize", onResize));
+  const onResize = () => {
+    if (!main.isConnected) return window.removeEventListener("resize", onResize);
+    fitHeight();
+    if (focus) pagesView.redraw();
+  };
   window.addEventListener("resize", onResize);
   whileConnected(main, "announce", (event) => {
     message.textContent = event.detail;
@@ -1191,7 +1265,8 @@ function createView(showDetail) {
     toggleHidden: pagesOnly(() => pagesView.toggleHidden()),
     toggleShowHidden: pagesOnly(() => pagesView.toggleShowHidden()),
     zoom: pagesOnly(() => pagesView.toggleZoom()),
-    escape: () => pagesMode() && pagesView.clearSelection(),
+    escape: () => (focus ? setFocus(false) : pagesMode() && pagesView.clearSelection()),
+    toggleFocus,
     setScore,
     digit,
     armFlag,
@@ -1250,6 +1325,7 @@ export const gradesPage = {
         { ids: ["grades-hide"], text: "Hide or show (blank pages)" },
         { ids: ["grades-show-hidden"], text: "Show hidden pages too" },
         { ids: ["grades-zoom"], text: "Whole page or page width" },
+        { ids: ["grades-focus"], text: "Full screen, just the work" },
         { ids: ["grades-extend-left", "grades-extend-right"], text: "Select more pages" },
         { ids: ["grades-escape"], text: "Select just this page" },
       ],
@@ -1285,6 +1361,7 @@ export const gradesPage = {
     { id: "grades-rotate-left", key: "Shift+R", description: "Pages: rotate the selected pages left", run: () => view?.rotate(-90), toolbar: false },
     { id: "grades-hide", key: "h", description: "Pages: hide or show the selected pages (blank pages)", run: () => view?.toggleHidden(), toolbar: false },
     { id: "grades-show-hidden", key: "Shift+H", description: "Pages: show hidden pages too (dimmed)", run: () => view?.toggleShowHidden(), toolbar: false },
+    { id: "grades-focus", key: "Shift+F", label: "Full screen", description: "Pages: full screen, just the work (Esc leaves)", run: () => view?.toggleFocus(), toolbar: false },
     { id: "grades-zoom", key: "z", description: "Pages: zoom between whole page and page width", run: () => view?.zoom(), toolbar: false },
     { id: "grades-escape", key: "Escape", description: "Pages: select just the current page", run: () => view?.escape(), toolbar: false },
     { id: "grades-prev-task", key: "Shift+ArrowUp", description: "Previous classwork in the list", run: () => view?.stepTask(-1), toolbar: false },
