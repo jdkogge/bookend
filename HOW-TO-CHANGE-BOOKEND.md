@@ -107,10 +107,11 @@ it with them, or with the people who made Bookend.
 
 ## What's in this folder (for the curious)
 
-- **CLAUDE.md**: the project brief. It describes what Bookend is, its rules
-  (for example: student data never leaves the computer), and every design
-  decision. Claude reads it first. When you make a big decision, ask Claude to
-  add it there.
+- **CLAUDE.md**: the project brief. It describes what Bookend is and its rules
+  (for example: student data never leaves the computer). Claude reads it first.
+- **DECISIONS.md**: every design decision, area by area. Claude reads the part
+  it needs before changing something. When you make a big decision, ask Claude
+  to add it there.
 - **about.md**: the text of the About page.
 - **src/**: the app's code. **tests/**: the automatic checks.
 - **LICENSE**: the MIT license.
