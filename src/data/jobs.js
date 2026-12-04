@@ -3,6 +3,8 @@
 // for every day or only days with certain classwork.
 //
 // job:     { id, name, count (students it needs), order,
+//            folder: "Clay" ("" or missing = not in a folder; folders only
+//              organize the list in Setup, they don't change who or when),
 //            classIds: [] (empty = every class),
 //            duringWork: [unitId or itemId...]
 //              (empty = every day; otherwise only on days the class has
@@ -44,11 +46,14 @@ export async function addJob(name = "") {
   return job;
 }
 
+// Up or down among the jobs in the same folder (or among those in none).
 export async function moveJob(id, by) {
   const jobs = await listJobs();
   const i = jobs.findIndex((j) => j.id === id);
-  const k = i + by;
-  if (i < 0 || k < 0 || k >= jobs.length) return;
+  if (i < 0) return;
+  let k = i + by;
+  while (k >= 0 && k < jobs.length && folderOf(jobs[k]) !== folderOf(jobs[i])) k += by;
+  if (k < 0 || k >= jobs.length) return;
   [jobs[i], jobs[k]] = [jobs[k], jobs[i]];
   await write(["jobs"], async (tx) => {
     for (const [order, j] of jobs.entries()) await tx.objectStore("jobs").put({ ...j, order });
@@ -66,6 +71,28 @@ export function deleteJob(id) {
       await weeks.put({ ...w, assign });
     }
   }, { label: "Delete job" });
+}
+
+// ── Folders ── A folder is just a name the jobs in it share.
+export const folderOf = (job) => job.folder?.trim() ?? "";
+
+export const jobFolders = (jobs) => [...new Set(jobs.map(folderOf).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+
+// Put jobs in a folder ("" takes them out of any folder).
+export function setJobsFolder(ids, folder, label = "Move jobs to folder") {
+  return write(["jobs"], async (tx) => {
+    const store = tx.objectStore("jobs");
+    for (const id of ids) {
+      const job = await store.get(id);
+      if (job) await store.put({ ...job, folder: folder.trim() });
+    }
+  }, { label });
+}
+
+// Rename a folder, or remove it (newName "": its jobs stay, out of any folder).
+export async function renameJobFolder(oldName, newName) {
+  const ids = (await listJobs()).filter((j) => folderOf(j) === oldName).map((j) => j.id);
+  return setJobsFolder(ids, newName, newName ? "Rename folder" : "Remove folder");
 }
 
 export const jobsAuto = async () => (await getSetting("jobsAuto", true)) !== false;

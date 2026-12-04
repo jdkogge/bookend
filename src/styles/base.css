@@ -2590,6 +2590,24 @@ select.flag-filter {
   display: flex;
   margin: 2px 0;
 }
+/* Setup → Jobs: a folder of jobs, opened and closed from its heading. */
+.job-folder {
+  border-top: var(--border-width) solid var(--color-border);
+  margin-top: var(--space-2);
+}
+.job-folder-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.job-folder-toggle {
+  border-color: transparent;
+  padding: var(--space-1) 0;
+}
+.job-folder-list {
+  padding-left: var(--space-4);
+}
 .job-scope-items {
   padding-left: var(--space-4);
 }

@@ -7,7 +7,10 @@
 
 import { h, fill, whileConnected } from "../ui/dom.js";
 import { confirmAction } from "../ui/confirm.js";
-import { listJobs, updateJob, addJob, moveJob, deleteJob, jobsAuto, setJobsAuto, MAX_JOB_COUNT } from "../data/jobs.js";
+import { listJobs, updateJob, addJob, moveJob, deleteJob, jobsAuto, setJobsAuto, MAX_JOB_COUNT, folderOf, jobFolders, setJobsFolder, renameJobFolder } from "../data/jobs.js";
+import { openFormDialog } from "../ui/form-dialog.js";
+import { openPickDialog } from "../ui/pick-dialog.js";
+import { cantDo } from "../ui/toolbar.js";
 import { listClasses, classLabel } from "../data/classes.js";
 import { listUnits, listAllItems, unitName, itemName } from "../data/classwork.js";
 
@@ -27,9 +30,14 @@ export function jobsSection() {
     "section",
     { class: "panel", id: "jobs", "aria-labelledby": "jobs-heading" },
     h("h2", { class: "label", id: "jobs-heading" }, "Jobs"),
-    h("p", { class: "small" }, "Jobs for students, like Materials helper or Table wiper. A job can be for every class or only some (Door holder for kindergarten), and every day or only days with certain units or classwork (Clay collector during a clay unit, Table wiper during one lesson). See and change who has which job on the Classes tab."),
+    h("p", { class: "small" }, "Jobs for students, like Materials helper or Table wiper. A job can be for every class or only some (Door holder for kindergarten), and every day or only days with certain units or classwork (Clay collector during a clay unit, Table wiper during one lesson). Put related jobs in a folder (Clay) to keep the list short. See and change who has which job on the Classes tab."),
     list,
-    h("div", { class: "button-row" }, h("button", { type: "button", class: "small-button", onclick: () => add() }, "+ Add job")),
+    h(
+      "div",
+      { class: "button-row" },
+      h("button", { type: "button", class: "small-button", onclick: () => add() }, "+ Add job"),
+      h("button", { type: "button", class: "small-button", onclick: () => addFolder() }, "+ Add folder"),
+    ),
     h(
       "p",
       {},
@@ -49,45 +57,148 @@ export function jobsSection() {
     draw();
   }
 
+  // Which folders are closed (this computer only). Folders start open.
+  const CLOSED_KEY = "jobFoldersClosed";
+  const closedFolders = () => {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(CLOSED_KEY) ?? "[]"));
+    } catch {
+      return new Set();
+    }
+  };
+  function toggleFolder(name) {
+    const closed = closedFolders();
+    if (closed.has(name)) closed.delete(name);
+    else closed.add(name);
+    try {
+      localStorage.setItem(CLOSED_KEY, JSON.stringify([...closed]));
+    } catch {
+      // not remembered; still works
+    }
+    draw();
+  }
+
+  // Jobs not in a folder first, then each folder (A to Z) with its jobs.
   function draw() {
+    const loose = jobs.filter((j) => !folderOf(j));
+    const closed = closedFolders();
     fill(
       list,
       !jobs.length ? h("li", { class: "muted small" }, "No jobs yet.") : null,
-      jobs.map((job, i) => {
-        const name = h("input", { type: "text", id: `job-name-${job.id}`, value: job.name, "aria-label": `Job ${i + 1} name`, class: "flag-name-input" });
-        name.addEventListener("change", () => {
-          const text = name.value.trim();
-          if (!text) name.value = job.name;
-          else if (text !== job.name) updateJob(job.id, { name: text }, "Rename job");
-        });
-        name.addEventListener("keydown", (event) => {
-          if (event.key === "Enter") name.blur();
-        });
-        name.addEventListener("blur", () => setTimeout(() => list.contains(document.activeElement) || refresh()));
-        const count = h(
-          "select",
-          { "aria-label": `${job.name}: students` },
-          Array.from({ length: MAX_JOB_COUNT }, (_, n) => h("option", { value: String(n + 1), selected: n + 1 === (job.count || 1) }, n ? `${n + 1} students` : "1 student")),
-        );
-        count.addEventListener("change", () => updateJob(job.id, { count: Number(count.value) }, "Change job"));
+      loose.map((job, i) => jobRow(job, i, loose.length)),
+      jobFolders(jobs).map((folder) => {
+        const inside = jobs.filter((j) => folderOf(j) === folder);
+        const open = !closed.has(folder);
         return h(
           "li",
-          { class: "flag-row" },
-          name,
-          count,
-          h("button", { type: "button", class: "small-button", "aria-label": `Move ${job.name} up`, disabled: i === 0, onclick: () => moveJob(job.id, -1) }, "↑"),
-          h("button", { type: "button", class: "small-button", "aria-label": `Move ${job.name} down`, disabled: i === jobs.length - 1, onclick: () => moveJob(job.id, 1) }, "↓"),
-          h("button", { type: "button", class: "small-button", onclick: () => remove(job) }, "Delete…"),
+          { class: "job-folder" },
           h(
             "div",
-            { class: "job-scope" },
-            h("span", { class: "muted small" }, scopeText(job, lists)),
-            " ",
-            h("button", { type: "button", class: "small-button", "aria-label": `Classes and days for ${job.name}`, onclick: () => editScope(job) }, "Classes and days…"),
+            { class: "job-folder-head" },
+            h(
+              "button",
+              { type: "button", class: "job-folder-toggle", "aria-expanded": String(open), onclick: () => toggleFolder(folder) },
+              h("span", { "aria-hidden": "true" }, open ? "▾ " : "▸ "),
+              h("span", { class: "label" }, folder),
+              h("span", { class: "muted small" }, ` ${inside.length} ${inside.length === 1 ? "job" : "jobs"}`),
+            ),
+            h("button", { type: "button", class: "small-button", "aria-label": `Rename folder ${folder}`, onclick: () => renameFolder(folder) }, "Rename…"),
+            h("button", { type: "button", class: "small-button", "aria-label": `Remove folder ${folder}`, onclick: () => removeFolder(folder) }, "Remove folder…"),
           ),
+          open ? h("ol", { class: "plain-list job-list job-folder-list", "aria-label": `Jobs in ${folder}` }, inside.map((job, i) => jobRow(job, i, inside.length))) : null,
         );
       }),
     );
+  }
+
+  // One job: name, how many students, folder, ↑/↓, delete, classes and days.
+  function jobRow(job, i, siblings) {
+    const name = h("input", { type: "text", id: `job-name-${job.id}`, value: job.name, "aria-label": `Job ${i + 1} name`, class: "flag-name-input" });
+    name.addEventListener("change", () => {
+      const text = name.value.trim();
+      if (!text) name.value = job.name;
+      else if (text !== job.name) updateJob(job.id, { name: text }, "Rename job");
+    });
+    name.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") name.blur();
+    });
+    name.addEventListener("blur", () => setTimeout(() => list.contains(document.activeElement) || refresh()));
+    const count = h(
+      "select",
+      { "aria-label": `${job.name}: students` },
+      Array.from({ length: MAX_JOB_COUNT }, (_, n) => h("option", { value: String(n + 1), selected: n + 1 === (job.count || 1) }, n ? `${n + 1} students` : "1 student")),
+    );
+    count.addEventListener("change", () => updateJob(job.id, { count: Number(count.value) }, "Change job"));
+    const NEW = "\u0000new";
+    const folder = h(
+      "select",
+      { "aria-label": `${job.name}: folder` },
+      h("option", { value: "", selected: !folderOf(job) }, "No folder"),
+      jobFolders(jobs).map((f) => h("option", { value: f, selected: f === folderOf(job) }, f)),
+      h("option", { value: NEW }, "New folder…"),
+    );
+    folder.addEventListener("change", async () => {
+      let value = folder.value;
+      if (value === NEW) {
+        value = await askFolderName("New folder", "");
+        if (value === null) return draw(); // cancelled: put the menu back
+      }
+      await setJobsFolder([job.id], value, value ? "Move job to folder" : "Take job out of folder");
+    });
+    return h(
+      "li",
+      { class: "flag-row" },
+      name,
+      count,
+      folder,
+      h("button", { type: "button", class: "small-button", "aria-label": `Move ${job.name} up`, disabled: i === 0, onclick: () => moveJob(job.id, -1) }, "↑"),
+      h("button", { type: "button", class: "small-button", "aria-label": `Move ${job.name} down`, disabled: i === siblings - 1, onclick: () => moveJob(job.id, 1) }, "↓"),
+      h("button", { type: "button", class: "small-button", onclick: () => remove(job) }, "Delete…"),
+      h(
+        "div",
+        { class: "job-scope" },
+        h("span", { class: "muted small" }, scopeText(job, lists)),
+        " ",
+        h("button", { type: "button", class: "small-button", "aria-label": `Classes and days for ${job.name}`, onclick: () => editScope(job) }, "Classes and days…"),
+      ),
+    );
+  }
+
+  async function askFolderName(title, value) {
+    const values = await openFormDialog({
+      title,
+      fields: [{ name: "name", label: "Folder name", required: true, value }],
+      submitLabel: "Save",
+    });
+    return values ? values.name.trim() || null : null;
+  }
+
+  // A new folder, and which jobs go in it.
+  async function addFolder() {
+    if (!jobs.length) return cantDo("No jobs yet. Add a job first, then put it in a folder.");
+    const folder = await askFolderName("New folder", "");
+    if (!folder) return;
+    const ids = await openPickDialog({
+      title: `Jobs in ${folder}`,
+      intro: "Tick the jobs to put in this folder.",
+      items: jobs.map((j) => ({ id: j.id, label: j.name, detail: folderOf(j) ? `now in ${folderOf(j)}` : "" })),
+      selected: jobs.filter((j) => folderOf(j) === folder).map((j) => j.id),
+    });
+    if (ids?.length) await setJobsFolder(ids, folder);
+  }
+
+  async function renameFolder(folder) {
+    const name = await askFolderName(`Rename folder ${folder}`, folder);
+    if (name && name !== folder) await renameJobFolder(folder, name);
+  }
+
+  async function removeFolder(folder) {
+    const ok = await confirmAction({
+      title: `Remove the folder “${folder}”?`,
+      message: "Its jobs stay, just not in a folder. Undo puts them back.",
+      confirmLabel: "Remove folder",
+    });
+    if (ok) await renameJobFolder(folder, "");
   }
 
   async function add() {
