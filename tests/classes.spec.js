@@ -114,6 +114,37 @@ test("switch classes from the header, keys, and left panel; edit and delete", as
   await expect(left.getByRole("button", { name: /^3B/ })).toHaveCount(0);
 });
 
+test("⌫ deletes the open class when no student is selected", async ({ page }) => {
+  await addClass(page, "K1", "Kindergarten");
+  await page.keyboard.press("Escape");
+  await addClass(page, "3A", "3rd grade");
+  await page.keyboard.type("Ana Diaz");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  const left = page.getByRole("complementary", { name: "Classes" });
+
+  // A student is selected: ⌫ is about the student.
+  await roster(page).getByRole("button", { name: "Ana Diaz" }).click();
+  await page.keyboard.press("Backspace");
+  await expect(page.getByRole("dialog", { name: "Remove Ana Diaz?" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Choosing the class lets go of the student: ⌫ is about the class,
+  // whose name shows in the highlight color.
+  await left.getByRole("button", { name: "3A" }).click();
+  await page.keyboard.press("Backspace");
+  const dialog = page.getByRole("dialog", { name: "Delete 3A?" });
+  await expect(dialog.locator(".accent-text").first()).toHaveText("3A");
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await dialog.getByRole("button", { name: "Delete class" }).click();
+  await expect(heading(page)).toHaveText("K1");
+  await expect(left.getByRole("button", { name: /^3A/ })).toHaveCount(0);
+
+  // Undo brings it back with its roster.
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+z" : "Control+z");
+  await expect(left.getByRole("button", { name: /^3A/ })).toHaveCount(1);
+});
+
 test("classes and the open class are still there after reloading", async ({ page }) => {
   await addClass(page, "3A", "3rd grade");
   await page.keyboard.type("Ana Diaz");

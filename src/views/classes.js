@@ -70,27 +70,33 @@ async function classForm(existing = null) {
   });
   if (!values) return;
 
-  if (values.action === "delete") {
-    const count = (await listStudents(existing.id)).length;
-    const ok = await confirmAction({
-      title: `Delete ${existing.name}?`,
-      message: [
-        `This deletes the class and its roster of ${count} ${count === 1 ? "student" : "students"}.`,
-        "This can’t be undone, except by importing a backup.",
-      ],
-      confirmLabel: "Delete class",
-    });
-    if (ok) {
-      await deleteClass(existing.id);
-      announce(`Deleted ${existing.name}.`);
-    }
-    return;
-  }
+  if (values.action === "delete") return confirmDeleteClass(existing);
 
   if (!existing) view?.focusAddStudentsWhenReady();
   const saved = await saveClass({ ...existing, ...values });
   await setCurrentClassId(saved.id);
   announce(existing ? `Saved ${saved.name}.` : `Added ${saved.name}. Now add students.`);
+}
+
+// Delete a class after a confirmation (from Edit class, or ⌫ when no
+// student is selected). The class name shows in the highlight color so
+// it's clear which class is about to go.
+async function confirmDeleteClass(klass) {
+  const count = (await listStudents(klass.id)).length;
+  const name = () => h("strong", { class: "accent-text" }, klass.name);
+  const ok = await confirmAction({
+    title: ["Delete ", name(), "?"],
+    message: [
+      h("p", {}, "This deletes ", name(), ", its roster of ", `${count} ${count === 1 ? "student" : "students"}`,
+        ", and its grades, scans, notes, and schedule."),
+      "You can Undo this until you close the tab. After that, only a backup brings it back.",
+    ],
+    confirmLabel: "Delete class",
+  });
+  if (ok) {
+    await deleteClass(klass.id);
+    announce(`Deleted ${klass.name}.`);
+  }
 }
 
 // ── Student summary (right panel) ──────────
@@ -259,7 +265,12 @@ function createView(showDetail) {
                   type: "button",
                   class: "list-item",
                   "aria-pressed": String(c.id === klass?.id),
-                  onclick: () => setCurrentClassId(c.id),
+                  // Choosing a class lets go of selected students, so ⌫
+                  // then acts on the class.
+                  onclick: () => {
+                    sel.only(null);
+                    setCurrentClassId(c.id);
+                  },
                 },
                 c.name,
                 c.room ? h("span", { class: "muted small" }, ` (${c.room})`) : null,
@@ -317,7 +328,7 @@ function createView(showDetail) {
     rosterHeading = h("h2", { class: "label" });
     heartBar = h("div", { class: "heart-bar" });
     roster = h("ul", { class: "plain-list roster", "aria-label": "Roster" });
-    attachListKeys(roster, sel, { onDelete: () => removeSelected() });
+    attachListKeys(roster, sel, { onDelete: () => deleteKey() });
     if (focusAddWhenReady) {
       focusAddWhenReady = false;
       queueMicrotask(() => addInput.focus());
@@ -457,6 +468,14 @@ function createView(showDetail) {
     );
   }
 
+  // ⌫: removes the selected students; with no student selected (or
+  // from the class list on the left), deletes the open class.
+  function deleteKey() {
+    if (!klass) return cantDo(NO_CLASS);
+    if (sel.size && !classList.contains(document.activeElement)) return removeSelected();
+    return confirmDeleteClass(klass);
+  }
+
   // Remove every selected student, with one confirmation.
   async function removeSelected() {
     const ids = sel.list();
@@ -539,6 +558,7 @@ function createView(showDetail) {
     focusAddStudentsWhenReady: () => (focusAddWhenReady = true),
     step,
     removeSelected,
+    deleteKey,
     editJobs: () => (klass ? jobsBox.edit() : cantDo(NO_CLASS)),
     giveHearts,
     // Move to the previous or next class in the left panel's order.
@@ -569,6 +589,7 @@ export const classesPage = {
       rows: [
         { ids: ["classes-new"], text: "New class" },
         { ids: ["classes-edit"], text: "Edit the open class" },
+        { ids: ["classes-remove-student"], text: "Delete the open class (when no student is selected)" },
         { ids: ["classes-prev-class", "classes-next-class"], text: "Previous / next class" },
       ],
     },
@@ -594,8 +615,8 @@ export const classesPage = {
     {
       id: "classes-remove-student",
       key: "Backspace",
-      description: "Remove the selected students",
-      run: () => view?.removeSelected(),
+      description: "Remove the selected students (none selected: delete the class)",
+      run: () => view?.deleteKey(),
       toolbar: false,
     },
   ],

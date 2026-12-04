@@ -48,6 +48,11 @@ a {
   color: var(--color-accent);
 }
 
+/* A word to emphasize, e.g. the name of a class about to be deleted. */
+.accent-text {
+  color: var(--color-accent);
+}
+
 /* Numbers in scores and data line up in columns */
 .num,
 table {
