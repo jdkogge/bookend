@@ -126,3 +126,16 @@ test("classes and the open class are still there after reloading", async ({ page
   await expect(heading(page)).toHaveText("3A");
   await expect(roster(page).getByRole("button")).toHaveText(["Ana Diaz"]);
 });
+
+test("Setup → Appearance can sort the roster by last name", async ({ page }) => {
+  await addClass(page, "3A", "3rd grade");
+  for (const name of ["Nia Simmons", "Sam Nguyen", "Ortiz, Ben"]) {
+    await page.keyboard.type(name);
+    await page.keyboard.press("Enter");
+  }
+  await expect(roster(page).getByRole("button")).toHaveText(["Ortiz, Ben", "Nia Simmons", "Sam Nguyen"]); // "Ortiz, Ben" counts as Ben
+  await page.goto("/#/settings/appearance");
+  await page.getByRole("region", { name: "Appearance" }).getByLabel("Sort students by").selectOption({ label: "Last name" });
+  await page.goto("/#/classes");
+  await expect(roster(page).getByRole("button")).toHaveText(["Sam Nguyen", "Ortiz, Ben", "Nia Simmons"]);
+});

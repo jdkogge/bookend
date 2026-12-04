@@ -25,6 +25,7 @@ import {
   currentClass,
   setCurrentClassId,
   listStudents,
+  sortStudents,
   addStudents,
   namesFromText,
   renameStudent,
@@ -32,6 +33,7 @@ import {
   classLabel as classLabelOf,
 } from "../data/classes.js";
 import { getSetting, setSetting } from "../data/db.js";
+import { getAppearance } from "../ui/appearance.js";
 import { loadSchedule } from "../data/schedule.js";
 import { listMerits, addMerits, meritPeriods, meritTotals } from "../data/merits.js";
 import { openHeartsSummary } from "./parts/hearts-summary.js";
@@ -510,7 +512,7 @@ function createView(showDetail) {
     const nextClass = await currentClass(classes);
     if (nextClass?.id !== klass?.id) sel.only(null, { silent: true }); // new class: clear selection
     klass = nextClass;
-    students = klass ? await listStudents(klass.id) : [];
+    students = klass ? sortStudents(await listStudents(klass.id), getAppearance().nameOrder) : [];
     sel.prune();
     const [schedule, savedPeriod] = await Promise.all([loadSchedule(), getSetting("heartPeriod")]);
     periods = meritPeriods(schedule);

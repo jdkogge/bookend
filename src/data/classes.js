@@ -77,6 +77,20 @@ export async function listStudents(classId) {
   return (await getAllByIndex("students", "classId", classId)).sort(byName);
 }
 
+// Sorts students by first or last name. Names are one field as typed:
+// "Ana Ruiz" has last name Ruiz (the last word); "Ruiz, Ana" has last
+// name Ruiz and first name Ana (split at the comma).
+export function sortStudents(students, order = "first") {
+  const parts = (name) => {
+    const [before, after] = name.split(/,(.*)/s);
+    if (after !== undefined) return { first: `${after.trim()} ${before.trim()}`, last: `${before.trim()} ${after.trim()}` };
+    const words = name.trim().split(" ");
+    return { first: name, last: words.length > 1 ? `${words.at(-1)} ${words.slice(0, -1).join(" ")}` : name };
+  };
+  const key = (s) => parts(s.name)[order === "last" ? "last" : "first"];
+  return [...students].sort((a, b) => key(a).localeCompare(key(b), undefined, { numeric: true, sensitivity: "base" }));
+}
+
 // Tidy a typed name: trim, and squeeze repeated spaces.
 export function cleanName(name) {
   return String(name ?? "").replace(/\s+/g, " ").trim();
