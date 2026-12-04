@@ -1,0 +1,83 @@
+import { test, expect } from "@playwright/test";
+
+// Tours are off for the other tests; these turn them back on.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("started")) {
+      localStorage.removeItem("toursOff");
+      sessionStorage.setItem("started", "1");
+    }
+  });
+});
+
+const tour = (page) => page.locator("dialog.tour-box");
+
+test("tour.md has the app tour and one tour per page, each named like its tab", async ({ page }) => {
+  await page.goto("/#/about");
+  const names = await page.evaluate(async () => (await import("/src/ui/tour.js")).tourNames());
+  expect(names).toEqual(["App", "Schedule", "Plans", "Grades", "Data", "Classes", "Setup"]);
+});
+
+test("a page's tour shows the first time it opens, once", async ({ page }) => {
+  await page.goto("/#/about"); // About has no tour
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classes.js");
+    const k = await c.saveClass({ name: "3A", grade: "3" });
+    await c.addStudents(k.id, ["Ana"]);
+    await c.setCurrentClassId(k.id);
+  });
+  await page.goto("/#/classes");
+  await expect(tour(page)).toBeVisible();
+  await expect(tour(page).getByRole("heading")).toHaveText("Your classes");
+  await expect(page.locator(".side-panel-left")).toHaveClass(/tour-target/);
+  await expect(tour(page).getByRole("button", { name: "Next ›" })).toBeFocused();
+  // → and ← move; Esc stops.
+  await page.keyboard.press("ArrowRight");
+  await expect(tour(page).getByRole("heading")).toHaveText("Add students");
+  await expect(page.locator(".add-students")).toHaveClass(/tour-target/);
+  await page.keyboard.press("ArrowLeft");
+  await expect(tour(page).getByRole("heading")).toHaveText("Your classes");
+  await page.keyboard.press("Escape");
+  await expect(tour(page)).toHaveCount(0);
+  await expect(page.locator(".tour-target")).toHaveCount(0);
+
+  // Not again on this computer.
+  await page.reload();
+  await page.waitForTimeout(800);
+  await expect(tour(page)).toHaveCount(0);
+
+  // Setup → Guides can show them again, or turn them off.
+  await page.goto("/#/settings/guides");
+  await expect(tour(page)).toBeVisible(); // Setup's own tour, the first time
+  await tour(page).getByRole("button", { name: "Skip tour" }).click();
+  await page.getByRole("button", { name: "Show page tours again" }).click();
+  await page.goto("/#/classes");
+  await expect(tour(page)).toBeVisible();
+  await tour(page).getByRole("button", { name: "Skip tour" }).click();
+  await page.goto("/#/settings/guides");
+  await page.getByLabel("Show a short tour the first time each page opens").uncheck();
+  await page.getByRole("button", { name: "Show page tours again" }).click(); // turns them back on
+  await expect(page.getByLabel("Show a short tour the first time each page opens")).toBeChecked();
+});
+
+test("Look around first on the welcome box starts the app tour, then the page's", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (!sessionStorage.getItem("welcomed")) {
+      localStorage.removeItem("welcomeSeen");
+      sessionStorage.setItem("welcomed", "1");
+    }
+  });
+  await page.goto("/#/classes");
+  await page.getByRole("dialog", { name: "Welcome to Bookended" }).getByRole("button", { name: "Look around first" }).click();
+  await expect(tour(page).getByRole("heading")).toHaveText("A quick look around");
+  await expect(tour(page).getByRole("button", { name: "‹ Back" })).toBeDisabled();
+  await page.keyboard.press("ArrowRight");
+  await expect(tour(page).getByRole("heading")).toHaveText("Your pages");
+  await expect(page.locator(".app-tabs")).toHaveClass(/tour-target/);
+  // Through to the end: Done, then the Classes page tour.
+  const count = await tour(page).locator(".tour-count").textContent();
+  const total = Number(count.split("/")[1]);
+  for (let i = 2; i < total; i++) await page.keyboard.press("ArrowRight");
+  await tour(page).getByRole("button", { name: "Done" }).click();
+  await expect(tour(page).getByRole("heading")).toHaveText("Your classes");
+});

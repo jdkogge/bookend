@@ -66,6 +66,7 @@ import { standardsSection } from "./standards-settings.js";
 import { planMerge, applyMerge } from "../data/merge.js";
 import { openMergeDialog } from "./parts/merge-dialog.js";
 import { flagsSection } from "./flags-settings.js";
+import { toursOn, setToursOn, startTour, resetToursSeen } from "../ui/tour.js";
 import { labelsSection } from "./labels-settings.js";
 import { jobsSection } from "./jobs-settings.js";
 
@@ -495,13 +496,22 @@ function guidesSection() {
   box.addEventListener("change", () => setGuidesOn(box.checked));
   const keys = h("input", { type: "checkbox", id: "page-keys-on", checked: pageKeysOn() });
   keys.addEventListener("change", () => setPageKeysOn(keys.checked));
+  const tours = h("input", { type: "checkbox", id: "tours-on", checked: toursOn() });
+  tours.addEventListener("change", () => setToursOn(tours.checked));
   return h(
     "section",
     { class: "panel", id: "guides", "aria-labelledby": "guides-heading" },
     h("h2", { class: "label", id: "guides-heading" }, "Guides"),
     h("label", { for: "guides-on", class: "check-label" }, box, " Show a step-by-step guide when making a new unit or classwork"),
     h("label", { for: "page-keys-on", class: "check-label" }, keys, " Show page keys (rotate, hide, zoom) beside the page in Grades"),
-    h("p", { class: "muted small" }, "Each guide can be skipped. This setting is for this computer."),
+    h("label", { for: "tours-on", class: "check-label" }, tours, " Show a short tour the first time each page opens"),
+    h(
+      "div",
+      { class: "button-row" },
+      h("button", { type: "button", class: "small-button", onclick: () => startTour("App") }, "Take the tour"),
+      h("button", { type: "button", class: "small-button", onclick: () => { resetToursSeen(); setToursOn(true); tours.checked = true; announce("Each page shows its tour again the next time it opens."); } }, "Show page tours again"),
+    ),
+    h("p", { class: "muted small" }, "Each guide and tour can be skipped. These settings are for this computer. The tour’s words are in tour.md, in the app’s folder."),
   );
 }
 

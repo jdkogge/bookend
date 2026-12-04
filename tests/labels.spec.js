@@ -102,8 +102,11 @@ test("Plans: L says why when there are no labels or nothing is selected", async 
   await page.keyboard.press("l");
   await expect(status(page)).toHaveText("No color labels yet. Add them in Setup → Color labels.");
   await page.evaluate(async () => (await import("/src/data/labels.js")).addLabel());
-  await page.keyboard.press("l");
-  await expect(status(page)).toHaveText("Select classwork on the timeline first. Color labels go on classwork, not on units.");
+  // Plans picks up the new label a moment later.
+  await expect(async () => {
+    await page.keyboard.press("l");
+    await expect(status(page)).toHaveText("Select classwork on the timeline first. Color labels go on classwork, not on units.", { timeout: 500 });
+  }).toPass();
 });
 
 test("Plans filter and the Schedule show color labels", async ({ page }) => {

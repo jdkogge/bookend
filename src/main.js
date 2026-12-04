@@ -35,6 +35,7 @@ import { gradesPage } from "./views/grades.js";
 import { dataPage } from "./views/data.js";
 import { settingsPage } from "./views/settings.js";
 import { welcomePage, maybeWelcome } from "./views/welcome.js";
+import { maybePageTour } from "./ui/tour.js";
 import { aboutPage, aboutSeen, showPhonePage } from "./views/about.js";
 import { licensesPage } from "./views/licenses.js";
 import { setCheatSheetLayout, setEverywhereLayout } from "./ui/cheatsheet.js";
@@ -163,6 +164,7 @@ function showPage() {
 
   markCurrentPage(page.path);
   document.title = `${page.title} · Bookended`;
+  maybePageTour(page.title); // the first time this page opens (tour.md)
   // Move focus to the new page so screen readers and Tab start there.
   main.focus({ preventScroll: true });
   if (section) showSection(section);

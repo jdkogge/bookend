@@ -1,6 +1,7 @@
 // Getting started: a checklist for a new teacher, shown the first time
 // the app opens. Each item ticks itself off as things are set up.
 
+import { toursOn, startTour, maybePageTour } from "../ui/tour.js";
 import { h, whileConnected, fill } from "../ui/dom.js";
 import { goTo } from "../ui/navigate.js";
 import { getSetting, getAll } from "../data/db.js";
@@ -49,6 +50,13 @@ function openWelcome() {
     if (where) goTo(where);
   };
   const start = h("button", { type: "button", class: "button-strong", onclick: () => choose("welcome") }, "Start setup");
+  // Look around first: the app tour (if tours are on), then this page's.
+  const lookAround = () => {
+    choose(null);
+    if (!toursOn()) return;
+    const page = document.title.split(" ·")[0];
+    startTour("App", { then: () => maybePageTour(page) });
+  };
   const dialog = h(
     "dialog",
     { class: "welcome-dialog", "aria-labelledby": "welcome-title" },
@@ -60,7 +68,7 @@ function openWelcome() {
     h(
       "div",
       { class: "dialog-actions" },
-      h("button", { type: "button", onclick: () => choose(null) }, "Look around first"),
+      h("button", { type: "button", onclick: () => lookAround() }, "Look around first"),
       h("button", { type: "button", onclick: () => choose("settings/backup") }, "Load a backup or setup file"),
       start,
     ),

@@ -9,6 +9,10 @@
           "value": "1"
         },
         {
+          "name": "toursOff",
+          "value": "1"
+        },
+        {
           "name": "openSections",
           "value": "[\"appearance\", \"guides\", \"backup\", \"storage\", \"school-year\", \"bell-schedule\", \"rotation-groups\", \"rotations\", \"no-school\", \"grading-periods\", \"sub-days\", \"standards\", \"flags\", \"jobs\", \"standards-browse\"]"
         },
