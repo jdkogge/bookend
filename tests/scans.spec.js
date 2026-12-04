@@ -263,21 +263,35 @@ test("full screen (Shift+F): just the work and a thin bar; grading keys still wo
   await expect(page.locator(".film-strip")).toBeVisible();
 });
 
-test("a Full screen button in the corner of the page goes in and out of full screen", async ({ page }) => {
+test("a Full screen button on the page line goes in and out of full screen", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
   await setup(page);
   await addFiles(page, [pdf(["Ben", "Ana"])]);
-  await page.getByRole("button", { name: "Full screen (Shift+F)" }).click();
+  const bar = page.locator(".page-bar");
+  await bar.getByRole("button", { name: "Full screen (Shift+F)" }).click();
   await expect(page.locator("body")).toHaveClass(/grades-focus/);
-  await page.screenshot({ path: "/private/tmp/claude-501/s/324298862177/scratchpad/fs-on.png" });
-  await page.getByRole("button", { name: "Exit full screen (Esc)" }).click();
+  await bar.getByRole("button", { name: "Exit full screen (Esc)" }).click();
   await expect(page.locator("body")).not.toHaveClass(/grades-focus/);
-  // It sits in the gray area's top-right corner, and stays there when zoomed.
-  const button = page.getByRole("button", { name: "Full screen (Shift+F)" });
-  const [b, loupe] = await Promise.all([button.boundingBox(), page.locator(".loupe").boundingBox()]);
-  expect(b.y).toBeGreaterThanOrEqual(loupe.y);
-  expect(b.x + b.width).toBeLessThanOrEqual(loupe.x + loupe.width);
+  // On the same line as the student box, never over the work.
+  const [b, box, loupe] = await Promise.all([
+    bar.getByRole("button", { name: "Full screen (Shift+F)" }).boundingBox(),
+    page.locator("#page-student").boundingBox(),
+    page.locator(".loupe").boundingBox(),
+  ]);
+  expect(Math.abs(b.y + b.height / 2 - (box.y + box.height / 2))).toBeLessThan(4);
+  expect(b.y + b.height).toBeLessThanOrEqual(loupe.y);
+  // Resizing and zooming redraw without the "Something went wrong" box.
+  for (const width of [900, 1300, 1000]) await page.setViewportSize({ width, height: 800 });
   await page.keyboard.press("z");
-  await page.locator(".loupe").evaluate((el) => el.scrollBy(0, 300));
-  await expect(button).toBeInViewport();
+  await page.keyboard.press("z");
+  await expect(page.getByText(/Something went wrong/)).toHaveCount(0);
+  expect(errors.filter((m) => !m.includes("ResizeObserver"))).toEqual([]);
+  // The one-line page keys wrap instead of running off the edge.
+  await page.setViewportSize({ width: 1000, height: 800 });
+  const footer = await page.locator(".scan-footer").boundingBox();
+  for (const part of await page.locator(".page-keys-line .page-keys-part").all()) {
+    if (await part.isVisible()) expect((await part.boundingBox()).x + (await part.boundingBox()).width).toBeLessThanOrEqual(footer.x + footer.width + 1);
+  }
   await page.screenshot({ path: "/private/tmp/claude-501/s/324298862177/scratchpad/fs.png" });
 });

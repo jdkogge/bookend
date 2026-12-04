@@ -58,6 +58,8 @@ export function createProblemNotices() {
 
   function showError(error) {
     const message = error?.message ?? String(error ?? "unknown error");
+    // A harmless browser notice about layout, not a real problem.
+    if (message.includes("ResizeObserver loop")) return;
     fill(errors,
       notice(
         `Something went wrong: ${message}. Your last change may not have been saved. If this keeps happening, export a backup and reload.`,

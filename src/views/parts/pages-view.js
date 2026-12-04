@@ -32,9 +32,8 @@ const ZOOM_KEY = "scanZoom"; // remembered on this computer
 
 // flagsFor(studentId): the student's flags, shown under their pages.
 // showPage(page): false hides the page from the strip (the flag filter).
-// corner: an element pinned to the top-right corner of the gray area (the
-// Full screen button); it stays put when a zoomed page scrolls.
-export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], showPage = () => true, corner = null }) {
+// barEnd: an element for the right end of the page line (the Full screen button).
+export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], showPage = () => true, barEnd = null }) {
   let scan = null;
   let students = [];
   let showHidden = false;
@@ -94,7 +93,7 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
   const keyHints = pageKeysOn() ? pageKeyHints(() => keysBrief?.remove()) : null;
   const stage = h("div", { class: "loupe", tabindex: "-1" }, canvas, stageNote, keyHints);
   const strip = h("ul", { class: "film-strip", "aria-label": "Pages" });
-  const element = h("div", { class: "pages-view" }, h("div", { class: "page-bar" }, pageInfo, nameArea), h("div", { class: "loupe-frame" }, stage, corner), strip);
+  const element = h("div", { class: "pages-view" }, h("div", { class: "page-bar" }, pageInfo, h("div", { class: "page-bar-end" }, nameArea, barEnd)), stage, strip);
 
   // ── Showing ──────────────────────────────
 
@@ -262,8 +261,19 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
     );
   }
 
+  // Redraw when the gray area changes size: at most once a frame, and only
+  // for a real change (redrawing inside the observer made the browser warn
+  // "ResizeObserver loop completed with undelivered notifications").
+  let lastSize = "";
+  let resizeFrame = 0;
   new ResizeObserver(() => {
-    if (element.isConnected) drawCurrent();
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame = requestAnimationFrame(() => {
+      const size = `${stage.clientWidth}x${stage.clientHeight}`;
+      if (!element.isConnected || size === lastSize) return;
+      lastSize = size;
+      drawCurrent();
+    });
   }).observe(stage);
 
   // ── Naming pages ─────────────────────────
@@ -502,15 +512,15 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
 // The page-tool keys, the short way: "R / Shift R rotate · H hide · ...".
 function pageKeysLine() {
   const part = (ids, text) => h("span", { class: "page-keys-part" }, ids.map((id, i) => [i ? " / " : "", keyCaps(keyFor(id))]), ` ${text}`);
-  return h(
-    "p",
-    { class: "page-keys-line small", "aria-label": "Page keys", hidden: true },
+  const parts = [
     part(["grades-rotate", "grades-rotate-left"], "rotate"),
     part(["grades-hide"], "hide"),
     part(["grades-show-hidden"], "show hidden"),
     part(["grades-zoom"], "zoom"),
     h("span", { class: "page-keys-part" }, keyCaps("?"), " all keys"),
-  );
+  ];
+  // " · " between the parts, outside them, so the line can wrap there.
+  return h("p", { class: "page-keys-line small", "aria-label": "Page keys", hidden: true }, parts.map((p, i) => [i ? " · " : "", p]));
 }
 
 // onHide: also hide the one-line version.
