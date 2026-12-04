@@ -623,7 +623,7 @@ function createView(showDetail) {
     setSetting("itineraryPrint", choice);
     if (!extras) extras = await loadItineraryExtras();
     const dates = choice === "half" ? [first, schoolDay(addDays(first, 1), 1)] : [first];
-    printItinerary(dates.map((d) => [d, classDaysOn(d), schedule.closed.get(d) ?? null]), { half: choice === "half" });
+    printItinerary(dates.map((d) => [d, classDaysOn(d), schedule.closed.get(d) ?? null]), { layout: choice });
   }
 
   let loading = null;

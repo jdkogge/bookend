@@ -3009,6 +3009,7 @@ select.flag-filter {
 }
 .it-row dt {
   color: var(--color-muted);
+  font-weight: bold;
   font-size: 0.85em;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -3019,6 +3020,9 @@ select.flag-filter {
 }
 .it-question {
   font-style: italic;
+}
+.it-type {
+  font-weight: bold;
 }
 
 @page {
@@ -3082,6 +3086,42 @@ select.flag-filter {
 .it-rows li {
   padding: 1px 0;
   margin: 0;
+}
+/* Receipt paper (80 mm): one narrow column, each heading on its own
+   line with its text underneath. The page size is set while printing. */
+@media print {
+  .itinerary-print.is-receipt .itinerary {
+    font-size: 9pt;
+  }
+  .itinerary-print.is-receipt .it-date {
+    font-size: 11pt;
+    margin: 0 0 0.1in;
+  }
+  .itinerary-print.is-receipt .it-class {
+    border-top: 1px dashed #000;
+    padding: 0.06in 0 0.08in;
+  }
+  .itinerary-print.is-receipt .it-head {
+    display: block;
+  }
+  .itinerary-print.is-receipt .it-time {
+    display: block;
+    min-width: 0;
+  }
+  .itinerary-print.is-receipt .it-row {
+    display: block;
+    padding: 0.03in 0 0;
+  }
+  .itinerary-print.is-receipt .it-row dt {
+    padding: 0;
+  }
+  /* Receipt printers are black only: no grays. */
+  .itinerary-print.is-receipt,
+  .itinerary-print.is-receipt .it-row dt,
+  .itinerary-print.is-receipt .it-time,
+  .itinerary-print.is-receipt .muted {
+    color: #000;
+  }
 }
 @media print {
   .itinerary-print .small {

@@ -52,8 +52,8 @@ test("the Day view lists each class in bell order with work, materials, jobs and
   const a = blocks.nth(0);
   await expect(a).toContainText("8:00–8:50");
   await expect(a).toContainText("3A");
-  await expect(a).toContainText("Ticket 2");
-  await expect(a).toContainText("“What is slip?”");
+  // The type first, then the question, then the title.
+  await expect(a).toContainText("Exit ticket: What is slip? · Ticket 2");
   await expect(a).toContainText("Index cards");
   await expect(a).toContainText(/Materials: \w+/);
   await expect(a).toContainText("Ana (note: Talk about the broken pot; needs conversation)");
@@ -88,4 +88,37 @@ test("print: full page or two days as half pages", async ({ page }) => {
   expect(html).toContain("Thursday");
   expect(html).toContain("Friday");
   expect((html.match(/it-page/g) ?? []).length).toBe(1);
+});
+
+test("classwork is listed in class order (warm-up first, exit ticket last); receipt printing", async ({ page }) => {
+  await setup(page);
+  // A do-now added after the exit ticket still comes first.
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classes.js");
+    const w = await import("/src/data/classwork.js");
+    const s = await import("/src/data/scheduling.js");
+    const a = (await c.listClasses()).find((k) => k.name === "3A");
+    const d = await w.createItem({ type: "do-now", grade: "3" });
+    await w.saveItem({ ...d, title: "Warm-up", prompt: "Draw a pot" });
+    await s.scheduleItem(d.id, [{ classId: a.id, date: "2026-12-03" }]);
+  });
+  const work = page.locator(".it-class").first().locator("li");
+  await expect(work.first()).toContainText("Do-now / warm-up: Draw a pot");
+  await expect(work.nth(1)).toContainText("Exit ticket: What is slip?");
+
+  await page.evaluate(() => {
+    window.print = () => {
+      window.printed = document.querySelector(".itinerary-print").outerHTML;
+      window.pageRule = [...document.querySelectorAll("style")].some((st) => st.textContent.includes("80mm"));
+    };
+  });
+  await page.keyboard.press("Shift+P");
+  const dialog = page.getByRole("dialog", { name: "Print the day" });
+  await dialog.getByRole("radio", { name: /Receipt paper/ }).check();
+  await dialog.getByRole("button", { name: "Print" }).click();
+  const html = await page.evaluate(() => window.printed);
+  expect(html).toContain("is-receipt");
+  expect(html).toContain("Thursday");
+  expect(html).not.toContain("Friday");
+  expect(await page.evaluate(() => window.pageRule)).toBe(true);
 });

@@ -37,9 +37,12 @@ export function classBlock(c, date, { onOpen = null } = {}) {
                 h(
                   "li",
                   {},
-                  itemName(w.item),
-                  h("span", { class: "muted" }, ` · ${typeLabel(w.item.type)}${w.part ? ` (${w.part})` : ""}`),
-                  w.item.prompt?.trim() ? h("div", { class: "it-question" }, `“${w.item.prompt.trim()}”`) : null,
+                  // The type first, so you can see what's coming: "Exit ticket: What did you learn?"
+                  h("strong", { class: "it-type" }, typeLabel(w.item.type)),
+                  w.part ? h("span", { class: "muted" }, ` (${w.part})`) : null,
+                  w.item.prompt?.trim()
+                    ? [": ", h("span", { class: "it-question" }, w.item.prompt.trim()), w.item.title?.trim() ? h("span", { class: "muted" }, ` · ${w.item.title.trim()}`) : null]
+                    : `: ${itemName(w.item)}`,
                 ),
               ),
             )
@@ -75,9 +78,15 @@ export function dayItinerary(date, classDays, { closed = null, onOpen = null } =
   );
 }
 
-// Print: pages = [[date, classDays, closed]...]; half = two days per page.
-export function printItinerary(days, { half }) {
-  const sheet = h("div", { class: `print-area itinerary-print${half ? " is-half" : ""}` });
+// Print: pages = [[date, classDays, closed]...].
+// layout: "full" (a letter page per day), "half" (two days per page), or
+// "receipt" (80 mm receipt paper, one narrow column).
+export function printItinerary(days, { layout = "full" } = {}) {
+  const half = layout === "half";
+  const sheet = h("div", { class: `print-area itinerary-print is-${layout}` });
+  // Receipt paper needs its own page size, only for this print.
+  const pageSize = layout === "receipt" ? h("style", {}, "@page { size: 80mm 297mm; margin: 3mm 4mm; }") : null;
+  if (pageSize) document.head.append(pageSize);
   const blocks = days.map(([date, list, closed]) => h("div", { class: "it-print-day" }, dayItinerary(date, list, { closed })));
   if (half) for (let i = 0; i < blocks.length; i += 2) sheet.append(h("div", { class: "it-page" }, blocks[i], blocks[i + 1] ?? null));
   else for (const b of blocks) sheet.append(h("div", { class: "it-page" }, b));
@@ -86,6 +95,7 @@ export function printItinerary(days, { half }) {
   const done = () => {
     document.body.classList.remove("printing");
     sheet.remove();
+    pageSize?.remove();
     window.removeEventListener("afterprint", done);
   };
   window.addEventListener("afterprint", done);
@@ -118,6 +128,7 @@ export function choosePrint({ intro, nextLabel, current = "full" }) {
         h("legend", { class: "label" }, "Layout"),
         radio("full", "Full page", "this day on one letter page"),
         radio("half", "Two days, half a page each", `this day and ${nextLabel} on one page`),
+        radio("receipt", "Receipt paper (80 mm)", "this day in one narrow column, headings above their text"),
       ),
       h("div", { class: "dialog-actions" }, cancel, print),
     );

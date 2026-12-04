@@ -61,12 +61,19 @@ export function checkInsFor(classId, date, { grades, notes, flagIds }) {
   return students.filter((s) => reasons.get(s.id).length).map((student) => ({ student, reasons: reasons.get(student.id) }));
 }
 
+// The order things happen in a class period: warm-up first, exit ticket last.
+const CLASS_ORDER = ["do-now", "lesson", "reading-response", "project-work", "critique", "quiz", "other", "exit-ticket"];
+const classOrder = (type) => {
+  const i = CLASS_ORDER.indexOf(type);
+  return i === -1 ? CLASS_ORDER.indexOf("other") : i;
+};
+
 export function classDay(entry, date, extras, { classes, itemsByUnit }) {
   const klass = classes.find((c) => c.id === entry.classId) ?? null;
   const work = [
     ...entry.items.map((it) => ({ item: it.item, part: it.of > 1 ? `${it.day}/${it.of}` : null })),
     ...entry.standalone.map((s) => ({ item: s.item, part: null, movedFrom: s.movedFrom })),
-  ];
+  ].sort((a, b) => classOrder(a.item.type) - classOrder(b.item.type)); // stable: same type keeps its order
   const materials = [];
   for (const w of work) if (w.item.materials?.trim()) materials.push(w.item.materials.trim());
   for (const u of entry.units) if (u.unit.materials?.trim() && !u.paused) materials.push(u.unit.materials.trim());
