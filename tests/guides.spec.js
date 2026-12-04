@@ -153,3 +153,21 @@ test("adding classwork to a unit opens a shorter guide", async ({ page }) => {
   await wizard(page).getByRole("button", { name: "Skip the guide" }).click();
   await expect(page.getByRole("region", { name: "Timeline" }).getByRole("button", { name: "Build the pot, Project work, days 1 to 4" })).toBeVisible();
 });
+
+test("going to the standards library from a guide closes the guide, keeping what was typed", async ({ page }) => {
+  await page.goto("/#/classwork");
+  await expect(page.getByRole("navigation", { name: "Library and folders" })).toBeVisible();
+  await page.keyboard.press("n");
+  await wizard(page).getByLabel("Title").fill("Coil pots");
+  await nextKey(page);
+  await expect(stepTitle(page)).toContainText("Standards and targets");
+  // No standards yet: the button offers the library.
+  await wizard(page).getByRole("button", { name: "Choose standards…" }).click();
+  await page.getByRole("dialog", { name: "No standards yet" }).getByRole("button", { name: "Go to the standards library" }).click();
+  await expect(page).toHaveURL(/#\/settings\/standards/);
+  await expect(wizard(page)).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // The unit was kept.
+  const titles = await page.evaluate(async () => (await (await import("/src/data/db.js")).getAll("units")).map((u) => u.title));
+  expect(titles).toContain("Coil pots");
+});

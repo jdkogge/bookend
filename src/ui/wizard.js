@@ -120,7 +120,16 @@ export function openWizard({ title, steps, finishLabel = "Finish" }) {
       await steps[at].leave?.({ check: false });
       dialog.close();
     });
+    // Going to another page (e.g. "Go to the standards library") closes the
+    // guide, keeping what's been entered, so it doesn't cover that page.
+    const onLeavePage = async () => {
+      if (!dialog.open) return;
+      await steps[at].leave?.({ check: false });
+      dialog.close();
+    };
+    window.addEventListener("hashchange", onLeavePage);
     dialog.addEventListener("close", () => {
+      window.removeEventListener("hashchange", onLeavePage);
       document.removeEventListener("keydown", onKey, true);
       dialog.remove();
       resolve(finished);
