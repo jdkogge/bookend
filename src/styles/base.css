@@ -136,16 +136,30 @@ html {
 }
 
 .app-title {
-  font-size: 1rem;
+  /* ▸ THE NAME'S SIZE. Change this number to make "Bookended" bigger or
+     smaller (1rem = normal text size). The logo resizes with it, so the
+     top of the logo's arc always lines up with the top of the letters. */
+  --title-size: 1.5rem;
+
+  /* How tall the tallest letters (B, k, d) are in each font, as a share of
+     the font size (measured in Safari and Chrome), and where the arc's top
+     sits in the logo (17.9% down from its top). */
+  --word-top: 0.757;
+  --logo-height: calc(var(--title-size) * var(--word-top) / (1 - 0.179));
+  font-size: var(--title-size);
   margin: 0;
   letter-spacing: 0.02em;
 }
+:root[data-font="charter"] .app-title { --word-top: 0.736; }
+:root[data-font="georgia"] .app-title { --word-top: 0.756; }
+:root[data-font="sans"] .app-title { --word-top: 0.705; }
+:root[data-font="typewriter"] .app-title { --word-top: 0.68; }
 
 /* The logo and name are one link to Setup; it looks like the title. */
 .app-title a {
   display: flex;
   align-items: baseline;
-  gap: 0.12em; /* the name leans close against the logo */
+  gap: 0.12rem; /* the name leans close against the logo */
   color: inherit;
   text-decoration: none;
 }
@@ -171,7 +185,7 @@ html {
    branding/make-logo.mjs sets --logo-ratio (the drawing's width / height). */
 .app-logo {
   --logo-ratio: 693 / 1024;
-  height: 1.6em;
+  height: var(--logo-height);
   aspect-ratio: var(--logo-ratio);
   flex: none;
   background: currentColor;
