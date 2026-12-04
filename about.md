@@ -20,6 +20,7 @@ Teaching should be about just that—teaching. Planners, spreadsheets, and grade
 
 - A laptop or desktop computer
 - A current version of Chrome or Safari
+- Internet for your first visit. After that, Bookended works offline too.
 
 ## ⌂ Your data stays with you
 

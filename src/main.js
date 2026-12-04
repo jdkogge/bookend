@@ -21,6 +21,7 @@ import { renderToolbar } from "./ui/toolbar.js";
 import { createWorkspace } from "./ui/layout.js";
 import { goTo, onNavigate } from "./ui/navigate.js";
 import { createBackupReminder } from "./ui/backup-reminder.js";
+import { createUpdateNotice } from "./ui/offline.js";
 import { requestPersistentStorage } from "./data/db.js";
 import { createProblemNotices } from "./ui/problems.js";
 import { exportWorkspace } from "./data/backup.js";
@@ -112,7 +113,7 @@ const toolbarSlot = h("div", { class: "toolbar-slot" });
 const main = h("main", { id: "main", tabindex: "-1" });
 document
   .getElementById("app")
-  .append(renderHeader(tabs, settingsPage), toolbarSlot, ...createProblemNotices(), createBackupReminder(), main);
+  .append(renderHeader(tabs, settingsPage), toolbarSlot, ...createProblemNotices(), createUpdateNotice(), createBackupReminder(), main);
 
 // Ask the browser not to clear our data when space is low.
 requestPersistentStorage().catch(() => {});

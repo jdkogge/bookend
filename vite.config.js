@@ -7,8 +7,9 @@
 // another website.
 
 import { defineConfig } from "vite";
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { join, relative } from "node:path";
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 
 const PDFJS = "node_modules/pdfjs-dist";
@@ -75,9 +76,42 @@ function sourceZip() {
   };
 }
 
+// Working offline: after the app is built, list every file in it and write
+// sw.js (from src/offline/service-worker.js) with that list and a version
+// made from the files' contents. Any change to the app makes a new version,
+// which is how browsers know to fetch the update. The source zip is left
+// out: it's large and only useful online.
+function offlineFiles() {
+  let outDir = "dist";
+  return {
+    name: "offline-files",
+    apply: "build",
+    configResolved(config) {
+      outDir = config.build.outDir;
+    },
+    closeBundle() {
+      const files = [];
+      const walk = (dir) => {
+        for (const name of readdirSync(dir)) {
+          const path = join(dir, name);
+          if (statSync(path).isDirectory()) walk(path);
+          else files.push(relative(outDir, path).split("\\").join("/"));
+        }
+      };
+      walk(outDir);
+      const keep = files.filter((f) => f !== "sw.js" && f !== SOURCE_ZIP).sort();
+      const hash = createHash("sha1");
+      for (const f of keep) hash.update(f).update(readFileSync(join(outDir, f)));
+      const version = hash.digest("hex").slice(0, 12);
+      const head = `const VERSION = ${JSON.stringify(version)};\nconst FILES = ${JSON.stringify(keep, null, 1)};\n\n`;
+      writeFileSync(join(outDir, "sw.js"), head + readFileSync("src/offline/service-worker.js", "utf8"));
+    },
+  };
+}
+
 export default defineConfig({
   // Relative paths, so the built app works at any address, including a
   // sub-folder like jdkogge.github.io/bookend/.
   base: "./",
-  plugins: [pdfjsFiles(), sourceZip()],
+  plugins: [pdfjsFiles(), sourceZip(), offlineFiles()],
 });

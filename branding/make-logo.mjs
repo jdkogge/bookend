@@ -1,5 +1,6 @@
 // Turns the drawing (black on white) into: a black-on-transparent logo,
-// a 32 px tab icon and a 180 px iPhone icon (on an off-white square).
+// a 32 px tab icon, a 180 px iPhone icon, and 192 and 512 px app icons
+// (for public/manifest.webmanifest), all on an off-white square.
 // The logo is trimmed tight to the drawing (no empty margin), so in the
 // header its bottom sits on the name's baseline and the name can lean
 // right against it, like books against a bookend.
@@ -61,12 +62,16 @@ const out = await page.evaluate(async (data) => {
     fav32: draw(32, 2, "#f7f5f0"),
     fav16: draw(16, 1, "#f7f5f0"),
     touch: draw(180, 22, "#f7f5f0"),
+    app192: draw(192, 24, "#f7f5f0"),
+    app512: draw(512, 64, "#f7f5f0"),
   };
 }, data);
 writeFileSync(`${outDir}/src/assets/logo.png`, Buffer.from(out.logo, "base64"));
 writeFileSync(`${outDir}/public/favicon-32.png`, Buffer.from(out.fav32, "base64"));
 writeFileSync(`${outDir}/public/favicon-16.png`, Buffer.from(out.fav16, "base64"));
 writeFileSync(`${outDir}/public/apple-touch-icon.png`, Buffer.from(out.touch, "base64"));
+writeFileSync(`${outDir}/public/icon-192.png`, Buffer.from(out.app192, "base64"));
+writeFileSync(`${outDir}/public/icon-512.png`, Buffer.from(out.app512, "base64"));
 
 // favicon.ico (the classic icon file some browsers, Safari especially,
 // still look for): the 16 and 32 px PNGs inside an .ico wrapper.
