@@ -81,7 +81,7 @@ export function db() {
     // connection so it can upgrade; this tab then needs a reload.
     blocking() {
       dbPromise?.then((database) => database.close());
-      dbPromise = Promise.reject(new Error("Bookend was updated in another tab. Reload this tab."));
+      dbPromise = Promise.reject(new Error("Bookended was updated in another tab. Reload this tab."));
       dbPromise.catch(() => {}); // reported through the notice instead
       announceStatus("blocking");
     },

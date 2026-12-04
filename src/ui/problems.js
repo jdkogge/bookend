@@ -26,20 +26,20 @@ export function createProblemNotices() {
     if (detail.state === "blocked") {
       fill(storage,
         notice(
-          "Bookend is open in another tab with an older version. Close or reload the other tab to finish updating. Nothing can be saved until then.",
+          "Bookended is open in another tab with an older version. Close or reload the other tab to finish updating. Nothing can be saved until then.",
         ),
       );
     } else if (detail.state === "slow") {
       if (storage.childElementCount) return; // a more specific notice is showing
       fill(storage,
         notice(
-          "Saved data is taking a long time to open, so nothing can be saved yet. Close any other Bookend tabs or windows in this browser, then reload this one.",
+          "Saved data is taking a long time to open, so nothing can be saved yet. Close any other Bookended tabs or windows in this browser, then reload this one.",
           reloadButton(),
         ),
       );
     } else if (detail.state === "blocking") {
       fill(storage,
-        notice("Bookend was updated in another tab. Reload this tab to keep working.", reloadButton()),
+        notice("Bookended was updated in another tab. Reload this tab to keep working.", reloadButton()),
       );
     } else {
       fill(storage);

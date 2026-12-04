@@ -2,7 +2,7 @@
 //
 // For when you've changed things on two computers (say, graded on one and
 // planned on the other) and want both sets of changes in one place.
-// Records are matched by id (they came from the same Bookend data), and
+// Records are matched by id (they came from the same Bookended data), and
 // for each one:
 //   only here          kept, unless the other computer deleted it later
 //   only in the backup added, unless this computer deleted it later

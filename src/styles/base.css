@@ -128,7 +128,7 @@ html {
 .app-header {
   display: flex;
   flex-wrap: wrap;
-  /* The logo, "Bookend", and the tab labels share one bottom line. */
+  /* The logo, "Bookended", and the tab labels share one bottom line. */
   align-items: flex-end;
   gap: var(--space-2) var(--space-4);
   padding: var(--space-2) var(--space-4);
@@ -145,7 +145,7 @@ html {
 .app-title a {
   display: flex;
   align-items: baseline;
-  gap: 0.45em;
+  gap: 0.12em; /* the name leans close against the logo */
   color: inherit;
   text-decoration: none;
 }
@@ -164,19 +164,19 @@ html {
   line-height: 1.2;
 }
 
-/* The logo (assets/logo.png, black on transparent) used as a stencil, so
-   it's drawn in the text color and follows light and dark themes. */
+/* The logo (assets/logo.png, black on transparent, trimmed tight to the
+   drawing) used as a stencil, so it's drawn in the text color and follows
+   light and dark themes. Its bottom sits on the name's baseline, and the
+   name leans close against it, like books against a bookend.
+   branding/make-logo.mjs sets --logo-ratio (the drawing's width / height). */
 .app-logo {
-  width: 1.6em;
+  --logo-ratio: 693 / 1024;
   height: 1.6em;
+  aspect-ratio: var(--logo-ratio);
   flex: none;
   background: currentColor;
   -webkit-mask: url("../assets/logo.png") center / contain no-repeat;
   mask: url("../assets/logo.png") center / contain no-repeat;
-  /* logo.png has a thin empty margin (32 of 1024 px); move the drawing's
-     own bottom edge onto the baseline. */
-  position: relative;
-  top: calc(1.6em * 32 / 1024);
 }
 
 /* Page tabs: glyph above label, like Lightroom's module picker */

@@ -25,7 +25,7 @@ export function renderHeader(tabs, settingsPage) {
     h(
       "p",
       { class: "app-title" },
-      h("a", { href: `#/${settingsPage.path}`, title: "Open Setup", "aria-label": "Bookend: open Setup" }, h("span", { class: "app-logo", "aria-hidden": "true" }), "Bookend"),
+      h("a", { href: `#/${settingsPage.path}`, title: "Open Setup", "aria-label": "Bookended: open Setup" }, h("span", { class: "app-logo", "aria-hidden": "true" }), "Bookended"),
     ),
     h(
       "nav",

@@ -1,4 +1,4 @@
-# Publish Bookend with GitHub Pages: every push to main builds the app
+# Publish Bookended with GitHub Pages: every push to main builds the app
 # (including the source code download) and puts it online.
 name: Publish
 

@@ -1,6 +1,6 @@
-# How to change Bookend with AI
+# How to change Bookended with AI
 
-Bookend was made by a teacher working with Claude, an AI from Anthropic. You can
+Bookended was made by a teacher working with Claude, an AI from Anthropic. You can
 change it the same way: describe what you want in plain words, and the AI writes
 the code. You don't need to know how to program.
 
@@ -12,7 +12,7 @@ AI coding tools (Cursor, GitHub Copilot, and others) work in a similar way.
 ## Before you start: keep student information private
 
 - **Never paste or upload real student names, grades, backups, or scans into an
-  AI tool.** The AI only needs the code. Your Bookend data stays in your browser
+  AI tool.** The AI only needs the code. Your Bookended data stays in your browser
   and isn't in this folder.
 - When you test your changes, use made-up classes and names.
 - Check your school's or district's rules about AI tools before you begin.
@@ -29,14 +29,14 @@ AI coding tools (Cursor, GitHub Copilot, and others) work in a similar way.
 
 ## Step 1: Get the code
 
-1. On Bookend's About page, click **Download the source code**.
-2. Open the downloaded file (`bookend-source.zip`). Your computer unzips it into
-   a folder called **bookend**.
-3. Move the **bookend** folder somewhere easy to find, like your Documents folder.
+1. On Bookended's About page, click **Download the source code**.
+2. Open the downloaded file (`bookended-source.zip`). Your computer unzips it into
+   a folder called **bookended**.
+3. Move the **bookended** folder somewhere easy to find, like your Documents folder.
 
 ## Step 2: Install the tools (one time only)
 
-1. **Node.js** runs Bookend on your computer while you work on it.
+1. **Node.js** runs Bookended on your computer while you work on it.
    Go to **nodejs.org**, download the version marked **LTS**, and install it
    like any other program (keep the default choices).
 2. **The Claude desktop app.** Download it from **claude.com/download**,
@@ -44,23 +44,23 @@ AI coding tools (Cursor, GitHub Copilot, and others) work in a similar way.
 3. **Windows only:** if Claude later says "Git is required", install
    **Git for Windows** from **git-scm.com** (keep the default choices).
 
-## Step 3: Open Bookend in Claude Code
+## Step 3: Open Bookended in Claude Code
 
 1. In the Claude app, click the **Code** tab at the top of the sidebar.
 2. In the row under the message box, click the first button and choose the top
    entry under **Local**.
 3. Click the folder button next to it, choose **Open folder…**, and pick your
-   **bookend** folder.
+   **bookended** folder.
 
-## Step 4: See Bookend running
+## Step 4: See Bookended running
 
 Type this message and press Enter:
 
-> Read CLAUDE.md and HOW-TO-CHANGE-BOOKEND.md. Then install what Bookend needs
+> Read CLAUDE.md and HOW-TO-CHANGE-BOOKENDED.md. Then install what Bookended needs
 > and start it so I can see it.
 
 Claude will ask before running commands on your computer. Read what it wants to
-do, and click to allow it. When it's done, Bookend opens in a browser view. This
+do, and click to allow it. When it's done, Bookended opens in a browser view. This
 is your own copy, with its own empty data.
 
 ## Step 5: Ask for a change
@@ -80,7 +80,7 @@ Good habits:
   helps Claude fix things quickly.
 - **Ask questions.** "Why did you do it that way?" or "Explain that in plain
   words" are always fine.
-- **Ask Claude to run the tests** after a change. Bookend comes with tests that
+- **Ask Claude to run the tests** after a change. Bookended comes with tests that
   check it still works in Chrome and Safari.
 - **Save as you go.** Ask Claude to "commit this change with a short
   description". That saves a checkpoint you can go back to.
@@ -89,25 +89,25 @@ Good habits:
 
 ## Step 6: Use your changed version
 
-- While Claude Code is running Bookend, you can use your copy in the browser view
+- While Claude Code is running Bookended, you can use your copy in the browser view
   or at the address Claude gives you (it starts with `http://localhost`).
-- Your changed copy keeps its data separately from the Bookend you use online.
+- Your changed copy keeps its data separately from the Bookended you use online.
   To move your classes and grades over, use **Settings → Backup**: export in one,
   import in the other.
 - To put your version online for yourself or others, ask Claude:
-  > Help me publish my version of Bookend for free with GitHub Pages.
+  > Help me publish my version of Bookended for free with GitHub Pages.
 
 ## Sharing what you made
 
-Bookend is open source under the MIT license (see the LICENSE file): you may
+Bookended is open source under the MIT license (see the LICENSE file): you may
 use, change and share it. If you build something other teachers would like, share
-it with them, or with the people who made Bookend.
+it with them, or with the people who made Bookended.
 
 ---
 
 ## What's in this folder (for the curious)
 
-- **CLAUDE.md**: the project brief. It describes what Bookend is and its rules
+- **CLAUDE.md**: the project brief. It describes what Bookended is and its rules
   (for example: student data never leaves the computer). Claude reads it first.
 - **DECISIONS.md**: every design decision, area by area. Claude reads the part
   it needs before changing something. When you make a big decision, ask Claude

@@ -34,6 +34,9 @@ CLAUDE.local.md
 # Student data: never commit exports, backups, or scans
 grading-studio-backup-*.json
 bookend-backup-*.json
+bookended-backup-*.json
+bookended-backup-*.json
+bookended-backup-*.json
 backups/
 scans/
 *.pdf

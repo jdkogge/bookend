@@ -48,10 +48,10 @@ function pdfjsFiles() {
 // The source code download (About → Download the source code): a zip of
 // the last commit, made with git. Only committed files go in, so private
 // files that git ignores (setup/, CLAUDE.local.md, backups, scans) never do.
-const SOURCE_ZIP = "bookend-source.zip";
+const SOURCE_ZIP = "bookended-source.zip";
 
 function sourceZip() {
-  const make = () => execFileSync("git", ["archive", "--format=zip", "--prefix=bookend/", "HEAD"], { maxBuffer: 1e9 });
+  const make = () => execFileSync("git", ["archive", "--format=zip", "--prefix=bookended/", "HEAD"], { maxBuffer: 1e9 });
   return {
     name: "source-zip",
     configureServer(server) {

@@ -1,4 +1,4 @@
-# Bookend
+# Bookended
 
 (First called Grading Studio. The project folder, the IndexedDB name "grading-studio", and the "app" mark inside backup/setup files keep the old name so existing data and files still work.)
 
@@ -10,7 +10,7 @@ A free, local-first web app that helps a teacher plan lessons and assessments, g
 - Shared publicly: MIT license (LICENSE, "Copyright (c) 2026 Jesse Kogge"), a README for teachers and free static hosting still to come.
 
 ## Who works on this code
-- Bookend was made by a teacher working with an AI coding assistant, and is meant to be changed the same way: by teachers who are not professional developers (see HOW-TO-CHANGE-BOOKEND.md). Explain decisions briefly in plain language, keep code simple and readable, avoid unnecessary dependencies.
+- Bookended was made by a teacher working with an AI coding assistant, and is meant to be changed the same way: by teachers who are not professional developers (see HOW-TO-CHANGE-BOOKENDED.md). Explain decisions briefly in plain language, keep code simple and readable, avoid unnecessary dependencies.
 - The first user's own setup is the first real use and a good test of the general design, but it must not shape the app into a school-, district- or subject-specific tool.
 - Lightroom's vocabulary and mental model are used where they fit (catalog, film strip, loupe, compare, flags, ratings).
 - If a CLAUDE.local.md exists, it holds the current developer's personal notes (their school, setup, preferences). It is never committed or shared.

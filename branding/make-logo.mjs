@@ -1,8 +1,12 @@
 // Turns the drawing (black on white) into: a black-on-transparent logo,
 // a 32 px tab icon and a 180 px iPhone icon (on an off-white square).
+// The logo is trimmed tight to the drawing (no empty margin), so in the
+// header its bottom sits on the name's baseline and the name can lean
+// right against it, like books against a bookend.
 //
-// Run from the project folder:
-//   node branding/make-logo.mjs branding/logo-drawing.png .
+// Run from the project folder with one of the drawings:
+//   node branding/make-logo.mjs branding/logo-solid.png .
+//   node branding/make-logo.mjs branding/logo-dots.png .
 import { chromium } from "@playwright/test";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -44,8 +48,16 @@ const out = await page.evaluate(async (data) => {
     g.drawImage(c, minX, minY, w, hgt, (size - w * s) / 2, (size - hgt * s) / 2, w * s, hgt * s);
     return k.toDataURL("image/png").split(",")[1];
   };
+  // The header logo: 1024 px tall, as wide as the drawing needs.
+  const logo = document.createElement("canvas");
+  logo.height = 1024;
+  logo.width = Math.round((w * 1024) / hgt);
+  const lg = logo.getContext("2d");
+  lg.imageSmoothingQuality = "high";
+  lg.drawImage(c, minX, minY, w, hgt, 0, 0, logo.width, logo.height);
   return {
-    logo: draw(1024, 32, null),
+    logo: logo.toDataURL("image/png").split(",")[1],
+    logoRatio: `${logo.width} / ${logo.height}`,
     fav32: draw(32, 2, "#f7f5f0"),
     fav16: draw(16, 1, "#f7f5f0"),
     touch: draw(180, 22, "#f7f5f0"),
@@ -84,4 +96,8 @@ const version = createHash("sha1").update(Buffer.from(out.fav32 + out.fav16 + ou
 const indexPath = `${outDir}/index.html`;
 const html = readFileSync(indexPath, "utf8").replace(/(favicon-32\.png|favicon-16\.png|favicon\.ico|apple-touch-icon\.png)(\?v=\w+)?/g, `$1?v=${version}`);
 writeFileSync(indexPath, html);
-console.log(`Logo and icons made (icon version ${version}). Reload the app to see them.`);
+// The header logo's shape (width / height) goes into base.css, so the logo
+// box fits the drawing exactly.
+const cssPath = `${outDir}/src/styles/base.css`;
+writeFileSync(cssPath, readFileSync(cssPath, "utf8").replace(/(--logo-ratio:\s*)[^;]+;/, `$1${out.logoRatio};`));
+console.log(`Logo and icons made (icon version ${version}, logo shape ${out.logoRatio}). Reload the app to see them.`);

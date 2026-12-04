@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 
 test("an empty app greets you once; Start setup opens the checklist", async ({ page }) => {
   await page.goto("/#/classes");
-  const dialog = page.getByRole("dialog", { name: "Welcome to Bookend" });
+  const dialog = page.getByRole("dialog", { name: "Welcome to Bookended" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Start setup" })).toBeFocused();
   await dialog.getByRole("button", { name: "Start setup" }).click();
@@ -23,7 +23,7 @@ test("an empty app greets you once; Start setup opens the checklist", async ({ p
 
 test("Start over erases everything (after typing ERASE) and greets you again", async ({ page }) => {
   await page.goto("/#/classes");
-  await page.getByRole("dialog", { name: "Welcome to Bookend" }).getByRole("button", { name: "Look around first" }).click();
+  await page.getByRole("dialog", { name: "Welcome to Bookended" }).getByRole("button", { name: "Look around first" }).click();
   await page.evaluate(async () => {
     const c = await import("/src/data/classes.js");
     const k = await c.saveClass({ name: "3A", grade: "3" });
@@ -37,7 +37,7 @@ test("Start over erases everything (after typing ERASE) and greets you again", a
   await expect(erase).toBeDisabled();
   await dialog.getByLabel("Type ERASE to confirm").fill("erase");
   await erase.click();
-  await expect(page.getByRole("dialog", { name: "Welcome to Bookend" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Welcome to Bookended" })).toBeVisible();
   expect(await page.evaluate(async () => (await import("/src/data/db.js")).getAll("classes"))).toEqual([]);
   // The starter flags come back.
   expect((await page.evaluate(async () => (await import("/src/data/db.js")).getAll("flags"))).length).toBe(4);

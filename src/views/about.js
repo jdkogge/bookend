@@ -62,7 +62,7 @@ export const aboutPage = {
       "div",
       { class: "about-page" },
       aboutArticle(),
-      h("p", { class: "about-open" }, h("button", { type: "button", class: "button-strong", onclick: openApp }, "Open Bookend")),
+      h("p", { class: "about-open" }, h("button", { type: "button", class: "button-strong", onclick: openApp }, "Open Bookended")),
       creditLine(),
     ),
   }),
@@ -81,14 +81,14 @@ const creditLine = () =>
 // A narrow touch screen with no mouse: almost certainly a phone.
 export const isPhone = () => matchMedia("(max-width: 40rem) and (hover: none) and (pointer: coarse)").matches;
 
-// Shown every time Bookend opens on a phone (Continue anyway only closes it
+// Shown every time Bookended opens on a phone (Continue anyway only closes it
 // for this visit).
 export function showPhonePage() {
   if (!isPhone()) return;
   const page = h(
     "div",
     { class: "phone-page", role: "dialog", "aria-modal": "true", "aria-labelledby": "phone-title" },
-    h("p", { class: "phone-note", id: "phone-title" }, h("strong", {}, "Bookend works on a laptop or desktop computer."), " Open this page in Chrome or Safari on a computer to use it. It’s made for a keyboard and a big screen."),
+    h("p", { class: "phone-note", id: "phone-title" }, h("strong", {}, "Bookended works on a laptop or desktop computer."), " Open this page in Chrome or Safari on a computer to use it. It’s made for a keyboard and a big screen."),
     h(
       "p",
       {},

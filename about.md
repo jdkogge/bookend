@@ -1,6 +1,6 @@
 <!--
   The About page. Edit this file to change what people see when they first
-  open Bookend (and on About in the header). Simple formatting:
+  open Bookended (and on About in the header). Simple formatting:
 
     # Big heading        ## Section heading (each one is a box)
     ## ⌂ Heading         a symbol first becomes the box's icon
@@ -12,9 +12,9 @@
   Notes like this one (inside the arrow brackets) are not shown on the page.
 -->
 
-Bookend is a free tool for teachers: plan units and classwork in detail, reference and grade student work quickly, and see how each class and student is doing at a glance.
+Bookended is a free tool for teachers: plan units and classwork in detail, reference and grade student work quickly, and see how each class and student is doing at a glance.
 
-Teaching should be about just that—teaching. Planners, spreadsheets, and gradebooks can quickly feel overwhelming, and that stress can affect our presence in the classroom. I designed Bookend as a simple all-in-one replacement for these tools that works out-of-the-box with the systems you already have in place. I hope this tool can give you a bit of your time back each day to relax, form deeper connections with students, and continue to develop lifelong learning.
+Teaching should be about just that—teaching. Planners, spreadsheets, and gradebooks can quickly feel overwhelming, and that stress can affect our presence in the classroom. I designed Bookended as a simple all-in-one replacement for these tools that works out-of-the-box with the systems you already have in place. I hope this tool can give you a bit of your time back each day to relax, form deeper connections with students, and continue to develop lifelong learning.
 
 ## ✓ What you need
 
@@ -27,24 +27,24 @@ Everything you enter stays in this browser on this computer. There's no account,
 
 ## ✎ Who made this
 
-*My name is Jesse Kogge, and I am a Chicago-based elementary art teacher. I studied human-centered design at Indiana University, which is one of the factors that motivated me to create Bookend. I am currently pursuing a M.E.d. in K-12 Visual Arts from Depaul University and work as a resident teacher on the city’s west side.*
+*My name is Jesse Kogge, and I am a Chicago-based elementary art teacher. I studied human-centered design at Indiana University, which is one of the factors that motivated me to create Bookended. I am currently pursuing a M.E.d. in K-12 Visual Arts from Depaul University and work as a resident teacher on the city’s west side.*
 
-*As a new teacher, I found myself struggling to find a balance between the demands of compiling ample amounts of useful data and spending quality time in the presence of my students. I wanted to see what each day would look like ahead of time, make sure the content I taught was relevant, and that no student was falling through the cracks, emotionally or academically. Bookend is designed to meet all of these goals.*
+*As a new teacher, I found myself struggling to find a balance between the demands of compiling ample amounts of useful data and spending quality time in the presence of my students. I wanted to see what each day would look like ahead of time, make sure the content I taught was relevant, and that no student was falling through the cracks, emotionally or academically. Bookended is designed to meet all of these goals.*
 
 ## ⚙ AI Disclosure
 
-I built Bookend in collaboration with an AI (artificial intelligence) coding agent made by Anthropic. I carefully designed what each element of Bookend should do, how it should work, and how it should look. I then tested it with real classes. Claude wrote most of the code.
+I built Bookended in collaboration with an AI (artificial intelligence) coding agent made by Anthropic. I carefully designed what each element of Bookended should do, how it should work, and how it should look. I then tested it with real classes. Claude wrote most of the code.
 
-> *Absolutely no AI runs inside Bookend. Nothing you type into it is sent to an AI, or anywhere else for that matter.*
+> *Absolutely no AI runs inside Bookended. Nothing you type into it is sent to an AI, or anywhere else for that matter.*
 
 In general, I am opposed to using AI as a tool in education. I find that it has a very poor ability to understand nuance and think critically, two key skills for working as an educator. Therefore, all of the features and UI flow were designed by myself in an effort to maximize functionality and minimize token usage. Only then were these elements compiled together by an AI model. I am always open to conversation on this topic, and continue to build my knowledge and explore conflicting views.
 
-In terms of the environmental impact, the token usage tied to this app is relatively low, especially considering that it has no AI features. However, most of the energy consumed by AI goes toward training the model itself. I fully acknowledge this fact and have weighed the benefits of creating and using Bookend against these ethical concerns. I encourage you to do the same.
+In terms of the environmental impact, the token usage tied to this app is relatively low, especially considering that it has no AI features. However, most of the energy consumed by AI goes toward training the model itself. I fully acknowledge this fact and have weighed the benefits of creating and using Bookended against these ethical concerns. I encourage you to do the same.
 
 ## ⇩ Change it yourself
 
-Bookend is free and open source (MIT license). Considering that the code was generated by AI, I do not wish to take credit or ask for money. You can download the code and change it with an AI tool, even if you've never programmed: describe what you want in plain words, and the AI writes the code.
+Bookended is free and open source (MIT license). Considering that the code was generated by AI, I do not wish to take credit or ask for money. You can download the code and change it with an AI tool, even if you've never programmed: describe what you want in plain words, and the AI writes the code.
 
-- [Download the source code (.zip)](bookend-source.zip)
-- Inside, *HOW-TO-CHANGE-BOOKEND.md* walks you through it step by step: getting Claude Code, opening the folder, asking for your first change, and trying it out.
+- [Download the source code (.zip)](bookended-source.zip)
+- Inside, *HOW-TO-CHANGE-BOOKENDED.md* walks you through it step by step: getting Claude Code, opening the folder, asking for your first change, and trying it out.
 - Never give an AI tool real student names, grades, or work. It only needs the code.

@@ -52,7 +52,7 @@ function openWelcome() {
   const dialog = h(
     "dialog",
     { class: "welcome-dialog", "aria-labelledby": "welcome-title" },
-    h("h2", { id: "welcome-title" }, "Welcome to Bookend"),
+    h("h2", { id: "welcome-title" }, "Welcome to Bookended"),
     h("p", {}, "Plan units and classwork, grade scanned student work with the keyboard, and see how each class and student is doing."),
     h("p", {}, "Everything stays on this computer: there’s no account, and nothing is sent anywhere. Back it up now and then (the app reminds you)."),
     h("p", {}, "Setup takes about ten minutes: your school year, bell schedule, classes and rosters. A checklist walks you through it and ticks things off as you go."),
@@ -139,7 +139,7 @@ export const welcomePage = {
       h(
         "p",
         {},
-        "Bookend helps you plan lessons and assessments, grade student work, and see class data. ",
+        "Bookended helps you plan lessons and assessments, grade student work, and see class data. ",
         "Everything stays on this computer: nothing is sent anywhere.",
       ),
       h("section", { class: "panel", "aria-labelledby": "checklist-heading" }, h("h2", { class: "label", id: "checklist-heading" }, "Set up"), welcomeContent()),

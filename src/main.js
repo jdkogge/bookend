@@ -161,7 +161,7 @@ function showPage() {
   }
 
   markCurrentPage(page.path);
-  document.title = `${page.title} · Bookend`;
+  document.title = `${page.title} · Bookended`;
   // Move focus to the new page so screen readers and Tab start there.
   main.focus({ preventScroll: true });
   if (section) showSection(section);

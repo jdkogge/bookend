@@ -11,12 +11,12 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("a first visit opens About (from about.md); Open Bookend leads to the welcome box", async ({ page }) => {
+test("a first visit opens About (from about.md); Open Bookended leads to the welcome box", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByText("Your data stays with you")).toBeVisible();
   await expect(page.getByText(/Notes like this|-->/)).toHaveCount(0); // notes in the file aren’t shown
-  await page.getByRole("button", { name: "Open Bookend" }).click();
-  await expect(page.getByRole("dialog", { name: "Welcome to Bookend" })).toBeVisible();
+  await page.getByRole("button", { name: "Open Bookended" }).click();
+  await expect(page.getByRole("dialog", { name: "Welcome to Bookended" })).toBeVisible();
   await page.getByRole("button", { name: "Look around first" }).click();
   await page.reload();
   await expect(page.locator(".about-page")).toHaveCount(0);
@@ -44,13 +44,13 @@ test("About has a AI Disclosure section and downloads the source code as a zip",
   await page.goto("/#/about");
   await expect(page.getByRole("heading", { name: "AI Disclosure" })).toBeVisible();
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Download the source code (.zip)" }).click()]);
-  expect(download.suggestedFilename()).toBe("bookend-source.zip");
+  expect(download.suggestedFilename()).toBe("bookended-source.zip");
   const fs = await import("node:fs/promises");
   const bytes = await fs.readFile(await download.path());
   const text = bytes.toString("latin1");
   expect(text.startsWith("PK")).toBe(true); // a zip file
-  for (const name of ["bookend/HOW-TO-CHANGE-BOOKEND.md", "bookend/CLAUDE.md", "bookend/LICENSE", "bookend/src/main.js"]) expect(text).toContain(name);
-  for (const name of ["CLAUDE.local.md", "bookend/setup/", "node_modules"]) expect(text).not.toContain(name);
+  for (const name of ["bookended/HOW-TO-CHANGE-BOOKENDED.md", "bookended/CLAUDE.md", "bookended/LICENSE", "bookended/src/main.js"]) expect(text).toContain(name);
+  for (const name of ["CLAUDE.local.md", "bookended/setup/", "node_modules"]) expect(text).not.toContain(name);
 });
 
 test("About ends with copyright and license; Licenses shows all three license texts", async ({ page }) => {
@@ -60,7 +60,7 @@ test("About ends with copyright and license; Licenses shows all three license te
   await expect(credit).toContainText("MIT License");
   await credit.getByRole("link", { name: "Licenses" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Licenses" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Bookend" })).toContainText("Copyright (c) 2026 Jesse Kogge");
+  await expect(page.getByRole("region", { name: "Bookended" })).toContainText("Copyright (c) 2026 Jesse Kogge");
   await expect(page.getByRole("region", { name: "pdf.js" })).toContainText("Apache License");
   await expect(page.getByRole("region", { name: "idb" })).toContainText("ISC License");
 });

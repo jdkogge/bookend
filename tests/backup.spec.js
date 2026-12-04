@@ -13,7 +13,7 @@ async function exportBackup(page) {
   const downloadPromise = page.waitForEvent("download");
   await page.keyboard.press("Shift+B");
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toMatch(/^bookend-backup-\d{4}-\d{2}-\d{2}\.json$/);
+  expect(download.suggestedFilename()).toMatch(/^bookended-backup-\d{4}-\d{2}-\d{2}\.json$/);
   return download.path();
 }
 
@@ -61,7 +61,7 @@ test("a file that isn't a backup is refused", async ({ page }) => {
     mimeType: "application/json",
     buffer: Buffer.from('{"hello": "world"}'),
   });
-  await expect(page.getByRole("alert").filter({ hasText: "isn't a Bookend backup" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "isn't a Bookended backup" })).toBeVisible();
 });
 
 test("reminder appears after 7 days of unsaved changes and can be snoozed", async ({ page }) => {

@@ -20,7 +20,7 @@ test("tabs are Schedule, Plans, Classes, Grades, Data; Setup is separate", async
   await expect(heading(page)).toHaveText("Setup");
   // The logo and name open Setup too.
   await page.goto("/#/classes");
-  await page.getByRole("link", { name: "Bookend: open Setup" }).click();
+  await page.getByRole("link", { name: "Bookended: open Setup" }).click();
   await expect(page).toHaveURL(/#\/settings$/);
 });
 

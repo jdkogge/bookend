@@ -11,7 +11,7 @@
 import { STARTER_FLAGS } from "./flags.js";
 import { db, RECORD_STORES, SETTINGS_STORE, HANDLES_STORE, getSetting, setSetting, deleteSetting, newId, write } from "./db.js";
 
-// The app was first called Bookend. This mark (and the database
+// The app was first called Grading Studio. This mark (and the database
 // name) keep that old name so existing backups and data still work.
 const APP_MARK = "grading-studio";
 const FORMAT_VERSION = 1;
@@ -64,7 +64,7 @@ function todayStamp(date = new Date()) {
 }
 
 export function backupFileName(date = new Date()) {
-  return `bookend-backup-${todayStamp(date)}.json`;
+  return `bookended-backup-${todayStamp(date)}.json`;
 }
 
 // Build the backup file's contents.
@@ -109,14 +109,14 @@ export async function readBackupFile(file) {
   try {
     backup = JSON.parse(await file.text());
   } catch {
-    throw new Error("This file isn't a Bookend backup (it couldn't be read).");
+    throw new Error("This file isn't a Bookended backup (it couldn't be read).");
   }
   if (backup?.app !== APP_MARK || typeof backup.stores !== "object") {
-    throw new Error("This file isn't a Bookend backup.");
+    throw new Error("This file isn't a Bookended backup.");
   }
   if (backup.kind === "setup") return { setup: backup, counts: countStores(backup.stores) };
   if (backup.formatVersion > FORMAT_VERSION) {
-    throw new Error("This backup was made by a newer version of Bookend. Update the app, then try again.");
+    throw new Error("This backup was made by a newer version of Bookended. Update the app, then try again.");
   }
   return { backup, counts: countStores(backup.stores) };
 }
