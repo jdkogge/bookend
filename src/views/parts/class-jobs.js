@@ -3,7 +3,7 @@
 
 import { h, fill } from "../../ui/dom.js";
 import { addDays, formatShort, mondayOf, todayIso } from "../../data/dates.js";
-import { loadJobData, jobsForWeek, saveJobWeek, clearJobWeek } from "../../data/jobs.js";
+import { loadJobData, jobsForWeek, saveJobWeek, clearJobWeek, jobIsLimited } from "../../data/jobs.js";
 import { announce } from "../../ui/toolbar.js";
 
 export function createJobsBox() {
@@ -35,8 +35,9 @@ export function createJobsBox() {
       thisWeek ? null : h("button", { type: "button", class: "small-button", onclick: () => go(0) }, "This week"),
       h("span", { class: "muted small" }, result.byHand ? "set by hand" : data.auto ? "automatic" : ""),
     );
-    if (!data.jobs.length) {
-      fill(body, h("p", { class: "muted small" }, "No jobs yet. ", h("a", { href: "#/settings/jobs" }, "Add jobs in Setup"), "."));
+    if (!result.rows.length) {
+      const none = data.jobs.length ? "No jobs for this class. " : "No jobs yet. ";
+      fill(body, h("p", { class: "muted small" }, none, h("a", { href: "#/settings/jobs" }, data.jobs.length ? "Change jobs in Setup" : "Add jobs in Setup"), "."));
       return;
     }
     fill(
@@ -45,7 +46,15 @@ export function createJobsBox() {
       h(
         "dl",
         { class: "summary job-summary" },
-        result.rows.map((r) => [h("dt", {}, r.job.name), h("dd", {}, r.students.length ? r.students.map((s) => s.name).join(", ") : h("span", { class: "muted" }, "—"))]),
+        result.rows.map((r) => [
+          h("dt", {}, r.job.name),
+          h(
+            "dd",
+            {},
+            r.students.length ? r.students.map((s) => s.name).join(", ") : h("span", { class: "muted" }, "—"),
+            jobIsLimited(r.job) ? h("span", { class: "muted small" }, " (only some days)") : null,
+          ),
+        ]),
       ),
       !data.auto && !result.byHand ? h("p", { class: "muted small" }, "Not set for this week (automatic rotation is off in Setup).") : null,
       h(
@@ -64,7 +73,7 @@ export function createJobsBox() {
 
   // Set this week by hand: a dropdown for each place in each job.
   function edit() {
-    if (!klass || !shown?.data.jobs.length) return;
+    if (!klass || !shown?.result.rows.length) return;
     const sorted = [...students].sort((a, b) => a.name.localeCompare(b.name));
     const pickers = [];
     const rows = shown.result.rows.map(({ job, students: current }) =>

@@ -16,7 +16,7 @@
 import { getAll, getSetting } from "./db.js";
 import { addDays } from "./dates.js";
 import { loadGradeData } from "./insights.js";
-import { loadJobData, jobsForWeek } from "./jobs.js";
+import { loadJobData, jobsForWeek, jobOnDay } from "./jobs.js";
 import { openCheckIns } from "./student-notes.js";
 import { itemName } from "./classwork.js";
 
@@ -78,7 +78,10 @@ export function classDay(entry, date, extras, { classes, itemsByUnit }) {
   for (const w of work) if (w.item.materials?.trim()) materials.push(w.item.materials.trim());
   for (const u of entry.units) if (u.unit.materials?.trim() && !u.paused) materials.push(u.unit.materials.trim());
   const students = extras.grades.students.filter((s) => s.classId === entry.classId);
-  const jobs = extras.jobData.jobs.length ? jobsForWeek({ ...extras.jobData, students }, entry.classId, date).rows.filter((r) => r.students.length) : [];
+  const running = entry.units.filter((u) => !u.paused).map((u) => u.unit.id);
+  const jobs = extras.jobData.jobs.length
+    ? jobsForWeek({ ...extras.jobData, students }, entry.classId, date).rows.filter((r) => r.students.length && jobOnDay(r.job, work, running))
+    : [];
   return {
     classId: entry.classId,
     klass,

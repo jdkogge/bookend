@@ -1,10 +1,22 @@
-// Settings section: jobs. One list for every class; each job needs one
-// or more students. Jobs can move on to new students every week by
-// themselves, and any class's week can be changed by hand on Classes.
+// Setup section: jobs. One list; each job needs one or more students, and
+// can be for every class or only some, and every day or only days with
+// certain classwork ("Clay collector" during a clay unit). Jobs can move
+// on to new students every week by themselves, and any class's week can
+// be changed by hand on Classes.
 
 import { h, fill, whileConnected } from "../ui/dom.js";
 import { confirmAction } from "../ui/confirm.js";
 import { listJobs, updateJob, addJob, moveJob, deleteJob, jobsAuto, setJobsAuto, MAX_JOB_COUNT } from "../data/jobs.js";
+import { listClasses, classLabel } from "../data/classes.js";
+import { listUnits, listAllItems, unitName, itemName, typeLabel, ITEM_TYPES } from "../data/classwork.js";
+
+// "Every class · every day", "3A, 4B · days with Coil pots or a critique"
+function scopeText(job, { classes, names }) {
+  const classIds = (job.classIds ?? []).filter((id) => classes.some((c) => c.id === id));
+  const who = classIds.length ? classIds.map((id) => classLabel(classes.find((c) => c.id === id))).join(", ") : "Every class";
+  const work = [...(job.duringWork ?? []).map((id) => names.get(id)).filter(Boolean), ...(job.duringTypes ?? []).map((t) => `any ${typeLabel(t).toLowerCase()}`)];
+  return `${who} · ${work.length ? `only days with ${work.join(" or ")}` : "every day"}`;
+}
 
 export function jobsSection() {
   const list = h("ol", { class: "plain-list job-list", "aria-label": "Jobs" });
@@ -14,7 +26,7 @@ export function jobsSection() {
     "section",
     { class: "panel", id: "jobs", "aria-labelledby": "jobs-heading" },
     h("h2", { class: "label", id: "jobs-heading" }, "Jobs"),
-    h("p", { class: "small" }, "Jobs for students, like Materials helper or Table wiper. Every class uses this list; see and change who has which job on the Classes tab."),
+    h("p", { class: "small" }, "Jobs for students, like Materials helper or Table wiper. A job can be for every class or only some (Door holder for kindergarten), and every day or only days with certain classwork (Clay collector during a clay unit). See and change who has which job on the Classes tab."),
     list,
     h("div", { class: "button-row" }, h("button", { type: "button", class: "small-button", onclick: () => add() }, "+ Add job")),
     h(
@@ -26,8 +38,13 @@ export function jobsSection() {
   );
 
   let jobs = [];
+  let lists = { classes: [], units: [], standalone: [], names: new Map() };
   async function refresh() {
-    [jobs, auto.checked] = await Promise.all([listJobs(), jobsAuto()]);
+    let classes, units, items;
+    [jobs, auto.checked, classes, units, items] = await Promise.all([listJobs(), jobsAuto(), listClasses(), listUnits(), listAllItems()]);
+    const standalone = items.filter((i) => !i.unitId);
+    const names = new Map([...units.map((u) => [u.id, unitName(u)]), ...standalone.map((i) => [i.id, itemName(i)])]);
+    lists = { classes, units, standalone, names };
     if (list.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
     draw();
   }
@@ -61,6 +78,13 @@ export function jobsSection() {
           h("button", { type: "button", class: "small-button", "aria-label": `Move ${job.name} up`, disabled: i === 0, onclick: () => moveJob(job.id, -1) }, "↑"),
           h("button", { type: "button", class: "small-button", "aria-label": `Move ${job.name} down`, disabled: i === jobs.length - 1, onclick: () => moveJob(job.id, 1) }, "↓"),
           h("button", { type: "button", class: "small-button", onclick: () => remove(job) }, "Delete…"),
+          h(
+            "div",
+            { class: "job-scope" },
+            h("span", { class: "muted small" }, scopeText(job, lists)),
+            " ",
+            h("button", { type: "button", class: "small-button", "aria-label": `Classes and days for ${job.name}`, onclick: () => editScope(job) }, "Classes and days…"),
+          ),
         );
       }),
     );
@@ -72,6 +96,52 @@ export function jobsSection() {
     const box = list.querySelector(`#job-name-${CSS.escape(job.id)}`);
     box?.focus();
     box?.select();
+  }
+
+  // Which classes use the job, and on which days.
+  function editScope(job) {
+    const { classes, units, standalone } = lists;
+    const box = (name, value, checked, label) =>
+      h("label", { class: "check-label" }, h("input", { type: "checkbox", name, value, checked: checked || null }), ` ${label}`);
+    const classIds = new Set(job.classIds ?? []);
+    const types = new Set(job.duringTypes ?? []);
+    const work = new Set(job.duringWork ?? []);
+    const cancel = h("button", { type: "button" }, "Cancel");
+    const save = h("button", { type: "button", class: "button-strong" }, "Save");
+    const dialog = h(
+      "dialog",
+      { class: "export-dialog job-scope-dialog", "aria-labelledby": "job-scope-title" },
+      h("h2", { id: "job-scope-title" }, `Classes and days · ${job.name}`),
+      h(
+        "fieldset",
+        { class: "export-fieldset" },
+        h("legend", { class: "label" }, "Classes"),
+        h("p", { class: "muted small" }, "Tick the classes that have this job. None ticked = every class."),
+        classes.length ? classes.map((c) => box("class", c.id, classIds.has(c.id), classLabel(c))) : h("p", { class: "muted small" }, "No classes yet."),
+      ),
+      h(
+        "fieldset",
+        { class: "export-fieldset" },
+        h("legend", { class: "label" }, "Days"),
+        h("p", { class: "muted small" }, "Only on days the class has this classwork. None ticked = every day."),
+        units.length ? [h("p", { class: "small" }, "Units"), units.map((u) => box("work", u.id, work.has(u.id), unitName(u)))] : null,
+        standalone.length ? [h("p", { class: "small" }, "Other classwork"), standalone.map((i) => box("work", i.id, work.has(i.id), itemName(i)))] : null,
+        h("p", { class: "small" }, "Any classwork of this type"),
+        ITEM_TYPES.map((t) => box("type", t.id, types.has(t.id), t.label)),
+      ),
+      h("div", { class: "dialog-actions" }, cancel, save),
+    );
+    const picked = (name) => [...dialog.querySelectorAll(`input[name="${name}"]:checked`)].map((i) => i.value);
+    cancel.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => dialog.remove());
+    save.addEventListener("click", async () => {
+      const changes = { classIds: picked("class"), duringWork: picked("work"), duringTypes: picked("type") };
+      dialog.close();
+      await updateJob(job.id, changes, "Change job");
+    });
+    document.body.append(dialog);
+    dialog.showModal();
+    cancel.focus();
   }
 
   async function remove(job) {

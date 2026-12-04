@@ -1,7 +1,14 @@
-// Classroom jobs, like "Materials helper" or "Clay cleanup". One list for
-// every class (Settings → Jobs).
+// Classroom jobs, like "Materials helper" or "Clay cleanup". One list,
+// kept in Setup → Jobs. A job can be for every class or only some, and
+// for every day or only days with certain classwork.
 //
-// job:     { id, name, count (students it needs), order }
+// job:     { id, name, count (students it needs), order,
+//            classIds: [] (empty = every class),
+//            duringTypes: ["critique"...], duringWork: [unitId or itemId...]
+//              (both empty = every day; otherwise only on days the class
+//               has classwork of one of those types, or one of those
+//               units or classwork items, e.g. "Clay collector" during
+//               "Coil pots") }
 // jobWeek: { id: "classId|monday", classId, week (Monday, YYYY-MM-DD),
 //            assign: { jobId: [studentId, ...] } }
 //          Who has which job in one class for one week, when set by hand.
@@ -88,19 +95,41 @@ export function autoAssign(jobs, students, week) {
   return assign;
 }
 
+// Is the job used in this class?
+export const jobForClass = (job, classId) => !job.classIds?.length || job.classIds.includes(classId);
+
+// Is the job only for days with certain classwork?
+export const jobIsLimited = (job) => Boolean(job.duringTypes?.length || job.duringWork?.length);
+
+// Does the job happen on a class day? work: [{ item }] that day;
+// unitIds: the units running that day.
+export function jobOnDay(job, work, unitIds = []) {
+  if (!jobIsLimited(job)) return true;
+  const types = job.duringTypes ?? [];
+  const ids = job.duringWork ?? [];
+  return (
+    work.some((w) => types.includes(w.item.type) || ids.includes(w.item.id) || (w.item.unitId && ids.includes(w.item.unitId))) ||
+    unitIds.some((id) => ids.includes(id))
+  );
+}
+
 // Who has which job in a class on a date (any day of the week).
+// Only the class's own jobs are counted, so a job for other classes never
+// takes a turn here. (Jobs limited to some classwork still rotate weekly;
+// the Day view shows them only on days with that work.)
 //   -> { week, byHand, auto, rows: [{ job, students: [student...] }] }
 export function jobsForWeek({ jobs, students, jobWeeks, auto }, classId, date) {
   const week = mondayOf(date);
   const saved = jobWeeks.find((w) => w.classId === classId && w.week === week);
   const sorted = [...students].sort((a, b) => a.name.localeCompare(b.name));
-  const assign = saved?.assign ?? (auto ? autoAssign(jobs, sorted, week) : {});
+  const mine = jobs.filter((j) => jobForClass(j, classId));
+  const assign = saved?.assign ?? (auto ? autoAssign(mine, sorted, week) : {});
   const byId = new Map(students.map((s) => [s.id, s]));
   return {
     week,
     byHand: Boolean(saved),
     auto,
-    rows: jobs.map((job) => ({ job, students: (assign[job.id] ?? []).map((id) => byId.get(id)).filter(Boolean) })),
+    rows: mine.map((job) => ({ job, students: (assign[job.id] ?? []).map((id) => byId.get(id)).filter(Boolean) })),
   };
 }
 
