@@ -465,7 +465,7 @@ function createView(showDetail) {
       title: kind === "group" ? "New folder group" : "New folder",
       intro:
         kind === "group"
-          ? "A group holds folders, like a collection set."
+          ? "A group holds multiple folders."
           : selected.length
             ? `The ${selected.length} selected will be added to it.`
             : "Add units and classwork by dragging them onto the folder, or with F.",

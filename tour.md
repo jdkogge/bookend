@@ -17,11 +17,11 @@ How to edit:
 # App
 
 ## A quick look around
-Here are the main parts of Bookended. Press → or Enter for the next tip, Esc to stop.
+Here are the main parts of Bookended. Press → or Enter for the next tip. Esc to stop.
 
 ## Your pages
 @ .app-tabs
-Schedule, Plans, Grades, Data and Classes. Each tab has a key: S, P, G, D, C.
+Schedule, Plans, Classes, Grades, and Data. Each tab has a key: S, P, C, G, D.
 
 ## Actions and keys
 @ .toolbar
@@ -49,11 +49,11 @@ Choose which classes to show.
 
 ## The calendar
 @ .workspace-center
-Units run across each class’s real meeting days, with that day’s classwork. Drag classwork to move it. V switches week, month and day.
+Units run across each class’s real meeting days with that day’s classwork. Drag classwork to move it. V switches week, month, and day.
 
 ## The day
 @ .side-panel-right
-Click a day or class to see its plan: notes, materials, check-ins and jobs. **Print…** makes a page for a sub.
+Click a day or class to see its plan: notes, materials, check-ins and jobs. **Print…** (Shift+P) prepares a physical roadmap for the day.
 
 # Plans
 
