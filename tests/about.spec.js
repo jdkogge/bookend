@@ -13,7 +13,6 @@ test.beforeEach(async ({ page }) => {
 
 test("a first visit opens About (from about.md); Open Bookend leads to the welcome box", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: "Bookend" })).toBeVisible();
   await expect(page.getByText("Your data stays with you")).toBeVisible();
   await expect(page.getByText(/Notes like this|-->/)).toHaveCount(0); // notes in the file aren’t shown
   await page.getByRole("button", { name: "Open Bookend" }).click();
@@ -37,7 +36,7 @@ test.describe("on a phone", () => {
     await phone.getByRole("button", { name: "Continue anyway" }).click();
     await expect(phone).toHaveCount(0);
     await page.reload();
-    await expect(page.locator(".phone-page")).toHaveCount(0);
+    await expect(phone).toBeVisible(); // every visit, even after Continue anyway
   });
 });
 

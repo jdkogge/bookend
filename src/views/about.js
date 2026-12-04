@@ -81,8 +81,10 @@ const creditLine = () =>
 // A narrow touch screen with no mouse: almost certainly a phone.
 export const isPhone = () => matchMedia("(max-width: 40rem) and (hover: none) and (pointer: coarse)").matches;
 
+// Shown every time Bookend opens on a phone (Continue anyway only closes it
+// for this visit).
 export function showPhonePage() {
-  if (!isPhone() || remembered("phoneOk")) return;
+  if (!isPhone()) return;
   const page = h(
     "div",
     { class: "phone-page", role: "dialog", "aria-modal": "true", "aria-labelledby": "phone-title" },
@@ -116,7 +118,6 @@ export function showPhonePage() {
           type: "button",
           class: "link-button",
           onclick: () => {
-            remember("phoneOk");
             page.remove();
           },
         },
