@@ -3315,3 +3315,38 @@ button.cc-span:hover {
   top: -1px;
   line-height: 1;
 }
+
+/* ── Merge a backup ─────────────────────── */
+.merge-dialog {
+  width: min(48rem, calc(100vw - 2 * var(--space-3)));
+}
+
+.merge-summary li {
+  margin-bottom: var(--space-1);
+}
+
+.merge-section {
+  margin-top: var(--space-3);
+}
+
+.merge-section summary {
+  cursor: pointer;
+}
+
+.merge-row {
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.merge-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin-top: var(--space-1);
+}
+
+.merge-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}

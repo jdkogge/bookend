@@ -39,7 +39,7 @@ async function encode(value) {
   return value;
 }
 
-async function decode(value) {
+export async function decode(value) {
   if (value && typeof value === "object" && typeof value.__blob === "string") {
     // Reading a data: address happens on this computer; nothing is sent anywhere.
     return (await fetch(value.__blob)).blob();
@@ -217,6 +217,9 @@ export async function importWorkspace(backup) {
   // The app now matches a backup file, so there's nothing unsaved.
   await settingsStore.put(new Date().toISOString(), "lastBackupAt");
   await settingsStore.delete("changesSinceBackupAt");
+  // This computer now matches the backup as of when it was made (merges
+  // use this to spot things changed on both computers since).
+  if (backup.exportedAt) await settingsStore.put(backup.exportedAt, "syncedAt");
   await tx.done;
 
   document.dispatchEvent(new CustomEvent("datachange", { detail: { store: "all" } }));

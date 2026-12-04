@@ -16,7 +16,9 @@ const DB_NAME = "grading-studio"; // the app's first name; kept so saved data is
 // 8: day notes (a note for one class on one day). 9: submissions (grades).
 // 10: scans (pages of student work), scan files, and file handles.
 // 11: flags (the teacher's markers for student work), with starter flags.
-const DB_VERSION = 12;
+// 12: student notes, jobs. 13: deletions (so merging backups can tell
+// "deleted on that computer" from "added on this one").
+const DB_VERSION = 13;
 
 // Stores for each kind of record. Add new ones here and bump DB_VERSION.
 export const RECORD_STORES = [
@@ -45,7 +47,9 @@ export const RECORD_STORES = [
   "studentNotes", // dated notes on a student, e.g. behavior; some marked "check in" (see student-notes.js)
   "jobs", // classroom jobs, like "Materials helper" (see jobs.js)
   "jobWeeks", // who has which job in one class for one week, when set by hand
+  "deletions", // what was deleted and when: { id: "store:recordId", store, recordId, deletedAt } (see merge.js)
 ];
+export const DELETIONS_STORE = "deletions";
 // Kept on this computer only (not in backups): links to the teacher's own
 // files, for scans that aren't copied into the app. Chrome can reopen them.
 export const HANDLES_STORE = "fileHandles";
@@ -209,8 +213,11 @@ function sameRecord(a, b) {
 }
 
 // Wrap a store so put/delete note the record's previous value first.
-function recordingStore(store, name, changes) {
+// Deleting a record also notes when it was deleted (in the deletions
+// store), and saving it again (e.g. by Undo) removes that note.
+function recordingStore(store, name, changes, deletions) {
   const outOfLine = name === SETTINGS_STORE;
+  const tracked = !outOfLine && name !== DELETIONS_STORE;
   return new Proxy(store, {
     get(target, prop) {
       if (prop === "put") {
@@ -218,6 +225,7 @@ function recordingStore(store, name, changes) {
           const k = outOfLine ? key : value?.id;
           const old = await target.get(k);
           if (!sameRecord(old, value)) changes.push({ store: name, key: k, old, outOfLine });
+          if (tracked) await deletions.delete(`${name}:${k}`);
           return target.put(value, key);
         };
       }
@@ -225,6 +233,9 @@ function recordingStore(store, name, changes) {
         return async (key) => {
           const old = await target.get(key);
           if (old !== undefined) changes.push({ store: name, key, old, outOfLine });
+          if (old !== undefined && tracked) {
+            await deletions.put({ id: `${name}:${key}`, store: name, recordId: key, deletedAt: new Date().toISOString() });
+          }
           return target.delete(key);
         };
       }
@@ -240,11 +251,12 @@ function recordingStore(store, name, changes) {
 // changes that shouldn't be undone (or that are themselves an undo).
 // collect: an array that receives the recorded changes.
 export async function write(stores, work, { label = "Change", undoable = true, collect = null } = {}) {
-  const tx = (await db()).transaction([...new Set([...stores, SETTINGS_STORE])], "readwrite");
+  const tx = (await db()).transaction([...new Set([...stores, SETTINGS_STORE, DELETIONS_STORE])], "readwrite");
   const changes = [];
+  const deletions = tx.objectStore(DELETIONS_STORE);
   const recordingTx = new Proxy(tx, {
     get(target, prop) {
-      if (prop === "objectStore") return (name) => recordingStore(target.objectStore(name), name, changes);
+      if (prop === "objectStore") return (name) => recordingStore(target.objectStore(name), name, changes, deletions);
       const value = Reflect.get(target, prop, target);
       return typeof value === "function" ? value.bind(target) : value;
     },

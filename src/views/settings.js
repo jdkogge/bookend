@@ -63,6 +63,8 @@ import { classLabel } from "../data/classes.js";
 import { goTo } from "../ui/navigate.js";
 import { cloudFolderTip } from "../ui/cloud-tip.js";
 import { standardsSection } from "./standards-settings.js";
+import { planMerge, applyMerge } from "../data/merge.js";
+import { openMergeDialog } from "./parts/merge-dialog.js";
 import { flagsSection } from "./flags-settings.js";
 import { jobsSection } from "./jobs-settings.js";
 
@@ -108,11 +110,15 @@ function backupSection() {
   );
   reminderSelect.addEventListener("change", () => setSetting("backupReminderDays", Number(reminderSelect.value)));
 
+  // One file box for both buttons; it remembers which was clicked.
+  let merging = false;
   const fileInput = h("input", { type: "file", accept: ".json,application/json", hidden: true });
   fileInput.addEventListener("change", async () => {
     const file = fileInput.files[0];
     fileInput.value = ""; // so choosing the same file again still works
-    if (file) await startImport(file, message);
+    const merge = merging;
+    merging = false;
+    if (file) await (merge ? startMerge(file, message) : startImport(file, message));
   });
 
   const section = h(
@@ -124,10 +130,17 @@ function backupSection() {
       "div",
       { class: "button-row" },
       h("button", { type: "button", onclick: exportWorkspace }, "Export backup ", keyCaps(keyFor("backup"))),
-      h("button", { type: "button", onclick: () => fileInput.click() }, "Import backup or setup file…"),
+      h("button", { type: "button", onclick: () => { merging = false; fileInput.click(); } }, "Import backup or setup file…"),
+      h("button", { type: "button", onclick: () => { merging = true; fileInput.click(); } }, "Merge a backup…"),
       fileInput,
     ),
     message,
+    h(
+      "p",
+      { class: "muted small" },
+      "Import replaces everything here with the backup. Merge combines them: use it when you’ve made changes on two computers. ",
+      "Then export from this computer and import that file on the other, so both match.",
+    ),
     h(
       "p",
       {},
@@ -251,6 +264,39 @@ async function startImport(file, message) {
     message.textContent = "Backup imported.";
   } catch (error) {
     message.textContent = "The backup couldn’t be imported, and nothing was changed. " + error.message;
+  }
+}
+
+// Merge a backup from another computer: review, then combine.
+async function startMerge(file, message) {
+  message.textContent = "";
+  let result;
+  try {
+    result = await readBackupFile(file);
+  } catch (error) {
+    message.textContent = error.message;
+    return;
+  }
+  if (result.setup) {
+    message.textContent = "That’s a setup file. Use “Import backup or setup file…” to add it.";
+    return;
+  }
+  message.textContent = "Comparing…";
+  let plan;
+  try {
+    plan = await planMerge(result.backup);
+  } catch (error) {
+    message.textContent = "The backup couldn’t be read for merging. " + error.message;
+    return;
+  }
+  message.textContent = "";
+  const choices = await openMergeDialog(plan, result.backup, { exportFirst: exportWorkspace });
+  if (!choices) return;
+  try {
+    const r = await applyMerge(plan, choices);
+    message.textContent = `Merged: ${r.added} added, ${r.updated} updated, ${r.removed} removed. Export a backup now and import it on your other computer so both match.`;
+  } catch (error) {
+    message.textContent = "The merge couldn’t be saved, and nothing was changed. " + error.message;
   }
 }
 
