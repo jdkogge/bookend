@@ -154,6 +154,28 @@ test("adding classwork to a unit opens a shorter guide", async ({ page }) => {
   await expect(page.getByRole("region", { name: "Timeline" }).getByRole("button", { name: "Build the pot, Project work, days 1 to 4" })).toBeVisible();
 });
 
+test("classwork in a unit: the guide lists the unit's targets as checkboxes", async ({ page }) => {
+  await page.goto("/#/classwork");
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classwork.js");
+    const db = await import("/src/data/db.js");
+    const t = await db.put("targets", { text: "I can pinch an even wall.", standardIds: [] });
+    const u = await c.createUnit({ grade: "5" });
+    await c.saveUnit({ ...u, title: "Pinch pots", targetIds: [t.id] });
+    await db.setSetting("classworkSelection", { unitId: u.id, itemId: null });
+  });
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pinch pots");
+  await page.keyboard.press("i");
+  await wizard(page).getByLabel("Title").fill("Wall check");
+  await nextKey(page);
+  await nextKey(page);
+  await expect(stepTitle(page)).toContainText("Standards and targets");
+  await expect(wizard(page)).not.toContainText("[object");
+  await expect(wizard(page)).toContainText("None in the unit yet."); // no standards
+  await wizard(page).getByRole("checkbox", { name: "I can pinch an even wall." }).check();
+});
+
 test("going to the standards library from a guide closes the guide, keeping what was typed", async ({ page }) => {
   await page.goto("/#/classwork");
   await expect(page.getByRole("navigation", { name: "Library and folders" })).toBeVisible();

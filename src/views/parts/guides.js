@@ -427,7 +427,13 @@ export async function openItemGuide(itemId) {
                 })
               : h("p", { class: "muted small" }, "None in the unit yet.");
           const unitStd = unit.standardIds.map((id) => standards.find((s) => s.id === id)).filter(Boolean);
-          box.append(h("h4", { class: "label" }, "Standards"), check("standardIds", unitStd, (s) => `${s.code} ${s.text}`), h("h4", { class: "label" }, "Targets"), check("targetIds", unitTargets, (t) => t.text));
+          // (Each list goes in a div: append() would print a list as text.)
+          box.append(
+            h("h4", { class: "label" }, "Standards"),
+            h("div", { class: "check-list" }, check("standardIds", unitStd, (s) => `${s.code} ${s.text}`)),
+            h("h4", { class: "label" }, "Targets"),
+            h("div", { class: "check-list" }, check("targetIds", unitTargets, (t) => t.text)),
+          );
           return;
         }
         const std = h("div", {});
