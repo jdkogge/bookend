@@ -653,7 +653,7 @@ function createView(showDetail) {
   function armFlag() {
     if (!task) return;
     if (!flags.length) {
-      announce("No flags yet. Add them in Settings → Flags.");
+      announce("No flags yet. Add them in Setup → Flags.");
       return;
     }
     flagArmed = true;
@@ -669,7 +669,7 @@ function createView(showDetail) {
   function toggleFlag(n) {
     const flag = flags[n - 1];
     if (!flag) {
-      announce(`There’s no flag ${n}. Flags are numbered 1–${flags.length} (Settings → Flags).`);
+      announce(`There’s no flag ${n}. Flags are numbered 1–${flags.length} (Setup → Flags).`);
       return;
     }
     if (!needStudent()) return;
@@ -996,7 +996,7 @@ function createView(showDetail) {
             title: "That’s over your limit for scans in the app",
             message: [
               `Scans kept in the app: ${formatSize(usage.total)} of ${formatSize(limit)}. These files add about ${formatSize(adding)}.`,
-              "Add them without keeping a copy: they stay in your folder (ideally your cloud folder) and open from there. Or cancel, and remove older scans or change the limit in Settings → Storage.",
+              "Add them without keeping a copy: they stay in your folder (ideally your cloud folder) and open from there. Or cancel, and remove older scans or change the limit in Setup → Storage.",
             ],
             confirmLabel: "Add without a copy",
           });

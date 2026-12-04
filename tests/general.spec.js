@@ -113,7 +113,7 @@ test("Settings wording follows the schedule kind", async ({ page }) => {
   await dialog.getByLabel(/First day of the cycle/).fill("2026-08-24");
   await dialog.getByRole("button", { name: "Save" }).click();
 
-  await expect(year).toContainText("A/B or numbered day cycle");
+  await expect(year).toContainText("A/B days or block schedule");
   await expect(page.getByRole("region", { name: "Class schedules" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Semesters" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Grading periods" })).toBeVisible();

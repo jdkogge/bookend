@@ -1,5 +1,5 @@
 // The top bar: app name, page tabs (glyph above label),
-// and on the right the theme toggle, Settings, and shortcuts button.
+// and on the right the theme toggle, Setup, and shortcuts button.
 
 import { h, keyCaps } from "./dom.js";
 import { keyFor } from "./keyboard.js";
@@ -21,7 +21,12 @@ export function renderHeader(tabs, settingsPage) {
   return h(
     "header",
     { class: "app-header" },
-    h("p", { class: "app-title" }, h("span", { class: "app-logo", "aria-hidden": "true" }), "Bookend"),
+    // The logo and name open Setup.
+    h(
+      "p",
+      { class: "app-title" },
+      h("a", { href: `#/${settingsPage.path}`, title: "Open Setup", "aria-label": "Bookend: open Setup" }, h("span", { class: "app-logo", "aria-hidden": "true" }), "Bookend"),
+    ),
     h(
       "nav",
       { class: "app-tabs", "aria-label": "Main" },
@@ -49,13 +54,13 @@ export function renderHeader(tabs, settingsPage) {
       createUndoButtons(),
       themeButton,
       h("a", { class: "header-link", href: "#/about", "data-path": "about" }, "About"),
-      h("a", { class: "header-link", href: `#/${settingsPage.path}`, "data-path": settingsPage.path }, "Settings"),
+      h("a", { class: "header-link", href: `#/${settingsPage.path}`, "data-path": settingsPage.path }, "Setup"),
       h("button", { type: "button", onclick: openCheatSheet }, "Shortcuts ", keyCaps(keyFor("cheatsheet"))),
     ),
   );
 }
 
-// Mark the tab (or Settings link) for the page being shown.
+// Mark the tab (or Setup link) for the page being shown.
 export function markCurrentPage(path) {
   for (const link of document.querySelectorAll(".app-header a[data-path]")) {
     if (link.dataset.path === path) link.setAttribute("aria-current", "page");

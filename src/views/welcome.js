@@ -88,7 +88,7 @@ function welcomeContent() {
       item(
         Boolean(settings.yearStart && settings.yearEnd),
         "School year and schedule",
-        "Your first and last day, and how your schedule works: the same classes every day, an A/B (or numbered) day cycle, or rotations.",
+        "Your first and last day, and how your schedule works: the same classes every day, A/B days or a block schedule, or rotations.",
         h("button", { type: "button", onclick: () => editScheduleSettings(settings) }, "Set school year and schedule"),
       ),
       item(periods.length > 0, "Bell schedule", "Your periods and their times.", link("#/settings/bell-schedule", "Add periods")),
@@ -157,7 +157,7 @@ export const welcomePage = {
         },
         "Done for now",
       ),
-      h("p", { class: "muted small" }, "You can come back to this list from Settings."),
+      h("p", { class: "muted small" }, "You can come back to this list from Setup."),
     ),
   }),
 };

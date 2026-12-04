@@ -544,7 +544,7 @@ const GROUPS = [
 
 export const settingsPage = {
   path: "settings",
-  title: "Settings",
+  title: "Setup",
   shortcut: ",",
   actions: [],
   // Settings is a single page with no side panels: every section in
@@ -558,7 +558,7 @@ export const settingsPage = {
       main: h(
         "div",
         { class: "settings-page" },
-        h("h1", { class: "visually-hidden" }, "Settings"), // the tab already says it
+        h("h1", { class: "visually-hidden" }, "Setup"), // the tab already says it
         h(
           "p",
           { class: "settings-actions small" },

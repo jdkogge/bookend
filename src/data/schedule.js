@@ -52,7 +52,7 @@ export async function listTerms() {
 
 export const SCHEDULE_KINDS = [
   { id: "regular", label: "Same classes every day" },
-  { id: "cycle", label: "A/B or numbered day cycle" },
+  { id: "cycle", label: "A/B days or block schedule (classes alternate by day)" },
   { id: "rotations", label: "Rotations (groups of classes take turns)" },
 ];
 

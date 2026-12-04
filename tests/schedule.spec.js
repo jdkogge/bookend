@@ -80,7 +80,7 @@ test("adding a rotation suggests the next number, group, and start day", async (
   // An end before the start is refused with a message.
   await dialog.getByLabel("Last day").fill("2027-06-01");
   await dialog.getByRole("button", { name: "Add rotation" }).click();
-  await expect(dialog.getByRole("alert")).toHaveText("The last day is before the start.");
+  await expect(dialog.getByRole("alert")).toHaveText("The last day you entered is before the first day.");
   await dialog.getByLabel("Last day").fill("2027-06-30");
   await dialog.getByRole("button", { name: "Add rotation" }).click();
   await expect(rotationsTable(page)).toHaveCount(10);

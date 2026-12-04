@@ -85,7 +85,7 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
   const canvas = h("canvas", { class: "page-canvas", role: "img" });
   const stageNote = h("div", { class: "stage-note" });
   // Key hints for the page tools, in the gray space beside the page.
-  // "Hide" is for now; "Don't show again" until turned back on in Settings → Guides.
+  // "Hide" is for now; "Don't show again" until turned back on in Setup → Guides.
   const keyHints = pageKeysOn() ? pageKeyHints() : null;
   const stage = h("div", { class: "loupe", tabindex: "-1" }, canvas, stageNote, keyHints);
   const strip = h("ul", { class: "film-strip", "aria-label": "Pages" });

@@ -36,7 +36,7 @@ export function createJobsBox() {
       h("span", { class: "muted small" }, result.byHand ? "set by hand" : data.auto ? "automatic" : ""),
     );
     if (!data.jobs.length) {
-      fill(body, h("p", { class: "muted small" }, "No jobs yet. ", h("a", { href: "#/settings/jobs" }, "Add jobs in Settings"), "."));
+      fill(body, h("p", { class: "muted small" }, "No jobs yet. ", h("a", { href: "#/settings/jobs" }, "Add jobs in Setup"), "."));
       return;
     }
     fill(
@@ -47,7 +47,7 @@ export function createJobsBox() {
         { class: "summary job-summary" },
         result.rows.map((r) => [h("dt", {}, r.job.name), h("dd", {}, r.students.length ? r.students.map((s) => s.name).join(", ") : h("span", { class: "muted" }, "—"))]),
       ),
-      !data.auto && !result.byHand ? h("p", { class: "muted small" }, "Not set for this week (automatic rotation is off in Settings).") : null,
+      !data.auto && !result.byHand ? h("p", { class: "muted small" }, "Not set for this week (automatic rotation is off in Setup).") : null,
       h(
         "div",
         { class: "button-row" },

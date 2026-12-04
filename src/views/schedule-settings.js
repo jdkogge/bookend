@@ -59,7 +59,7 @@ async function editRecord({ kind, existing, fields, save, remove, validate, intr
 }
 
 const endAfterStart = (label) => (v) =>
-  v.start && v.end && v.end < v.start ? `The ${label} is before the start.` : null;
+  v.start && v.end && v.end < v.start ? `The ${label} you entered is before the first day.` : null;
 
 // A settings panel. Its title and intro can change later (e.g. when the
 // schedule kind changes "Rotations" to "Semesters").
@@ -86,6 +86,11 @@ function section(id, title, intro) {
 export async function editScheduleSettings(settings) {
   const values = await openFormDialog({
     title: "School year and schedule",
+    intro: [
+      "Same classes every day: you see each class daily, all year or by semester.",
+      "A/B days or block schedule: classes alternate by day (A day, B day, or Day 1–6), skipping days off.",
+      "Rotations: groups of classes take turns for a few weeks each; rotations can be different lengths.",
+    ],
     fields: [
       { name: "yearStart", label: "First day of school", type: "date", value: settings.yearStart },
       { name: "yearEnd", label: "Last day of school", type: "date", value: settings.yearEnd },
@@ -99,19 +104,19 @@ export async function editScheduleSettings(settings) {
       {
         name: "cycleDays",
         label: "Cycle days",
-        hint: "only for a day cycle, e.g. A, B or 1-6",
+        hint: "only for A/B days or a block schedule: the names of the days, e.g. A, B or 1-6",
         value: settings.cycleDays.join(", "),
       },
       {
         name: "cycleStart",
         label: "First day of the cycle",
-        hint: "only for a day cycle: the date of the first cycle day",
+        hint: "only for A/B days or a block schedule: a date that was (or will be) the first day, e.g. an A day",
         type: "date",
         value: settings.cycleStart,
       },
     ],
     validate: (v) => {
-      if (v.yearStart && v.yearEnd && v.yearEnd < v.yearStart) return "The last day is before the first day.";
+      if (v.yearStart && v.yearEnd && v.yearEnd < v.yearStart) return "The last day you entered occurs before the first day of school.";
       if (v.kind === "cycle" && parseCycleDays(v.cycleDays).length < 2) return "A cycle needs at least two days, e.g. A, B.";
       if (v.kind === "cycle" && !v.cycleStart) return "Choose the date of the first cycle day.";
       return null;
@@ -507,7 +512,7 @@ export function scheduleSections() {
     rotations.setText(
       words.blocks,
       kind === "rotations"
-        ? "Each rotation’s classes come every school day. Student days are worked out from the no-school days."
+        ? "Each rotation is a stretch of weeks when one group’s classes come every school day. Rotations can be different lengths (3 weeks, 4, 6…): just enter each one’s first and last day. Student days are worked out from the no-school days."
         : "Optional: only if your classes change during the year (e.g. a new schedule each semester). Otherwise your class schedule applies all year.",
     );
 

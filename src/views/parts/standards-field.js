@@ -30,7 +30,7 @@ async function chooseStandards({ record, standards, packs, onChange }) {
   if (!standards.length) {
     const ok = await confirmAction({
       title: "No standards yet",
-      message: ["Import your standards in Settings first."],
+      message: ["Import your standards in Setup first."],
       confirmLabel: "Go to the standards library",
     });
     if (ok) goTo("settings/standards");

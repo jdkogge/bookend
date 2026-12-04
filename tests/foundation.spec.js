@@ -8,7 +8,7 @@ test("the app opens to the schedule (the welcome box is tested in welcome.spec.j
   await expect(page.getByRole("link", { name: "Schedule" })).toHaveAttribute("aria-current", "page");
 });
 
-test("tabs are Schedule, Plans, Classes, Grades, Data; Settings is separate", async ({ page }) => {
+test("tabs are Schedule, Plans, Classes, Grades, Data; Setup is separate", async ({ page }) => {
   await page.goto("/");
   const tabs = page.getByRole("navigation", { name: "Main" }).getByRole("link");
   // Check what screen readers hear (the glyphs are hidden from them).
@@ -16,8 +16,12 @@ test("tabs are Schedule, Plans, Classes, Grades, Data; Settings is separate", as
   for (const [i, name] of ["Schedule", "Plans", "Classes", "Grades", "Data"].entries()) {
     await expect(tabs.nth(i)).toHaveAccessibleName(name);
   }
-  await page.getByRole("link", { name: "Settings" }).click();
-  await expect(heading(page)).toHaveText("Settings");
+  await page.getByRole("link", { name: "Setup", exact: true }).click();
+  await expect(heading(page)).toHaveText("Setup");
+  // The logo and name open Setup too.
+  await page.goto("/#/classes");
+  await page.getByRole("link", { name: "Bookend: open Setup" }).click();
+  await expect(page).toHaveURL(/#\/settings$/);
 });
 
 test("theme follows the system, then remembers the user's choice", async ({ page }) => {
@@ -53,7 +57,7 @@ test("letter shortcuts switch pages", async ({ page }) => {
   await page.keyboard.press("g");
   await expect(heading(page)).toHaveText("Grades");
   await page.keyboard.press(",");
-  await expect(heading(page)).toHaveText("Settings");
+  await expect(heading(page)).toHaveText("Setup");
   await page.keyboard.press("s");
   await expect(heading(page)).toHaveText("Schedule");
 });
@@ -63,7 +67,7 @@ test("Cmd/Ctrl shortcuts are left to the browser", async ({ page }) => {
 
   await expect(page.locator('[data-path="settings"]').first()).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("ControlOrMeta+c");
-  await expect(heading(page)).toHaveText("Settings");
+  await expect(heading(page)).toHaveText("Setup");
 });
 
 test("toolbar shortcuts only work on their own page", async ({ page }) => {

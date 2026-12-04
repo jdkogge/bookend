@@ -60,7 +60,12 @@ export function openFormDialog({ title, fields, submitLabel = "Save", extraButto
         "div",
         {},
         h("h2", { id: `form-title-${n}` }, title),
-        intro ? h("p", { class: "muted small" }, intro) : null,
+        // intro: a sentence, or a list of lines (shown as a short list).
+        Array.isArray(intro)
+          ? h("ul", { class: "muted small form-intro-list" }, intro.map((line) => h("li", {}, line)))
+          : intro
+            ? h("p", { class: "muted small" }, intro)
+            : null,
         fields.map((field, i) => fieldRow(field, `form-${n}-${i}`)),
         error,
         h("div", { class: "dialog-actions" }, extra, cancel, submit),
