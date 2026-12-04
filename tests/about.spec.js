@@ -40,9 +40,9 @@ test.describe("on a phone", () => {
   });
 });
 
-test("About has a Made with AI section and downloads the source code as a zip", async ({ page }) => {
+test("About has a AI Disclosure section and downloads the source code as a zip", async ({ page }) => {
   await page.goto("/#/about");
-  await expect(page.getByRole("heading", { name: "Made with AI" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AI Disclosure" })).toBeVisible();
   const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Download the source code (.zip)" }).click()]);
   expect(download.suggestedFilename()).toBe("bookend-source.zip");
   const fs = await import("node:fs/promises");

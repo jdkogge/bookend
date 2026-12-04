@@ -31,7 +31,7 @@ Everything you enter stays in this browser on this computer. There's no account,
 
 *As a new teacher, I found myself struggling to find a balance between the demands of compiling ample amounts of useful data and spending quality time in the presence of my students. I wanted to see what each day would look like ahead of time, make sure the content I taught was relevant, and that no student was falling through the cracks, emotionally or academically. Bookend is designed to meet all of these goals.*
 
-## ⚙ Made with AI
+## ⚙ AI Disclosure
 
 I built Bookend in collaboration with an AI (artificial intelligence) coding agent made by Anthropic. I carefully designed what each element of Bookend should do, how it should work, and how it should look. I then tested it with real classes. Claude wrote most of the code.
 
