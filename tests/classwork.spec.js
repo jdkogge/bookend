@@ -157,6 +157,21 @@ test("duplicate and delete a unit with its classwork", async ({ page }) => {
   expect(count).toBe(1);
 });
 
+test("⌫ with a unit open (focus outside the timeline) offers to delete the whole unit", async ({ page }) => {
+  await newUnit(page, "Masks");
+  await addItem(page, "Sketch");
+  // Open it from the left list, then click the unit's heading area so
+  // focus is outside the lists.
+  await page.getByRole("button", { name: /^Masks/ }).first().click();
+  await heading(page).click();
+  await page.keyboard.press("Backspace");
+  const dialog = page.getByRole("dialog", { name: "Delete Masks?" });
+  await expect(dialog).toContainText("1 classwork item");
+  await dialog.getByRole("button", { name: "Delete unit" }).click();
+  const count = await page.evaluate(async () => (await import("/src/data/classwork.js")).listUnits().then((u) => u.length));
+  expect(count).toBe(0);
+});
+
 test("assignments from before units are converted, nothing lost", async ({ context }) => {
   // A browser that used the app before units existed (database version 4).
   const old = await context.newPage();

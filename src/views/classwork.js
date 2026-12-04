@@ -1393,9 +1393,15 @@ function createView(showDetail) {
     addItem,
     stepItem,
     nudge,
+    // ⌫ outside the lists (which handle it themselves): in the right panel,
+    // the classwork shown there; anywhere else, the open unit (or the open
+    // standalone classwork). Each asks first.
     removeSelected: () => {
-      const ids = unit ? itemSel.list() : item ? [item.id] : [];
-      return ids.length ? removeItems(ids) : cantDo("Select classwork to delete first.");
+      const inRightPanel = Boolean(document.activeElement?.closest("#right-panel-body"));
+      if (unit && inRightPanel && itemSel.size) return removeItems(itemSel.list());
+      if (unit) return removeUnit();
+      if (item) return removeItems([item.id]);
+      return cantDo("Select a unit or classwork first.");
     },
     editScoring: () => (itemEditor ? itemEditor.editScoring() : cantDo("Open a classwork item first (click it on the timeline or in the list).")),
     schedule: () => (unit ? scheduleUnitFlow() : item ? scheduleStandaloneFlow() : cantDo("Open a unit or classwork first.")),
@@ -1422,7 +1428,7 @@ export const classworkPage = {
         { ids: ["classwork-edit-scoring"], text: "Edit its rubric or scale" },
         { ids: ["classwork-schedule"], text: "Schedule it for classes" },
         { ids: ["classwork-add-to-folder"], text: "Add it to folders" },
-        { ids: ["classwork-delete-item"], text: "Delete it" },
+        { ids: ["classwork-delete-item"], text: "Delete it (outside the timeline: the whole unit)" },
       ],
     },
     {
@@ -1454,7 +1460,7 @@ export const classworkPage = {
     { id: "classwork-shorter", key: "Shift+ArrowLeft", description: "Make the item a day shorter", run: () => view?.nudge({ length: -1 }), toolbar: false },
     { id: "classwork-extend-down", key: "Shift+ArrowDown", description: "Add the next item to the selection", run: () => view?.stepItem(1, true), toolbar: false },
     { id: "classwork-extend-up", key: "Shift+ArrowUp", description: "Add the previous item to the selection", run: () => view?.stepItem(-1, true), toolbar: false },
-    { id: "classwork-delete-item", key: "Backspace", description: "Delete the selected items", run: () => view?.removeSelected(), toolbar: false },
+    { id: "classwork-delete-item", key: "Backspace", description: "Delete the selected items, or the open unit", run: () => view?.removeSelected(), toolbar: false },
   ],
   render: ({ showDetail }) => {
     view?.flushAll(); // save anything left from a previous visit
