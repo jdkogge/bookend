@@ -143,6 +143,10 @@ html {
 
   /* The logo's size. */
   --logo-height: 1.6rem;
+
+  /* ▸ THE SPACE BETWEEN THE LOGO AND THE NAME. Bigger number = more space;
+     0rem = touching. */
+  --logo-gap: 0.12rem;
   font-size: var(--title-size);
   margin: 0;
   letter-spacing: 0.02em;
@@ -152,7 +156,7 @@ html {
 .app-title a {
   display: flex;
   align-items: baseline;
-  gap: 0.12rem; /* the name leans close against the logo */
+  gap: var(--logo-gap); /* set in .app-title above */
   color: inherit;
   text-decoration: none;
 }
