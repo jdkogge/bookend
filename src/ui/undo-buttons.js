@@ -2,17 +2,17 @@
 
 import { h } from "./dom.js";
 import { keyFor, displayKeys } from "./keyboard.js";
-import { announce } from "./toolbar.js";
+import { announce, cantDo } from "./toolbar.js";
 import { undo, redo, canUndo, canRedo, nextUndoLabel, nextRedoLabel } from "../data/undo.js";
 
 export async function undoNow() {
   const label = await undo();
-  announce(label ? `Undid: ${label}` : "Nothing to undo.");
+  label ? announce(`Undid: ${label}`) : cantDo("Nothing to undo.");
 }
 
 export async function redoNow() {
   const label = await redo();
-  announce(label ? `Redid: ${label}` : "Nothing to redo.");
+  label ? announce(`Redid: ${label}`) : cantDo("Nothing to redo.");
 }
 
 export function createUndoButtons() {

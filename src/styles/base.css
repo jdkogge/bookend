@@ -613,6 +613,25 @@ dialog.cheatsheet {
   border-color: var(--color-muted);
 }
 
+/* "Can't do that yet" messages (ui/toolbar.js cantDo): a plain box near
+   the top, above everything, including full-screen grading. */
+.cant-do {
+  position: fixed;
+  top: 4.5rem; /* set from the toolbar's position when shown */
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  max-width: min(36rem, 90vw);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-bg);
+  color: var(--color-text);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-left: 3px solid var(--color-accent);
+}
+.cant-do[hidden] {
+  display: none;
+}
+
 .form-intro-list {
   margin: 0 0 var(--space-3);
   padding-left: 1.2em;

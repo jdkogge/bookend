@@ -22,7 +22,7 @@ import { h, fill } from "../../ui/dom.js";
 import { keyCaps } from "../../ui/dom.js";
 import { keyFor } from "../../ui/keyboard.js";
 import { pageKeysOn, setPageKeysOn } from "./guides.js";
-import { announce } from "../../ui/toolbar.js";
+import { announce, cantDo } from "../../ui/toolbar.js";
 import { createSelection, modKey } from "../../ui/selection.js";
 import { drawPage, thumbnail } from "../../ui/scan-render.js";
 import { flagMark } from "../../ui/flag-mark.js";
@@ -326,7 +326,7 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
       event.preventDefault();
       if (matches.length) assign(matches[active].s.id);
       else if (!nameInput.value.trim()) next(); // nothing typed: just go on
-      else announce(`No student matches “${nameInput.value.trim()}”.`);
+      else cantDo(`No student matches “${nameInput.value.trim()}”.`);
     } else if (event.key === "Escape") {
       if (matches.length) {
         event.stopPropagation();
@@ -362,7 +362,7 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
     const i = list.findIndex((p) => p.id === sel.focus);
     const before = list.slice(0, Math.max(0, i)).reverse().find((p) => p.studentId);
     if (!before) {
-      announce("No named page before this one.");
+      cantDo("No named page before this one.");
       return;
     }
     assign(before.studentId);

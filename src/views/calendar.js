@@ -13,7 +13,7 @@
 //       N new unit · D sub day · Esc clear the selection
 
 import { h, whileConnected, fill } from "../ui/dom.js";
-import { announce } from "../ui/toolbar.js";
+import { announce, cantDo } from "../ui/toolbar.js";
 import { goTo } from "../ui/navigate.js";
 import { openFormDialog } from "../ui/form-dialog.js";
 import { openPickDialog } from "../ui/pick-dialog.js";
@@ -154,7 +154,7 @@ function createView(showDetail) {
 
   async function dropOn(classId, date, payload) {
     if (payload.classId !== classId) {
-      announce("Classwork can only move to another day of the same class.");
+      cantDo("Classwork can only move to another day of the same class.");
       return;
     }
     if (payload.from === date) return;
@@ -450,7 +450,7 @@ function createView(showDetail) {
   async function scheduleUnitHere(classId, date) {
     const options = units.filter((u) => !placements.some((p) => p.kind === "unit" && p.unitId === u.id && p.classId === classId));
     if (!options.length) {
-      announce("No unscheduled units for this class. Make one in Plans (N).");
+      cantDo("No unscheduled units for this class. Make one in Plans (N).");
       return;
     }
     const grade = classOf(classId)?.grade;

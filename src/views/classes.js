@@ -13,7 +13,7 @@ import { keyFor } from "../ui/keyboard.js";
 import { studentNotesPart } from "./parts/student-notes.js";
 import { createJobsBox } from "./parts/class-jobs.js";
 import { listClassNotes, openCheckIns } from "../data/student-notes.js";
-import { announce } from "../ui/toolbar.js";
+import { announce, cantDo } from "../ui/toolbar.js";
 import { confirmAction } from "../ui/confirm.js";
 import { openFormDialog } from "../ui/form-dialog.js";
 import { createSelection, attachListKeys, restoreFocus, selectOnClick } from "../ui/selection.js";
@@ -92,6 +92,8 @@ async function classForm(existing = null) {
 }
 
 // ── Student summary (right panel) ──────────
+
+const NO_CLASS = "No classes yet. Press N to add one.";
 
 function studentPanel(student, klass, { onRename, onRemove, hearts, periodLabel, onHeart }) {
   return h(
@@ -189,7 +191,7 @@ function createView(showDetail) {
     if (!klass) return;
     const ids = toClass ? [null] : sel.list();
     if (!ids.length) {
-      announce("Select one or more students first.");
+      cantDo("Select one or more students first.");
       return;
     }
     await addMerits(klass.id, ids, delta);
@@ -456,7 +458,7 @@ function createView(showDetail) {
   // Remove every selected student, with one confirmation.
   async function removeSelected() {
     const ids = sel.list();
-    if (!ids.length) return;
+    if (!ids.length) return cantDo(students.length ? "Select a student first (click a name, or use ↑ ↓)." : "No students to remove.");
     const one = ids.length === 1 ? students.find((s) => s.id === ids[0]) : null;
     const who = one ? one.name : `${ids.length} students`;
     const ok = await confirmAction({
@@ -477,7 +479,8 @@ function createView(showDetail) {
   }
 
   function step(direction) {
-    if (!students.length) return;
+    if (!klass) return cantDo(NO_CLASS);
+    if (!students.length) return cantDo("No students in this class yet. Press A to add them.");
     sel.step(direction);
     focusSelected();
   }
@@ -529,16 +532,17 @@ function createView(showDetail) {
     main,
     refresh,
     newClass: () => classForm(),
-    editClass: () => klass && classForm(klass),
-    focusAddStudents: () => addInput?.isConnected && addInput.focus(),
+    editClass: () => (klass ? classForm(klass) : cantDo(NO_CLASS)),
+    focusAddStudents: () => (addInput?.isConnected ? addInput.focus() : cantDo(NO_CLASS)),
     focusAddStudentsWhenReady: () => (focusAddWhenReady = true),
     step,
     removeSelected,
-    editJobs: () => jobsBox.edit(),
+    editJobs: () => (klass ? jobsBox.edit() : cantDo(NO_CLASS)),
     giveHearts,
     // Move to the previous or next class in the left panel's order.
     async stepClass(direction) {
-      if (!classes.length) return;
+      if (!classes.length) return cantDo(NO_CLASS);
+      if (classes.length === 1) return cantDo("This is your only class.");
       const index = classes.findIndex((c) => c.id === klass?.id);
       const next = classes[(index + direction + classes.length) % classes.length];
       await setCurrentClassId(next.id);

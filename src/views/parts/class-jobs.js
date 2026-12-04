@@ -4,7 +4,7 @@
 import { h, fill } from "../../ui/dom.js";
 import { addDays, formatShort, mondayOf, todayIso } from "../../data/dates.js";
 import { loadJobData, jobsForWeek, saveJobWeek, clearJobWeek, jobIsLimited } from "../../data/jobs.js";
-import { announce } from "../../ui/toolbar.js";
+import { announce, cantDo } from "../../ui/toolbar.js";
 
 export function createJobsBox() {
   const body = h("div", {});
@@ -73,7 +73,10 @@ export function createJobsBox() {
 
   // Set this week by hand: a dropdown for each place in each job.
   function edit() {
-    if (!klass || !shown?.result.rows.length) return;
+    if (!klass || !shown) return;
+    if (!shown.result.rows.length) {
+      return cantDo(shown.data.jobs.length ? `No jobs for ${klass.name}. Choose which classes have each job in Setup → Jobs.` : "No jobs yet. Add them in Setup → Jobs.");
+    }
     const sorted = [...students].sort((a, b) => a.name.localeCompare(b.name));
     const pickers = [];
     const rows = shown.result.rows.map(({ job, students: current }) =>

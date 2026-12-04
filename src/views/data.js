@@ -37,7 +37,7 @@ import { scoreChart } from "../ui/score-chart.js";
 import { buildGradebook, downloadCsv } from "../data/gradebook-export.js";
 import { inPeriod } from "../data/insights.js";
 import { todayIso } from "../data/dates.js";
-import { announce } from "../ui/toolbar.js";
+import { announce, cantDo } from "../ui/toolbar.js";
 import { flagMark } from "../ui/flag-mark.js";
 
 let view = null;
@@ -171,13 +171,16 @@ function createView(showDetail) {
 
   // ↑/↓ through "Class overview" and the roster.
   function step(by) {
-    if (!students.length) return;
+    if (!data?.classes?.length) return cantDo("No classes yet. Add them on the Classes tab.");
+    if (!students.length) return cantDo("This class has no students yet. Add them on the Classes tab.");
     const ids = [null, ...students.map((s) => s.id)];
     const i = ids.indexOf(studentId);
     select(ids[Math.max(0, Math.min(ids.length - 1, i + by))]);
   }
 
   function stepClass(by) {
+    if (!data?.classes?.length) return cantDo("No classes yet. Add them on the Classes tab.");
+    if (data.classes.length === 1) return cantDo("This is your only class.");
     const i = data.classes.findIndex((k) => k.id === classId);
     const next = data.classes[Math.max(0, Math.min(data.classes.length - 1, i + by))];
     if (next && next.id !== classId) setClass(next.id);
@@ -545,7 +548,7 @@ function createView(showDetail) {
 
   function openExport() {
     if (!data?.classes.length) {
-      announce("Add classes first.");
+      cantDo("Add classes first.");
       return;
     }
     let prefs = {};

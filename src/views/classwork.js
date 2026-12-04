@@ -13,7 +13,7 @@
 
 import { h, keyCaps, whileConnected, fill } from "../ui/dom.js";
 import { keyFor } from "../ui/keyboard.js";
-import { announce } from "../ui/toolbar.js";
+import { announce, cantDo } from "../ui/toolbar.js";
 import { confirmAction } from "../ui/confirm.js";
 import { createAutosave, bindText } from "../ui/autosave.js";
 import { createSelection, attachListKeys, restoreFocus, selectOnClick } from "../ui/selection.js";
@@ -517,12 +517,12 @@ function createView(showDetail) {
   // Add the selected (or open) units/classwork to folders, chosen from a list.
   async function addToFolderFlow(ids = listSel.size > 1 ? listSel.list() : [unit?.id ?? item?.id].filter(Boolean)) {
     if (!ids.length) {
-      announce("Select or open a unit or classwork first.");
+      cantDo("Select or open a unit or classwork first.");
       return;
     }
     const manual = folders.filter((f) => f.kind === "folder");
     if (!manual.length) {
-      announce("Make a folder first (+ Folder), then add to it.");
+      cantDo("Make a folder first (+ Folder), then add to it.");
       return;
     }
     const picked = await openPickDialog({
@@ -599,7 +599,7 @@ function createView(showDetail) {
     if (!unit) return;
     await unitSave?.flush();
     if (!classes.length) {
-      announce("Add a class first (Classes tab).");
+      cantDo("Add a class first (Classes tab).");
       return;
     }
     const entries = await openScheduleDialog({
@@ -620,6 +620,7 @@ function createView(showDetail) {
   async function scheduleStandaloneFlow() {
     if (unit || !item) return;
     await itemSave?.flush();
+    if (!classes.length) return cantDo("Add a class first (Classes tab).");
     const entries = await openScheduleDialog({
       title: `Schedule ${itemName(item)}`,
       intro: "Click classes to choose them (Shift-click for a range), then check each date.",
@@ -849,7 +850,7 @@ function createView(showDetail) {
     const modeOf = (sc) => (sc.kind === "quick" ? `quick:${sc.preset}` : sc.kind);
     const editScoring = async () => {
       const sc = scoringFor(item, coveredTargets());
-      if (sc.kind === "none") return;
+      if (sc.kind === "none") return cantDo("This classwork isn’t graded. Choose a rubric or quick scale under Scoring first.");
       const result = await openRubricEditor({
         title: `${sc.kind === "rubric" ? "Rubric" : "Scale"}: ${itemName(item)}`,
         scoring: sc,
@@ -1171,7 +1172,7 @@ function createView(showDetail) {
 
   // ── Actions ────────────────────────────
   async function addItem() {
-    if (!unit) return;
+    if (!unit) return cantDo(NO_UNIT);
     const last = unitItems.reduce((max, i) => Math.max(max, i.startDay + i.days - 1), 0);
     await itemSave?.flush();
     const created = await createItem({ unitId: unit.id, startDay: last + 1 || 1 });
@@ -1239,7 +1240,8 @@ function createView(showDetail) {
 
   // Keyboard: move through timeline items (Shift grows the selection).
   function stepItem(direction, extend = false) {
-    if (!unit || !unitItems.length) return;
+    if (!unit) return cantDo(NO_UNIT);
+    if (!unitItems.length) return cantDo("This unit has no classwork yet. Press I to add some.");
     itemSel.step(direction, extend);
     restoreFocus(timelineBox, itemSel);
   }
@@ -1248,9 +1250,11 @@ function createView(showDetail) {
   // when its first item reaches day 1, so the items keep their spacing.
   function nudge({ start = 0, length = 0 }) {
     const ids = itemSel.list();
-    if (!unit || !ids.length) return;
+    if (!unit) return cantDo(NO_UNIT);
+    if (!ids.length) return cantDo("Select classwork on the timeline first (↑ ↓).");
     const records = ids.map((id) => (item?.id === id ? item : unitItems.find((i) => i.id === id))).filter(Boolean);
-    if (start < 0 && records.some((r) => r.startDay + start < 1)) return;
+    if (start < 0 && records.some((r) => r.startDay + start < 1)) return cantDo("Already on day 1.");
+    if (length < 0 && records.every((r) => r.days <= 1)) return cantDo("Already one day long.");
     for (const r of records) {
       r.startDay += start;
       r.days = Math.max(1, r.days + length);
@@ -1389,12 +1393,17 @@ function createView(showDetail) {
     addItem,
     stepItem,
     nudge,
-    removeSelected: () => removeItems(unit ? itemSel.list() : item ? [item.id] : []),
-    editScoring: () => itemEditor?.editScoring(),
-    schedule: () => (unit ? scheduleUnitFlow() : scheduleStandaloneFlow()),
+    removeSelected: () => {
+      const ids = unit ? itemSel.list() : item ? [item.id] : [];
+      return ids.length ? removeItems(ids) : cantDo("Select classwork to delete first.");
+    },
+    editScoring: () => (itemEditor ? itemEditor.editScoring() : cantDo("Open a classwork item first (click it on the timeline or in the list).")),
+    schedule: () => (unit ? scheduleUnitFlow() : item ? scheduleStandaloneFlow() : cantDo("Open a unit or classwork first.")),
     addToFolder: () => addToFolderFlow(),
   };
 }
+
+const NO_UNIT = "Open a unit first (or Shift+N for standalone classwork).";
 
 export const classworkPage = {
   path: "classwork",

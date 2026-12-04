@@ -18,7 +18,7 @@
 
 import { h, fill, keyCaps, whileConnected } from "../ui/dom.js";
 import { keyFor } from "../ui/keyboard.js";
-import { announce } from "../ui/toolbar.js";
+import { announce, cantDo } from "../ui/toolbar.js";
 import { createAutosave } from "../ui/autosave.js";
 import { getAll, getSetting, setSetting, newId } from "../data/db.js";
 import { beforeUndo } from "../data/undo.js";
@@ -38,6 +38,7 @@ import { flagMark, flagMarks, flagKeys } from "../ui/flag-mark.js";
 let view = null;
 
 const STATUS_WORDS = { missing: "Missing", absent: "Absent" };
+const NO_TASKS = "Nothing to grade yet. Give classwork a rubric or quick scale in Plans, and schedule it for a class.";
 
 // Device preferences (this computer only).
 const pref = (key, fallback) => {
@@ -265,7 +266,7 @@ function createView(showDetail) {
 
   function stepTask(by) {
     const list = visibleTasks();
-    if (!list.length) return;
+    if (!list.length) return cantDo(NO_TASKS);
     const i = list.findIndex((t) => t.key === task?.key);
     const next = list[Math.max(0, Math.min(list.length - 1, i === -1 ? 0 : i + by))];
     openTask(next);
@@ -490,7 +491,7 @@ function createView(showDetail) {
 
   function toggleFocus() {
     if (!focus && !pagesMode()) {
-      announce("Full screen is for grading from pages: add scans, then press V for Pages.");
+      cantDo("Full screen is for grading from pages: add scans, then press V for Pages.");
       return;
     }
     setFocus(!focus);
@@ -690,10 +691,17 @@ function createView(showDetail) {
   }
 
   // In Pages, grading needs the page to be named first.
+  // Is there classwork open (with students)? If not, say what to do.
+  function needTask() {
+    if (!task) return cantDo(tasks.length ? "Choose classwork on the left first." : NO_TASKS);
+    if (!students.length) return cantDo("This class has no students yet. Add them on the Classes tab.");
+    return true;
+  }
+
   function needStudent() {
-    if (!task || !students.length) return false;
+    if (!needTask()) return false;
     if (students[row]) return true;
-    if (pagesMode()) announce(pagesView.current() ? "Name this page first (Enter)." : "No page to grade.");
+    if (pagesMode()) cantDo(pagesView.current() ? "Name this page first (Enter)." : "No page to grade.");
     return false;
   }
 
@@ -730,9 +738,9 @@ function createView(showDetail) {
 
   // F: the next number key toggles that flag (instead of setting a level).
   function armFlag() {
-    if (!task) return;
+    if (!needTask()) return;
     if (!flags.length) {
-      announce("No flags yet. Add them in Setup → Flags.");
+      cantDo("No flags yet. Add them in Setup → Flags.");
       return;
     }
     flagArmed = true;
@@ -748,7 +756,7 @@ function createView(showDetail) {
   function toggleFlag(n) {
     const flag = flags[n - 1];
     if (!flag) {
-      announce(`There’s no flag ${n}. Flags are numbered 1–${flags.length} (Setup → Flags).`);
+      cantDo(`There’s no flag ${n}. Flags are numbered 1–${flags.length} (Setup → Flags).`);
       return;
     }
     if (!needStudent()) return;
@@ -812,7 +820,7 @@ function createView(showDetail) {
     if (!needStudent()) return;
     const level = levels().find((l) => l.value === value);
     if (!level) {
-      announce(`This ${scoring.kind === "quick" ? "scale" : "rubric"} has no level ${value}.`);
+      cantDo(`This ${scoring.kind === "quick" ? "scale" : "rubric"} has no level ${value}.`);
       return;
     }
     const st = students[row];
@@ -834,7 +842,7 @@ function createView(showDetail) {
     const st = students[row];
     const sub = subs.get(st.id);
     const slot = slots[col];
-    if (!sub || typeof sub.scores?.[slot.id] !== "number") return;
+    if (!sub || typeof sub.scores?.[slot.id] !== "number") return cantDo("No score here to clear.");
     const scores = { ...sub.scores };
     delete scores[slot.id];
     const next = { ...sub, scores };
@@ -994,7 +1002,7 @@ function createView(showDetail) {
 
   function setMode(next) {
     if (!scan?.pages.length) {
-      announce("Add scans to see pages.");
+      cantDo("Add scans to see pages.");
       return;
     }
     mode = next;
@@ -1023,7 +1031,7 @@ function createView(showDetail) {
   // Ask what to add and where to keep it, then add.
   function addScans(dropped = null) {
     if (!task) {
-      announce("Choose classwork on the left first.");
+      cantDo(tasks.length ? "Choose classwork on the left first." : NO_TASKS);
       return;
     }
     const keepBox = h("input", { type: "checkbox", id: "keep-scans", checked: pref("keepScans", "1") === "1" });
@@ -1187,6 +1195,7 @@ function createView(showDetail) {
 
   // Arrow keys mean different things in the two views.
   function arrow(direction, extend = false) {
+    if (!needTask()) return;
     if (pagesMode()) {
       if (direction === "left" || direction === "right") pagesView.step(direction === "right" ? 1 : -1, extend);
       else moveTo(row, col + (direction === "down" ? 1 : -1));
@@ -1199,7 +1208,7 @@ function createView(showDetail) {
   function pagesOnly(run) {
     return (...args) => {
       if (!pagesMode()) {
-        announce(scan?.pages.length ? "Switch to Pages first (V)." : "Add scans first (U).");
+        cantDo(scan?.pages.length ? "Switch to Pages first (V)." : "Add scans first (U).");
         return;
       }
       run(...args);
@@ -1213,8 +1222,11 @@ function createView(showDetail) {
       focused.click();
       return;
     }
+    if (!needTask()) return;
     if (pagesMode()) pagesView.focusName();
+    else if (!scan?.pages.length) cantDo("No pages for this classwork yet. Add scans with U.");
     else if (students[row] && pagesView.pageCountFor(students[row].id)) showStudentPages(students[row].id);
+    else if (students[row]) cantDo(`No pages are named for ${students[row].name}.`);
   }
 
   // Pages: the page area runs from where it starts down to the bottom of
@@ -1273,6 +1285,7 @@ function createView(showDetail) {
     clearScore,
     toggleStatus,
     focusNote: () => {
+      if (!needStudent()) return;
       if (!noteBox?.isConnected) return;
       noteBox.focus();
     },
