@@ -137,23 +137,16 @@ html {
 
 .app-title {
   /* ▸ THE NAME'S SIZE. Change this number to make "Bookended" bigger or
-     smaller (1rem = normal text size). The logo resizes with it, so the
-     top of the logo's arc always lines up with the top of the letters. */
+     smaller (1rem = normal text size). The logo stays the same size.
+     About 1.73rem makes the tallest letters reach the top of the arc. */
   --title-size: 1.5rem;
 
-  /* How tall the tallest letters (B, k, d) are in each font, as a share of
-     the font size (measured in Safari and Chrome), and where the arc's top
-     sits in the logo (17.9% down from its top). */
-  --word-top: 0.757;
-  --logo-height: calc(var(--title-size) * var(--word-top) / (1 - 0.179));
+  /* The logo's size. */
+  --logo-height: 1.6rem;
   font-size: var(--title-size);
   margin: 0;
   letter-spacing: 0.02em;
 }
-:root[data-font="charter"] .app-title { --word-top: 0.736; }
-:root[data-font="georgia"] .app-title { --word-top: 0.756; }
-:root[data-font="sans"] .app-title { --word-top: 0.705; }
-:root[data-font="typewriter"] .app-title { --word-top: 0.68; }
 
 /* The logo and name are one link to Setup; it looks like the title. */
 .app-title a {
