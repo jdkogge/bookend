@@ -262,3 +262,22 @@ test("full screen (Shift+F): just the work and a thin bar; grading keys still wo
   await expect(page.locator("body")).not.toHaveClass(/grades-focus/);
   await expect(page.locator(".film-strip")).toBeVisible();
 });
+
+test("a Full screen button in the corner of the page goes in and out of full screen", async ({ page }) => {
+  await setup(page);
+  await addFiles(page, [pdf(["Ben", "Ana"])]);
+  await page.getByRole("button", { name: "Full screen (Shift+F)" }).click();
+  await expect(page.locator("body")).toHaveClass(/grades-focus/);
+  await page.screenshot({ path: "/private/tmp/claude-501/s/324298862177/scratchpad/fs-on.png" });
+  await page.getByRole("button", { name: "Exit full screen (Esc)" }).click();
+  await expect(page.locator("body")).not.toHaveClass(/grades-focus/);
+  // It sits in the gray area's top-right corner, and stays there when zoomed.
+  const button = page.getByRole("button", { name: "Full screen (Shift+F)" });
+  const [b, loupe] = await Promise.all([button.boundingBox(), page.locator(".loupe").boundingBox()]);
+  expect(b.y).toBeGreaterThanOrEqual(loupe.y);
+  expect(b.x + b.width).toBeLessThanOrEqual(loupe.x + loupe.width);
+  await page.keyboard.press("z");
+  await page.locator(".loupe").evaluate((el) => el.scrollBy(0, 300));
+  await expect(button).toBeInViewport();
+  await page.screenshot({ path: "/private/tmp/claude-501/s/324298862177/scratchpad/fs.png" });
+});

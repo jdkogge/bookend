@@ -93,7 +93,17 @@ function createView(showDetail) {
   let scans = [];
   let scan = null; // the open task's scans, if any
   let mode = "roster"; // "roster" or "pages"
+  // Full screen button in the top-right corner of the gray area; in full
+  // screen it leaves (✕). The symbol has a spoken name and a tooltip.
+  const focusButton = h("button", { type: "button", class: "focus-button", onclick: () => toggleFocus() });
+  const renderFocusButton = () => {
+    const label = focus ? "Exit full screen (Esc)" : `Full screen (${keyFor("grades-focus")})`;
+    focusButton.setAttribute("aria-label", label);
+    focusButton.title = label;
+    fill(focusButton, h("span", { "aria-hidden": "true" }, focus ? "✕" : "⤢"));
+  };
   const pagesView = createPagesView({
+    corner: focusButton,
     onSave: saveScanChange,
     onCurrentChange: pageChanged,
     flagsFor: flagsOf,
@@ -110,6 +120,7 @@ function createView(showDetail) {
   // All grading keys still work. Esc or Shift+F leaves.
   let focus = false;
   const focusBar = h("div", { class: "focus-bar small" });
+  renderFocusButton();
 
   // Our own saves shouldn't trigger a reload; Undo's should.
   let inFlight = 0;
@@ -500,6 +511,7 @@ function createView(showDetail) {
   function setFocus(on) {
     if (on === focus) return;
     focus = on;
+    renderFocusButton();
     document.body.classList.toggle("grades-focus", on);
     const root = document.documentElement;
     if (on) {
