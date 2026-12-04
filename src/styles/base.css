@@ -1207,7 +1207,7 @@ textarea {
 /* A unit that is open while classwork inside it is selected: marked
    with ▸ but not highlighted, so the highlight is on the classwork. */
 .list-item.open-parent[aria-pressed="true"] {
-  border-color: var(--color-border);
+  border-color: transparent;
   color: var(--color-text);
   background: transparent;
 }

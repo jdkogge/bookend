@@ -231,4 +231,11 @@ test("the highlight is on the selected classwork, not its unit", async ({ page }
   await expect(unitButton).toHaveClass(/open-parent/); // still marked open, but quieter
   await details(page).getByRole("button", { name: "‹ Back to unit summary" }).click();
   await expect(unitButton).not.toHaveClass(/open-parent/);
+  // Clicking the open unit in the list, while a lesson is selected, selects the unit.
+  await timeline(page).getByRole("button", { name: /^Intro/ }).click();
+  await expect(details(page).getByLabel("Title")).toHaveValue("Intro");
+  await unitButton.click();
+  await expect(timeline(page).getByRole("button", { name: /^Intro/ })).toHaveAttribute("aria-pressed", "false");
+  await expect(unitButton).not.toHaveClass(/open-parent/);
+  await expect(details(page).getByRole("button", { name: "‹ Back to unit summary" })).toHaveCount(0);
 });

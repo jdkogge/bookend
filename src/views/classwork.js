@@ -440,6 +440,10 @@ function createView(showDetail) {
       if (!isOpen) {
         if (kindOf.get(id) === "unit") openUnit(id);
         else openStandalone(id);
+      } else if (kindOf.get(id) === "unit" && itemSel.size) {
+        // Clicking the open unit selects the unit itself: let go of the
+        // classwork selected inside it, so the unit's summary shows.
+        itemSel.only(null);
       }
     }
     renderLeft();
