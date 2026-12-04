@@ -895,7 +895,7 @@ function createView(showDetail) {
     // ── When: this item's dates for each class ──
     const datesBox = h("div", { class: "scheduled-list" });
     function refreshDates() {
-      if (!schedule) return;
+      if (!schedule || !item) return;
       if (standaloneMode) {
         const ps = itemPlacements(item.id).sort((a, b) => a.date.localeCompare(b.date));
         fill(
@@ -1100,6 +1100,11 @@ function createView(showDetail) {
     timelineBox = null;
     unitSave = null;
     redrawUnitFields = null;
+    // The old item's editor goes with the old main view (otherwise it would
+    // try to redraw its dates for an item that's no longer open).
+    itemEditor = null;
+    itemSave?.flush(); // any typing in it is saved first
+    itemSave = null;
     if (unit) {
       buildUnitEditor();
     } else if (item) {
