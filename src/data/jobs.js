@@ -4,11 +4,12 @@
 //
 // job:     { id, name, count (students it needs), order,
 //            classIds: [] (empty = every class),
-//            duringTypes: ["critique"...], duringWork: [unitId or itemId...]
-//              (both empty = every day; otherwise only on days the class
-//               has classwork of one of those types, or one of those
-//               units or classwork items, e.g. "Clay collector" during
-//               "Coil pots") }
+//            duringWork: [unitId or itemId...]
+//              (empty = every day; otherwise only on days the class has
+//               one of those units or classwork items, e.g. "Table wiper"
+//               during the "Coil pots" lesson) }
+//          (Older jobs may carry duringTypes, by classwork type. It is no
+//           longer used: not every lesson needs the same jobs.)
 // jobWeek: { id: "classId|monday", classId, week (Monday, YYYY-MM-DD),
 //            assign: { jobId: [studentId, ...] } }
 //          Who has which job in one class for one week, when set by hand.
@@ -99,16 +100,15 @@ export function autoAssign(jobs, students, week) {
 export const jobForClass = (job, classId) => !job.classIds?.length || job.classIds.includes(classId);
 
 // Is the job only for days with certain classwork?
-export const jobIsLimited = (job) => Boolean(job.duringTypes?.length || job.duringWork?.length);
+export const jobIsLimited = (job) => Boolean(job.duringWork?.length);
 
 // Does the job happen on a class day? work: [{ item }] that day;
 // unitIds: the units running that day.
 export function jobOnDay(job, work, unitIds = []) {
   if (!jobIsLimited(job)) return true;
-  const types = job.duringTypes ?? [];
   const ids = job.duringWork ?? [];
   return (
-    work.some((w) => types.includes(w.item.type) || ids.includes(w.item.id) || (w.item.unitId && ids.includes(w.item.unitId))) ||
+    work.some((w) => ids.includes(w.item.id) || (w.item.unitId && ids.includes(w.item.unitId))) ||
     unitIds.some((id) => ids.includes(id))
   );
 }

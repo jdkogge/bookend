@@ -372,6 +372,9 @@ function createView(showDetail) {
 
     // Several selected: show the selection. Otherwise: what's open.
     const pressed = (id, isOpen) => String(listSel.size > 1 ? listSel.has(id) : isOpen);
+    // The open unit, when classwork inside it is selected: shown as open
+    // but quieter, so the highlight is on the selected classwork.
+    const openParent = (id) => listSel.size <= 1 && id === unit?.id && itemSel.size > 0;
     const draggable = (button, id) => {
       button.setAttribute("draggable", "true");
       button.addEventListener("dragstart", (e) => {
@@ -388,7 +391,7 @@ function createView(showDetail) {
         draggable(
           h(
             "button",
-            { type: "button", class: "list-item", "data-id": t.record.id, "aria-pressed": pressed(t.record.id, t.record.id === unit?.id), onclick: selectOnClick(listSel, t.record.id) },
+            { type: "button", class: `list-item${openParent(t.record.id) ? " open-parent" : ""}`, "data-id": t.record.id, "aria-pressed": pressed(t.record.id, t.record.id === unit?.id), onclick: selectOnClick(listSel, t.record.id) },
             h("span", {}, unitName(t.record)),
             h("span", { class: "muted small list-detail" }, t.record.grade ? gradeLabel(t.record.grade) : "No grade set"),
           ),
@@ -1166,6 +1169,7 @@ function createView(showDetail) {
     const id = ids.length === 1 ? ids[0] : null;
     if (id !== (item?.id ?? null)) openItemEditor(id);
     refreshTimeline();
+    renderLeft();
     renderRight();
     remember();
   }

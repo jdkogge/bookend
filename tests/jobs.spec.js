@@ -58,7 +58,7 @@ test("a week changed by hand stays; Back to automatic undoes it", async ({ page 
   await expect(box(page)).toContainText("automatic");
 });
 
-test("a job can be for some classes only, and for days with certain classwork only", async ({ page }) => {
+test("a job can be for some classes only, and for days with one lesson in a unit only", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-03T07:00:00") }); // Thursday
   await page.goto("/#/settings/jobs");
   await page.evaluate(async () => {
@@ -77,9 +77,14 @@ test("a job can be for some classes only, and for days with certain classwork on
     await c.addStudents(e.id, ["Cy", "Dee"]);
     await j.addJob("Door holder");
     await j.addJob("Clay collector");
-    const crit = await w.createItem({ type: "critique", grade: "8" });
-    await w.saveItem({ ...crit, title: "Pot critique" });
-    await s.scheduleItem(crit.id, [{ classId: e.id, date: "2026-12-03" }]);
+    // A unit with two lessons; only "Coil pots" (day 2) needs a clay collector.
+    const unit = await w.createUnit({ grade: "8" });
+    await w.saveUnit({ ...unit, title: "Clay" });
+    const a = await w.createItem({ unitId: unit.id, startDay: 1 });
+    await w.saveItem({ ...a, title: "Sketching" });
+    const b = await w.createItem({ unitId: unit.id, startDay: 2 });
+    await w.saveItem({ ...b, title: "Coil pots" });
+    await s.scheduleUnit(unit.id, [{ classId: e.id, date: "2026-12-02" }]);
   });
   await page.reload();
   const section = page.locator("#jobs");
@@ -92,15 +97,17 @@ test("a job can be for some classes only, and for days with certain classwork on
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(section).toContainText("Test K · every day");
 
-  // Clay collector: only on days with a critique.
+  // Clay collector: only on days with the Coil pots lesson (no classwork types to pick).
   await section.getByRole("button", { name: "Classes and days for Clay collector" }).click();
   dialog = page.getByRole("dialog", { name: "Classes and days · Clay collector" });
-  await dialog.getByRole("checkbox", { name: "Critique", exact: true }).check();
+  await expect(dialog.getByRole("checkbox", { name: "Critique", exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole("checkbox", { name: "Clay (whole unit)" })).toBeVisible();
+  await dialog.getByRole("checkbox", { name: "Coil pots" }).check();
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(section).toContainText("Every class · only days with any critique");
+  await expect(section).toContainText("Every class · only days with Coil pots");
 
-  // Day view: K has Door holder, no Clay collector (no critique there);
-  // 8th grade has Clay collector (critique today), no Door holder.
+  // Day view (Thursday = unit day 2, Coil pots): K has Door holder, no
+  // Clay collector (no clay there); 8th grade has Clay collector, no Door holder.
   await page.evaluate(async () => (await import("/src/data/db.js")).setSetting("calendarView", "day"));
   await page.goto("/#/calendar");
   const blocks = page.locator(".it-class");
@@ -108,7 +115,7 @@ test("a job can be for some classes only, and for days with certain classwork on
   await expect(blocks.nth(0)).not.toContainText("Clay collector");
   await expect(blocks.nth(1)).toContainText("Clay collector");
   await expect(blocks.nth(1)).not.toContainText("Door holder");
-  // Friday: no critique, so no Clay collector.
+  // Friday: unit day 3, no Coil pots, so no Clay collector.
   await page.keyboard.press("ArrowRight");
   await expect(page.locator(".it-date")).toHaveText(/Friday/);
   await expect(page.locator(".itinerary")).not.toContainText("Clay collector");

@@ -220,3 +220,15 @@ test("text being typed in a new target survives a background save", async ({ pag
   await page.keyboard.press("Enter");
   await expect(page.getByRole("region", { name: "Learning targets" }).locator(".chip")).toHaveText([/I can keep typing\./]);
 });
+
+test("the highlight is on the selected classwork, not its unit", async ({ page }) => {
+  await newUnit(page, "Coil pots");
+  const unitButton = page.locator('.list-item[aria-pressed="true"]');
+  await expect(unitButton).toContainText("Coil pots");
+  await expect(unitButton).not.toHaveClass(/open-parent/); // nothing inside selected: the unit is highlighted
+  await addItem(page, "Intro");
+  await expect(timeline(page).getByRole("button", { name: /^Intro/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(unitButton).toHaveClass(/open-parent/); // still marked open, but quieter
+  await details(page).getByRole("button", { name: "‹ Back to unit summary" }).click();
+  await expect(unitButton).not.toHaveClass(/open-parent/);
+});
