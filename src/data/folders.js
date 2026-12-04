@@ -110,6 +110,16 @@ export function ruleFields(ctx) {
       options: ITEM_TYPES.map((x) => [x.id, x.label]),
       test: (t, v) => (t.kind === "item" ? t.record.type === v : (t.items ?? []).some((i) => i.type === v)),
     },
+    // Color labels (only once there are some).
+    ...(ctx.labels?.length
+      ? {
+          label: {
+            label: "Has classwork with the color label",
+            options: ctx.labels.map((l) => [l.id, l.name]),
+            test: (t, v) => (t.kind === "item" ? [t.record] : t.items ?? []).some((i) => i.labels?.includes(v)),
+          },
+        }
+      : {}),
     grade: {
       label: "Grade",
       options: GRADES.map((g) => [g.id, g.label]),

@@ -28,6 +28,8 @@ import { dayEntries, listDayNotes, setDayNote } from "../data/calendar.js";
 import { startNewUnit } from "./classwork.js";
 import { editSubDay } from "./parts/sub-days.js";
 import { dayItinerary, printItinerary, choosePrint } from "./parts/day-view.js";
+import { listLabels, labelsOf } from "../data/labels.js";
+import { labelMarks } from "../ui/label-mark.js";
 import { loadItineraryExtras, classDay, byPeriod } from "../data/itinerary.js";
 import { isSchoolDay } from "../data/schedule.js";
 
@@ -46,6 +48,7 @@ function createView(showDetail) {
   let allItems = [];
   let placements = [];
   let dayNotes = [];
+  let labels = []; // color labels, shown as marks on classwork
 
   // What's shown
   let mode = "week"; // or "month" or "day"
@@ -233,13 +236,14 @@ function createView(showDetail) {
               type: "button",
               class: "cal-item",
               "aria-pressed": String(isSelected("item", { itemId: it.item.id, classId: entry.classId, date })),
-              "aria-label": `${itemName(it.item)}, ${typeLabel(it.item.type)}, ${className(entry.classId)}, ${formatWithWeekday(date)}`,
+              "aria-label": [itemName(it.item), typeLabel(it.item.type), className(entry.classId), formatWithWeekday(date), ...labelsOf(it.item, labels).map((l) => l.name)].join(", "),
               onclick: (e) => {
                 e.stopPropagation();
                 select({ kind: "item", itemId: it.item.id, unitId: it.unit.id, placementId: it.placement.id, classId: entry.classId, date });
               },
             },
             label,
+            labelMarks(it.item, labels),
           ),
           { kind: "item", placementId: it.placement.id, itemId: it.item.id, classId: entry.classId, from: date },
         ),
@@ -254,13 +258,14 @@ function createView(showDetail) {
               type: "button",
               class: "cal-item",
               "aria-pressed": String(isSelected("standalone", { placementId: s.placement.id })),
-              "aria-label": `${itemName(s.item)}, ${typeLabel(s.item.type)}, ${className(entry.classId)}, ${formatWithWeekday(date)}`,
+              "aria-label": [itemName(s.item), typeLabel(s.item.type), className(entry.classId), formatWithWeekday(date), ...labelsOf(s.item, labels).map((l) => l.name)].join(", "),
               onclick: (e) => {
                 e.stopPropagation();
                 select({ kind: "standalone", itemId: s.item.id, placementId: s.placement.id, classId: entry.classId, date });
               },
             },
             `${isQuick(s.item.type) ? "◆ " : ""}${itemName(s.item)}`,
+            labelMarks(s.item, labels),
             s.movedFrom ? h("span", { class: "muted" }, " (moved by sub day)") : null,
           ),
           { kind: "standalone", placementId: s.placement.id, itemId: s.item.id, classId: entry.classId, from: date },
@@ -604,6 +609,7 @@ function createView(showDetail) {
         ? dayItinerary(date, classDaysOn(date), {
             closed: schedule.closed.get(date) ?? null,
             onOpen: (classId) => select({ kind: "cell", classId, date }),
+            labels,
           })
         : h("p", {}, "Add classes and a schedule to see them here."),
     );
@@ -623,7 +629,7 @@ function createView(showDetail) {
     setSetting("itineraryPrint", choice);
     if (!extras) extras = await loadItineraryExtras();
     const dates = choice === "half" ? [first, schoolDay(addDays(first, 1), 1)] : [first];
-    printItinerary(dates.map((d) => [d, classDaysOn(d), schedule.closed.get(d) ?? null]), { layout: choice });
+    printItinerary(dates.map((d) => [d, classDaysOn(d), schedule.closed.get(d) ?? null]), { layout: choice, labels });
   }
 
   let loading = null;
@@ -646,7 +652,7 @@ function createView(showDetail) {
   async function load() {
     let savedMode;
     let savedClasses;
-    [schedule, classes, units, allItems, placements, dayNotes, savedMode, savedClasses] = await Promise.all([
+    [schedule, classes, units, allItems, placements, dayNotes, savedMode, savedClasses, labels] = await Promise.all([
       loadSchedule(),
       listClasses(),
       listUnits(),
@@ -655,6 +661,7 @@ function createView(showDetail) {
       listDayNotes(),
       getSetting("calendarView"),
       getSetting("calendarClasses"),
+      listLabels(),
     ]);
     if (savedMode) mode = savedMode;
     extras = await loadItineraryExtras();

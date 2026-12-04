@@ -56,6 +56,8 @@ import { todayIso } from "../data/dates.js";
 import { openUnitGuide, openItemGuide, guidesOn } from "./parts/guides.js";
 import { listFolders, saveFolder, deleteFolder, addToFolder, removeFromFolder, ruleFields, matchesRules, contentsOf, LIBRARY } from "../data/folders.js";
 import { classLabel } from "../data/classes.js";
+import { listLabels, labelColor, toggleLabel } from "../data/labels.js";
+import { labelMark, labelMarks, labelKeys, waitForDigit } from "../ui/label-mark.js";
 import { loadSchedule } from "../data/schedule.js";
 import { formatRange, formatWithWeekday } from "../data/dates.js";
 import {
@@ -141,6 +143,7 @@ function createView(showDetail) {
   let standards = [];
   let packs = [];
   let targets = [];
+  let labels = []; // color labels (Setup → Color labels)
   let classes = [];
   let schedule = null; // bell schedule, rotations, no-school days...
   let placements = []; // where units and classwork are scheduled
@@ -173,7 +176,7 @@ function createView(showDetail) {
   let folders = [];
   let allItems = []; // every classwork item, for looking inside units
   let sourceId = "lib:all";
-  const filters = { grade: "", type: "", classId: "" };
+  const filters = { grade: "", type: "", labelId: "", classId: "" };
   const collapsed = new Set(loadCollapsed());
 
   function loadCollapsed() {
@@ -205,7 +208,7 @@ function createView(showDetail) {
   });
   leftBox.append(h("div", { class: "search-row" }, search, filterToggle), filterBox, tree, sourceBar, lists);
 
-  const ruleCtx = () => ({ standards, targets, classes, placements, schedule, today: todayIso() });
+  const ruleCtx = () => ({ standards, targets, classes, placements, schedule, labels, today: todayIso() });
 
   // Every unit (with its classwork) and standalone item, using the open
   // one's unsaved edits.
@@ -245,9 +248,10 @@ function createView(showDetail) {
       filterBox,
       make("filter-grade", "Grade", "Any grade", GRADES.map((g) => [g.id, g.label]), "grade"),
       make("filter-type", "Type", "Any type", ITEM_TYPES.map((t) => [t.id, t.label]), "type"),
+      labels.length ? make("filter-label", "Label", "Any label", labels.map((l) => [l.id, `${labelColor(l).shape} ${l.name}`]), "labelId") : null,
       make("filter-class", "Class", "Any class", classes.map((c) => [c.id, classLabel(c)]), "classId"),
       active
-        ? h("button", { type: "button", class: "small-button", onclick: () => { filters.grade = filters.type = filters.classId = ""; renderLeft(); } }, "Clear filters")
+        ? h("button", { type: "button", class: "small-button", onclick: () => { filters.grade = filters.type = filters.labelId = filters.classId = ""; renderLeft(); } }, "Clear filters")
         : null,
     );
   }
@@ -368,6 +372,7 @@ function createView(showDetail) {
     if (filters.grade) shown = shown.filter((t) => fields.grade.test(t, filters.grade));
     if (filters.type) shown = shown.filter((t) => fields.type.test(t, filters.type));
     if (filters.classId) shown = shown.filter((t) => fields.class.test(t, filters.classId));
+    if (filters.labelId) shown = fields.label ? shown.filter((t) => fields.label.test(t, filters.labelId)) : shown;
     if (words) shown = shown.filter((t) => name(t).toLowerCase().includes(words));
 
     // Several selected: show the selection. Otherwise: what's open.
@@ -406,7 +411,7 @@ function createView(showDetail) {
           h(
             "button",
             { type: "button", class: "list-item", "data-id": t.record.id, "aria-pressed": pressed(t.record.id, !unit && t.record.id === item?.id), onclick: selectOnClick(listSel, t.record.id) },
-            h("span", {}, itemName(t.record)),
+            h("span", {}, itemName(t.record), labelMarks(t.record, labels)),
             h("span", { class: "muted small list-detail" }, typeLabel(t.record.type)),
           ),
           t.record.id,
@@ -799,6 +804,32 @@ function createView(showDetail) {
     };
     const heading = h(standaloneMode ? "h1" : "h3", { class: standaloneMode ? "" : "summary-title" }, itemName(item));
 
+    // Color labels: one toggle button per label (L, then its number).
+    const labelsBox = h("div", { class: "item-labels" });
+    const renderLabels = () =>
+      fill(
+        labelsBox,
+        labels.length
+          ? [
+              h("h4", { class: "label", id: "i-labels-heading" }, "Color labels"),
+              h(
+                "div",
+                { class: "flag-buttons", role: "group", "aria-labelledby": "i-labels-heading" },
+                labels.map((l, i) =>
+                  h(
+                    "button",
+                    { type: "button", class: "small-button flag-button", "aria-pressed": String(Boolean(item.labels?.includes(l.id))), onclick: () => applyLabel(l, [item.id]) },
+                    labelMark(l),
+                    h("span", { class: "flag-name" }, ` ${l.name} `),
+                    labelKeys(i),
+                  ),
+                ),
+              ),
+            ]
+          : null,
+      );
+    renderLabels();
+
     const typeSel = h("select", { id: "i-type" }, ITEM_TYPES.map((t) => h("option", { value: t.id, selected: t.id === item.type }, t.label)));
     const prompt = field("i-prompt", "Question", bindText(h("textarea", { id: "i-prompt", rows: 2 }), item, "prompt", { onEdit, autosave }), "what students answer");
     prompt.hidden = !isQuick(item.type);
@@ -817,6 +848,7 @@ function createView(showDetail) {
       field("i-title", "Title", bindText(h("input", { type: "text", id: "i-title", class: "wide-input", autocomplete: "off" }), item, "title", { onEdit, autosave })),
       field("i-type", "Type", typeSel),
       prompt,
+      labelsBox,
     ];
 
     let startInput = null;
@@ -1023,6 +1055,7 @@ function createView(showDetail) {
       element,
       editScoring,
       refreshDates,
+      renderLabels,
       syncPosition() {
         if (startInput) startInput.value = item.startDay;
         if (daysInput) daysInput.value = item.days;
@@ -1035,7 +1068,7 @@ function createView(showDetail) {
     if (!timelineBox) return;
     const hadFocus = timelineBox.contains(document.activeElement);
     const items = unitItems.map((i) => (i.id === item?.id ? item : i));
-    renderTimeline(timelineBox, { items, length: unitLength(items), isSelected: (id) => itemSel.has(id), onClick: (id, event) => itemSel.click(id, event) });
+    renderTimeline(timelineBox, { items, length: unitLength(items), isSelected: (id) => itemSel.has(id), onClick: (id, event) => itemSel.click(id, event), labels });
     if (hadFocus) restoreFocus(timelineBox, itemSel);
   }
 
@@ -1199,6 +1232,43 @@ function createView(showDetail) {
     announce("Duplicated. You’re now editing the copy.");
   }
 
+  // ── Color labels ───────────────────────
+  // L, then a number: put that label on the selected classwork (or take it
+  // off, if all of it has it already).
+  function labelTargets() {
+    if (unit && itemSel.size) return itemSel.list();
+    if (listSel.size > 1) return listSel.list().filter((id) => kindOf.get(id) === "item");
+    if (!unit && item) return [item.id];
+    return [];
+  }
+
+  function armLabel() {
+    if (!labels.length) return cantDo("No color labels yet. Add them in Setup → Color labels.");
+    if (!labelTargets().length) {
+      return cantDo(unit ? "Select classwork on the timeline first. Color labels go on classwork, not on units." : "Select classwork first.");
+    }
+    announce(`Color label: ${labels.map((l, i) => `${i + 1} ${l.name}`).join(" · ")}`);
+    waitForDigit((n) => {
+      const label = labels[n - 1];
+      if (!label) return cantDo(`There’s no color label ${n}. They’re numbered 1–${labels.length} (Setup → Color labels).`);
+      applyLabel(label, labelTargets());
+    });
+  }
+
+  async function applyLabel(label, ids) {
+    if (!ids.length) return;
+    await flushAll(); // save typing first, so the open item's edits aren't lost
+    const on = await toggleLabel(ids, label.id);
+    // The open item is edited in place: keep its copy in step.
+    if (item && ids.includes(item.id)) {
+      const rest = (item.labels ?? []).filter((x) => x !== label.id);
+      item.labels = on ? [...rest, label.id] : rest;
+      itemEditor?.renderLabels();
+    }
+    const what = ids.length === 1 ? itemName(item?.id === ids[0] ? item : allItems.find((i) => i.id === ids[0]) ?? {}) : `${ids.length} items`;
+    announce(on ? `${what}: ${label.name}.` : `${what}: no longer “${label.name}”.`);
+  }
+
   // Delete one or several items, with one confirmation.
   async function removeItems(ids) {
     if (!ids.length) return;
@@ -1307,7 +1377,7 @@ function createView(showDetail) {
     rebuildNext = false;
     let freshTargets;
     let savedSource;
-    [units, standalone, standards, packs, freshTargets, classes, schedule, placements, folders, allItems, savedSource] = await Promise.all([
+    [units, standalone, standards, packs, freshTargets, classes, schedule, placements, folders, allItems, savedSource, labels] = await Promise.all([
       listUnits(),
       listItems(null),
       listStandards(),
@@ -1319,6 +1389,7 @@ function createView(showDetail) {
       listFolders(),
       listAllItems(),
       getSetting("classworkFolder"),
+      listLabels(),
     ]);
     if (savedSource && sources().some((x) => x.id === savedSource)) sourceId = savedSource;
     // Update the target list in place, so fields drawn earlier see new targets.
@@ -1414,6 +1485,7 @@ function createView(showDetail) {
     editScoring: () => (itemEditor ? itemEditor.editScoring() : cantDo("Open a classwork item first (click it on the timeline or in the list).")),
     schedule: () => (unit ? scheduleUnitFlow() : item ? scheduleStandaloneFlow() : cantDo("Open a unit or classwork first.")),
     addToFolder: () => addToFolderFlow(),
+    armLabel,
   };
 }
 
@@ -1436,6 +1508,7 @@ export const classworkPage = {
         { ids: ["classwork-edit-scoring"], text: "Edit its rubric or scale" },
         { ids: ["classwork-schedule"], text: "Schedule it for classes" },
         { ids: ["classwork-add-to-folder"], text: "Add it to folders" },
+        { ids: ["classwork-label"], text: "Color label: L, then the label’s number (several selected: all of them)" },
         { ids: ["classwork-delete-item"], text: "Delete it (outside the timeline: the whole unit)" },
       ],
     },
@@ -1459,6 +1532,7 @@ export const classworkPage = {
     { id: "classwork-new-standalone", key: "Shift+N", label: "+ Standalone", description: "New standalone classwork", run: () => view?.newStandalone() },
     { id: "classwork-add-to-folder", key: "f", label: "Add to folder…", description: "Add the selected (or open) unit or classwork to folders", run: () => view?.addToFolder() },
     { id: "classwork-schedule", key: "Shift+S", label: "Schedule…", description: "Schedule the open unit (or standalone classwork) for classes", run: () => view?.schedule() },
+    { id: "classwork-label", key: "l", label: "Color label", description: "Color label: L, then the label’s number", run: () => view?.armLabel(), toolbar: false },
     { id: "classwork-edit-scoring", key: "e", label: "Edit rubric", description: "Edit the selected classwork’s rubric or scale", run: () => view?.editScoring() },
     { id: "classwork-next-item", key: "ArrowDown", description: "Next item on the timeline", run: () => view?.stepItem(1), toolbar: false },
     { id: "classwork-prev-item", key: "ArrowUp", description: "Previous item on the timeline", run: () => view?.stepItem(-1), toolbar: false },

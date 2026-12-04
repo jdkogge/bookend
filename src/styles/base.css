@@ -2568,6 +2568,16 @@ body.grades-focus .loupe {
   gap: 0.2rem;
 }
 
+/* Color labels on classwork use the same shapes and colors as flags
+   (data/labels.js, ui/label-mark.js), a little smaller, after the name. */
+.label-marks {
+  display: inline-flex;
+  gap: 0.15rem;
+  margin-left: 0.3rem;
+  font-size: 0.8em;
+  vertical-align: 0.05em;
+}
+
 .thumb-flags {
   display: flex;
   justify-content: center;

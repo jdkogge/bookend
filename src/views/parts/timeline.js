@@ -5,10 +5,13 @@
 
 import { h, fill } from "../../ui/dom.js";
 import { typeLabel, isQuick, itemName } from "../../data/classwork.js";
+import { labelsOf } from "../../data/labels.js";
+import { labelMarks } from "../../ui/label-mark.js";
 
 // isSelected(id): whether a row is selected. onClick(id, event): a click
-// (the event carries Shift/⌘ for multi-select).
-export function renderTimeline(box, { items, length, isSelected, onClick }) {
+// (the event carries Shift/⌘ for multi-select). labels: the color labels
+// list, so each row shows its item's labels.
+export function renderTimeline(box, { items, length, isSelected, onClick, labels = [] }) {
   if (!items.length) {
     fill(box, h("p", { class: "muted" }, "No classwork yet. Add the first item to start the timeline."));
     return;
@@ -39,13 +42,13 @@ export function renderTimeline(box, { items, length, isSelected, onClick }) {
           style: `grid-row: ${row};`,
           "data-id": item.id,
           "aria-pressed": String(selected),
-          "aria-label": `${itemName(item)}, ${typeLabel(item.type)}, ${when}`,
+          "aria-label": [itemName(item), typeLabel(item.type), when, ...labelsOf(item, labels).map((l) => l.name)].join(", "),
           onclick: (event) => {
             event.currentTarget.focus({ preventScroll: true }); // Safari doesn't focus on click
             onClick(item.id, event);
           },
         },
-        h("span", { class: "timeline-name" }, itemName(item)),
+        h("span", { class: "timeline-name" }, itemName(item), labelMarks(item, labels)),
         h("span", { class: "timeline-type" }, typeLabel(item.type).split(" /")[0]),
       ),
       h(

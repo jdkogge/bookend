@@ -66,6 +66,7 @@ import { standardsSection } from "./standards-settings.js";
 import { planMerge, applyMerge } from "../data/merge.js";
 import { openMergeDialog } from "./parts/merge-dialog.js";
 import { flagsSection } from "./flags-settings.js";
+import { labelsSection } from "./labels-settings.js";
 import { jobsSection } from "./jobs-settings.js";
 
 const COUNT_LABELS = [
@@ -77,6 +78,7 @@ const COUNT_LABELS = [
   ["scans", "set of scans", "sets of scans"],
   ["scanFiles", "scanned file kept in the app", "scanned files kept in the app"],
   ["flags", "flag", "flags"],
+  ["labels", "color label", "color labels"],
   ["studentNotes", "student note", "student notes"],
   ["jobs", "job", "jobs"],
   ["standardPacks", "standards pack", "standards packs"],
@@ -537,6 +539,7 @@ const GROUPS = [
     sections: [
       ["standards", "§", "Standards", "The standards you plan with"],
       ["flags", "⚑", "Flags", "Your markers for student work"],
+      ["labels", "●", "Color labels", "Marks on classwork, like rigor or focus"],
       ["jobs", "☐", "Jobs", "Classroom jobs that rotate each week"],
     ],
   },
@@ -550,7 +553,7 @@ export const settingsPage = {
   // Settings is a single page with no side panels: every section in
   // groups, each one line (symbol, name, description) until opened.
   render: () => {
-    const built = [appearanceSection(), guidesSection(), backupSection(), storageSection(), ...scheduleSections(), standardsSection(), flagsSection(), jobsSection()];
+    const built = [appearanceSection(), guidesSection(), backupSection(), storageSection(), ...scheduleSections(), standardsSection(), flagsSection(), labelsSection(), jobsSection()];
     const byId = new Map(built.map((el) => [el.id, el]));
     const all = [];
 

@@ -5,11 +5,12 @@ import { h } from "../../ui/dom.js";
 import { formatTime, formatLong } from "../../data/dates.js";
 import { classLabel } from "../../data/classes.js";
 import { itemName, unitName, typeLabel } from "../../data/classwork.js";
+import { labelMarks } from "../../ui/label-mark.js";
 
 const time = (p) => (p ? `${formatTime(p.start)}–${formatTime(p.end)}` : "");
 
 // One class's block. onOpen(classId): select the class's day (screen only).
-export function classBlock(c, date, { onOpen = null } = {}) {
+export function classBlock(c, date, { onOpen = null, labels = [] } = {}) {
   const name = c.klass ? classLabel(c.klass) : "A deleted class";
   const row = (label, ...content) => h("div", { class: "it-row" }, h("dt", {}, label), h("dd", {}, ...content));
   return h(
@@ -43,6 +44,7 @@ export function classBlock(c, date, { onOpen = null } = {}) {
                   w.item.prompt?.trim()
                     ? [": ", h("span", { class: "it-question" }, w.item.prompt.trim()), w.item.title?.trim() ? h("span", { class: "muted" }, ` · ${w.item.title.trim()}`) : null]
                     : `: ${itemName(w.item)}`,
+                  labelMarks(w.item, labels),
                 ),
               ),
             )
@@ -65,7 +67,7 @@ export function classBlock(c, date, { onOpen = null } = {}) {
   );
 }
 
-export function dayItinerary(date, classDays, { closed = null, onOpen = null } = {}) {
+export function dayItinerary(date, classDays, { closed = null, onOpen = null, labels = [] } = {}) {
   return h(
     "div",
     { class: "itinerary" },
@@ -73,7 +75,7 @@ export function dayItinerary(date, classDays, { closed = null, onOpen = null } =
     closed
       ? h("p", { class: "muted" }, `No school: ${closed}`)
       : classDays.length
-        ? classDays.map((c) => classBlock(c, date, { onOpen }))
+        ? classDays.map((c) => classBlock(c, date, { onOpen, labels }))
         : h("p", { class: "muted" }, "No classes meet this day."),
   );
 }
@@ -81,13 +83,13 @@ export function dayItinerary(date, classDays, { closed = null, onOpen = null } =
 // Print: pages = [[date, classDays, closed]...].
 // layout: "full" (a letter page per day), "half" (two days per page), or
 // "receipt" (80 mm receipt paper, one narrow column).
-export function printItinerary(days, { layout = "full" } = {}) {
+export function printItinerary(days, { layout = "full", labels = [] } = {}) {
   const half = layout === "half";
   const sheet = h("div", { class: `print-area itinerary-print is-${layout}` });
   // Receipt paper needs its own page size, only for this print.
   const pageSize = layout === "receipt" ? h("style", {}, "@page { size: 80mm 297mm; margin: 3mm 4mm; }") : null;
   if (pageSize) document.head.append(pageSize);
-  const blocks = days.map(([date, list, closed]) => h("div", { class: "it-print-day" }, dayItinerary(date, list, { closed })));
+  const blocks = days.map(([date, list, closed]) => h("div", { class: "it-print-day" }, dayItinerary(date, list, { closed, labels })));
   if (half) for (let i = 0; i < blocks.length; i += 2) sheet.append(h("div", { class: "it-page" }, blocks[i], blocks[i + 1] ?? null));
   else for (const b of blocks) sheet.append(h("div", { class: "it-page" }, b));
   document.body.append(sheet);
