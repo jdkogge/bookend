@@ -206,3 +206,80 @@ test("double-click a folder to edit it; the open folder heads its contents", asy
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.getByRole("dialog").getByLabel("Name")).toHaveValue("Clay");
 });
+
+async function makeFolder(page, name, kind = "Folder") {
+  await tree(page).getByRole("button", { name: `+ ${kind}` }).click();
+  const dialog = page.getByRole("dialog", { name: kind === "Group" ? "New folder group" : "New folder" });
+  await dialog.getByLabel("Name").fill(name);
+  await dialog.getByRole("button", { name: kind === "Group" ? "Create group" : "Create folder" }).click();
+  await expect(source(page, name)).toBeVisible();
+}
+
+test("folded away or clicked off means not selected; the middle takes over from folders", async ({ page }) => {
+  await someClasswork(page);
+  await makeFolder(page, "Clay");
+  await source(page, "Clay").click();
+  await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "true");
+  // Folding Folders lets go of Clay.
+  await tree(page).getByRole("button", { name: /^Folders/ }).click();
+  await expect(source(page, "All classwork")).toHaveAttribute("aria-pressed", "true");
+  await tree(page).getByRole("button", { name: /^Folders/ }).click();
+  // Empty space in the left panel lets go too.
+  await source(page, "Clay").click();
+  const heading = tree(page).locator(".folder-heading");
+  await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "true");
+  const box = await heading.boundingBox();
+  await heading.click({ position: { x: box.width - 3, y: box.height / 2 } }); // beside "Folders", not on it
+  await expect(source(page, "All classwork")).toHaveAttribute("aria-pressed", "true");
+  // So does the middle.
+  await source(page, "Clay").click();
+  await page.locator(".builder").click({ position: { x: 5, y: 5 } });
+  await expect(source(page, "All classwork")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("timeline classwork: F adds it to a folder, where it's listed from its unit; dragging works too", async ({ page }) => {
+  await someClasswork(page);
+  await makeFolder(page, "Clay");
+  await makeFolder(page, "Paint");
+  await unitsList(page).filter({ hasText: "Masks" }).click();
+  await page.locator(".timeline-label").first().click();
+  await page.keyboard.press("f");
+  const picker = page.getByRole("dialog", { name: "Add it to folders" });
+  await picker.getByLabel("Clay").check();
+  await picker.getByRole("button", { name: "Done" }).click();
+  await expect(source(page, "Clay")).toContainText("1");
+  // Drag a timeline row onto Paint.
+  await page.locator(".timeline-label").first().dragTo(source(page, "Paint"));
+  await expect(source(page, "Paint")).toContainText("1");
+  // In the folder, it's listed "in Masks"; clicking it opens the unit with it selected.
+  await source(page, "Clay").click();
+  const fromUnits = left(page).locator(".unit-items-list").getByRole("button");
+  await expect(fromUnits).toHaveText([/Masks work.*in Masks/]);
+  await page.locator(".builder").click({ position: { x: 5, y: 5 } }); // leave the folder
+  await source(page, "All classwork").click();
+  await unitsList(page).filter({ hasText: "Coil pots" }).click();
+  await source(page, "Clay").click();
+  await fromUnits.click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Masks");
+  await expect(page.locator(".timeline-label").first()).toHaveAttribute("aria-pressed", "true");
+});
+
+test("drag folders into a group; like kinds sit together", async ({ page }) => {
+  await someClasswork(page);
+  await makeFolder(page, "Zebra");
+  await makeFolder(page, "Apple");
+  await makeFolder(page, "Year 1", "Group");
+  const rows = () => tree(page).locator(".folder-list:not(.library-list) .folder-row .folder-name").allTextContents();
+  // Groups first, then folders.
+  await expect.poll(rows).toEqual(["Year 1", "Apple", "Zebra"]);
+  // Zebra in front of Apple.
+  await source(page, "Zebra").dragTo(source(page, "Apple"));
+  await expect.poll(rows).toEqual(["Year 1", "Zebra", "Apple"]);
+  // Apple into the group.
+  await source(page, "Apple").dragTo(source(page, "Year 1"));
+  await expect.poll(rows).toEqual(["Year 1", "Apple", "Zebra"]);
+  await expect(source(page, "Apple")).toHaveAttribute("style", /padding-left/); // indented: inside
+  // Out again, onto the Folders heading.
+  await source(page, "Apple").dragTo(tree(page).getByRole("button", { name: /^Folders/ }));
+  await expect.poll(rows).toEqual(["Year 1", "Zebra", "Apple"]);
+});

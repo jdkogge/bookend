@@ -8,9 +8,15 @@
 //                  condition = { field, value, not }
 //   kind "group"   holds folders (like a collection set); parentId on a
 //                  folder points at its group.
+//   order          place among folders of the same kind and group (set by
+//                  dragging; folders without one sort by name after).
 //
-// A "thing" in Classwork: { kind: "unit", record, items } or
-//                         { kind: "item", record } (standalone).
+// Like kinds sit together: groups, then folders, then smart folders.
+//
+// A "thing" in Classwork: { kind: "unit", record, items },
+//                         { kind: "item", record } (standalone), or
+//                         { kind: "unit-item", record } (in a unit; added
+//                         to a folder from the timeline).
 
 import { getAll, put, write } from "./db.js";
 import { addDays, mondayOf, todayIso } from "./dates.js";
@@ -37,6 +43,39 @@ export async function deleteFolder(folder) {
       await store.delete(folder.id);
     },
     { label: `Delete ${folder.kind === "group" ? "folder group" : "folder"}` },
+  );
+}
+
+const KIND_RANK = { group: 0, folder: 1, smart: 2 };
+
+// Folders in the order they're listed (see the top of this file).
+export function sortFolders(list) {
+  return [...list].sort(
+    (a, b) =>
+      (KIND_RANK[a.kind] ?? 9) - (KIND_RANK[b.kind] ?? 9) ||
+      (a.order ?? Infinity) - (b.order ?? Infinity) ||
+      a.name.localeCompare(b.name, undefined, { numeric: true }),
+  );
+}
+
+// Move a folder by dragging: into a group (or out of one, parentId null),
+// and in front of another folder of the same kind (beforeId), or to the
+// end. Renumbers its new neighbors, all in one step (one Undo).
+export async function moveFolder(id, { parentId = null, beforeId = null } = {}) {
+  await write(
+    ["folders"],
+    async (tx) => {
+      const store = tx.objectStore("folders");
+      const all = await store.getAll();
+      const moving = all.find((f) => f.id === id);
+      if (!moving) return;
+      if (moving.kind === "group") parentId = null; // groups don't nest
+      const siblings = sortFolders(all.filter((f) => f.id !== id && f.kind === moving.kind && (f.parentId ?? null) === parentId));
+      const at = beforeId ? siblings.findIndex((f) => f.id === beforeId) : -1;
+      siblings.splice(at === -1 ? siblings.length : at, 0, { ...moving, parentId });
+      for (const [i, f] of siblings.entries()) await store.put({ ...f, order: i });
+    },
+    { label: "Move folder" },
   );
 }
 
@@ -195,16 +234,19 @@ export const LIBRARY = [
 ];
 
 // Which things a library view, folder, smart folder, or group shows.
+// (Classwork inside a unit, kind "unit-item", shows only in hand-made
+// folders it was added to; views and smart folders list units instead.)
 export function contentsOf(source, things, folders, fields) {
-  if (!source) return things;
-  if (source.test) return things.filter(source.test);
-  if (source.rules) return things.filter((t) => matchesRules(t, source.rules, fields));
+  const top = things.filter((t) => t.kind !== "unit-item");
+  if (!source) return top;
+  if (source.test) return top.filter(source.test);
+  if (source.rules) return top.filter((t) => matchesRules(t, source.rules, fields));
   if (source.kind === "folder") return things.filter((t) => source.members?.includes(t.record.id));
   if (source.kind === "group") {
     const children = folders.filter((f) => f.parentId === source.id);
     const seen = new Set(children.flatMap((f) => contentsOf(f, things, folders, fields)).map((t) => t.record.id));
     return things.filter((t) => seen.has(t.record.id));
   }
-  return things;
+  return top;
 }
 

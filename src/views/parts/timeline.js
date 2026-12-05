@@ -12,7 +12,8 @@ import { labelMarks } from "../../ui/label-mark.js";
 // (the event carries Shift/⌘ for multi-select). labels: the color labels
 // list, so each row shows its item's labels. onOpen(id): a double-click,
 // to edit the item in a bigger view.
-export function renderTimeline(box, { items, length, isSelected, onClick, onOpen, labels = [] }) {
+// dragIds(id): the ids to drag when a row is dragged (onto a folder).
+export function renderTimeline(box, { items, length, isSelected, onClick, onOpen, dragIds, labels = [] }) {
   if (!items.length) {
     fill(box, h("p", { class: "muted" }, "No classwork yet. Add the first item to start the timeline."));
     return;
@@ -49,6 +50,11 @@ export function renderTimeline(box, { items, length, isSelected, onClick, onOpen
             onClick(item.id, event);
           },
           ondblclick: () => onOpen?.(item.id),
+          draggable: dragIds ? "true" : null,
+          ondragstart: (event) => {
+            event.dataTransfer.setData("application/x-classwork", JSON.stringify(dragIds(item.id)));
+            event.dataTransfer.effectAllowed = "copy";
+          },
         },
         h("span", { class: "timeline-name" }, itemName(item), labelMarks(item, labels)),
         h("span", { class: "timeline-type" }, typeLabel(item.type).split(" /")[0]),

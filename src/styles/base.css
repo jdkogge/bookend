@@ -1682,6 +1682,10 @@ body.is-typing .toolbar-empty {
   background: var(--color-hover);
 }
 
+.folder-heading.drop-target {
+  outline: 1px dashed var(--color-accent);
+}
+
 .folder-row.drop-target {
   border-style: dashed;
   border-color: var(--color-accent);
@@ -1691,6 +1695,7 @@ body.is-typing .toolbar-empty {
   border-color: transparent;
   padding: 0 var(--space-1);
   color: var(--color-muted);
+  line-height: 1;
 }
 
 .folder-heading {
@@ -1704,6 +1709,7 @@ body.is-typing .toolbar-empty {
 .folder-add {
   display: flex;
   gap: 2px;
+  margin-bottom: var(--space-1);
 }
 
 /* A left-panel heading you click to fold its section away. */
@@ -1752,6 +1758,26 @@ body.is-typing .toolbar-empty {
   display: flex;
   gap: 2px;
 }
+/* A folder's contents, nested under its row in the tree. */
+.folder-list li.folder-contents {
+  display: block;
+  margin: 0 0 var(--space-2) 0.6rem;
+}
+.source-actions.is-nested {
+  border-top: none;
+  padding: 2px 0 var(--space-1);
+  justify-content: flex-start;
+}
+.folder-contents .source-box {
+  border-left: var(--border-width) solid var(--color-border);
+  padding-left: var(--space-2);
+}
+.folder-contents .source-contents {
+  border-left: none;
+  padding-left: 0;
+  margin-left: 0;
+}
+
 .source-contents {
   border-left: var(--border-width) solid var(--color-border);
   padding-left: var(--space-2);
