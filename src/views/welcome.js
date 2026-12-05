@@ -65,7 +65,7 @@ function openWelcome() {
     h("p", {}, "Plan units and classwork, grade scanned student work with the keyboard, and see how each class and student is doing."),
     h("p", {}, "Everything stays on this computer: there’s no account, and nothing is sent anywhere. Back it up now and then (the app reminds you)."),
     h("p", {}, "Setup takes about ten minutes: your school year, bell schedule, classes and rosters. A checklist walks you through it and ticks things off as you go."),
-    DONATE_URL ? h("p", {}, "If you find Bookended helpful, consider “", donateLink("Buying me a coffee"), ".” Thanks!") : null,
+    DONATE_URL ? h("p", { class: "welcome-donate" }, "If you find Bookended helpful, consider ", donateLink("buying me a coffee"), ". Thanks!") : null,
     h("p", { class: "muted small" }, keyed("Press {key:cheatsheet} any time to see the keyboard shortcuts.")),
     h(
       "div",

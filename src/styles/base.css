@@ -3442,6 +3442,14 @@ select.flag-filter {
 .welcome-dialog .dialog-actions {
   flex-wrap: wrap;
 }
+/* The welcome box's "buying me a coffee" line: accent color, italic */
+.welcome-donate {
+  color: var(--color-accent);
+  font-style: italic;
+}
+.welcome-donate a {
+  text-decoration: underline;
+}
 
 /* Classes: a student's notes */
 .student-notes {
