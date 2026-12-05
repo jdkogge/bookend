@@ -89,7 +89,7 @@ function welcomeContent() {
   const list = h("ol", { class: "checklist" });
 
   async function refresh() {
-    const [schedule, classes, standards, lastBackupAt] = await Promise.all([loadSchedule(), getAll("classes"), getAll("standards"), getSetting("lastBackupAt")]);
+    const [schedule, classes, standards, lastBackupAt, grading] = await Promise.all([loadSchedule(), getAll("classes"), getAll("standards"), getSetting("lastBackupAt"), getSetting("grading")]);
     const { settings, periods, groups, noSchoolDays, terms } = schedule;
     const words = scheduleWords(settings.kind);
     fill(list,
@@ -120,6 +120,12 @@ function welcomeContent() {
         "Standards",
         "Add the free arts anchor standards, or import your state’s or district’s standards for any subject.",
         link("#/settings/standards", "Set up standards"),
+      ),
+      item(
+        Boolean(grading),
+        "Grading options",
+        "Optional: what missing work counts as, and a minimum score. The usual rules work for most teachers.",
+        link("#/settings/grading", "Check grading options"),
       ),
       item(
         Boolean(lastBackupAt),

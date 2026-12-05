@@ -31,3 +31,72 @@ test("the math: curve, then minimum; missing credit in the overall", async ({ pa
   expect([out.zero, out.half, out.skip]).toEqual([37.5, 62.5, 75]);
   expect(out.credit).toEqual([0, 50, null]);
 });
+
+// Class 3A: Ana 4/4, Ben 1/4, Cara missing on one exit ticket (0-4).
+async function setup(page) {
+  await page.clock.install({ time: new Date("2026-12-03T09:00:00") });
+  await page.goto("/#/data");
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classes.js");
+    const w = await import("/src/data/classwork.js");
+    const s = await import("/src/data/scheduling.js");
+    const sc = await import("/src/data/scores.js");
+    const k = await c.saveClass({ name: "3A", grade: "3" });
+    await c.addStudents(k.id, ["Ana", "Ben", "Cara"]);
+    const students = (await c.listStudents(k.id)).sort((a, b) => a.name.localeCompare(b.name));
+    const item = await w.createItem({ type: "exit-ticket", grade: "3" });
+    await w.saveItem({ ...item, title: "Ticket 1" });
+    await s.scheduleItem(item.id, [{ classId: k.id, date: "2026-12-01" }]);
+    const saved = (await w.listAllItems()).find((i) => i.id === item.id);
+    const scoring = sc.itemScoring(saved, []);
+    for (const [i, level] of [4, 1, "M"].entries()) {
+      const status = level === "M" ? "missing" : null;
+      await sc.saveSubmission({ itemId: item.id, classId: k.id, studentId: students[i].id, status, scores: status ? {} : { quick: level } }, { item: saved, scoring });
+    }
+  });
+}
+
+async function exportLines(page) {
+  await page.keyboard.press("e");
+  const dialog = page.getByRole("dialog", { name: "Export grades" });
+  const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Export CSV" }).click()]);
+  const fs = await import("node:fs/promises");
+  return (await fs.readFile(await download.path(), "utf8")).replace(/^﻿/, "").trim().split("\r\n");
+}
+
+test("Setup → Grading: missing work and a minimum change Data and export; checklist ticks", async ({ page }) => {
+  await setup(page);
+  // The checklist offers it, not done yet.
+  await page.goto("/#/welcome");
+  const checkItem = page.locator(".check-item", { hasText: "Grading options" });
+  await expect(checkItem).toContainText("(to do)");
+
+  await page.goto("/#/settings/grading");
+  const section = page.locator("#grading");
+  await expect(section.getByRole("radio", { name: "0% (usual)" })).toBeChecked();
+  await section.getByRole("button", { name: "Keep the usual rules" }).click();
+  await expect(section.getByRole("button", { name: "Keep the usual rules" })).toBeHidden();
+  await page.goto("/#/welcome");
+  await expect(checkItem).toContainText("(done)");
+
+  // Missing counts as 60%, minimum 50%.
+  await page.goto("/#/settings/grading");
+  await section.getByLabel("Missing work counts as this percent").fill("60");
+  await section.getByLabel("Missing work counts as this percent").blur();
+  await expect(section.getByRole("radio", { name: /A set percent/ })).toBeChecked();
+  await section.getByRole("checkbox").check();
+
+  await page.goto("/#/data");
+  const rows = page.getByRole("table", { name: "Class overview" }).locator("tbody tr");
+  // Ben 25% -> 50% (minimum); Cara's missing work counts as 60%.
+  await expect(rows.nth(1).locator(".data-overall")).toHaveText("50%");
+  await expect(rows.nth(2).locator(".data-overall")).toHaveText("60%");
+  expect(await exportLines(page)).toEqual(["Student,Ticket 1", "Out of,4", "Ana,4", "Ben,2", "Cara,2.4"]);
+
+  // Not counted: Cara's missing work exports as M and has no overall.
+  await page.goto("/#/settings/grading");
+  await section.getByRole("radio", { name: /Not counted/ }).check();
+  await page.goto("/#/data");
+  await expect(rows.nth(2).locator(".data-overall")).not.toContainText("%");
+  expect((await exportLines(page)).at(-1)).toBe("Cara,M");
+});

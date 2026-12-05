@@ -14,7 +14,7 @@
         },
         {
           "name": "openSections",
-          "value": "[\"appearance\", \"guides\", \"backup\", \"storage\", \"school-year\", \"bell-schedule\", \"rotation-groups\", \"rotations\", \"no-school\", \"grading-periods\", \"sub-days\", \"standards\", \"flags\", \"jobs\", \"standards-browse\"]"
+          "value": "[\"appearance\", \"guides\", \"backup\", \"storage\", \"school-year\", \"bell-schedule\", \"rotation-groups\", \"rotations\", \"no-school\", \"grading-periods\", \"sub-days\", \"standards\", \"grading\", \"flags\", \"jobs\", \"standards-browse\"]"
         },
         {
           "name": "welcomeSeen",

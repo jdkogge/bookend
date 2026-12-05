@@ -56,6 +56,7 @@ function appearanceSection() {
 }
 import { scheduleSections } from "./schedule-settings.js";
 import { makeCollapsible } from "../ui/collapsible.js";
+import { gradingSection } from "./grading-settings.js";
 import { scanUsage, scanLimitBytes, setScanLimit, otherDataBytes, browserEstimate, SCAN_LIMIT_CHOICES } from "../data/storage-use.js";
 import { removeScan, formatSize } from "../data/scans.js";
 import { taskKey } from "../data/scores.js";
@@ -549,6 +550,7 @@ const GROUPS = [
     title: "Teaching",
     sections: [
       ["standards", "§", "Standards", "The standards you plan with"],
+      ["grading", "%", "Grading", "Optional: missing work, a minimum score"],
       ["flags", "⚑", "Flags", "Your markers for student work"],
       ["labels", "●", "Color labels", "Marks on classwork, like rigor or focus"],
       ["jobs", "☐", "Jobs", "Classroom jobs that rotate each week"],
@@ -564,7 +566,7 @@ export const settingsPage = {
   // Settings is a single page with no side panels: every section in
   // groups, each one line (symbol, name, description) until opened.
   render: () => {
-    const built = [appearanceSection(), guidesSection(), backupSection(), storageSection(), ...scheduleSections(), standardsSection(), flagsSection(), labelsSection(), jobsSection()];
+    const built = [appearanceSection(), guidesSection(), backupSection(), storageSection(), ...scheduleSections(), standardsSection(), gradingSection(), flagsSection(), labelsSection(), jobsSection()];
     const byId = new Map(built.map((el) => [el.id, el]));
     const all = [];
 
