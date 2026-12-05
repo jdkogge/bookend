@@ -8,6 +8,10 @@ How to edit:
 - Each "## Heading" is one popup: the heading is its title, and the
   text under it is what it says. Keep it to a sentence or two.
   **bold** and *italic* work.
+- Write keyboard shortcuts as {key:id}, for example {key:backup} or
+  {key:Enter}, never as typed letters. They show as keys and follow
+  any keys the teacher changes. The ids are in the ? list's code
+  (src/views/*.js and src/main.js).
 - The "@ ..." line says what the popup points at (leave it as it is
   unless you know CSS). With no "@" line, the popup sits in the middle.
   If what it points at isn't on the page yet, that popup is skipped.
@@ -17,26 +21,26 @@ How to edit:
 # App
 
 ## A quick look around
-Here are the main parts of Bookended. Press → or Enter for the next tip. Esc to stop.
+Here are the main parts of Bookended. Press {key:ArrowRight} or {key:Enter} for the next tip, {key:Escape} to stop.
 
 ## Your pages
 @ .app-tabs
-Schedule, Plans, Classes, Grades, and Data. Each tab has a key: S, P, C, G, D.
+Schedule, Plans, Classes, Grades, and Data. Each tab has a key: {key:go-calendar} {key:go-classwork} {key:go-classes} {key:go-grades} {key:go-data}.
 
 ## Actions and keys
 @ .toolbar
-Each page’s actions are in this row, with their keys. Press ? any time to see them all.
+Each page’s actions are in this row, with their keys. Press {key:cheatsheet} any time to see them all.
 
 ## Setup
 @ .header-link[data-path="settings"]
-Your school year, bell schedule, standards, flags and color labels. Start here if the app is new.
+Your school year, bell schedule, standards, flags and color labels. Start here if the app is new ({key:go-settings}).
 
 ## Undo
 @ .undo-buttons
-Any change can be undone (⌘Z, or Ctrl+Z) until you close the tab.
+Any change can be undone ({key:undo}) until you close the tab.
 
 ## Your data stays here
-Everything is saved on this computer only: no account, nothing sent anywhere. Back up now and then with **Shift+B** or Setup → Backup.
+Everything is saved on this computer only: no account, nothing sent anywhere. Back up now and then with {key:backup} or Setup → Backup.
 
 ## That’s it
 Each page has its own short tour the first time you open it. Turn tours off, or take this one again, in Setup → Guides.
@@ -49,29 +53,29 @@ Choose which classes to show.
 
 ## The calendar
 @ .workspace-center
-Units run across each class’s real meeting days with that day’s classwork. Drag classwork to move it. V switches week, month, and day.
+Units run across each class’s real meeting days with that day’s classwork. Drag classwork to move it. {key:calendar-toggle} switches week, month, and day.
 
 ## The day
 @ .side-panel-right
-Click a day or class to see its plan: notes, materials, check-ins and jobs. **Print…** (Shift+P) prepares a physical roadmap for the day.
+Click a day or class to see its plan: notes, materials, check-ins and jobs. **Print day…** ({key:calendar-print}) prints a roadmap for the day.
 
 # Plans
 
 ## Units and classwork
 @ .side-panel-left
-Your units and one-off classwork. Search, filter, and sort them into folders (F).
+Your units and one-off classwork. Search, filter, and add them to folders ({key:classwork-add-to-folder}). Drag classwork into a folder, drag a folder to reorder it, or drop it in the middle to delete it.
 
 ## The timeline
 @ .timeline-grid
-One row per piece of classwork, across class days D1, D2… Arrows move it; Shift+arrows make it longer or shorter.
+One row per piece of classwork, across class days D1, D2… {key:classwork-earlier} {key:classwork-later} move it; {key:classwork-shorter} {key:classwork-longer} make it shorter or longer.
 
 ## Details
 @ .side-panel-right
-Edit the selected classwork: notes, standards, scoring and color labels (L, then a number).
+Edit the selected classwork: notes, standards, scoring and color labels ({key:classwork-label}, then a number).
 
 ## Schedule it
 @ .toolbar
-**Schedule…** (Shift+S) puts a unit on your classes’ real days. Change the unit and every class updates.
+**Schedule…** ({key:classwork-schedule}) puts a unit on your classes’ real days. Change the unit and every class updates.
 
 # Grades
 
@@ -81,35 +85,35 @@ Classwork that’s ready to grade, newest first.
 
 ## Grading
 @ .workspace-center
-Number keys enter grades. Add scans (PDFs or images) with U, assign student names to pages with Enter, and press V for the roster view.
+Number keys enter grades. Add scans (PDFs or photos) with {key:grades-add-scans}, name each page’s student with {key:Enter}, and switch to the roster with {key:grades-view}.
 
 ## The student
 @ .side-panel-right
-Grades, any notes, and custom flags (F, then a number) for the current student. 
+Grades, any notes, and custom flags ({key:grades-flag}, then a number) for the current student.
 
 # Data
 
 ## Pick a class
 @ .side-panel-left
-See how one class is doing.
+Choose a class, then a student or a piece of classwork.
 
 ## The class
 @ .workspace-center
-Every student’s scores, insights, and how the class is doing on each learning target.
+Every student’s scores, insights, and how the class is doing on each learning target. {key:data-view} switches between the class, one student, and one assignment.
 
-## Export
+## Export and print
 @ .toolbar
-Export a CSV for your gradebook.
+**Export grades…** ({key:data-export}) makes a CSV for your gradebook. **Print…** ({key:data-print}) prints what’s on screen, and in the Assignment view **Curve…** ({key:data-curve}) adjusts scores.
 
 # Classes
 
 ## Your classes
 @ .side-panel-left
-Grouped by grade. N adds a class; ⌫ deletes the open one (it asks first).
+Grouped by grade. {key:classes-new} adds a class; {key:Backspace} deletes the open one (it asks first).
 
 ## Add students
 @ .add-students
-Type a name and press Enter, or paste a whole list.
+Type a name and press {key:Enter}, or paste a whole list.
 
 ## The roster
 @ .roster
@@ -117,13 +121,13 @@ Click a student for their stars and notes. Shift-click selects several.
 
 ## Jobs
 @ .class-jobs
-Classroom jobs rotate every week by themselves. Add new jobs for everyone, by class, or to accompany specific classwork in setup.
+Classroom jobs rotate every week by themselves; {key:classes-jobs} changes this week’s. In Setup → Jobs, add jobs for every class or only some, and for every day or only with certain classwork.
 
 # Setup
 
 ## Sections
 @ .settings-page
-Each line opens a section. The first time, work top to bottom through the school calendar.
+Each line opens a section. The first time, work through the School calendar sections from top to bottom.
 
 ## Backup
 @ #backup

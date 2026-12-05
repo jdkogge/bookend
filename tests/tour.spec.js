@@ -81,3 +81,20 @@ test("Look around first on the welcome box starts the app tour, then the page's"
   await tour(page).getByRole("button", { name: "Done" }).click();
   await expect(tour(page).getByRole("heading")).toHaveText("Your classes");
 });
+
+test("every {key:...} in tour.md is a real shortcut or key, and shows as keys", async ({ page }) => {
+  await page.goto("/#/about");
+  const bad = await page.evaluate(async () => {
+    const text = (await import("/tour.md?raw")).default.replace(/<!--[\s\S]*?-->/g, "");
+    const { keyFor } = await import("/src/ui/keyboard.js");
+    const keyNames = ["Enter", "Escape", "Backspace", "ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown"];
+    return [...text.matchAll(/\{key:([^}]+)\}/g)].map((m) => m[1]).filter((id) => !keyFor(id) && !keyNames.includes(id));
+  });
+  expect(bad).toEqual([]);
+  const keys = await page.evaluate(async () => {
+    const { renderMarkdown } = await import("/src/ui/markdown.js");
+    const p = renderMarkdown("Back up with {key:backup}.")[0];
+    return [...p.querySelectorAll("kbd")].map((k) => k.textContent).join(" ");
+  });
+  expect(keys).toContain("B");
+});

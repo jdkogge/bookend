@@ -1,23 +1,25 @@
 // A very small Markdown reader for the About page (about.md): headings
 // (#, ##, ###), paragraphs, lists (- item), highlighted lines (> text,
 // shown in the accent color), **bold**, *italic*, and
-// [links](https://...) (a link to a .zip file downloads it). It builds page elements directly (no HTML from the
+// [links](https://...) (a link to a .zip file downloads it), and
+// shortcuts written {key:id} (shown as keys; see keyed() in dom.js). It builds page elements directly (no HTML from the
 // file is ever run), and <!-- notes --> are skipped.
 
-import { h } from "./dom.js";
+import { h, keyCaps } from "./dom.js";
 
 // Web links, email, page links, and files that come with the app (like
 // the source code zip, which downloads).
 const SAFE_LINK = /^(https?:|mailto:|#|[\w./-]+$)/i;
 
-// **bold**, *italic*, [text](url) inside a line.
+// **bold**, *italic*, [text](url), {key:id} inside a line.
 function inline(text) {
   const out = [];
-  const pattern = /\*\*(.+?)\*\*|\*(.+?)\*|\[([^\]]+)\]\(([^)\s]+)\)/g;
+  const pattern = /\*\*(.+?)\*\*|\*(.+?)\*|\[([^\]]+)\]\(([^)\s]+)\)|\{key:([^}]+)\}/g;
   let at = 0;
   for (const m of text.matchAll(pattern)) {
     if (m.index > at) out.push(text.slice(at, m.index));
-    if (m[1]) out.push(h("strong", {}, inline(m[1])));
+    if (m[5]) out.push(keyCaps(m[5]));
+    else if (m[1]) out.push(h("strong", {}, inline(m[1])));
     else if (m[2]) out.push(h("em", {}, inline(m[2])));
     else if (SAFE_LINK.test(m[4])) {
       const attrs = /^https?:/i.test(m[4]) ? { target: "_blank", rel: "noopener" } : /\.zip$/i.test(m[4]) ? { download: "" } : {};
