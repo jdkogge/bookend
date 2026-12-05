@@ -175,7 +175,9 @@ function createView(showDetail) {
   // bar, and the units and classwork it holds are listed below.
   let folders = [];
   let allItems = []; // every classwork item, for looking inside units
-  let sourceId = "lib:all";
+  // The selected view or folder; null = nothing selected (everything shows).
+  let sourceId = null;
+  let sourceRestored = false;
   // After clicking empty space in the left panel (or working in the
   // middle), the lists don't highlight the open unit or classwork.
   let listQuiet = false;
@@ -309,9 +311,10 @@ function createView(showDetail) {
     renderRight();
   }
 
-  // Not in a folder any more (back to All classwork). The caller redraws.
+  // Not in a folder any more: nothing selected (everything shows). The
+  // caller redraws.
   function leaveFolder() {
-    sourceId = "lib:all";
+    sourceId = null;
     setSetting("classworkFolder", sourceId);
     listSel.only(null, { silent: true });
   }
@@ -456,7 +459,9 @@ function createView(showDetail) {
           // if it's open but not selected (after working in the middle), the
           // click selects it again.
           onclick: () => {
-            if (x.id !== sourceId || !isUserFolder(x)) return selectSource(x.id);
+            if (x.id !== sourceId) return selectSource(x.id);
+            // The selected view again: deselect it (everything shows).
+            if (!isUserFolder(x)) return selectSource(null);
             if (!folderActive) {
               folderActive = true;
               if (itemSel.size) itemSel.only(null);
@@ -739,7 +744,7 @@ function createView(showDetail) {
     });
     if (!ok) return;
     await deleteFolder(x);
-    if (sourceId === x.id) selectSource("lib:all");
+    if (sourceId === x.id) selectSource(null);
     announce(`Deleted ${x.name}.`);
   }
 
@@ -1635,7 +1640,12 @@ function createView(showDetail) {
       getSetting("classworkFolder"),
       listLabels(),
     ]);
-    if (savedSource && sources().some((x) => x.id === savedSource)) sourceId = savedSource;
+    // The remembered view or folder, on first opening only (later loads
+    // might read it before a new choice is saved). A deleted folder: none.
+    if (!sourceRestored) {
+      sourceRestored = true;
+      if (savedSource && sources().some((x) => x.id === savedSource)) sourceId = savedSource;
+    } else if (sourceId && !sources().some((x) => x.id === sourceId)) sourceId = null;
     // Update the target list in place, so fields drawn earlier see new targets.
     targets.splice(0, targets.length, ...freshTargets);
     // Open what was open last; if it's gone, the newest unit (or standalone item).

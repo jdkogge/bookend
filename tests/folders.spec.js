@@ -200,13 +200,13 @@ test("folded away or clicked off means not selected; the middle takes over from 
   await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "true");
   // Folding Folders lets go of Clay.
   await tree(page).getByRole("button", { name: /^Folders/ }).click();
-  await expect(source(page, "All classwork")).toHaveAttribute("aria-pressed", "true");
+  await expect(tree(page).locator('.folder-row[aria-pressed="true"]')).toHaveCount(0); // nothing selected
   await tree(page).getByRole("button", { name: /^Folders/ }).click();
   // Empty space in the left panel lets go too.
   await source(page, "Clay").click();
   await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "true");
   await tree(page).locator(".folder-heading").dispatchEvent("pointerdown"); // beside "Folders", not on it
-  await expect(source(page, "All classwork")).toHaveAttribute("aria-pressed", "true");
+  await expect(tree(page).locator('.folder-row[aria-pressed="true"]')).toHaveCount(0); // nothing selected
   // The middle: Clay stays open but isn't selected; a click selects it again.
   await source(page, "Clay").click();
   await page.locator(".builder").click({ position: { x: 5, y: 5 } });
@@ -270,7 +270,7 @@ test("clicking the open folder closes it; ⌫ with a folder selected deletes the
   await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "true");
   await source(page, "Clay").click();
   await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "false");
-  await expect(source(page, "All classwork")).toHaveAttribute("aria-pressed", "true");
+  await expect(tree(page).locator('.folder-row[aria-pressed="true"]')).toHaveCount(0); // nothing selected
   // ⌫ asks, starting on Cancel.
   await source(page, "Clay").click();
   await page.keyboard.press("Backspace");
@@ -307,4 +307,15 @@ test("drag a folder onto the middle to delete it; drag classwork there to take i
   await dragToMiddle(source(page, "Paint"));
   await expect(source(page, "Paint")).toHaveCount(0);
   await expect(page.locator(".toolbar-status")).toContainText("Its classwork stays");
+});
+
+test("clicking the selected view again deselects it; everything shows", async ({ page }) => {
+  await someClasswork(page);
+  await source(page, "Standalone").click();
+  await expect(source(page, "Standalone")).toHaveAttribute("aria-pressed", "true");
+  await expect(unitsList(page)).toHaveCount(0);
+  await source(page, "Standalone").click();
+  await expect(tree(page).locator('.folder-row[aria-pressed="true"]')).toHaveCount(0);
+  await expect(unitsList(page)).toHaveCount(3);
+  await expect(standaloneList(page)).toHaveCount(1);
 });
