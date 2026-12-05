@@ -27,10 +27,10 @@ const remembered = (key) => {
   }
 };
 
-// ▸ THE "BUY ME A COFFEE" BUTTON at the top of About. Put the page's web
+// ▸ THE "BUY ME A COFFEE" BUTTON at the top right of About. Put the page's web
 // address between the quotes (e.g. "https://buymeacoffee.com/yourname").
 // Left empty, the button isn't shown.
-export const DONATE_URL = "";
+export const DONATE_URL = "www.jessekogge.com";
 
 export const aboutSeen = () => remembered("aboutSeen");
 
@@ -75,8 +75,9 @@ export const aboutPage = {
 };
 
 // Opens the donation page in a new tab (nothing is sent from Bookended).
+// "www.example.com" works too: https:// is added when it's missing.
 const donateButton = () =>
-  DONATE_URL ? h("p", { class: "about-donate" }, h("a", { href: DONATE_URL, class: "button-link", target: "_blank", rel: "noopener noreferrer" }, "Buy me a coffee ↗")) : null;
+  DONATE_URL ? h("p", { class: "about-donate" }, h("a", { href: /^https?:\/\//.test(DONATE_URL) ? DONATE_URL : `https://${DONATE_URL}`, class: "button-link", target: "_blank", rel: "noopener noreferrer" }, "Buy me a coffee ↗")) : null;
 
 // The small print at the bottom: copyright, license, logo, libraries.
 const creditLine = () =>
