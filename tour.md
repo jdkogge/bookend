@@ -29,21 +29,21 @@ Schedule, Plans, Classes, Grades, and Data. Each tab has a key: {key:go-calendar
 
 ## Actions and keys
 @ .toolbar
-Each page’s actions are in this row, with their keys. Press {key:cheatsheet} any time to see them all.
+Each page’s **actions** are in this row, with their keys. Press {key:cheatsheet} any time to see them all.
 
 ## Setup
 @ .header-link[data-path="settings"]
-Your school year, bell schedule, standards, flags and color labels. Start here if the app is new ({key:go-settings}).
+Your school year, bell schedule, standards, flags and color labels. **Start here if the app is new** ({key:go-settings}).
 
 ## Undo
 @ .undo-buttons
 Any change can be undone ({key:undo}) until you close the tab.
 
 ## Your data stays here
-Everything is saved on this computer only: no account, nothing sent anywhere. Back up now and then with {key:backup} or Setup → Backup.
+**Everything is saved on this computer only**: no account, nothing sent anywhere. Back up now and then with {key:backup} or **Setup → Backup**.
 
 ## That’s it
-Each page has its own short tour the first time you open it. Turn tours off, or take this one again, in Setup → Guides.
+Each page has its own short tour the first time you open it. Turn tours off, or take this one again, in **Setup → Guides**.
 
 # Schedule
 
@@ -63,7 +63,7 @@ Click a day or class to see its plan: notes, materials, check-ins and jobs. **Pr
 
 ## Units and classwork
 @ .side-panel-left
-Your units and one-off classwork. Search, filter, and add them to folders ({key:classwork-add-to-folder}). Drag classwork into a folder, drag a folder to reorder it, or drop it in the middle to delete it.
+Your units and one-off classwork. **Search, filter, and add** them to folders ({key:classwork-add-to-folder}). Drag classwork into a folder, drag a folder to reorder it, or drop it in the middle to delete it.
 
 ## The timeline
 @ .timeline-grid
@@ -99,7 +99,7 @@ Choose a class, then a student or a piece of classwork.
 
 ## The class
 @ .workspace-center
-Every student’s scores, insights, and how the class is doing on each learning target. {key:data-view} switches between the class, one student, and one assignment.
+Every student’s scores, insights, and how the class is doing on each learning target. Press {key:data-view} to cycle between class view, student view, and assignment view.
 
 ## Export and print
 @ .toolbar
@@ -121,7 +121,7 @@ Click a student for their stars and notes. Shift-click selects several.
 
 ## Jobs
 @ .class-jobs
-Classroom jobs rotate every week by themselves; {key:classes-jobs} changes this week’s. In Setup → Jobs, add jobs for every class or only some, and for every day or only with certain classwork.
+Classroom jobs rotate every week by themselves; {key:classes-jobs} changes this week’s. Add new jobs and arrangements in Setup → Jobs.
 
 # Setup
 
@@ -131,7 +131,7 @@ Each line opens a section. The first time, work through the School calendar sect
 
 ## Backup
 @ #backup
-Save everything as one file, or load a backup or setup file.
+Save everything as **one file**, or load a backup or setup file.
 
 ## Guides and tours
 @ #guides
