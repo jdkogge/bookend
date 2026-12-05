@@ -6,7 +6,9 @@
 //     shape:  "grid": a row per student, a column per piece of work
 //             "long": a row per student per piece of work
 //
-// Missing work is "M" and absent "A" (codes many gradebooks read). Work
+// Missing work is "M" and absent "A" (codes many gradebooks read), unless
+// the grading options count missing work as a set percent: then it's that
+// number. Curves and a minimum score are applied (data/grading.js). Work
 // not graded yet is left blank. Students are listed by name, as typed in
 // the roster. With several classes, the first column says which class.
 
@@ -26,9 +28,12 @@ const toCsv = (rows) => "﻿" + rows.map((r) => r.map(csvCell).join(",")).join("
 
 const round1 = (n) => Math.round(n * 10) / 10;
 
-function scoreCell(r, scores) {
+function scoreCell(r, scores, grading) {
   if (!r) return "";
-  if (r.status === "missing") return "M";
+  if (r.status === "missing") {
+    if (grading?.missing !== "percent" || r.credit === null) return "M";
+    return scores === "percent" ? Math.round(r.credit) : round1((r.credit / 100) * r.max);
+  }
   if (r.status === "absent") return "A";
   if (r.percent === null) return "";
   return scores === "percent" ? Math.round(r.percent) : round1(r.points);
@@ -63,7 +68,7 @@ export function buildGradebook(data, { classIds, tasks, scores = "points", shape
           const task = classTasks.find((t) => t.itemId === c.itemId);
           const r = task ? grid.get(st.id).get(task.key) : null;
           if (r && c.max === null) c.max = r.max;
-          row.push(scoreCell(r, scores));
+          row.push(scoreCell(r, scores, data.grading));
         }
         body.push(row);
       }
@@ -80,7 +85,7 @@ export function buildGradebook(data, { classIds, tasks, scores = "points", shape
       for (const st of students) {
         for (const t of classTasks) {
           const r = grid.get(st.id).get(t.key);
-          rows.push([...(several ? [classLabel(klass)] : []), st.name, itemName(t.item), t.date ?? "", scoreCell(r, scores), ...(scores === "points" ? [r.max] : [])]);
+          rows.push([...(several ? [classLabel(klass)] : []), st.name, itemName(t.item), t.date ?? "", scoreCell(r, scores, data.grading), ...(scores === "points" ? [r.max] : [])]);
         }
       }
     }

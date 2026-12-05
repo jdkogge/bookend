@@ -10,16 +10,24 @@
 //   a piece of work counts once every criterion is scored: points ÷ max.
 //   Overall = all points ÷ all max points. Missing counts as 0 points;
 //   absent doesn't count at all.
+//
+// Grading options (data/grading.js) can curve a piece of work, set a
+// minimum score, and change what missing work counts as. Grades
+// (percent, points, averages, overall, export) use the adjusted numbers;
+// rawPercent and rawPoints keep the scores as given. Teaching insights
+// (standards, hardest spots, slipping) use the raw scores, so a curve
+// doesn't hide where students struggle.
 
 import { getAll } from "./db.js";
 import { listTasks, listAllSubmissions, itemScoring, summarize } from "./scores.js";
 import { listFlags } from "./flags.js";
 import { loadSchedule } from "./schedule.js";
 import { addDays, todayIso, formatRange } from "./dates.js";
+import { loadGrading, adjustPercent, curveFor, missingCredit, DEFAULT_GRADING } from "./grading.js";
 
 // Everything the Data tab needs, loaded at once.
 export async function loadGradeData() {
-  const [tasks, subs, targets, standards, classes, students, schedule, flags] = await Promise.all([
+  const [tasks, subs, targets, standards, classes, students, schedule, flags, grading] = await Promise.all([
     listTasks(),
     listAllSubmissions(),
     getAll("targets"),
@@ -28,8 +36,9 @@ export async function loadGradeData() {
     getAll("students"),
     loadSchedule(),
     listFlags(),
+    loadGrading(),
   ]);
-  return { tasks, subs, targets, standards, classes, students, schedule, flags };
+  return { tasks, subs, targets, standards, classes, students, schedule, flags, grading };
 }
 
 // ── Periods ────────────────────────────────
@@ -62,21 +71,44 @@ export function inPeriod(task, period) {
 
 const round1 = (n) => Math.round(n * 10) / 10;
 
+// One student's result on one task, as given (no grading options).
 export function resultOf(task, sub, targets) {
   const scoring = itemScoring(task.item, targets);
   const sum = summarize(sub, scoring);
   const complete = !sum.status && sum.of > 0 && sum.scored === sum.of;
+  const percent = complete && sum.max ? (sum.points / sum.max) * 100 : null;
   return {
     task,
     studentId: sub?.studentId ?? null,
     sub: sub ?? null,
     status: sum.status,
     points: sum.points,
+    rawPoints: sum.points,
     max: sum.max,
-    percent: complete && sum.max ? (sum.points / sum.max) * 100 : null,
+    percent,
+    rawPercent: percent,
+    adjusted: [], // notes on what changed it: ["curved +10", "minimum 50%"]
+    credit: sum.status === "missing" ? 0 : null, // missing work: the percent it counts as (null: not counted)
     done: sum.done,
     started: sum.scored > 0,
   };
+}
+
+// Apply the grading options to one task's results for a whole class
+// (a "top" curve needs the class's top score).
+export function adjustResults(results, task, grading = DEFAULT_GRADING) {
+  const curve = curveFor(task.item, task.classId);
+  const top = Math.max(0, ...results.map((r) => r.rawPercent ?? 0));
+  for (const r of results) {
+    if (r.status === "missing") r.credit = missingCredit(grading);
+    if (r.rawPercent === null) continue;
+    const { percent, notes } = adjustPercent(r.rawPercent, { curve, top, grading });
+    if (!notes.length) continue;
+    r.percent = percent;
+    r.points = (percent / 100) * r.max;
+    r.adjusted = notes;
+  }
+  return results;
 }
 
 // The graded classwork for one class in a period, oldest first.
@@ -102,17 +134,21 @@ export function resultGrid(data, students, tasks) {
     }
     grid.set(st.id, row);
   }
+  for (const t of tasks) adjustResults(students.map((st) => grid.get(st.id).get(t.key)), t, data.grading);
   return grid;
 }
 
 // Overall for a set of results: all points ÷ all max points, with missing
-// as 0 and absent left out. null if nothing counts yet.
+// as its credit (0% unless the grading options say otherwise; null = left
+// out) and absent left out. null if nothing counts yet.
 export function overall(results) {
   let points = 0;
   let max = 0;
   for (const r of results) {
     if (r.status === "absent") continue;
     if (r.status === "missing") {
+      if (r.credit === null) continue;
+      points += (r.credit / 100) * r.max;
       max += r.max;
       continue;
     }
@@ -177,7 +213,7 @@ export function standardScores(data, results) {
         credit(own[0], own[1], level / top, r.task.key);
       }
     } else {
-      credit(item.targetIds ?? [], item.standardIds ?? [], r.percent / 100, r.task.key);
+      credit(item.targetIds ?? [], item.standardIds ?? [], r.rawPercent / 100, r.task.key);
     }
   }
 
@@ -206,8 +242,8 @@ export function slippingStudents(students, grid) {
   for (const student of students) {
     const scored = [...grid.get(student.id).values()].filter((r) => r.percent !== null && r.task.date).sort(byDate);
     if (scored.length < SLIPPING.minScored) continue;
-    const recent = mean(scored.slice(-SLIPPING.recent).map((r) => r.percent));
-    const earlier = mean(scored.slice(0, -SLIPPING.recent).map((r) => r.percent));
+    const recent = mean(scored.slice(-SLIPPING.recent).map((r) => r.rawPercent));
+    const earlier = mean(scored.slice(0, -SLIPPING.recent).map((r) => r.rawPercent));
     if (earlier - recent >= SLIPPING.drop) out.push({ student, earlier: round1(earlier), recent: round1(recent), drop: round1(earlier - recent) });
   }
   return out.sort((a, b) => b.drop - a.drop);
@@ -249,7 +285,7 @@ export function hardestSpots(data, results) {
     const scoring = itemScoring(r.task.item, data.targets);
     if (scoring.kind !== "rubric") {
       const entry = pieces.get(r.task.key) ?? { task: r.task, sum: 0, n: 0 };
-      entry.sum += r.percent;
+      entry.sum += r.rawPercent;
       entry.n += 1;
       pieces.set(r.task.key, entry);
       continue;
