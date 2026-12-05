@@ -54,19 +54,32 @@ const shorten = (text, max = 40) => (text.length > max ? `${text.slice(0, max - 
 
 const pct = (n) => (n === null || n === undefined ? "—" : `${Math.round(n)}%`);
 
+// A grade changed by the grading options (Setup → Grading) gets a * and
+// says why on hover: "Raw 62% · curved +10".
+const isAdjusted = (r) => r.adjusted?.length > 0;
+const adjustNote = (r) => (isAdjusted(r) ? [`Raw ${pct(r.rawPercent)}`, ...r.adjusted].join(" · ") : null);
+const star = (r) => (isAdjusted(r) ? "*" : "");
+
 // What a grid cell shows for one result.
 function cellText(r) {
   if (r.status === "missing") return "M";
   if (r.status === "absent") return "A";
-  if (r.percent !== null) return pct(r.percent);
+  if (r.percent !== null) return pct(r.percent) + star(r);
   return r.started ? "…" : "·";
 }
 
 function cellLabel(r) {
   if (r.status === "missing") return "missing";
   if (r.status === "absent") return "absent";
-  if (r.percent !== null) return pct(r.percent);
+  if (r.percent !== null) return isAdjusted(r) ? `${pct(r.percent)}, ${adjustNote(r)}` : pct(r.percent);
   return r.started ? "partly scored" : "not graded";
+}
+
+// The footnote on how missing work counts, from the grading options.
+function missingNote(grading) {
+  if (grading?.missing === "skip") return "Missing (M) and absent (A) don’t count.";
+  if (grading?.missing === "percent") return `Missing (M) counts as ${grading.missingPercent}%; absent (A) doesn’t count.`;
+  return "Missing (M) counts as 0; absent (A) doesn’t count.";
 }
 
 // Which view the main area shows: "class", "student" or "assignment".
@@ -354,7 +367,7 @@ function createView(showDetail) {
             h("td", { class: "num data-overall" }, pct(overall([...row.values()]))),
             tasks.map((t) => {
               const r = row.get(t.key);
-              return h("td", { class: ["num", r.status ? `is-${r.status}` : ""].join(" ").trim(), "aria-label": cellLabel(r) }, cellText(r));
+              return h("td", { class: ["num", r.status ? `is-${r.status}` : ""].join(" ").trim(), "aria-label": cellLabel(r), title: adjustNote(r) }, cellText(r));
             }),
           );
         }),
@@ -390,8 +403,9 @@ function createView(showDetail) {
         "ul",
         { class: "plain-list muted small insight-notes" },
         h("li", {}, "Overall = all points ÷ all possible points."),
-        h("li", {}, "Missing (M) counts as 0; absent (A) doesn’t count."),
+        h("li", {}, missingNote(data.grading)),
         h("li", {}, "· not graded yet, … partly scored."),
+        all.some(isAdjusted) ? h("li", {}, "* changed by a curve or the minimum score (Setup → Grading); point at it to see the score as given.") : null,
       ),
     );
   }
@@ -503,7 +517,7 @@ function createView(showDetail) {
   const scoreText = (r) => {
     if (r.status === "missing") return "Missing";
     if (r.status === "absent") return "Absent";
-    if (r.percent !== null) return `${Math.round(r.points * 10) / 10}/${r.max} · ${pct(r.percent)}`;
+    if (r.percent !== null) return `${Math.round(r.points * 10) / 10}/${r.max} · ${pct(r.percent)}${star(r)}`;
     return r.started ? "Partly scored" : "Not graded";
   };
   const flagsOf = (r) => data.flags.filter((f) => r.sub?.flags?.includes(f.id));
@@ -583,7 +597,7 @@ function createView(showDetail) {
                       { class: r.status ? `is-${r.status}` : null },
                       h("td", { class: "num" }, when(r)),
                       h("td", {}, taskLink(r.task)),
-                      h("td", { class: "num" }, scoreText(r)),
+                      h("td", { class: "num", title: adjustNote(r) }, scoreText(r)),
                       h("td", {}, flagsOf(r).map((f) => [flagMark(f), h("span", { class: "visually-hidden" }, ` ${f.name}`)])),
                     ),
                   ),
@@ -772,7 +786,7 @@ function createView(showDetail) {
                 "tr",
                 { class: [r.status ? `is-${r.status}` : "", r.studentId === studentId ? "is-current" : ""].join(" ").trim() || null },
                 h("th", { scope: "row" }, studentLink(nameOf(r))),
-                h("td", { class: "num data-score" }, scoreText(r)),
+                h("td", { class: "num data-score", title: adjustNote(r) }, scoreText(r)),
                 rubric
                   ? scoring.criteria.map((c) => {
                       const v = r.status ? null : r.sub?.scores?.[c.id];

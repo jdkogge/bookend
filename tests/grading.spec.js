@@ -91,6 +91,12 @@ test("Setup → Grading: missing work and a minimum change Data and export; chec
   // Ben 25% -> 50% (minimum); Cara's missing work counts as 60%.
   await expect(rows.nth(1).locator(".data-overall")).toHaveText("50%");
   await expect(rows.nth(2).locator(".data-overall")).toHaveText("60%");
+  // The adjusted cell has a * and the raw score on hover; the notes say how missing counts.
+  const benCell = rows.nth(1).locator("td").nth(1);
+  await expect(benCell).toHaveText("50%*");
+  await expect(benCell).toHaveAttribute("title", "Raw 25% · minimum 50%");
+  await expect(page.locator(".insight-notes").last()).toContainText("Missing (M) counts as 60%");
+  await expect(page.locator(".insight-notes").last()).toContainText("* changed by a curve or the minimum score");
   expect(await exportLines(page)).toEqual(["Student,Ticket 1", "Out of,4", "Ana,4", "Ben,2", "Cara,2.4"]);
 
   // Not counted: Cara's missing work exports as M and has no overall.
