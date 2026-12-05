@@ -98,3 +98,28 @@ test("every {key:...} in tour.md is a real shortcut or key, and shows as keys", 
   });
   expect(keys).toContain("B");
 });
+
+test("popups skipped because their target wasn't there come back once it is", async ({ page }) => {
+  // No classes yet: only "Your classes" can show.
+  await page.goto("/#/classes");
+  await expect(tour(page).getByRole("heading")).toHaveText("Your classes");
+  await expect(tour(page).locator(".tour-count")).toHaveText("1 / 1");
+  await page.keyboard.press("Escape");
+
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classes.js");
+    const k = await c.saveClass({ name: "3A", grade: "3" });
+    await c.addStudents(k.id, ["Ana"]);
+    await c.setCurrentClassId(k.id);
+  });
+  // Next time: the rest, not the one already seen.
+  await page.reload();
+  await expect(tour(page).getByRole("heading")).toHaveText("Add students");
+  await expect(tour(page).locator(".tour-count")).toHaveText("1 / 3");
+  await tour(page).getByRole("button", { name: "Skip tour" }).click();
+
+  // Then nothing (skipping counts as seen).
+  await page.reload();
+  await page.waitForTimeout(800);
+  await expect(tour(page)).toHaveCount(0);
+});

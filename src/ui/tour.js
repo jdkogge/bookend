@@ -5,8 +5,12 @@
 //   Setup → Guides). "# Schedule", "# Plans"... are each page's tour,
 //   shown the first time that page opens on this computer.
 //
+// Popups whose target isn't on the page yet (no class added, say) are
+// skipped, and come back the next time the page opens once their target
+// is there. So "seen" is kept per popup, not per tour.
+//
 // Remembered per computer in localStorage: "toursOff" (no page tours) and
-// "toursSeen" (which tours have been shown).
+// "toursSeen" (popups already shown, as "Page:Title").
 
 import tourText from "../../tour.md?raw";
 import { h, fill } from "./dom.js";
@@ -65,9 +69,11 @@ function seen() {
   }
 }
 
-function markSeen(name) {
+const stopKey = (name, stop) => `${name}:${stop.title}`;
+
+function markSeen(keys) {
   try {
-    localStorage.setItem("toursSeen", JSON.stringify([...new Set([...seen(), name])]));
+    localStorage.setItem("toursSeen", JSON.stringify([...new Set([...seen(), ...keys])]));
   } catch {
     // fine
   }
@@ -97,22 +103,25 @@ function findTarget(stop) {
   }
 }
 
-// A page's tour, the first time the page opens (if tours are on). Waits a
-// moment for the page to draw, and never covers another box.
+// A page's tour, the first time the page opens (if tours are on): only the
+// popups not seen yet whose targets are on the page. Waits a moment for
+// the page to draw, and never covers another box.
 export function maybePageTour(name) {
-  if (!toursOn() || !TOURS.has(name) || seen().includes(name) || current) return;
+  if (!toursOn() || !TOURS.has(name) || current) return;
   setTimeout(() => {
     if (current || document.querySelector("dialog[open]")) return; // e.g. the welcome box: next time
     if (!document.title.startsWith(`${name} ·`)) return; // moved on already
-    startTour(name);
+    startTour(name, { onlyNew: true });
   }, 500);
 }
 
-export function startTour(name, { then = null } = {}) {
+export function startTour(name, { then = null, onlyNew = false } = {}) {
   current?.close();
-  const stops = (TOURS.get(name) ?? []).filter((s) => findTarget(s) !== undefined);
+  const done = onlyNew ? seen() : [];
+  const stops = (TOURS.get(name) ?? []).filter((s) => findTarget(s) !== undefined && !done.includes(stopKey(name, s)));
   if (!stops.length) return;
-  markSeen(name);
+  // All of them count as seen, even if the tour is skipped partway.
+  markSeen(stops.map((s) => stopKey(name, s)));
 
   let index = 0;
   let target = null;
