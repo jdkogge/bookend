@@ -161,6 +161,36 @@ test("assignment view: the average on each rubric criterion", async ({ page }) =
   await expect(page.locator(".data-summary")).toContainText("1 of 3 scored · 2 not graded yet");
 });
 
+test("Shift+P prints the view on screen, as plain text", async ({ page }) => {
+  await setup(page);
+  // Instead of the browser's print box, keep what would print.
+  await page.evaluate(() => {
+    window.print = () => {
+      const area = document.querySelector(".print-area.data-print");
+      window.printed = { text: area?.textContent ?? "", classes: area?.className ?? "", buttons: area?.querySelectorAll("button, select").length ?? -1, landscape: [...document.querySelectorAll("style")].some((s) => s.textContent.includes("landscape")) };
+    };
+  });
+  await expect(page.getByRole("button", { name: "Print…" })).toBeVisible();
+  await page.keyboard.press("Shift+P");
+  let printed = await page.evaluate(() => window.printed);
+  expect(printed.classes).toContain("is-class");
+  expect(printed.text).toContain("3A");
+  expect(printed.text).toContain("Class average");
+  expect(printed.text).toContain("Printed");
+  expect(printed.buttons).toBe(0);
+  expect(printed.landscape).toBe(true);
+  // Afterwards the print copy is gone.
+  await expect(page.locator(".print-area.data-print")).toHaveCount(0);
+  // The Assignment view prints itself, upright.
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ticket 2");
+  await page.keyboard.press("Shift+P");
+  printed = await page.evaluate(() => window.printed);
+  expect(printed.classes).toContain("is-assignment");
+  expect(printed.text).toContain("Spread of scores");
+  expect(printed.landscape).toBe(false);
+});
+
 test("a student's page: scores over time, by standard, flags and notes, missing", async ({ page }) => {
   await setup(page);
   // Link Ticket 1 to Anchor 1, and flag Ben's Ticket 1 with a note.

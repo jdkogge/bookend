@@ -3222,6 +3222,62 @@ select.flag-filter {
   padding: 2px 0;
 }
 
+/* Printing a Data view (Shift+P): always light, thin gray borders,
+   bars and flags keep their color. */
+.data-print-foot {
+  margin-top: 0.2in;
+  font-size: 8pt;
+}
+@media print {
+  body.printing .data-print {
+    --color-bg: #fff;
+    --color-panel: #fff;
+    --color-text: #1a1a1a;
+    --color-muted: #444;
+    --color-border: #aaa;
+    --color-border-strong: #666;
+    --color-hover: #eee;
+    --color-accent: #1a1a1a;
+    font-size: 10pt;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .data-print .grade-grid-wrap,
+  .data-print .chart-wrap {
+    overflow: visible;
+  }
+  .data-print table {
+    border-collapse: collapse;
+  }
+  .data-print tr,
+  .data-print .insight,
+  .data-print .standard-bars li,
+  .data-print .data-notes li {
+    break-inside: avoid;
+  }
+  .data-print .data-assignment-table,
+  .data-print .data-student-table {
+    width: auto;
+  }
+  .data-print h1 {
+    font-size: 16pt;
+    margin: 0;
+  }
+  .data-print.is-class .data-grid {
+    font-size: 8pt;
+  }
+  .data-print.is-class .data-task-head {
+    min-width: 0;
+  }
+  .data-print .data-grid tr.is-current,
+  .data-print .data-assignment-table tr.is-current {
+    background: none;
+  }
+  .data-print .small {
+    font-size: 8.5pt;
+  }
+}
+
 /* The scores-over-time chart (ui/score-chart.js) */
 .chart-wrap {
   position: relative;

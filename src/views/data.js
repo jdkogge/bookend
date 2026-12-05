@@ -20,7 +20,7 @@ import { getSetting, setSetting } from "../data/db.js";
 import { classLabel } from "../data/classes.js";
 import { itemName } from "../data/classwork.js";
 import { itemScoring } from "../data/scores.js";
-import { formatShort } from "../data/dates.js";
+import { formatShort, formatLong } from "../data/dates.js";
 import {
   loadGradeData,
   periodChoices,
@@ -510,7 +510,8 @@ function createView(showDetail) {
   const when = (r) => (r.task.date ? formatShort(r.task.date) : "no date");
   const taskLink = (task) => h("button", { type: "button", class: "link-button", onclick: () => openTask(task.key) }, itemName(task.item));
   const section = (title, ...content) => h("section", { class: "data-section", "aria-label": title }, h("h2", { class: "label" }, title), ...content);
-  const overviewLink = () => h("button", { type: "button", class: "link-button", onclick: () => select(null) }, "Class overview");
+  // " · Class overview" after a heading's details (left out of printouts).
+  const overviewLink = () => h("span", { class: "data-overview-link" }, " · ", h("button", { type: "button", class: "link-button", onclick: () => select(null) }, "Class overview"));
 
   // Rows of labeled bars: [{ label, detail, percent (bar length), text }].
   const bars = (rows, name) =>
@@ -549,7 +550,7 @@ function createView(showDetail) {
           "div",
           {},
           h("h1", {}, st.name),
-          h("p", { class: "muted small" }, [classLabel(klass), period().label].join(" · "), " · ", overviewLink()),
+          h("p", { class: "muted small" }, [classLabel(klass), period().label].join(" · "), overviewLink()),
         ),
       ),
       h(
@@ -690,7 +691,7 @@ function createView(showDetail) {
     if (!students.length || !task) {
       fill(
         main,
-        h("div", { class: "page-heading" }, h("div", {}, h("h1", {}, classLabel(klass)), h("p", { class: "muted small" }, [period().label, "Assignment view"].join(" · "), " · ", overviewLink()))),
+        h("div", { class: "page-heading" }, h("div", {}, h("h1", {}, classLabel(klass)), h("p", { class: "muted small" }, [period().label, "Assignment view"].join(" · "), overviewLink()))),
         h("p", { class: "muted" }, !students.length ? "This class has no students yet." : "No graded work in this period yet."),
       );
       return;
@@ -720,7 +721,6 @@ function createView(showDetail) {
             [classLabel(klass), task.date ? `due ${formatShort(task.date)}` : "no date", task.unit ? task.unit.title || "Untitled unit" : null, `${i + 1} of ${tasks.length} in ${period().label}`]
               .filter(Boolean)
               .join(" · "),
-            " · ",
             overviewLink(),
           ),
         ),
@@ -818,6 +818,42 @@ function createView(showDetail) {
         ),
       ),
     );
+  }
+
+  // ── Print ────────────────────────────────
+
+  // Shift+P prints the view on screen (class overview, student, or
+  // assignment): a light copy of the main area with menus and buttons
+  // turned into plain text. The class overview prints sideways (landscape)
+  // so more classwork fits across.
+  function printView() {
+    if (!data?.classes?.length) return cantDo("No classes yet. Add them on the Classes tab.");
+    const copy = main.cloneNode(true);
+    for (const select of copy.querySelectorAll("select")) select.replaceWith(h("span", {}, select.selectedOptions[0]?.textContent ?? ""));
+    for (const el of copy.querySelectorAll(".data-overview-link")) el.remove();
+    // Buttons become plain text, keeping what's inside (a classwork name and its date).
+    for (const button of copy.querySelectorAll("button")) {
+      const span = h("span", { class: button.classList.contains("data-task-link") ? "data-task-link" : null });
+      span.append(...button.childNodes);
+      button.replaceWith(span);
+    }
+    for (const el of copy.querySelectorAll(".chart-tip, .chart-hit")) el.remove();
+    for (const el of copy.querySelectorAll("[tabindex]")) el.removeAttribute("tabindex");
+    copy.removeAttribute("class");
+    const sheet = h("div", { class: `print-area data-print is-${mode}` }, copy, h("p", { class: "data-print-foot" }, `Printed ${formatLong(todayIso())} · Bookended`));
+    const pageSize = mode === "class" ? h("style", {}, "@page { size: letter landscape; margin: 0.4in; }") : null;
+    if (pageSize) document.head.append(pageSize);
+    document.body.append(sheet);
+    document.body.classList.add("printing");
+    const done = () => {
+      document.body.classList.remove("printing");
+      sheet.remove();
+      pageSize?.remove();
+      window.removeEventListener("afterprint", done);
+    };
+    window.addEventListener("afterprint", done);
+    window.print();
+    setTimeout(done, 1000); // in case afterprint doesn't fire
   }
 
   // ── Export grades ────────────────────────
@@ -978,7 +1014,7 @@ function createView(showDetail) {
 
   whileConnected(main, "datachange", () => load().catch(() => {}));
 
-  return { left, main, load, step, stepClass, stepTask, cycleView, overview: () => select(null), openExport };
+  return { left, main, load, step, stepClass, stepTask, cycleView, printView, overview: () => select(null), openExport };
 }
 
 export const dataPage = {
@@ -987,7 +1023,13 @@ export const dataPage = {
   glyph: "▥",
   shortcut: "d",
   cheatSheet: [
-    { title: "Export", rows: [{ ids: ["data-export"], text: "Export grades (CSV for a gradebook)" }] },
+    {
+      title: "Export and print",
+      rows: [
+        { ids: ["data-export"], text: "Export grades (CSV for a gradebook)" },
+        { ids: ["data-print"], text: "Print this view" },
+      ],
+    },
     {
       title: "Moving around",
       rows: [
@@ -1001,6 +1043,7 @@ export const dataPage = {
   ],
   actions: [
     { id: "data-export", key: "e", label: "Export grades…", description: "Export grades as a spreadsheet (CSV)", run: () => view?.openExport() },
+    { id: "data-print", key: "Shift+P", label: "Print…", description: "Print the view on screen", run: () => view?.printView() },
     { id: "data-view", key: "v", label: "Class / Student / Assignment", description: "Switch between the class overview, a student, and one assignment", run: () => view?.cycleView() },
     { id: "data-prev-task", key: "ArrowLeft", description: "Previous classwork", run: () => view?.stepTask(-1), toolbar: false },
     { id: "data-next-task", key: "ArrowRight", description: "Next classwork", run: () => view?.stepTask(1), toolbar: false },
