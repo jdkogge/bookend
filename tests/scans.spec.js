@@ -106,12 +106,12 @@ test("grade from the pages: the page's student is graded, then on to the next st
   // The roster shows both grades and page counts; Cara has no pages.
   await page.keyboard.press("v");
   const rows = page.getByRole("table", { name: "Grades" }).locator("tbody tr");
-  await expect(rows.nth(0)).toContainText("4 Exceeds");
-  await expect(rows.nth(1)).toContainText("3 Meets");
+  await expect(rows.nth(0)).toContainText("4/4");
+  await expect(rows.nth(1)).toContainText("3/4");
   await expect(rows.nth(0)).toContainText("2");
   // Cara has no pages and no grade: "No work yet" (not saved) until marked.
   await expect(rows.nth(2)).toContainText("No work yet");
-  await expect(page.locator(".scan-progress")).toContainText("1 no work yet");
+  await expect(page.locator(".scan-progress")).toContainText(/No work yet\s*1/);
   await page.getByRole("button", { name: "Mark missing…" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Mark missing" }).click();
   await expect(rows.nth(2)).toContainText("Missing");

@@ -21,7 +21,7 @@ test("about note autosaves and stays while typing; dated notes with check-in", a
   await expect(panel.getByLabel("About")).toBeFocused();
 
   await panel.getByLabel("New note").fill("Upset about clay breaking");
-  await panel.getByLabel("Check in").check();
+  await panel.getByLabel("Check-in reminder").check();
   await panel.getByRole("button", { name: "Add note" }).click();
   const notes = panel.getByRole("list", { name: "Notes" });
   await expect(notes).toContainText("Upset about clay breaking");

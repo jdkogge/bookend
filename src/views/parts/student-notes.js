@@ -31,7 +31,7 @@ export function studentNotesPart(student) {
     "form",
     { class: "note-form" },
     text,
-    h("div", { class: "note-form-row" }, date, h("label", { class: "check-label", for: "new-note-check-in" }, checkIn, " Check in"), add),
+    h("div", { class: "note-form-row" }, date, h("label", { class: "check-label", for: "new-note-check-in" }, checkIn, " Check-in reminder"), add),
   );
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -91,10 +91,10 @@ export function studentNotesPart(student) {
   return h(
     "div",
     { class: "student-notes" },
-    h("h4", { class: "label" }, h("label", { for: "student-about" }, "About")),
+    h("h4", { class: "label" }, h("label", { for: "student-about" }, "About ", h("span", { class: "label-aside" }, "(permanent notes)"))),
     about,
     autosave.status,
-    h("h4", { class: "label" }, "Notes"),
+    h("h4", { class: "label" }, "Notes ", h("span", { class: "label-aside" }, "(daily notes)")),
     form,
     list,
   );

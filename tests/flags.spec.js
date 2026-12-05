@@ -52,11 +52,11 @@ test("F then a number flags the student; again removes it; numbers still grade",
   await expect(flagButton(page, "Come back later")).toHaveAttribute("aria-pressed", "true");
   // The flag didn't grade or move on.
   await expect(panel(page)).toContainText("Ana");
-  await expect(rows(page).nth(0)).not.toContainText("Meets");
+  await expect(rows(page).nth(0)).not.toContainText("/4");
   await expect(rows(page).nth(0).locator(".flag-cell")).toContainText("◆");
   // A number on its own still grades.
   await page.keyboard.press("3");
-  await expect(rows(page).nth(0)).toContainText("3 Meets");
+  await expect(rows(page).nth(0)).toContainText("3/4");
   await expect(panel(page)).toContainText("Ben");
   // Clicking a flag in the panel works too.
   await flagButton(page, "Needs conversation").click();
@@ -70,7 +70,7 @@ test("F then a number flags the student; again removes it; numbers still grade",
   await page.keyboard.press("f");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("4");
-  await expect(rows(page).nth(1)).toContainText("4 Exceeds");
+  await expect(rows(page).nth(1)).toContainText("4/4");
   // A flag number that doesn't exist says so.
   await page.keyboard.press("f");
   await page.keyboard.press("8");
@@ -85,7 +85,7 @@ test("show only flagged students; arrows skip the others", async ({ page }) => {
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("f");
   await page.keyboard.press("1");
-  await page.getByLabel("Show students").selectOption({ label: "● Needs conversation" });
+  await page.getByLabel("Filter by flag").selectOption({ label: "● Needs conversation" });
   await expect(rows(page)).toHaveCount(2);
   await expect(rows(page).nth(0)).toContainText("Ana");
   await expect(rows(page).nth(1)).toContainText("Cara");
@@ -94,7 +94,7 @@ test("show only flagged students; arrows skip the others", async ({ page }) => {
   await expect(panel(page)).toContainText("Ana");
   await page.keyboard.press("4"); // grades Ana, then on to Cara (not Ben)
   await expect(panel(page)).toContainText("Cara");
-  await page.getByLabel("Show students").selectOption({ label: "All students" });
+  await page.getByLabel("Filter by flag").selectOption({ label: "Filter scans by…" });
   await expect(rows(page)).toHaveCount(3);
 });
 
@@ -117,10 +117,10 @@ test("pages: flags show in the film strip, and the filter shows just those pages
   await page.keyboard.press("4");
   await expect(strip.nth(1)).toHaveAttribute("aria-label", /Ana, flagged: Great example/);
   await expect(strip.nth(1).locator(".thumb-flags")).toHaveText("■");
-  await page.getByLabel("Show students").selectOption({ label: "Any flag" });
+  await page.getByLabel("Filter by flag").selectOption({ label: "Any flag" });
   await expect(strip).toHaveCount(1);
   await expect(page.locator(".page-info")).toContainText("Ana");
-  await page.getByLabel("Show students").selectOption({ label: "All students" });
+  await page.getByLabel("Filter by flag").selectOption({ label: "Filter scans by…" });
   await expect(strip).toHaveCount(3);
 });
 

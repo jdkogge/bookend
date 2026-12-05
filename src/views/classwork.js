@@ -72,7 +72,7 @@ import {
   resetShift,
   effectiveDate,
 } from "../data/scheduling.js";
-import { QUICK_PRESETS, quickScoring, rubricScoring, scoringFor, describeScoring, sortLevels } from "../data/rubrics.js";
+import { QUICK_PRESETS, OLD_QUICK_PRESETS, RANGE_LIMIT, quickScoring, rangeScoring, rubricScoring, scoringFor, describeScoring, sortLevels } from "../data/rubrics.js";
 
 let view = null; // the page on screen, for toolbar shortcuts
 let focusWhenBuilt = null; // id of a field to focus once the editor is drawn
@@ -890,6 +890,8 @@ function createView(showDetail) {
     const editScoring = async () => {
       const sc = scoringFor(item, coveredTargets());
       if (sc.kind === "none") return cantDo("This classwork isn’t graded. Choose a rubric or quick scale under Scoring first.");
+      // A simple range is edited right in the panel: go to its first box.
+      if (sc.preset === "range") return scoringBox.querySelector("#i-range-min")?.focus();
       const result = await openRubricEditor({
         title: `${sc.kind === "rubric" ? "Rubric" : "Scale"}: ${itemName(item)}`,
         scoring: sc,
@@ -907,10 +909,25 @@ function createView(showDetail) {
         { id: "i-scoring" },
         [
           ["none", "Not graded"],
-          ...QUICK_PRESETS.map((p) => [`quick:${p.id}`, `Quick: ${p.label}`]),
+          ...QUICK_PRESETS.map((p) => [`quick:${p.id}`, p.label]),
+          // An older scale shows only on classwork that still uses it.
+          ...OLD_QUICK_PRESETS.filter((p) => modeOf(sc) === `quick:${p.id}`).map((p) => [`quick:${p.id}`, p.label]),
           ["rubric", "Rubric"],
         ].map(([value, label]) => h("option", { value, selected: value === modeOf(sc) }, label)),
       );
+      // Simple range: "From [0] to [10]", whole numbers in between.
+      const rangeBox = (key, label) => {
+        const box = h("input", { type: "number", id: `i-range-${key}`, class: "range-input num", min: "0", max: String(RANGE_LIMIT), step: "1", value: String(sc[key] ?? (key === "min" ? 0 : 4)), "aria-label": label });
+        box.addEventListener("change", () => {
+          const min = key === "min" ? box.value : sc.min;
+          const max = key === "max" ? box.value : sc.max;
+          item.scoring = rangeScoring(min, max);
+          autosave.save();
+          renderScoring();
+          scoringBox.querySelector(`#i-range-${key}`)?.focus();
+        });
+        return box;
+      };
       mode.addEventListener("change", () => {
         const v = mode.value;
         item.scoring = v === "none" ? { kind: "none" } : v === "rubric" ? rubricScoring(coveredTargets()) : quickScoring(v.split(":")[1]);
@@ -921,13 +938,15 @@ function createView(showDetail) {
         scoringBox,
         field("i-scoring", "How it’s scored", mode),
         h("p", { class: "muted small scoring-summary" }, describeScoring(sc)),
-        sc.kind === "quick"
+        sc.preset === "range"
+          ? h("p", { class: "range-row" }, "From ", rangeBox("min", "Lowest score"), " to ", rangeBox("max", "Highest score"))
+          : sc.kind === "quick"
           ? h("p", { class: "small level-line num" }, sortLevels(sc.levels).map((l) => `${l.value} ${l.label}`).join(" · "))
           : null,
         sc.kind === "rubric"
           ? h("ul", { class: "small criteria-line" }, sc.criteria.map((c) => h("li", {}, c.name, Number(c.weight) !== 1 ? h("span", { class: "muted" }, ` ×${c.weight}`) : null)))
           : null,
-        sc.kind !== "none"
+        sc.kind !== "none" && sc.preset !== "range"
           ? h("button", { type: "button", onclick: editScoring }, sc.kind === "rubric" ? "Edit rubric… " : "Edit scale… ", keyCaps(keyFor("classwork-edit-scoring")))
           : null,
       );

@@ -58,7 +58,7 @@ test("the new-unit guide walks through every step and saves it all", async ({ pa
   // 4 · Rubrics: the project's rubric starts from the unit's target.
   await expect(stepTitle(page)).toContainText("Rubrics");
   await expect(wizard(page)).toContainText("Rubric · 1 criterion");
-  await expect(wizard(page)).toContainText("Quick scale"); // the do-now
+  await expect(wizard(page)).toContainText("Simple range"); // the do-now
   await nextKey(page);
 
   // 5 · Schedule
@@ -124,7 +124,7 @@ test("the standalone classwork guide: question, scoring, schedule", async ({ pag
   await wizard(page).getByRole("textbox", { name: /^Question/ }).fill("What did you make this week?");
   await nextKey(page);
   await nextKey(page); // standards (optional)
-  await expect(wizard(page)).toContainText("Quick scale"); // a do-now's default
+  await expect(wizard(page)).toContainText("Simple range"); // a do-now's default
   await nextKey(page);
   await wizard(page).getByRole("button", { name: "Choose classes…" }).click();
   await page.getByRole("dialog", { name: "Schedule Friday warm-up" }).getByRole("button", { name: "Test Class 06" }).click();

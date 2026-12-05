@@ -48,8 +48,8 @@ test("quick scale: number keys grade and move to the next student", async ({ pag
   await expect(rows(page)).toHaveCount(3);
   await page.keyboard.press("4");
   await page.keyboard.press("2");
-  await expect(rows(page).nth(0)).toContainText("4 Exceeds");
-  await expect(rows(page).nth(1)).toContainText("2 Approaching");
+  await expect(rows(page).nth(0)).toContainText("4/4");
+  await expect(rows(page).nth(1)).toContainText(/2\/4\s*50%/);
   await expect(panel(page)).toContainText("Cara");
   await page.keyboard.press("7");
   await expect(page.locator(".toolbar-status")).toContainText("no level 7");
@@ -60,7 +60,7 @@ test("quick scale: number keys grade and move to the next student", async ({ pag
   const saved = () => page.evaluate(async () => (await (await import("/src/data/scores.js")).listAllSubmissions()).length);
   await expect.poll(saved).toBe(3);
   await page.reload();
-  await expect(rows(page).nth(1)).toContainText("2 Approaching");
+  await expect(rows(page).nth(1)).toContainText("2/4");
 });
 
 test("rubric: a level per criterion, then on to the next student; totals and descriptions", async ({ page }) => {
@@ -111,4 +111,25 @@ test("removing a student removes their grades (and Undo brings both back)", asyn
     await c.removeStudents([ana.id]);
   });
   expect(await count()).toBe(0);
+});
+
+test("a 0–10 range: two digits make 10, one digit grades at once when nothing longer fits", async ({ page }) => {
+  await setup(page);
+  await page.evaluate(async () => {
+    const w = await import("/src/data/classwork.js");
+    const r = await import("/src/data/rubrics.js");
+    const ticket = (await w.listAllItems()).find((i) => i.title === "Exit ticket: color");
+    await w.saveItem({ ...ticket, scoring: r.rangeScoring(0, 10) });
+  });
+  await page.reload();
+  await page.getByRole("button", { name: /Exit ticket: color/ }).click();
+  await page.keyboard.press("1");
+  await page.keyboard.press("0");
+  await expect(rows(page).nth(0)).toContainText(/10\/10\s*100%/);
+  await page.keyboard.press("7"); // no 70: graded right away
+  await expect(rows(page).nth(1)).toContainText(/7\/10\s*70%/);
+  await page.keyboard.press("1"); // waits for a second digit, then gives 1
+  await expect(rows(page).nth(2)).not.toContainText("1/10");
+  await page.clock.runFor(1000);
+  await expect(rows(page).nth(2)).toContainText("1/10");
 });

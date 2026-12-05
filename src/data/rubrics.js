@@ -2,6 +2,8 @@
 //
 // scoring: { kind: "none" }
 //        | { kind: "quick", preset, levels }
+//          preset "range" also has min and max: every whole number from
+//          min to max is a level, labeled with just the number.
 //        | { kind: "rubric", levels, criteria }
 //   levels:   [{ value: 4, label: "Exceeds" }, ...]  highest first. Words
 //             always map to a number, so scores can be added up.
@@ -19,7 +21,7 @@ export const DEFAULT_LEVELS = [
 ];
 
 export const QUICK_PRESETS = [
-  { id: "scale", label: "0–4 scale", levels: DEFAULT_LEVELS },
+  { id: "range", label: "Simple range" },
   {
     id: "cpm",
     label: "Complete / partial / missing",
@@ -31,14 +33,47 @@ export const QUICK_PRESETS = [
   },
 ];
 
+// Older classwork may still use the 0–4 scale with words (Exceeds...).
+// It keeps working, but new classwork gets a simple range instead.
+export const OLD_QUICK_PRESETS = [{ id: "scale", label: "0–4 scale (older)", levels: DEFAULT_LEVELS }];
+
+// The biggest range: 0–100 covers percentages.
+export const RANGE_LIMIT = 100;
+
+export function rangeLevels(min, max) {
+  const levels = [];
+  for (let v = max; v >= min; v--) levels.push({ value: v, label: String(v) });
+  return levels;
+}
+
+// A simple range from min to max (whole numbers, kept in order and in bounds).
+export function rangeScoring(min = 0, max = 4) {
+  let lo = Math.round(Number(min) || 0);
+  let hi = Math.round(Number(max) || 0);
+  lo = Math.max(0, Math.min(RANGE_LIMIT, lo));
+  hi = Math.max(0, Math.min(RANGE_LIMIT, hi));
+  if (lo > hi) [lo, hi] = [hi, lo];
+  if (lo === hi) {
+    // A range needs at least two numbers.
+    if (hi < RANGE_LIMIT) hi++;
+    else lo--;
+  }
+  return { kind: "quick", preset: "range", min: lo, max: hi, levels: rangeLevels(lo, hi) };
+}
+
+// A level's name for showing next to its number: nothing when the label is
+// just the number again (as in a simple range).
+export const levelWord = (level) => (level && String(level.label) !== String(level.value) ? level.label : "");
+
 const copyLevels = (levels) => levels.map((l) => ({ ...l }));
 
 export function newCriterion(name = "", targetIds = []) {
   return { id: newId(), name, targetIds, weight: 1, descriptors: {} };
 }
 
-export function quickScoring(presetId = "scale") {
-  const preset = QUICK_PRESETS.find((p) => p.id === presetId) ?? QUICK_PRESETS[0];
+export function quickScoring(presetId = "range") {
+  if (presetId === "range") return rangeScoring(0, 4);
+  const preset = [...QUICK_PRESETS, ...OLD_QUICK_PRESETS].find((p) => p.id === presetId && p.levels) ?? QUICK_PRESETS[1];
   return { kind: "quick", preset: preset.id, levels: copyLevels(preset.levels) };
 }
 
@@ -54,7 +89,7 @@ export function rubricScoring(targets = []) {
 
 // What a type of classwork starts with if no scoring was chosen yet.
 export function defaultScoring(type, targets = []) {
-  if (type === "do-now" || type === "exit-ticket") return quickScoring("scale");
+  if (type === "do-now" || type === "exit-ticket") return rangeScoring(0, 4);
   if (type === "lesson") return { kind: "none" };
   return rubricScoring(targets);
 }
@@ -98,6 +133,7 @@ export function describeScoring(scoring) {
   if (!scoring || scoring.kind === "none") return "Not graded";
   const levels = sortLevels(scoring.levels);
   const range = `${levels[0].value} ${levels[0].label} to ${levels[levels.length - 1].value} ${levels[levels.length - 1].label}`;
+  if (scoring.kind === "quick" && scoring.preset === "range") return `Simple range · ${levels[levels.length - 1].value} to ${levels[0].value}`;
   if (scoring.kind === "quick") return `Quick scale · ${range}`;
   const n = scoring.criteria.length;
   const max = maxScore(scoring);

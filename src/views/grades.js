@@ -24,7 +24,7 @@ import { getAll, getSetting, setSetting, newId } from "../data/db.js";
 import { beforeUndo } from "../data/undo.js";
 import { classLabel } from "../data/classes.js";
 import { itemName, unitName, typeLabel } from "../data/classwork.js";
-import { sortLevels, describeScoring } from "../data/rubrics.js";
+import { sortLevels, describeScoring, levelWord } from "../data/rubrics.js";
 import { formatWithWeekday, todayIso } from "../data/dates.js";
 import { listTasks, listAllSubmissions, itemScoring, scoreSlots, summarize, saveSubmission, saveSubmissions } from "../data/scores.js";
 import { addScanFiles, removeScan, saveScan, formatSize, canRememberFiles } from "../data/scans.js";
@@ -109,7 +109,9 @@ function createView(showDetail) {
     flagsFor: flagsOf,
     showPage: (page) => !flagFilter || Boolean(page.studentId && isShown(page.studentId)),
   });
-  const progressLine = h("p", { class: "grade-progress small" });
+  // Done / missing / average... as label-value pairs in two columns.
+  const progressLine = h("dl", { class: "grade-progress small", "aria-label": "Progress" });
+  const stat = (label, value, extra = null) => [h("dt", {}, label), h("dd", {}, h("span", { class: "num" }, value), extra)];
   // Messages ("Name this page first") while the toolbar is hidden. Screen
   // readers still hear them from the toolbar's own status area.
   const message = h("span", { class: "grade-message small", "aria-hidden": "true" });
@@ -287,7 +289,8 @@ function createView(showDetail) {
   // ── Main view: the grid ──────────────────
 
   const levels = () => sortLevels(scoring?.levels ?? []);
-  const levelLabel = (value) => levels().find((l) => l.value === value)?.label ?? "";
+  // "3 Meets", or just "7" in a simple range.
+  const levelText = (value) => [String(value), levelWord(levels().find((l) => l.value === value))].filter(Boolean).join(" ");
 
   function renderMain() {
     // In Pages the toolbar row is hidden for room (its buttons are in the
@@ -338,11 +341,10 @@ function createView(showDetail) {
 
     fill(
       progressLine,
-      h("span", { class: "num" }, `${done} of ${students.length}`),
-      " done",
-      missing ? [" · ", h("span", { class: "num" }, String(missing)), " missing"] : null,
-      absent ? [" · ", h("span", { class: "num" }, String(absent)), " absent"] : null,
-      average !== null ? [" · average ", h("span", { class: "num" }, `${round(average)} / ${summaries[0]?.max ?? 0}`)] : null,
+      stat("Done", `${done} of ${students.length}`),
+      average !== null ? stat("Average", `${round(average)} / ${summaries[0]?.max ?? 0}`) : null,
+      missing ? stat("Missing", String(missing)) : null,
+      absent ? stat("Absent", String(absent)) : null,
       scanProgress(),
     );
 
@@ -365,12 +367,15 @@ function createView(showDetail) {
         h(
           "div",
           { class: "grade-head" },
-          h("h1", {}, itemName(task.item)),
-          h("span", { class: "muted small" }, [classLabel(klass), task.date ? `due ${formatWithWeekday(task.date)}` : "not scheduled"].join(" · ")),
-          message,
+          h(
+            "div",
+            { class: "grade-head-title" },
+            h("h1", {}, itemName(task.item)),
+            h("p", { class: "muted small" }, [classLabel(klass), task.date ? `due ${formatWithWeekday(task.date)}` : "not scheduled"].join(" · ")),
+            message,
+          ),
           progressLine,
-          flagFilterControl(),
-          viewSwitch(),
+          h("div", { class: "grade-head-tools" }, flagFilterControl(), viewSwitch()),
         ),
         pagesView.element,
         focus ? focusBar : scanFooter(),
@@ -392,7 +397,8 @@ function createView(showDetail) {
           {},
           h("th", { scope: "col" }, "Student"),
           slots.map((c, i) => h("th", { scope: "col", class: "num score-col", title: c.name, "data-col": i }, quick ? "Score" : shortName(c.name, i))),
-          quick ? null : h("th", { scope: "col", class: "num" }, "Total"),
+          h("th", { scope: "col", class: "num" }, "Total"),
+          h("th", { scope: "col", class: "num" }, "%"),
           h("th", { scope: "col" }, "Status"),
           scan?.pages.length ? h("th", { scope: "col", class: "num" }, "Pages") : null,
           flags.length ? h("th", { scope: "col" }, "Flags") : null,
@@ -419,10 +425,11 @@ function createView(showDetail) {
                   "aria-current": active ? "true" : null,
                   onclick: () => moveTo(r, i),
                 },
-                typeof v === "number" ? (quick ? `${v} ${levelLabel(v)}` : String(v)) : h("span", { class: "muted", "aria-label": "not scored" }, "·"),
+                typeof v === "number" ? (quick ? levelText(v) : String(v)) : h("span", { class: "muted", "aria-label": "not scored" }, "·"),
               );
             }),
-            quick ? null : h("td", { class: "num" }, sum.scored ? `${round(sum.points)}/${sum.max}` : ""),
+            h("td", { class: "num" }, sum.scored ? `${round(sum.points)}/${sum.max}` : ""),
+            h("td", { class: "num" }, !sum.status && sum.scored && sum.scored === sum.of && sum.max ? `${Math.round((sum.points / sum.max) * 100)}%` : ""),
             h("td", { class: "status-cell" }, sum.status ? STATUS_WORDS[sum.status] : sum.done ? "✓" : noWorkYet(st.id, sum) ? h("span", { class: "muted" }, "No work yet") : ""),
             scan?.pages.length
               ? h(
@@ -454,7 +461,7 @@ function createView(showDetail) {
       progressLine,
       hint,
       filterControl ? h("div", { class: "flag-filter-row" }, filterControl, flagFilter ? h("span", { class: "muted small" }, `Showing ${shownCount} of ${students.length}`) : null) : null,
-      shownCount ? h("div", { class: "grade-grid-wrap" }, table) : h("p", { class: "muted" }, "No students match. Choose “All students” to see the whole class."),
+      shownCount ? h("div", { class: "grade-grid-wrap" }, table) : h("p", { class: "muted" }, "No students match. Choose “Filter scans by…” to see the whole class."),
     );
     main.querySelector("tr.is-current")?.scrollIntoView({ block: "nearest" });
   }
@@ -493,7 +500,7 @@ function createView(showDetail) {
       focusBar,
       h("strong", {}, st ? st.name : "Page not named yet"),
       st && slot
-        ? h("span", {}, scoring.kind === "quick" ? "Score" : slot.name, ": ", typeof value === "number" ? h("span", { class: "num" }, `${value} ${levelLabel(value)}`) : h("span", { class: "focus-dim" }, "not scored"))
+        ? h("span", {}, scoring.kind === "quick" ? "Score" : slot.name, ": ", typeof value === "number" ? h("span", { class: "num" }, levelText(value)) : h("span", { class: "focus-dim" }, "not scored"))
         : null,
       sum ? h("span", { class: "num" }, sum.status ? STATUS_WORDS[sum.status] : sum.scored ? `Total ${round(sum.points)} / ${sum.max}` : "") : null,
       h("span", { class: "focus-dim focus-leave" }, "Esc leaves full screen"),
@@ -611,7 +618,9 @@ function createView(showDetail) {
           "section",
           { class: ["criterion-block", i === col ? "is-active" : ""].join(" ").trim(), "aria-label": quick ? "Score" : c.name },
           quick ? null : h("h4", { class: "criterion-name" }, c.name, Number(c.weight) !== 1 ? h("span", { class: "muted small" }, ` × ${c.weight}`) : null),
-          h(
+          levels().length > 11
+            ? scoreBox(v)
+            : h(
             "div",
             { class: "level-buttons" },
             levels().map((l) =>
@@ -627,7 +636,7 @@ function createView(showDetail) {
                     setScore(l.value, { advance: false });
                   },
                 },
-                h("span", { class: "num" }, String(l.value)), " ", l.label,
+                h("span", { class: "num" }, String(l.value)), levelWord(l) ? ` ${l.label}` : "",
               ),
             ),
           ),
@@ -653,7 +662,7 @@ function createView(showDetail) {
       fill(
         detail,
         detailTop,
-        h("div", { class: "form-row grade-note" }, h("label", { for: "grade-note" }, "Note ", keyCaps(keyFor("grades-note"))), noteBox, noteAutosave.status),
+        h("div", { class: "form-row grade-note" }, h("label", { for: "grade-note" }, "Note ", h("span", { class: "muted small" }, "(this work only) "), keyCaps(keyFor("grades-note"))), noteBox, noteAutosave.status),
       );
     }
     showDetail(detail);
@@ -760,9 +769,45 @@ function createView(showDetail) {
   }
 
   function digit(n) {
-    if (!flagArmed) return setScore(n);
+    if (!flagArmed) return typeDigit(n);
     flagArmed = false;
     toggleFlag(n);
+  }
+
+  // Scores above 9 (a 0–10 range, say) take two key presses: "1" waits a
+  // moment in case "0" follows. A digit is used at once when no longer
+  // score could start with it.
+  let typed = "";
+  let typedTimer = null;
+  function typeDigit(n) {
+    clearTimeout(typedTimer);
+    typed += String(n);
+    const values = levels().map((l) => l.value);
+    const longer = values.some((v) => String(v).length > typed.length && String(v).startsWith(typed));
+    if (!longer || typed.length >= 3) {
+      const value = Number(typed);
+      typed = "";
+      return setScore(value);
+    }
+    announce(`${typed}…`);
+    typedTimer = setTimeout(() => {
+      const value = Number(typed);
+      typed = "";
+      setScore(value);
+    }, 800);
+  }
+
+  // A number box for a long range (0–100), instead of a button per score.
+  function scoreBox(value) {
+    const top = levels()[0]?.value ?? 0;
+    const bottom = levels()[levels().length - 1]?.value ?? 0;
+    const box = h("input", { type: "number", class: "score-input num", min: String(bottom), max: String(top), step: "1", value: typeof value === "number" ? String(value) : "", "aria-label": `Score, ${bottom} to ${top}` });
+    box.addEventListener("change", () => {
+      if (box.value === "") return;
+      col = 0;
+      setScore(Number(box.value), { advance: false });
+    });
+    return h("p", { class: "score-input-row" }, box, h("span", { class: "muted small" }, ` out of ${top}`));
   }
 
   function toggleFlag(n) {
@@ -792,8 +837,8 @@ function createView(showDetail) {
     if (!flags.length) return null;
     const select = h(
       "select",
-      { id: "grades-flag-filter", class: "flag-filter", "aria-label": "Show students" },
-      h("option", { value: "" }, "All students"),
+      { id: "grades-flag-filter", class: "flag-filter", "aria-label": "Filter by flag" },
+      h("option", { value: "" }, "Filter scans by…"),
       h("option", { value: "any", selected: flagFilter === "any" }, "Any flag"),
       flags.map((f) => h("option", { value: f.id, selected: flagFilter === f.id }, `${flagColor(f).shape} ${f.name}`)),
     );
@@ -841,7 +886,7 @@ function createView(showDetail) {
     const next = { ...sub, status: null, scores: { ...sub.scores, [slot.id]: value }, gradedAt: new Date().toISOString() };
     subs.set(st.id, next);
     save(next, `Grade ${st.name}`);
-    announce(`${st.name}: ${scoring.kind === "quick" ? "" : `${slot.name}: `}${value} ${level.label}`);
+    announce(`${st.name}: ${scoring.kind === "quick" ? "" : `${slot.name}: `}${levelText(value)}`);
     if (advance) {
       if (col < slots.length - 1) col++;
       else nextStudent();
@@ -920,27 +965,27 @@ function createView(showDetail) {
     if (!task) return;
     const old = progressLine.querySelector(".scan-progress");
     const fresh = scanProgress();
-    if (old) old.replaceWith(fresh ?? "");
+    if (old) fresh ? old.replaceWith(fresh) : old.remove();
     else if (fresh) progressLine.append(fresh);
   }
 
-  // "· 4 pages not named · 2 no work yet [Mark missing…]" (the button once
-  // every page is named, so the rest really have nothing turned in).
+  // "Not named 4 · No work yet 2 [Mark missing…]" (the button once every
+  // page is named, so the rest really have nothing turned in).
   function scanProgress() {
     if (!scan?.pages.length) return null;
     const unnamed = pagesView.unnamedCount();
     const without = students.filter((st) => noWorkYet(st.id, summarize(subs.get(st.id), scoring)));
+    if (!unnamed && !without.length) return null;
     return h(
-      "span",
+      "div",
       { class: "scan-progress" },
-      unnamed ? [" · ", h("span", { class: "num" }, String(unnamed)), ` ${unnamed === 1 ? "page" : "pages"} not named`] : null,
+      unnamed ? stat("Not named", `${unnamed} ${unnamed === 1 ? "page" : "pages"}`) : null,
       without.length
-        ? [
-            " · ",
-            h("span", { class: "num" }, String(without.length)),
-            " no work yet ",
-            unnamed ? null : h("button", { type: "button", class: "small-button", onclick: () => markWithoutPagesMissing() }, "Mark missing…"),
-          ]
+        ? stat(
+            "No work yet",
+            String(without.length),
+            unnamed ? null : [" ", h("button", { type: "button", class: "small-button", onclick: () => markWithoutPagesMissing() }, "Mark missing…")],
+          )
         : null,
     );
   }
@@ -1313,7 +1358,7 @@ function createView(showDetail) {
 const digit = (n) => ({
   id: `grades-level-${n}`,
   key: String(n),
-  description: n === 0 ? "Set the level (type its number, 0–9), then move on" : `Set level ${n}`,
+  description: n === 0 ? "Set the level (type its number; two digits for 10 and up), then move on" : `Set level ${n}`,
   run: () => view?.digit(n),
   toolbar: false,
   hidden: n !== 0,

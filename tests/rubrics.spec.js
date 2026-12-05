@@ -29,8 +29,8 @@ test("each type starts with sensible scoring", async ({ page }) => {
   await expect(details(page)).toContainText("up to 8 points");
 
   await details(page).getByLabel("Type").selectOption({ label: "Exit ticket" });
-  await expect(scoring).toHaveValue("quick:scale");
-  await expect(details(page)).toContainText("4 Exceeds · 3 Meets · 2 Approaching · 1 Beginning · 0 Not yet");
+  await expect(scoring).toHaveValue("quick:range");
+  await expect(details(page)).toContainText("Simple range · 0 to 4");
   await details(page).getByLabel("Type").selectOption({ label: "Lesson / work day" });
   await expect(scoring).toHaveValue("none");
 });
@@ -80,7 +80,7 @@ test("renumbering a level keeps its descriptions; duplicate numbers are refused"
 test("quick scales: switch to complete/partial/missing and rename a level", async ({ page }) => {
   await unitWithItem(page, "do-now");
   const scoring = details(page).getByLabel("How it’s scored");
-  await scoring.selectOption({ label: "Quick: Complete / partial / missing" });
+  await scoring.selectOption({ label: "Complete / partial / missing" });
   await expect(details(page)).toContainText("2 Complete · 1 Partial · 0 Missing");
   await details(page).getByRole("button", { name: /Edit scale/ }).click();
   const dialog = page.getByRole("dialog", { name: "Scale: Build the pot" });
@@ -112,4 +112,14 @@ test("max score adds the top level times each weight", async ({ page }) => {
     return [r.maxScore(rubric), r.maxScore(r.quickScoring("cpm")), r.maxScore({ kind: "none" })];
   });
   expect(results).toEqual([14, 2, 0]);
+});
+
+test("simple range: set its ends in the panel; E goes to the first box", async ({ page }) => {
+  await unitWithItem(page, "do-now");
+  await expect(details(page).getByLabel("How it’s scored")).toHaveValue("quick:range");
+  await expect(details(page).getByRole("button", { name: /Edit scale/ })).toHaveCount(0);
+  await details(page).getByLabel("Highest score").fill("10");
+  await details(page).getByLabel("Highest score").press("Tab");
+  await expect(details(page)).toContainText("Simple range · 0 to 10");
+  await expect.poll(() => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listAllItems())[0].scoring.levels.length)).toBe(11);
 });
