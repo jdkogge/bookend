@@ -3289,6 +3289,17 @@ select.flag-filter {
   font-weight: bold;
   margin: 0 0 var(--space-1);
 }
+/* "Hardest for the class" with its Show menu on the right */
+.insight-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.insight-show {
+  font-weight: normal;
+  font-size: var(--font-size-small);
+}
 .insight li {
   padding: 2px 0;
 }

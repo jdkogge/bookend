@@ -234,16 +234,26 @@ export function oftenAbsent(students, grid) {
     .sort((a, b) => b.count - a.count);
 }
 
-// Where the class scores lowest: standards (from standardScores) and
-// rubric criteria (each criterion on each piece of work), under HARD_BELOW.
-//   { standards: [{ standard, percent, pieces }], criteria: [{ name, task, percent, scored }] }
+// Where the class scores lowest, under HARD_BELOW: standards and learning
+// targets (from standardScores), rubric criteria (each criterion on each
+// piece of work), and whole pieces scored on a quick scale.
+//   { standards: [{ standard, percent, pieces }], targets: [{ target, percent, pieces }],
+//     criteria: [{ name, task, percent, scored }], pieces: [{ task, percent, scored }] }
 export function hardestSpots(data, results) {
-  const standards = standardScores(data, results).standards.filter((s) => s.percent < HARD_BELOW).sort((a, b) => a.percent - b.percent);
+  const scores = standardScores(data, results);
+  const low = (list) => list.filter((s) => s.percent < HARD_BELOW).sort((a, b) => a.percent - b.percent);
   const criteria = new Map();
+  const pieces = new Map();
   for (const r of results) {
     if (r.percent === null || !r.sub) continue;
     const scoring = itemScoring(r.task.item, data.targets);
-    if (scoring.kind !== "rubric") continue;
+    if (scoring.kind !== "rubric") {
+      const entry = pieces.get(r.task.key) ?? { task: r.task, sum: 0, n: 0 };
+      entry.sum += r.percent;
+      entry.n += 1;
+      pieces.set(r.task.key, entry);
+      continue;
+    }
     const top = Math.max(0, ...scoring.levels.map((l) => l.value));
     if (!top) continue;
     for (const c of scoring.criteria) {
@@ -257,7 +267,9 @@ export function hardestSpots(data, results) {
     }
   }
   return {
-    standards,
+    standards: low(scores.standards),
+    targets: low(scores.targets),
+    pieces: low([...pieces.values()].map((e) => ({ task: e.task, percent: round1(e.sum / e.n), scored: e.n }))),
     criteria: [...criteria.values()]
       .map((e) => ({ name: e.name, task: e.task, percent: round1((e.sum / e.n) * 100), scored: e.n }))
       .filter((c) => c.percent < HARD_BELOW)

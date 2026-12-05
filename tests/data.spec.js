@@ -187,7 +187,15 @@ test("insights: slipping, missing in a row, often absent, hardest criteria, flag
   const missing = insights.getByRole("group", { name: "Missing in a row" });
   await expect(missing).toContainText("Eve 2 missing in a row: Ticket 6, Ticket 5");
   await expect(missing).toContainText("Fay absent 2 times");
-  await expect(insights.getByRole("group", { name: "Hardest for the class" })).toContainText("Craft in Pot critique · 25%");
+  const hardest = insights.getByRole("group", { name: "Hardest for the class" });
+  await expect(hardest).toContainText("Craft in Pot critique · 25%");
+  await expect(hardest.locator("li", { hasText: "Craft" })).toHaveAttribute("title", "Craft in Pot critique");
+  // Show learning targets instead (none here); the choice is remembered.
+  await hardest.getByLabel("Hardest for the class: show").selectOption("targets");
+  await expect(hardest).toContainText("Nothing under");
+  await page.reload();
+  await expect(insights.getByLabel("Hardest for the class: show")).toHaveValue("targets");
+  await insights.getByLabel("Hardest for the class: show").selectOption("classwork");
   const flags = insights.getByRole("group", { name: "Flags" });
   await expect(flags).toContainText("Misconception ×2");
   await expect(flags).toContainText("Most: Dee (2)");

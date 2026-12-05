@@ -42,6 +42,9 @@ import { flagMark } from "../ui/flag-mark.js";
 
 let view = null;
 
+// Cuts long text to about `max` characters (the full text goes in a title).
+const shorten = (text, max = 40) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+
 const pct = (n) => (n === null || n === undefined ? "—" : `${Math.round(n)}%`);
 
 // What a grid cell shows for one result.
@@ -67,6 +70,7 @@ function createView(showDetail) {
   let classId = null;
   let periodId = "year";
   let studentId = null; // null = class overview
+  let hardestShows = "classwork"; // what "Hardest for the class" lists
 
   // Worked out from the data for the current class and period.
   let students = [];
@@ -74,8 +78,9 @@ function createView(showDetail) {
   let grid = new Map();
 
   async function load() {
-    const [d, savedClass, savedPeriod] = await Promise.all([loadGradeData(), getSetting("dataClass"), getSetting("dataPeriod", "year")]);
+    const [d, savedClass, savedPeriod, savedHardest] = await Promise.all([loadGradeData(), getSetting("dataClass"), getSetting("dataPeriod", "year"), getSetting("dataHardest", "classwork")]);
     data = d;
+    hardestShows = ["classwork", "targets", "standards"].includes(savedHardest) ? savedHardest : "classwork";
     data.classes.sort((a, b) => classLabel(a).localeCompare(classLabel(b)));
     if (!data.classes.some((k) => k.id === classId)) classId = data.classes.some((k) => k.id === savedClass) ? savedClass : data.classes[0]?.id ?? null;
     periodId = periodChoices(data.schedule).some((p) => p.id === savedPeriod) ? savedPeriod : "year";
@@ -306,6 +311,43 @@ function createView(showDetail) {
 
   const studentLink = (student) => h("button", { type: "button", class: "link-button", onclick: () => select(student.id) }, student.name);
 
+  // "Hardest for the class" shows classwork (rubric criteria and whole
+  // pieces), learning targets, or standards; the choice is remembered.
+  // Long labels are cut short; hovering shows the full text.
+  function hardestBlock(hard) {
+    const pieces = (n) => ` · ${n} ${n === 1 ? "piece" : "pieces"}`;
+    const shown = {
+      classwork: () =>
+        [
+          ...hard.criteria.map((x) => ({ percent: x.percent, li: h("li", { title: `${x.name} in ${itemName(x.task.item)}` }, shorten(x.name), h("span", { class: "muted small num" }, ` in ${shorten(itemName(x.task.item))} · ${pct(x.percent)}`)) })),
+          ...hard.pieces.map((x) => ({ percent: x.percent, li: h("li", { title: itemName(x.task.item) }, shorten(itemName(x.task.item)), h("span", { class: "muted small num" }, ` · ${pct(x.percent)}`)) })),
+        ]
+          .sort((a, b) => a.percent - b.percent)
+          .map((x) => x.li),
+      targets: () => hard.targets.map((x) => h("li", { title: x.target.text }, shorten(x.target.text), h("span", { class: "muted small num" }, ` ${pct(x.percent)}${pieces(x.pieces)}`))),
+      standards: () =>
+        hard.standards.map((x) => h("li", { title: `${x.standard.code}: ${x.standard.text}` }, h("strong", {}, x.standard.code), " ", shorten(x.standard.text, 30), h("span", { class: "muted small num" }, ` ${pct(x.percent)}${pieces(x.pieces)}`))),
+    };
+    const show = h(
+      "select",
+      { class: "insight-show", "aria-label": "Hardest for the class: show" },
+      [["classwork", "Classwork"], ["targets", "Learning targets"], ["standards", "Standards"]].map(([v, label]) => h("option", { value: v, selected: v === hardestShows }, label)),
+    );
+    show.addEventListener("change", () => {
+      hardestShows = show.value;
+      setSetting("dataHardest", hardestShows);
+      renderMain();
+      main.querySelector(".insight-show")?.focus();
+    });
+    const items = shown[hardestShows]().slice(0, 6);
+    return h(
+      "div",
+      { class: "insight", role: "group", "aria-label": "Hardest for the class" },
+      h("h3", { class: "insight-title insight-title-row" }, "Hardest for the class", show),
+      items.length ? h("ul", { class: "plain-list" }, items) : h("p", { class: "muted small" }, `Nothing under ${HARD_BELOW}%.`),
+    );
+  }
+
   function insightsSection(all) {
     const slipping = slippingStudents(students, grid);
     const streaks = missingStreaks(students, grid);
@@ -335,16 +377,7 @@ function createView(showDetail) {
           ],
           "No missing streaks.",
         ),
-        block(
-          "Hardest for the class",
-          [
-            ...hard.standards.slice(0, 4).map((x) =>
-              h("li", { title: x.standard.text }, h("strong", {}, x.standard.code), h("span", { class: "muted small num" }, ` ${pct(x.percent)} · ${x.pieces} ${x.pieces === 1 ? "piece" : "pieces"}`)),
-            ),
-            ...hard.criteria.slice(0, 4).map((x) => h("li", {}, x.name, h("span", { class: "muted small num" }, ` in ${itemName(x.task.item)} · ${pct(x.percent)}`))),
-          ],
-          `Nothing under ${HARD_BELOW}%.`,
-        ),
+        hardestBlock(hard),
         block(
           "Flags",
           flagged.map((x) =>
