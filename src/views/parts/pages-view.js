@@ -229,7 +229,10 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
     keyHints.hidden = false;
     const room = canvas.getBoundingClientRect().left - stage.getBoundingClientRect().left;
     keyHints.hidden = canvas.hidden || room < keyHints.offsetWidth + 24;
-    if (keysBrief) keysBrief.hidden = canvas.hidden || (!keyHints.hidden && zoom !== "width");
+    // The line keeps its space while off (visibility, not hidden): if it
+    // came and went, the page area would change height, the page would be
+    // redrawn at a new size, and the two could flip back and forth forever.
+    if (keysBrief) keysBrief.classList.toggle("is-off", canvas.hidden || (!keyHints.hidden && zoom !== "width"));
   }
 
   // Scans not kept in the app: ask for the file again.
@@ -520,7 +523,7 @@ function pageKeysLine() {
     h("span", { class: "page-keys-part" }, keyCaps("?"), " all keys"),
   ];
   // " · " between the parts, outside them, so the line can wrap there.
-  return h("p", { class: "page-keys-line small", "aria-label": "Page keys", hidden: true }, parts.map((p, i) => [i ? " · " : "", p]));
+  return h("p", { class: "page-keys-line small is-off", "aria-label": "Page keys" }, parts.map((p, i) => [i ? " · " : "", p]));
 }
 
 // onHide: also hide the one-line version.

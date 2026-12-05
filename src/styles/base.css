@@ -2482,6 +2482,9 @@ body[data-page="grades"][data-grades-view="pages"] .toolbar {
   text-align: right;
   color: var(--color-muted);
 }
+.page-keys-line.is-off {
+  visibility: hidden; /* keeps its space, so the page area doesn't resize */
+}
 .page-keys-part {
   white-space: nowrap; /* a key stays with its word */
 }
