@@ -260,3 +260,21 @@ test("drag folders to reorder them; folders and smart folders each sit together"
   await source(page, "Zebra").dragTo(tree(page).getByRole("button", { name: /^Folders/ }));
   await expect.poll(rows).toEqual([expect.stringContaining("Apple"), expect.stringContaining("Zebra"), expect.stringContaining("Aardvark")]);
 });
+
+test("clicking the open folder closes it; ⌫ with a folder selected deletes the folder (after asking)", async ({ page }) => {
+  await someClasswork(page);
+  await makeFolder(page, "Clay");
+  await source(page, "Clay").click();
+  await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "true");
+  await source(page, "Clay").click();
+  await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "false");
+  await expect(source(page, "All classwork")).toHaveAttribute("aria-pressed", "true");
+  // ⌫ asks, starting on Cancel.
+  await source(page, "Clay").click();
+  await page.keyboard.press("Backspace");
+  const confirm = page.getByRole("dialog", { name: "Delete Clay?" });
+  await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await confirm.getByRole("button", { name: "Delete folder" }).click();
+  await expect(source(page, "Clay")).toHaveCount(0);
+  await expect(unitsList(page)).toHaveCount(3); // the units stay
+});

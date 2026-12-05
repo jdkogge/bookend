@@ -399,9 +399,16 @@ function createView(showDetail) {
           class: `folder-row${x.kind === "folder" ? " droppable" : ""}`,
           "data-source": x.id,
           "aria-pressed": String(x.id === sourceId),
-          onclick: () => selectSource(x.id),
+          // Clicking the open folder again closes it (back to All classwork).
+          onclick: () => {
+            if (x.id !== sourceId || !isUserFolder(x)) return selectSource(x.id);
+            leaveFolder();
+            renderLeft();
+            renderRight();
+          },
           // Double-click: edit (rename, rules). Built-ins can't change.
-          ondblclick: () => (isUserFolder(x) ? editFolder(x) : cantDo("This is a built-in view, not a folder, so it can’t be edited. + Smart makes a folder that fills itself the way you choose.")),
+          // (Its two clicks open and close the folder, so open it again.)
+          ondblclick: () => (isUserFolder(x) ? (selectSource(x.id), editFolder(x)) : cantDo("This is a built-in view, not a folder, so it can’t be edited. + Smart makes a folder that fills itself the way you choose.")),
         },
         h("span", { class: "folder-name" }, sourceMark(x), x.name),
         h("span", { class: "muted small num" }, String(count(x))),
@@ -1654,6 +1661,9 @@ function createView(showDetail) {
     // standalone classwork). Each asks first.
     removeSelected: () => {
       const inRightPanel = Boolean(document.activeElement?.closest("#right-panel-body"));
+      // A folder is selected (and nothing in its list): delete the folder.
+      // It asks first; the units and classwork in it stay.
+      if (isUserFolder(currentSource()) && !inRightPanel && !lists.contains(document.activeElement)) return removeFolder(currentSource());
       if (unit && inRightPanel && itemSel.size) return removeItems(itemSel.list());
       if (unit) return removeUnit();
       if (item) return removeItems([item.id]);
@@ -1688,7 +1698,7 @@ export const classworkPage = {
         { ids: ["classwork-schedule"], text: "Schedule it for classes" },
         { ids: ["classwork-add-to-folder"], text: "Add it to folders" },
         { ids: ["classwork-label"], text: "Color label: L, then the label’s number (several selected: all of them)" },
-        { ids: ["classwork-delete-item"], text: "Delete it (outside the timeline: the whole unit)" },
+        { ids: ["classwork-delete-item"], text: "Delete it (outside the timeline: the whole unit; with a folder selected: the folder)" },
       ],
     },
     {
@@ -1722,7 +1732,7 @@ export const classworkPage = {
     { id: "classwork-shorter", key: "Shift+ArrowLeft", description: "Make the item a day shorter", run: () => view?.nudge({ length: -1 }), toolbar: false },
     { id: "classwork-extend-down", key: "Shift+ArrowDown", description: "Add the next item to the selection", run: () => view?.stepItem(1, true), toolbar: false },
     { id: "classwork-extend-up", key: "Shift+ArrowUp", description: "Add the previous item to the selection", run: () => view?.stepItem(-1, true), toolbar: false },
-    { id: "classwork-delete-item", key: "Backspace", description: "Delete the selected items, or the open unit", run: () => view?.removeSelected(), toolbar: false },
+    { id: "classwork-delete-item", key: "Backspace", description: "Delete the selected items, the selected folder, or the open unit", run: () => view?.removeSelected(), toolbar: false },
   ],
   render: ({ showDetail }) => {
     view?.flushAll(); // save anything left from a previous visit
