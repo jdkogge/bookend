@@ -82,6 +82,7 @@ table {
 .label-aside {
   text-transform: none;
   letter-spacing: 0;
+  font-size: var(--font-size-small);
 }
 
 /* Visible keyboard focus everywhere */
