@@ -196,8 +196,8 @@ test("assignments from before units are converted, nothing lost", async ({ conte
   const page = await context.newPage();
   await page.goto("/#/classwork");
   const left = page.getByRole("complementary", { name: "Classwork" });
-  await expect(left.locator(".assignment-list").first()).toContainText("Coil pots");
-  await expect(left.locator(".assignment-list").nth(1)).toContainText("Warm-up");
+  await expect(left.locator(".units-list")).toContainText("Coil pots");
+  await expect(left.locator(".standalone-list")).toContainText("Warm-up");
   await expect(heading(page)).toHaveText("Coil pots");
   await expect(page.getByLabel(/Objective/)).toHaveValue("Build a pot.");
   await left.getByRole("button", { name: /Warm-up/ }).click();

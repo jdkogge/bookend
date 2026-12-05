@@ -1647,7 +1647,7 @@ body.is-typing .toolbar-empty {
 }
 
 .folder-tree {
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--space-4);
 }
 
 .folder-list {
@@ -1704,6 +1704,30 @@ body.is-typing .toolbar-empty {
 .folder-add {
   display: flex;
   gap: 2px;
+}
+
+/* A left-panel heading you click to fold its section away. */
+.section-toggle {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.section-toggle:hover {
+  color: var(--color-text);
+}
+
+.smart-mark {
+  color: var(--color-muted);
+}
+
+.folder-divider {
+  border-top: 1px solid var(--color-border);
+  margin: var(--space-1) 0;
 }
 
 .source-actions {

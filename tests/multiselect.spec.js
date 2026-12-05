@@ -145,12 +145,13 @@ test("classwork list: select several units and delete them", async ({ page }) =>
     }
   });
   const left = page.getByRole("complementary", { name: "Classwork" });
-  const units = left.locator(".assignment-list").first().getByRole("button");
+  const units = left.locator(".units-list").getByRole("button");
   await expect(units).toHaveCount(3);
   await units.nth(0).click();
   await units.nth(2).click({ modifiers: ["Shift"] });
   await expect(details(page)).toContainText("3 selected");
   await page.keyboard.press("Backspace");
   await page.getByRole("dialog", { name: "Delete 3 units?" }).getByRole("button", { name: "Delete" }).click();
-  await expect(left.locator(".assignment-list").first()).toContainText("None here.");
+  await expect(units).toHaveCount(0);
+  await expect(left).toContainText("Nothing here yet.");
 });

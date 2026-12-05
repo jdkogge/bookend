@@ -169,7 +169,7 @@ function createView(showDetail) {
   const flushAll = () => Promise.all([unitSave?.flush(), itemSave?.flush()]);
   const remember = () => setSetting(SELECTION, { unitId: unit?.id ?? null, itemId: item?.id ?? null });
 
-  // ── Left panel: search and filters, Library, Folders, then the list ──
+  // ── Left panel: search and filters, Folders, then the lists ──
   // Like Lightroom: pick a source on the left (a built-in Library view, a
   // folder, a smart folder, or a folder group), narrow it with the filter
   // bar, and the units and classwork it holds are listed below.
@@ -193,6 +193,38 @@ function createView(showDetail) {
       // not remembered; fine
     }
   }
+
+  // A collapsible section heading for the left panel ("── FOLDERS ▾").
+  // Open unless closed before (remembered with the folder groups).
+  const sectionHead = (key, title, extra = null) => {
+    const open = !collapsed.has(key);
+    return h(
+      "div",
+      { class: "folder-heading" },
+      h(
+        "h3",
+        { class: "label" },
+        h(
+          "button",
+          {
+            type: "button",
+            class: "section-toggle",
+            "aria-expanded": String(open),
+            onclick: () => {
+              if (open) collapsed.add(key);
+              else collapsed.delete(key);
+              saveCollapsed();
+              renderLeft();
+            },
+          },
+          title,
+          h("span", { class: "section-caret", "aria-hidden": "true" }, open ? " ▾" : " ▸"),
+        ),
+      ),
+      open ? extra : null,
+    );
+  };
+  const isOpen = (key) => !collapsed.has(key);
 
   const search = h("input", { type: "search", id: "classwork-search", placeholder: "Search", "aria-label": "Search classwork" });
   const filterToggle = h("button", { type: "button", class: "small-button", "aria-expanded": "false", "aria-controls": "classwork-filters" }, "Filter");
@@ -269,7 +301,15 @@ function createView(showDetail) {
           style: depth ? `padding-left: calc(var(--space-2) + ${depth * 1.25}rem);` : null,
           onclick: () => selectSource(x.id),
         },
-        h("span", { class: "folder-name" }, label, x.kind === "smart" ? h("span", { class: "muted small" }, " (smart)") : null),
+        h(
+          "span",
+          { class: "folder-name" },
+          // ⚙ marks a smart folder (one that fills itself), built in or made.
+          x.kind === "smart" || x.rules || (x.test && x.id !== "lib:all")
+            ? [h("span", { class: "smart-mark", "aria-hidden": "true", title: "Smart folder: fills itself" }, "⚙ "), h("span", { class: "visually-hidden" }, "Smart folder: ")]
+            : null,
+          label,
+        ),
         h("span", { class: "muted small num" }, String(count(x))),
       );
       // Drop units or classwork onto a folder to add them.
@@ -293,14 +333,14 @@ function createView(showDetail) {
     };
     const groups = folders.filter((f) => f.kind === "group");
     const loose = folders.filter((f) => f.kind !== "group" && !groups.some((g) => g.id === f.parentId));
+    // Built-in smart folders (All, Units, Not scheduled...) come first, then
+    // the teacher's own folders, groups and smart folders.
+    const open = isOpen("sec:folders");
     fill(
       tree,
-      h("h3", { class: "label" }, "Library"),
-      h("ul", { class: "plain-list folder-list" }, LIBRARY.map((x) => row(x))),
-      h(
-        "div",
-        { class: "folder-heading" },
-        h("h3", { class: "label" }, "Folders"),
+      sectionHead(
+        "sec:folders",
+        "Folders",
         h(
           "div",
           { class: "folder-add" },
@@ -309,10 +349,13 @@ function createView(showDetail) {
           h("button", { type: "button", class: "small-button", onclick: () => newFolder("group") }, "+ Group"),
         ),
       ),
-      folders.length
-        ? h(
+      !open
+        ? null
+        : h(
             "ul",
             { class: "plain-list folder-list" },
+            LIBRARY.map((x) => row(x)),
+            folders.length ? h("li", { class: "folder-divider", "aria-hidden": "true" }) : null,
             groups.map((g) => {
               const open = !collapsed.has(g.id);
               const children = folders.filter((f) => f.parentId === g.id);
@@ -338,8 +381,8 @@ function createView(showDetail) {
               return [head, open ? children.map((f) => row(f, { depth: 1 })) : null];
             }),
             loose.map((f) => row(f)),
-          )
-        : h("p", { class: "muted small" }, "Make folders to group units however you like (a unit can be in several). Smart folders fill themselves."),
+          ),
+      open && !folders.length ? h("p", { class: "muted small" }, "⚙ smart folders fill themselves. + Folder makes one you fill by dragging units onto it (a unit can be in several).") : null,
     );
   }
 
@@ -425,12 +468,20 @@ function createView(showDetail) {
     listSel.prune();
     const hadFocus = lists.contains(document.activeElement);
     const filtered = words || Object.values(filters).some(Boolean);
+    // A section shows only when it has something (no empty "Standalone"
+    // under the Units folder); if both are empty, one line says so.
+    const section = (key, title, cls, list, button) =>
+      list.length
+        ? [
+            sectionHead(key, `${title} (${list.length})`),
+            isOpen(key) ? h("ul", { class: `plain-list assignment-list ${cls}` }, list.map(button)) : null,
+          ]
+        : null;
     fill(
       lists,
-      h("h3", { class: "label" }, "Units"),
-      h("ul", { class: "plain-list assignment-list" }, shownUnits.length ? shownUnits.map(unitButton) : h("li", { class: "muted small" }, filtered ? "None match." : "None here.")),
-      h("h3", { class: "label" }, "Standalone"),
-      h("ul", { class: "plain-list assignment-list" }, shownItems.length ? shownItems.map(itemButton) : h("li", { class: "muted small" }, filtered ? "None match." : "None here.")),
+      section("sec:units", "Units", "units-list", shownUnits, unitButton),
+      section("sec:standalone", "Standalone", "standalone-list", shownItems, itemButton),
+      shownUnits.length || shownItems.length ? null : h("p", { class: "muted small" }, filtered ? "Nothing matches." : isUserFolder(currentSource()) && currentSource().kind === "folder" ? "This folder is empty. Drag units onto it, or select them and press F." : "Nothing here yet."),
     );
     if (hadFocus) restoreFocus(lists, listSel);
   }
@@ -477,7 +528,9 @@ function createView(showDetail) {
     });
     if (!values) return;
     const saved = await saveFolder({ kind, name: values.name, parentId: values.parentId || null, members: kind === "folder" ? selected : [], createdAt: new Date().toISOString() });
-    selectSource(saved.id);
+    // An empty folder isn't opened, so the units stay in view to drag onto it.
+    if (kind === "folder" && selected.length) selectSource(saved.id);
+    else announce(kind === "group" ? `Made “${saved.name}”. To put a folder in it, Edit the folder and choose this group.` : `Made “${saved.name}”. Drag units onto it, or select them and press F.`);
   }
 
   async function editSmart(existing) {

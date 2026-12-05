@@ -4,9 +4,9 @@ import path from "node:path";
 const SETUP = path.join(import.meta.dirname, "fixtures", "sample-setup.json");
 const left = (page) => page.getByRole("complementary", { name: "Classwork" });
 const tree = (page) => page.getByRole("navigation", { name: "Library and folders" });
-const unitsList = (page) => left(page).locator(".assignment-list").first().getByRole("button");
-const standaloneList = (page) => left(page).locator(".assignment-list").nth(1).getByRole("button");
-const source = (page, name) => tree(page).getByRole("button", { name: new RegExp(`^${name}`) });
+const unitsList = (page) => left(page).locator(".units-list").getByRole("button");
+const standaloneList = (page) => left(page).locator(".standalone-list").getByRole("button");
+const source = (page, name) => tree(page).getByRole("button", { name: new RegExp(`^(Smart folder: )?${name}`) });
 
 // Three units (two 5th grade, one 3rd) and a standalone do-now.
 async function someClasswork(page) {
@@ -66,8 +66,9 @@ test("folders: a unit can be in several; removing from a folder doesn't delete i
   let dialog = page.getByRole("dialog", { name: "New folder" });
   await dialog.getByLabel("Name").fill("Clay");
   await dialog.getByRole("button", { name: "Create folder" }).click();
-  await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "true");
-  await expect(unitsList(page)).toHaveCount(0);
+  // An empty new folder isn't opened: the units stay in view to drag onto it.
+  await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "false");
+  await expect(unitsList(page)).toHaveCount(3);
 
   // Select two units in All classwork, then F to add them to Clay.
   await source(page, "All classwork").click();
