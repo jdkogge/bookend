@@ -1,4 +1,4 @@
-import { displayKeys } from "./keyboard.js";
+import { displayKeys, keyFor } from "./keyboard.js";
 
 // Tiny helper for building page elements without a framework.
 //
@@ -27,10 +27,16 @@ export function h(tag, attributes = {}, ...children) {
   return element;
 }
 
+// A shortcut id's current key; anything else is already a key name.
+function keyOf(idOrKey) {
+  return (idOrKey && keyFor(idOrKey)) ?? idOrKey;
+}
+
 // Show a shortcut as bordered keys, e.g. <kbd>Shift</kbd><kbd>C</kbd>.
+// Takes a shortcut's id ("data-curve": its current key) or a key name.
 
 export function keyCaps(key) {
-  const parts = displayKeys(key);
+  const parts = displayKeys(keyOf(key));
   const span = h("span", { class: "keys" });
   parts.forEach((part, i) => {
     if (i > 0) span.append(" ");
@@ -38,6 +44,34 @@ export function keyCaps(key) {
   });
   return span;
 }
+
+// Shortcuts in text: write {key:id} with a shortcut's id ("data-curve"),
+// or a key name for keys that aren't shortcuts ({key:Enter}, {key:Escape}).
+// They show as the shortcut's current key (customizable), so text never
+// goes stale. Never type a shortcut's letter into text.
+//   keyed("Press {key:data-curve} to curve.") -> ["Press ", <span.keys>, " to curve."]
+//   keyText("data-curve") -> "Shift+C" (for plain text: titles, placeholders)
+const KEY_TOKEN = /\{key:([^}]+)\}/g;
+
+export function keyText(idOrKey) {
+  return displayKeys(keyOf(idOrKey)).join("+").replace(/⌘\+/g, "⌘");
+}
+
+export function keyed(text) {
+  if (typeof text !== "string") return text;
+  const parts = [];
+  let last = 0;
+  for (const match of text.matchAll(KEY_TOKEN)) {
+    if (match.index > last) parts.push(text.slice(last, match.index));
+    parts.push(keyCaps(keyOf(match[1])));
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return parts;
+}
+
+// The same text with keys written out, for plain text ("Press Shift+C").
+export const keyedText = (text) => (typeof text === "string" ? text.replace(KEY_TOKEN, (_, id) => keyText(id)) : text);
 
 // Listen for an app-wide event only while `element` is on screen.
 // Pages are rebuilt when you switch tabs; this stops old pages from

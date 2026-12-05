@@ -11,7 +11,7 @@
 //   ↑/↓ previous/next item · ←/→ move item a day · Shift+←/→ shorter/longer
 //   Delete remove the selected item
 
-import { h, keyCaps, whileConnected, fill } from "../ui/dom.js";
+import { h, keyCaps, keyed, whileConnected, fill } from "../ui/dom.js";
 import { keyFor } from "../ui/keyboard.js";
 import { announce, cantDo } from "../ui/toolbar.js";
 import { confirmAction } from "../ui/confirm.js";
@@ -679,7 +679,7 @@ function createView(showDetail) {
       section("sec:units", "Units", "units-list", shownUnits, unitButton),
       section("sec:unit-items", "From units", "unit-items-list", shownUnitItems, unitItemButton),
       section("sec:standalone", "Standalone", "standalone-list", shownItems, itemButton),
-      shownUnits.length || shownItems.length || shownUnitItems.length ? null : h("p", { class: "muted small" }, filtered ? "Nothing matches." : isUserFolder(currentSource()) && currentSource().kind === "folder" ? "This folder is empty. Drag units onto it, or select them and press F." : "Nothing here yet."),
+      shownUnits.length || shownItems.length || shownUnitItems.length ? null : h("p", { class: "muted small" }, filtered ? "Nothing matches." : isUserFolder(currentSource()) && currentSource().kind === "folder" ? keyed("This folder is empty. Drag units onto it, or select them and press {key:classwork-add-to-folder}.") : "Nothing here yet."),
     );
     if (hadFocus) restoreFocus(lists, listSel);
   }
@@ -722,7 +722,7 @@ function createView(showDetail) {
     const saved = await saveFolder({ kind, name: values.name, members: selected, createdAt: new Date().toISOString() });
     // An empty folder isn't opened, so the units stay in view to drag onto it.
     if (selected.length) selectSource(saved.id);
-    else announce(`Made “${saved.name}”. Drag units onto it, or select them and press F.`);
+    else announce(`Made “${saved.name}”. Drag units onto it, or select them and press {key:classwork-add-to-folder}.`);
   }
 
   async function editSmart(existing) {
@@ -1583,7 +1583,7 @@ function createView(showDetail) {
   // Keyboard: move through timeline items (Shift grows the selection).
   function stepItem(direction, extend = false) {
     if (!unit) return cantDo(NO_UNIT);
-    if (!unitItems.length) return cantDo("This unit has no classwork yet. Press I to add some.");
+    if (!unitItems.length) return cantDo("This unit has no classwork yet. Press {key:classwork-add-item} to add some.");
     itemSel.step(direction, extend);
     restoreFocus(timelineBox, itemSel);
   }
@@ -1769,7 +1769,7 @@ function createView(showDetail) {
   };
 }
 
-const NO_UNIT = "Open a unit first (or Shift+N for standalone classwork).";
+const NO_UNIT = "Open a unit first (or {key:classwork-new-standalone} for standalone classwork).";
 
 export const classworkPage = {
   path: "classwork",

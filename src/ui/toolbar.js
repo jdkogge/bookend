@@ -2,7 +2,7 @@
 // each showing its shortcut key.
 // A small status area announces messages (also read by screen readers).
 
-import { h, keyCaps } from "./dom.js";
+import { h, keyCaps, fill, keyed } from "./dom.js";
 import { keyFor } from "./keyboard.js";
 
 // Shown (by CSS) only while the cursor is in a text field.
@@ -10,8 +10,10 @@ const typingHint = () => h("p", { class: "typing-hint muted small" }, "Typing ·
 
 const status = h("p", { class: "toolbar-status muted", role: "status" });
 
+// Messages can name shortcuts as {key:id} (see keyed() in dom.js); they
+// show as bordered keys.
 export function announce(message) {
-  status.textContent = message;
+  fill(status, keyed(message));
   // Pages that hide the toolbar can show the message elsewhere.
   document.dispatchEvent(new CustomEvent("announce", { detail: message }));
 }

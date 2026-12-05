@@ -16,7 +16,7 @@
 // toggles a flag (flags are set up in Settings → Flags).
 // Without scans (e.g. projects graded in person) only the roster is used.
 
-import { h, fill, keyCaps, whileConnected } from "../ui/dom.js";
+import { h, fill, keyCaps, keyed, keyText, whileConnected } from "../ui/dom.js";
 import { keyFor } from "../ui/keyboard.js";
 import { announce, cantDo } from "../ui/toolbar.js";
 import { createAutosave } from "../ui/autosave.js";
@@ -97,7 +97,7 @@ function createView(showDetail) {
   // work; in full screen it leaves (✕). It has a spoken name and a tooltip.
   const focusButton = h("button", { type: "button", class: "small-button focus-button", onclick: () => toggleFocus() });
   const renderFocusButton = () => {
-    const label = focus ? "Exit full screen (Esc)" : `Full screen (${keyFor("grades-focus")})`;
+    const label = focus ? `Exit full screen (${keyText("grades-escape")})` : `Full screen (${keyText("grades-focus")})`;
     focusButton.setAttribute("aria-label", label);
     focusButton.title = label;
     fill(focusButton, h("span", { "aria-hidden": "true" }, focus ? "✕" : "⤢"));
@@ -531,13 +531,13 @@ function createView(showDetail) {
         ? h("span", {}, scoring.kind === "quick" ? "Score" : slot.name, ": ", typeof value === "number" ? h("span", { class: "num" }, levelText(value)) : h("span", { class: "focus-dim" }, "not scored"))
         : null,
       sum ? h("span", { class: "num" }, sum.status ? STATUS_WORDS[sum.status] : sum.scored ? `Total ${round(sum.points)} / ${sum.max}` : "") : null,
-      h("span", { class: "focus-dim focus-leave" }, "Esc leaves full screen"),
+      h("span", { class: "focus-dim focus-leave" }, keyed("{key:grades-escape} leaves full screen")),
     );
   }
 
   function toggleFocus() {
     if (!focus && !pagesMode()) {
-      cantDo("Full screen is for grading from pages: add scans, then press V for Pages.");
+      cantDo("Full screen is for grading from pages: add scans, then press {key:grades-view} for Pages.");
       return;
     }
     setFocus(!focus);
@@ -750,7 +750,7 @@ function createView(showDetail) {
   function needStudent() {
     if (!needTask()) return false;
     if (students[row]) return true;
-    if (pagesMode()) cantDo(pagesView.current() ? "Name this page first (Enter)." : "No page to grade.");
+    if (pagesMode()) cantDo(pagesView.current() ? "Name this page first ({key:grades-enter})." : "No page to grade.");
     return false;
   }
 
@@ -1024,7 +1024,7 @@ function createView(showDetail) {
     if (!without.length) return;
     const ok = await confirmAction({
       title: `Mark ${without.length} ${without.length === 1 ? "student" : "students"} missing?`,
-      message: [`No pages are named for: ${without.map((s) => s.name).join(", ")}.`, "You can change any of them later (M)."],
+      message: [`No pages are named for: ${without.map((s) => s.name).join(", ")}.`, "You can change any of them later ({key:grades-missing})."],
       confirmLabel: "Mark missing",
     });
     if (!ok) return;
@@ -1221,7 +1221,7 @@ function createView(showDetail) {
       if (result.problems.length) {
         await confirmAction({ title: "Some files weren’t added", message: result.problems, confirmLabel: "OK", cancelLabel: "Close" });
       } else if (result.scan) {
-        announce("Added. Press Enter to name the first page.");
+        announce("Added. Press {key:grades-enter} to name the first page.");
       }
     };
 
@@ -1305,7 +1305,7 @@ function createView(showDetail) {
   function pagesOnly(run) {
     return (...args) => {
       if (!pagesMode()) {
-        cantDo(scan?.pages.length ? "Switch to Pages first (V)." : "Add scans first (U).");
+        cantDo(scan?.pages.length ? "Switch to Pages first ({key:grades-view})." : "Add scans first ({key:grades-add-scans}).");
         return;
       }
       run(...args);
@@ -1346,7 +1346,7 @@ function createView(showDetail) {
   };
   window.addEventListener("resize", onResize);
   whileConnected(main, "announce", (event) => {
-    message.textContent = event.detail;
+    fill(message, keyed(event.detail));
     clearTimeout(messageTimer);
     messageTimer = setTimeout(() => (message.textContent = ""), 6000);
   });

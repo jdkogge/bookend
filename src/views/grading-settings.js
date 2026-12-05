@@ -3,7 +3,7 @@
 // score. Curves are set per classwork in Data's Assignment view. The math
 // is in data/grading.js. Changes save at once.
 
-import { h, whileConnected } from "../ui/dom.js";
+import { h, keyed, whileConnected } from "../ui/dom.js";
 import { loadGrading, saveGrading, gradingChosen, DEFAULT_GRADING } from "../data/grading.js";
 
 export function gradingSection() {
@@ -36,7 +36,7 @@ export function gradingSection() {
       h("label", { class: "check-label" }, minimumOn, " No score counts below ", minimum, h("span", { "aria-hidden": "true" }, " %")),
       h("p", { class: "muted small" }, "Some schools use 50% so one low score can’t sink a grade. Missing work follows the rule above."),
     ),
-    h("p", { class: "muted small" }, "To curve one piece of classwork, open it on the Data tab (Assignment view) and press C."),
+    h("p", { class: "muted small" }, keyed("To curve one piece of classwork, open it on the Data tab (Assignment view) and press {key:data-curve}.")),
     keep,
   );
 

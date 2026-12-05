@@ -1,7 +1,7 @@
 // Star summary (stars are stored as merits): each student's stars for a period, plus the class's,
 // ready to copy (e.g. into a message to the homeroom teacher) or print.
 
-import { h, fill } from "../../ui/dom.js";
+import { h, fill, keyed } from "../../ui/dom.js";
 import { formatRange } from "../../data/dates.js";
 import { meritTotals, listMerits } from "../../data/merits.js";
 
@@ -46,7 +46,7 @@ export async function openHeartsSummary({ classId, className, students, periods,
     } catch {
       // Clipboard blocked: select the text so ⌘C works.
       const area = h("textarea", { rows: 8, readonly: true, "aria-label": "Summary text" }, text);
-      fill(status, "Copying was blocked here. The text is selected below: press ⌘C (Ctrl+C).", area);
+      fill(status, keyed(`Copying was blocked here. The text is selected below: press {key:${/Mac|iPhone|iPad/.test(navigator.platform) ? "Meta+c" : "Ctrl+c"}}.`), area);
       area.select();
     }
   }

@@ -7,7 +7,7 @@
 // background refreshes never rebuild the boxes you're typing in. The list
 // of notes redraws itself.
 
-import { h, fill, whileConnected } from "../../ui/dom.js";
+import { h, fill, keyText, whileConnected } from "../../ui/dom.js";
 import { createAutosave } from "../../ui/autosave.js";
 import { formatShort, todayIso } from "../../data/dates.js";
 import { get } from "../../data/db.js";
@@ -23,7 +23,7 @@ export function studentNotesPart(student) {
   about.addEventListener("blur", () => autosave.flush());
 
   // ── New note ──
-  const text = h("textarea", { id: "new-note", rows: 2, "aria-label": "New note", placeholder: `What happened? ${/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+"}Enter adds it` });
+  const text = h("textarea", { id: "new-note", rows: 2, "aria-label": "New note", placeholder: `What happened? ${keyText(/Mac|iPhone|iPad/.test(navigator.platform) ? "Meta+Enter" : "Ctrl+Enter")} adds it` });
   const date = h("input", { type: "date", value: todayIso(), "aria-label": "Note date" });
   const checkIn = h("input", { type: "checkbox", id: "new-note-check-in" });
   const add = h("button", { type: "submit" }, "Add note");

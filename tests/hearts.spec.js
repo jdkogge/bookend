@@ -79,7 +79,7 @@ test("star summary lists each student and the class, for copying or printing", a
   const rows = dialog.locator("tbody tr");
   await expect(rows).toHaveText([/Ana\s*1/, /Ben\s*0/, /Cara\s*0/, /Dev\s*0/, /Class stars\s*1/, /Students’ total\s*1/]);
   await dialog.getByRole("button", { name: "Copy" }).click();
-  await expect(dialog.getByRole("status")).toContainText(/Copied|press ⌘C/);
+  await expect(dialog.getByRole("status")).toContainText(/Copied|press ⌘ ?C/);
 });
 
 test("checkboxes and radio buttons are drawn by the app, not the browser", async ({ page }) => {

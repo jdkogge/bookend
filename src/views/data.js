@@ -880,7 +880,7 @@ function createView(showDetail) {
   async function openCurve() {
     const task = mode === "assignment" ? currentTask() : null;
     if (!task) {
-      cantDo(mode === "assignment" ? "No graded work in this period to curve." : "Curves are set on one piece of classwork: press V for the Assignment view first.");
+      cantDo(mode === "assignment" ? "No graded work in this period to curve." : "Curves are set on one piece of classwork: press {key:data-view} for the Assignment view first.");
       return;
     }
     const klass = data.classes.find((k) => k.id === task.classId);

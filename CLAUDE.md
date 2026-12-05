@@ -49,6 +49,7 @@ A free, local-first web app that helps a teacher plan lessons and assessments, g
 - Replace element contents with fill() from ui/dom.js, never replaceChildren. Build elements with h(); never pass an array to element.append() (it prints as text).
 - Every save goes through write() in data/db.js: one write() = one Undo step, and deletions are noted for merging backups. Deleting something deletes what belongs to it in the same write().
 - Every common action has a shortcut, listed in its page's cheatSheet (a test checks). A shortcut that can't act yet calls cantDo(message) from ui/toolbar.js to say why and what to do; it never does nothing silently.
+- Shortcuts named in text are written {key:id} (a shortcut id, or a key name like Enter) and shown with keyed(), keyCaps() or keyText() from ui/dom.js; cantDo, announce and confirm messages accept {key:id} too. Never type a shortcut's letter into text (a test checks), so keys look the same everywhere and follow customized shortcuts.
 - Confirmations start on Cancel. Boxes where a student's name is typed are type="search" with class plain-search (Safari's Contacts AutoFill).
 - Colors are CSS variables, checked for contrast in both themes. Printing is always light.
 - Tests start from tests/fixtures/storage.json (guides off, About and welcome already seen); only the tests for those features turn them back on. Examples and test data use made-up names, never anything from setup/.

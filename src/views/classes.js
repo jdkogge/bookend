@@ -8,7 +8,7 @@
 // ↑/↓ previous/next student, Delete remove student.
 // Stars (stored as merits; called "hearts" in older code) are given with buttons only.
 
-import { h, keyCaps, whileConnected, fill } from "../ui/dom.js";
+import { h, keyCaps, keyedText, whileConnected, fill } from "../ui/dom.js";
 import { keyFor } from "../ui/keyboard.js";
 import { studentNotesPart } from "./parts/student-notes.js";
 import { createJobsBox } from "./parts/class-jobs.js";
@@ -101,7 +101,7 @@ async function confirmDeleteClass(klass) {
 
 // ── Student summary (right panel) ──────────
 
-const NO_CLASS = "No classes yet. Press N to add one.";
+const NO_CLASS = "No classes yet. Press {key:classes-new} to add one.";
 
 function studentPanel(student, klass, { onRename, onRemove, hearts, periodLabel, onHeart }) {
   return h(
@@ -303,7 +303,7 @@ function createView(showDetail) {
       id: "add-students",
       class: "wide-input",
       autocomplete: "off",
-      placeholder: "Type a name and press Enter, or paste a list",
+      placeholder: keyedText("Type a name and press {key:Enter}, or paste a list"),
     });
     addInput.addEventListener("keydown", async (event) => {
       if (event.key === "Enter") {
@@ -501,7 +501,7 @@ function createView(showDetail) {
 
   function step(direction) {
     if (!klass) return cantDo(NO_CLASS);
-    if (!students.length) return cantDo("No students in this class yet. Press A to add them.");
+    if (!students.length) return cantDo("No students in this class yet. Press {key:classes-add-students} to add them.");
     sel.step(direction);
     focusSelected();
   }

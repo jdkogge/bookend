@@ -5,7 +5,7 @@
 // Esc or "Cancel" says no. Focus starts on Cancel, so a stray Enter
 // never confirms something that can't be undone.
 
-import { h } from "./dom.js";
+import { h, keyed } from "./dom.js";
 
 export function confirmAction({ title, message, confirmLabel = "Continue", cancelLabel = "Cancel", extra = null }) {
   return new Promise((resolve) => {
@@ -15,7 +15,7 @@ export function confirmAction({ title, message, confirmLabel = "Continue", cance
       "dialog",
       { "aria-labelledby": "confirm-title" },
       h("h2", { id: "confirm-title" }, title),
-      [message].flat().map((line) => (line instanceof Node ? line : h("p", {}, line))),
+      [message].flat().map((line) => (line instanceof Node ? line : h("p", {}, keyed(line)))),
       extra,
       h("div", { class: "dialog-actions" }, cancel, confirm),
     );

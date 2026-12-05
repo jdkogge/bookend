@@ -455,7 +455,7 @@ function createView(showDetail) {
   async function scheduleUnitHere(classId, date) {
     const options = units.filter((u) => !placements.some((p) => p.kind === "unit" && p.unitId === u.id && p.classId === classId));
     if (!options.length) {
-      cantDo("No unscheduled units for this class. Make one in Plans (N).");
+      cantDo("No unscheduled units for this class. Make one in Plans ({key:go-classwork}, then {key:classwork-new-unit}).");
       return;
     }
     const grade = classOf(classId)?.grade;

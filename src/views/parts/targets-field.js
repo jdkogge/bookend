@@ -5,7 +5,7 @@
 // The "write a new target" box is created once and kept when the field
 // refreshes, so text being typed is never lost to a background redraw.
 
-import { h, fill } from "../../ui/dom.js";
+import { h, fill, keyed } from "../../ui/dom.js";
 import { openPickDialog } from "../../ui/pick-dialog.js";
 import { saveTarget, sortTargetsFor } from "../../data/classwork.js";
 import { chipList } from "./chip-list.js";
@@ -78,7 +78,7 @@ function buildParts(box, inputId) {
     h(
       "div",
       { class: "form-row" },
-      h("label", { for: inputId }, "Write a new target", h("span", { class: "muted small" }, " (press Enter; saved to your library)")),
+      h("label", { for: inputId }, "Write a new target", h("span", { class: "muted small" }, keyed(" (press {key:Enter}; saved to your library)"))),
       input,
     ),
     h("button", { type: "button", onclick: choose }, "Choose from your library…"),

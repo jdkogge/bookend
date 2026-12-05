@@ -10,7 +10,7 @@
 // Rows with two ids show both keys on one line. A shortcut a page doesn't
 // mention still appears, under "More", so nothing goes missing.
 
-import { h, keyCaps, fill } from "./dom.js";
+import { h, keyCaps, keyed, fill } from "./dom.js";
 import { activeShortcuts, getActiveScope, displayKeys } from "./keyboard.js";
 
 let dialog = null;
@@ -121,7 +121,7 @@ export function openCheatSheet() {
     ),
     pagePart,
     h("div", { class: "cheat-part" }, h("h3", { class: "cheat-heading" }, "Everywhere"), h("div", { class: "cheat-columns" }, globalSections)),
-    h("p", { class: "muted small" }, "One-letter keys work when you’re not typing in a box. Press Esc to leave a box."),
+    h("p", { class: "muted small" }, keyed("One-letter keys work when you’re not typing in a box. Press {key:Escape} to leave a box.")),
   );
   dialog.showModal();
 }
