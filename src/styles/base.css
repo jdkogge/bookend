@@ -2214,6 +2214,28 @@ body.is-typing .toolbar-empty {
   display: contents;
 }
 
+/* Roster: heading, progress and key hints, evenly spaced. */
+.roster-top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.roster-top h1 {
+  margin: 0;
+}
+.roster-top .page-heading p {
+  margin: var(--space-1) 0 0;
+}
+.roster-top .grade-progress,
+.grade-keys p {
+  margin: 0;
+}
+.grade-keys {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
 .grade-keys .keys {
   margin-right: 2px;
 }

@@ -460,19 +460,27 @@ function createView(showDetail) {
     );
     const shownCount = students.filter((st) => isShown(st.id)).length;
 
+    // Two short lines: moving and scoring, then the student's status and note.
     const hint = h(
-      "p",
+      "div",
       { class: "muted small grade-keys" },
-      keyCaps("ArrowUp"), keyCaps("ArrowDown"), " student",
-      quick ? null : [" · ", keyCaps("ArrowLeft"), keyCaps("ArrowRight"), " criterion"],
-      " · ", levelHint(),
+      h(
+        "p",
+        {},
+        keyCaps("ArrowUp"), keyCaps("ArrowDown"), " student",
+        quick ? null : [" · ", keyCaps("ArrowLeft"), keyCaps("ArrowRight"), " criterion"],
+        " · ", levelHint(),
+      ),
+      h(
+        "p",
+        {},
+        keyCaps(keyFor("grades-missing")), " missing · ", keyCaps(keyFor("grades-absent")), " absent · ", keyCaps(keyFor("grades-note")), " note",
+      ),
     );
 
     fill(
       main,
-      head,
-      progressLine,
-      hint,
+      h("div", { class: "roster-top" }, head, progressLine, hint),
       h("div", { class: "flag-filter-row" }, markMissingSlot, filterControl, filterControl && flagFilter ? h("span", { class: "muted small" }, `Showing ${shownCount} of ${students.length}`) : null),
       shownCount ? h("div", { class: "grade-grid-wrap" }, table) : h("p", { class: "muted" }, "No students match. Choose “Filter scans by…” to see the whole class."),
     );
@@ -482,7 +490,6 @@ function createView(showDetail) {
   const levelHint = () => [
     h("kbd", {}, levels().length ? `${levels()[levels().length - 1].value}–${levels()[0].value}` : "0–9"), " level",
     " · ", keyCaps(keyFor("grades-clear")), " clear",
-    " · ", keyCaps(keyFor("grades-missing")), " missing · ", keyCaps(keyFor("grades-absent")), " absent · ", keyCaps(keyFor("grades-note")), " note",
     flags.length ? [" · ", keyCaps(keyFor("grades-flag")), " flag"] : null,
   ];
 
