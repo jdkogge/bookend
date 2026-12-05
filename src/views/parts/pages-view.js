@@ -389,7 +389,7 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
 
   function clearName() {
     const ids = targetIds().filter((id) => scan.pages.find((p) => p.id === id)?.studentId);
-    if (!ids.length) return;
+    if (!ids.length) return cantDo("This page isn’t named yet, so there’s no name to clear.");
     setPages(ids, { studentId: null }, ids.length === 1 ? "Clear page name" : `Clear ${ids.length} page names`);
   }
 
