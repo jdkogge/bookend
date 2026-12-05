@@ -16,7 +16,7 @@
 //
 // Order: raw percent → curve → minimum.
 
-import { getSetting, setDataSetting } from "./db.js";
+import { getSetting, setDataSetting, write } from "./db.js";
 
 export const DEFAULT_GRADING = { missing: "zero", missingPercent: 50, minimum: null };
 
@@ -65,4 +65,16 @@ export function missingCredit(grading = DEFAULT_GRADING) {
   if (grading.missing === "skip") return null;
   if (grading.missing === "percent") return clampPercent(grading.missingPercent);
   return 0;
+}
+
+// Save (or, with null, remove) the curve on one piece of classwork for one class.
+export async function saveCurve(itemId, classId, curve) {
+  await write(["assignments"], async (tx) => {
+    const store = tx.objectStore("assignments");
+    const item = await store.get(itemId);
+    if (!item) return;
+    const { [classId]: _old, ...curves } = item.curves ?? {};
+    if (curve) curves[classId] = curve;
+    await store.put({ ...item, curves, updatedAt: new Date().toISOString() });
+  }, { label: curve ? "Curve" : "Remove curve" });
 }

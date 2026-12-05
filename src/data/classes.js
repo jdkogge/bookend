@@ -37,7 +37,7 @@ export function saveClass(record) {
 // Deletes the class, everyone on its roster, and where classwork was
 // scheduled for it, in one step.
 export async function deleteClass(classId) {
-  await write(["classes", "students", "scheduled", "submissions", "scans", "scanFiles", "studentNotes", "jobWeeks"], async (tx) => {
+  await write(["classes", "students", "scheduled", "submissions", "scans", "scanFiles", "studentNotes", "jobWeeks", "assignments"], async (tx) => {
     for (const store of ["studentNotes", "jobWeeks"]) {
       const s = tx.objectStore(store);
       for (const r of await s.getAll()) if (r.classId === classId) await s.delete(r.id);
@@ -50,6 +50,13 @@ export async function deleteClass(classId) {
     const submissions = tx.objectStore("submissions");
     for (const s of await submissions.getAll()) if (s.classId === classId) await submissions.delete(s.id);
     await removeScansWhere(tx, (scan) => scan.classId === classId);
+    // Curves on classwork for this class (Data → Curve).
+    const items = tx.objectStore("assignments");
+    for (const item of await items.getAll()) {
+      if (!item.curves?.[classId]) continue;
+      const { [classId]: _gone, ...curves } = item.curves;
+      await items.put({ ...item, curves });
+    }
   }, { label: "Delete class" });
   if ((await getCurrentClassId()) === classId) await setCurrentClassId(null);
 }

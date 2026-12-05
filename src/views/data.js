@@ -46,6 +46,8 @@ import { inPeriod } from "../data/insights.js";
 import { todayIso } from "../data/dates.js";
 import { announce, cantDo } from "../ui/toolbar.js";
 import { flagMark } from "../ui/flag-mark.js";
+import { curveFor, curveWords, saveCurve } from "../data/grading.js";
+import { openCurveDialog } from "./parts/curve-dialog.js";
 
 let view = null;
 
@@ -748,6 +750,8 @@ function createView(showDetail) {
         missing.length ? ` · ${missing.length} missing` : "",
         absent.length ? ` · ${absent.length} absent` : "",
         waiting ? ` · ${waiting} not graded yet` : "",
+        curveFor(task.item, task.classId) ? ` · ${curveWords(curveFor(task.item, task.classId))}` : "",
+        h("span", { class: "data-curve-link" }, " · ", h("button", { type: "button", class: "link-button", onclick: () => openCurve() }, curveFor(task.item, task.classId) ? "Change curve…" : "Curve…")),
       ),
       section("Spread of scores", scored.length ? bars(spreadRows(scoring, scored), "Spread of scores") : h("p", { class: "muted small" }, "No one is fully scored yet.")),
       rubric ? section("By criterion", bars(criterionRows(scoring, results), "Criteria")) : null,
@@ -844,7 +848,7 @@ function createView(showDetail) {
     if (!data?.classes?.length) return cantDo("No classes yet. Add them on the Classes tab.");
     const copy = main.cloneNode(true);
     for (const select of copy.querySelectorAll("select")) select.replaceWith(h("span", {}, select.selectedOptions[0]?.textContent ?? ""));
-    for (const el of copy.querySelectorAll(".data-overview-link")) el.remove();
+    for (const el of copy.querySelectorAll(".data-overview-link, .data-curve-link")) el.remove();
     // Buttons become plain text, keeping what's inside (a classwork name and its date).
     for (const button of copy.querySelectorAll("button")) {
       const span = h("span", { class: button.classList.contains("data-task-link") ? "data-task-link" : null });
@@ -871,6 +875,25 @@ function createView(showDetail) {
   }
 
   // ── Export grades ────────────────────────
+
+  // Curve the classwork in the Assignment view (Shift+C).
+  async function openCurve() {
+    const task = mode === "assignment" ? currentTask() : null;
+    if (!task) {
+      cantDo(mode === "assignment" ? "No graded work in this period to curve." : "Curves are set on one piece of classwork: press V for the Assignment view first.");
+      return;
+    }
+    const klass = data.classes.find((k) => k.id === task.classId);
+    const curve = await openCurveDialog({
+      title: `${itemName(task.item)} · ${classLabel(klass)}`,
+      results: students.map((s) => grid.get(s.id).get(task.key)),
+      current: curveFor(task.item, task.classId),
+      grading: data.grading,
+    });
+    if (curve === undefined) return;
+    await saveCurve(task.itemId, task.classId, curve);
+    announce(curve ? `Curve saved: ${curveWords(curve)}.` : "Curve removed.");
+  }
 
   function openExport() {
     if (!data?.classes.length) {
@@ -929,7 +952,12 @@ function createView(showDetail) {
         radio("export-shape", "grid", "Grid: a row per student, a column per piece of work", (prefs.shape ?? "grid") === "grid"),
         radio("export-shape", "long", "Long list: a row per student per piece of work", prefs.shape === "long"),
       ),
-      h("p", { class: "muted small" }, "Missing work is M and absent is A; work not graded yet is blank. Students are listed by name."),
+      h(
+        "p",
+        { class: "muted small" },
+        data.grading.missing === "percent" ? `Missing work is ${data.grading.missingPercent}% (Setup → Grading) and absent is A` : "Missing work is M and absent is A",
+        "; work not graded yet is blank. Students are listed by name. Curves and a minimum score, if you set them, are applied.",
+      ),
       preview,
       h("div", { class: "dialog-actions" }, cancel, exportButton),
     );
@@ -1028,7 +1056,7 @@ function createView(showDetail) {
 
   whileConnected(main, "datachange", () => load().catch(() => {}));
 
-  return { left, main, load, step, stepClass, stepTask, cycleView, printView, overview: () => select(null), openExport };
+  return { left, main, load, step, stepClass, stepTask, cycleView, printView, overview: () => select(null), openExport, openCurve };
 }
 
 export const dataPage = {
@@ -1042,6 +1070,7 @@ export const dataPage = {
       rows: [
         { ids: ["data-export"], text: "Export grades (CSV for a gradebook)" },
         { ids: ["data-print"], text: "Print this view" },
+        { ids: ["data-curve"], text: "Curve this classwork (Assignment view)" },
       ],
     },
     {
@@ -1058,6 +1087,7 @@ export const dataPage = {
   actions: [
     { id: "data-export", key: "e", label: "Export grades…", description: "Export grades as a spreadsheet (CSV)", run: () => view?.openExport() },
     { id: "data-print", key: "Shift+P", label: "Print…", description: "Print the view on screen", run: () => view?.printView() },
+    { id: "data-curve", key: "Shift+C", description: "Curve this classwork for this class", run: () => view?.openCurve(), toolbar: false },
     { id: "data-view", key: "v", label: "Class / Student / Assignment", description: "Switch between the class overview, a student, and one assignment", run: () => view?.cycleView() },
     { id: "data-prev-task", key: "ArrowLeft", description: "Previous classwork", run: () => view?.stepTask(-1), toolbar: false },
     { id: "data-next-task", key: "ArrowRight", description: "Next classwork", run: () => view?.stepTask(1), toolbar: false },

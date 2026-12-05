@@ -106,3 +106,37 @@ test("Setup → Grading: missing work and a minimum change Data and export; chec
   await expect(rows.nth(2).locator(".data-overall")).not.toContainText("%");
   expect((await exportLines(page)).at(-1)).toBe("Cara,M");
 });
+
+test("Shift+C curves one piece of classwork in the Assignment view; Undo removes it", async ({ page }) => {
+  await setup(page);
+  await page.reload();
+  // Not in the Assignment view: it says why.
+  await page.keyboard.press("Shift+C");
+  await expect(page.getByRole("status").filter({ hasText: "Assignment view" }).first()).toBeVisible();
+
+  await page.keyboard.press("v");
+  await page.keyboard.press("v");
+  await expect(page.locator(".data-summary")).toContainText("Class average");
+  await page.keyboard.press("Shift+C");
+  const dialog = page.getByRole("dialog", { name: "Curve" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("radio", { name: "No curve" })).toBeChecked();
+  // Ana 100%, Ben 25%: average 63%.
+  await expect(dialog).toContainText("average 63% · range 25%–100%");
+  await dialog.getByLabel("Points to add").fill("10");
+  await expect(dialog.getByRole("radio", { name: /^Add/ })).toBeChecked();
+  await expect(dialog).toContainText("average 68% · range 35%–100%");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await expect(page.locator(".data-summary")).toContainText("curved +10");
+  await expect(page.locator(".data-summary")).toContainText("Change curve…");
+  const ben = page.getByRole("table", { name: "Each student's score" }).locator("tbody tr").nth(1);
+  await expect(ben.locator(".data-score")).toHaveText("1.4/4 · 35%*");
+  await expect(ben.locator(".data-score")).toHaveAttribute("title", "Raw 25% · curved +10");
+  expect(await exportLines(page)).toEqual(["Student,Ticket 1", "Out of,4", "Ana,4", "Ben,1.4", "Cara,M"]);
+
+  // Undo takes the curve away.
+  await page.keyboard.press("Meta+z");
+  await expect(page.locator(".data-summary")).not.toContainText("curved");
+});
