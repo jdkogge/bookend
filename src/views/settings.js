@@ -2,6 +2,7 @@
 // standards, and flags. Every section collapses to one line: symbol, name,
 // and description (which are open is remembered on this computer).
 
+import { donateButton } from "../ui/donate.js";
 import { h, keyCaps, whileConnected, fill } from "../ui/dom.js";
 import { keyFor } from "../ui/keyboard.js";
 import { confirmAction } from "../ui/confirm.js";
@@ -570,7 +571,11 @@ export const settingsPage = {
     return {
       main: h(
         "div",
-        { class: "settings-page" },
+        {},
+        donateButton(),
+        h(
+          "div",
+          { class: "settings-page" },
         h("h1", { class: "visually-hidden" }, "Setup"), // the tab already says it
         h(
           "p",
@@ -591,6 +596,7 @@ export const settingsPage = {
               return el;
             }),
           ),
+        ),
         ),
       ),
     };

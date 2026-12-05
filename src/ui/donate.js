@@ -1,0 +1,29 @@
+// The "Buy me a coffee" button, at the top right of About and Setup
+// (under Shortcuts in the header). It only opens the page in a new tab:
+// Bookended sends nothing.
+
+import { h } from "./dom.js";
+
+// ▸ THE BUTTON'S WEB ADDRESS goes between the quotes
+// (e.g. "https://buymeacoffee.com/yourname"). Left empty, the button isn't shown.
+export const DONATE_URL = "www.jessekogge.com";
+
+// "www.example.com" works too: https:// is added when it's missing.
+export const donateButton = () =>
+  DONATE_URL
+    ? h(
+        "p",
+        { class: "about-donate" },
+        h(
+          "a",
+          {
+            href: /^https?:\/\//.test(DONATE_URL)
+              ? DONATE_URL
+              : `https://${DONATE_URL}`,
+            target: "_blank",
+            rel: "noopener noreferrer",
+          },
+          "Buy me a coffee ↗",
+        ),
+      )
+    : null;

@@ -3673,11 +3673,11 @@ select.flag-filter {
   color: var(--color-accent);
 }
 
-/* About: the "Buy me a coffee" link, drawn like a button. It floats to the
-   right edge (under Shortcuts in the header) so the app's description
-   still starts at the top left. */
-.single-page:has(.about-page) {
-  max-width: none; /* the text keeps its own width; the link reaches the right edge */
+/* About and Setup: the "Buy me a coffee" link, drawn like a button. It
+   floats to the right edge (under Shortcuts in the header) so the page's
+   own content still starts at the top left. */
+.single-page:has(.about-donate) {
+  max-width: none; /* the content keeps its own width; the link reaches the right edge */
 }
 .about-donate {
   float: right;
