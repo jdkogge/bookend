@@ -263,15 +263,16 @@ test("full screen (Shift+F): just the work and a thin bar; grading keys still wo
   await expect(page.locator(".film-strip")).toBeVisible();
 });
 
-test("a Full screen button on the page line goes in and out of full screen", async ({ page }) => {
+test("a Full screen button beside the student box goes in and out of full screen", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await setup(page);
   await addFiles(page, [pdf(["Ben", "Ana"])]);
-  const bar = page.locator(".page-bar");
+  // Beside the student box: in the header, or on the page line in full screen.
+  const bar = page.locator(".grades");
   await bar.getByRole("button", { name: "Full screen (Shift+F)" }).click();
   await expect(page.locator("body")).toHaveClass(/grades-focus/);
-  await bar.getByRole("button", { name: "Exit full screen (Esc)" }).click();
+  await page.locator(".page-bar").getByRole("button", { name: "Exit full screen (Esc)" }).click();
   await expect(page.locator("body")).not.toHaveClass(/grades-focus/);
   // On the same line as the student box, never over the work.
   const [b, box, loupe] = await Promise.all([

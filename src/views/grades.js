@@ -102,10 +102,7 @@ function createView(showDetail) {
     focusButton.title = label;
     fill(focusButton, h("span", { "aria-hidden": "true" }, focus ? "✕" : "⤢"));
   };
-  // The filter (and Mark missing…) sit on the page line: they're about the pages.
-  const pageTools = h("span", { class: "page-tools" });
   const pagesView = createPagesView({
-    barStart: pageTools,
     barEnd: focusButton,
     onSave: saveScanChange,
     onCurrentChange: pageChanged,
@@ -368,6 +365,14 @@ function createView(showDetail) {
     main.classList.toggle("is-pages", pagesMode());
     if (pagesMode()) {
       message.textContent = "";
+      const typing = document.activeElement?.id === "page-student";
+      // Header, one group to a corner:
+      //   title · class · due            Pages | Roster  V
+      //   progress grid, Mark missing…   filter, student box, full screen
+      // Under the film strip: "Page 2 of 7 · Ana" left, scan details right.
+      // In full screen the page line goes back above the page.
+      if (focus) pagesView.placeBar();
+      else fill(pagesView.pageBar);
       fill(
         main,
         h(
@@ -380,13 +385,14 @@ function createView(showDetail) {
             h("p", { class: "muted small" }, [classLabel(klass), task.date ? `due ${formatWithWeekday(task.date)}` : "not scheduled"].join(" · ")),
             message,
           ),
-          progressLine,
           h("div", { class: "grade-head-tools" }, viewSwitch()),
+          h("div", { class: "grade-head-stats" }, progressLine, markMissingSlot),
+          focus ? null : h("div", { class: "grade-head-find" }, flagFilterControl(), pagesView.nameArea, focusButton),
         ),
         pagesView.element,
         focus ? focusBar : scanFooter(),
       );
-      fill(pageTools, markMissingSlot, flagFilterControl());
+      if (typing) document.getElementById("page-student")?.focus();
       renderFocusBar();
       fitHeight();
       return;
@@ -1049,11 +1055,16 @@ function createView(showDetail) {
       "div",
       { class: "scan-footer" },
       h(
-        "p",
-        { class: "muted small" },
-        scanSummary(),
-        " · ",
-        h("button", { type: "button", class: "link-button", onclick: () => addScans() }, "Add more scans…"),
+        "div",
+        { class: "scan-footer-line" },
+        pagesView.pageInfo,
+        h(
+          "p",
+          { class: "muted small scan-footer-details" },
+          scanSummary(),
+          " · ",
+          h("button", { type: "button", class: "link-button", onclick: () => addScans() }, "Add more scans…"),
+        ),
       ),
       pagesView.keysBrief,
     );

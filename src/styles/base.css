@@ -2519,42 +2519,78 @@ body[data-page="grades"][data-grades-view="pages"] .toolbar {
   color: var(--color-accent);
 }
 
-/* Pages header, one band: title | progress | Pages/Roster switch.
-   When the middle is narrow, the title takes the first row and the
-   progress and switch share the second (never a row of tools alone). */
+/* Pages header: one group to each corner.
+     title · class · due            Pages | Roster  V
+     progress grid, Mark missing…   filter, student box, full screen
+   In a narrow middle the bottom-right group moves under the progress,
+   still right-aligned. */
 .grades {
   container-type: inline-size;
 }
 .grade-head {
   display: grid;
-  grid-template-columns: minmax(10rem, max-content) max-content 1fr;
-  grid-template-areas: "title stats tools";
-  align-items: start;
-  gap: var(--space-1) var(--space-4);
+  margin-bottom: var(--space-2);
+  grid-template-columns: max-content 1fr;
+  grid-template-areas:
+    "title tools"
+    "stats find";
+  gap: var(--space-2) var(--space-4);
 }
 .grade-head-title {
   grid-area: title;
   min-width: 0;
 }
-.grade-head .grade-progress {
-  grid-area: stats;
-  margin: 0.3rem 0 0;
-}
 .grade-head-tools {
   grid-area: tools;
   justify-self: end;
-  margin-top: 0.2rem;
+  align-self: start;
 }
-@container (max-width: 44rem) {
+.grade-head-stats {
+  grid-area: stats;
+  align-self: end;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+.grade-head .grade-progress {
+  margin: 0;
+}
+.grade-head-find {
+  grid-area: find;
+  justify-self: end;
+  align-self: end;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2);
+}
+@container (max-width: 48rem) {
   .grade-head {
     grid-template-columns: 1fr max-content;
     grid-template-areas:
-      "title title"
-      "stats tools";
+      "title tools"
+      "stats stats"
+      "find find";
   }
-  .grade-head .grade-progress {
-    margin: 0;
-  }
+}
+
+/* Under the film strip: page and student left, scan details right. */
+.scan-footer-line {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+}
+.scan-footer-line .page-info {
+  margin: 0;
+}
+.scan-footer-details {
+  flex: 1;
+  margin: 0;
+  text-align: right;
 }
 
 .grade-head-title p {
@@ -2566,16 +2602,6 @@ body[data-page="grades"][data-grades-view="pages"] .toolbar {
   margin: 0;
 }
 
-.page-bar-start,
-.page-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-}
-.page-tools {
-  gap: var(--space-2);
-}
 .mark-missing-slot:empty {
   display: none;
 }
@@ -3752,4 +3778,8 @@ dialog.tour-box {
 }
 @media print {
   .tour-box { display: none; }
+}
+
+.page-bar:empty {
+  display: none;
 }

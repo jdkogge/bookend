@@ -33,7 +33,7 @@ const ZOOM_KEY = "scanZoom"; // remembered on this computer
 // flagsFor(studentId): the student's flags, shown under their pages.
 // showPage(page): false hides the page from the strip (the flag filter).
 // barEnd: an element for the right end of the page line (the Full screen button).
-export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], showPage = () => true, barStart = null, barEnd = null }) {
+export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], showPage = () => true, barEnd = null }) {
   let scan = null;
   let students = [];
   let showHidden = false;
@@ -93,7 +93,14 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
   const keyHints = pageKeysOn() ? pageKeyHints(() => keysBrief?.remove()) : null;
   const stage = h("div", { class: "loupe", tabindex: "-1" }, canvas, stageNote, keyHints);
   const strip = h("ul", { class: "film-strip", "aria-label": "Pages" });
-  const element = h("div", { class: "pages-view" }, h("div", { class: "page-bar" }, h("div", { class: "page-bar-start" }, pageInfo, barStart), h("div", { class: "page-bar-end" }, nameArea, barEnd)), stage, strip);
+  // The page line ("Page 2 of 7 · Ana", the student box). The page that
+  // uses this view may move pageInfo and nameArea elsewhere (Grades puts
+  // them in its header and under the film strip, and back here in full
+  // screen); placeBar() puts them back.
+  const pageBar = h("div", { class: "page-bar" });
+  const placeBar = () => fill(pageBar, pageInfo, h("div", { class: "page-bar-end" }, nameArea, barEnd));
+  placeBar();
+  const element = h("div", { class: "pages-view" }, pageBar, stage, strip);
 
   // ── Showing ──────────────────────────────
 
@@ -494,6 +501,10 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
     focusName,
     sameAsPrevious,
     clearName,
+    pageInfo,
+    nameArea,
+    pageBar,
+    placeBar,
     rotate,
     toggleHidden,
     toggleShowHidden,
