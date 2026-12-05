@@ -6,7 +6,7 @@ import { h } from "./dom.js";
 
 // ▸ THE BUTTON'S WEB ADDRESS goes between the quotes
 // (e.g. "https://buymeacoffee.com/yourname"). Left empty, the button isn't shown.
-export const DONATE_URL = "www.jessekogge.com";
+export const DONATE_URL = "https://buymeacoffee.com/jdkogge";
 
 // "www.example.com" works too: https:// is added when it's missing.
 export const donateButton = () =>
