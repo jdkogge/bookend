@@ -58,6 +58,7 @@ test("About ends with copyright and license; Licenses shows all three license te
   const credit = page.locator(".about-credit");
   await expect(credit).toContainText("© 2026 Jesse Kogge");
   await expect(credit).toContainText("MIT License");
+  await expect(credit).toContainText("Logo by Kadence Brock");
   await credit.getByRole("link", { name: "Licenses" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Licenses" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Bookended" })).toContainText("Copyright (c) 2026 Jesse Kogge");

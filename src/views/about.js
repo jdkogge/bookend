@@ -27,6 +27,11 @@ const remembered = (key) => {
   }
 };
 
+// ▸ THE "BUY ME A COFFEE" BUTTON at the top of About. Put the page's web
+// address between the quotes (e.g. "https://buymeacoffee.com/yourname").
+// Left empty, the button isn't shown.
+export const DONATE_URL = "";
+
 export const aboutSeen = () => remembered("aboutSeen");
 
 // about.md laid out: the opening paragraphs across the top, then each
@@ -61,6 +66,7 @@ export const aboutPage = {
     main: h(
       "div",
       { class: "about-page" },
+      donateButton(),
       aboutArticle(),
       h("p", { class: "about-open" }, h("button", { type: "button", class: "button-strong", onclick: openApp }, "Open Bookended")),
       creditLine(),
@@ -68,12 +74,16 @@ export const aboutPage = {
   }),
 };
 
-// The small print at the bottom: copyright, license, libraries.
+// Opens the donation page in a new tab (nothing is sent from Bookended).
+const donateButton = () =>
+  DONATE_URL ? h("p", { class: "about-donate" }, h("a", { href: DONATE_URL, class: "button-link", target: "_blank", rel: "noopener noreferrer" }, "Buy me a coffee ↗")) : null;
+
+// The small print at the bottom: copyright, license, logo, libraries.
 const creditLine = () =>
   h(
     "p",
     { class: "about-credit muted small" },
-    `${COPYRIGHT} · Free and open source under the MIT License · Uses pdf.js and idb · `,
+    `${COPYRIGHT} · Free and open source under the MIT License · Logo by Kadence Brock · Uses pdf.js and idb · `,
     h("a", { href: "#/licenses" }, "Licenses"),
   );
 
