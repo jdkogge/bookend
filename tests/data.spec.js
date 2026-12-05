@@ -89,6 +89,78 @@ test("arrows pick students (their page and summary); Shift+arrows change class",
   await expect(page.getByText("This class has no students yet.")).toBeVisible();
 });
 
+test("V cycles class, student, assignment; arrows flip classwork and students", async ({ page }) => {
+  await setup(page);
+  const h1 = page.getByRole("heading", { level: 1 });
+  await page.keyboard.press("v");
+  await expect(h1).toHaveText("Ana"); // no one picked yet: the first student
+  await page.keyboard.press("v");
+  // The newest graded classwork: Ticket 2 (Ana 3, Ben missing, Cara absent).
+  await expect(h1).toHaveText("Ticket 2");
+  await expect(page.locator(".data-summary")).toContainText("Class average 75% · 1 of 3 scored · 1 missing · 1 absent");
+  const spread = page.getByRole("list", { name: "Spread of scores" });
+  await expect(spread.locator("li")).toHaveCount(5); // 4 to 0
+  await expect(spread.locator("li").nth(1).locator(".standard-bar-label")).toHaveText("3");
+  await expect(spread.locator("li").nth(1)).toContainText("1 student");
+  await expect(page.getByRole("region", { name: "Missing and absent" })).toContainText("Ben · Missing");
+  await expect(page.getByRole("region", { name: "Missing and absent" })).toContainText("Cara · Absent");
+  const table = page.getByRole("table", { name: "Each student's score" });
+  await expect(table.locator("tbody tr")).toHaveCount(3);
+  await expect(table.locator("tbody tr").nth(0)).toContainText("3/4 · 75%");
+  // ← the older ticket; at the start a message says why nothing moves.
+  await page.keyboard.press("ArrowLeft");
+  await expect(h1).toHaveText("Ticket 1");
+  await page.keyboard.press("ArrowLeft");
+  await expect(page.getByText("This is the first graded classwork in this period.")).toBeVisible();
+  // ↑/↓ pick students and the view stays.
+  await page.keyboard.press("ArrowDown");
+  await expect(h1).toHaveText("Ticket 1");
+  await expect(summary(page)).toContainText("Ben");
+  await expect(summary(page)).toContainText("2/4 · 50%");
+  await expect(table.locator("tr.is-current")).toContainText("Ben");
+  // Remembered; V again goes back to the class overview.
+  await page.reload();
+  await expect(h1).toHaveText("Ticket 2");
+  await page.keyboard.press("v");
+  await expect(h1).toHaveText("3A");
+  // A classwork name in the overview opens its Assignment view.
+  await grid(page).getByRole("button", { name: /Ticket 1/ }).click();
+  await expect(h1).toHaveText("Ticket 1");
+});
+
+test("assignment view: the average on each rubric criterion", async ({ page }) => {
+  await setup(page);
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classes.js");
+    const w = await import("/src/data/classwork.js");
+    const s = await import("/src/data/scheduling.js");
+    const sc = await import("/src/data/scores.js");
+    const r = await import("/src/data/rubrics.js");
+    const k = (await c.listClasses()).find((x) => x.name === "3A");
+    const students = (await c.listStudents(k.id)).sort((a, b) => a.name.localeCompare(b.name));
+    const scoring = r.rubricScoring();
+    scoring.criteria = [r.newCriterion("Craft"), r.newCriterion("Ideas")];
+    const item = await w.createItem({ type: "critique", grade: "3" });
+    await w.saveItem({ ...item, title: "Pot critique", scoring });
+    await s.scheduleItem(item.id, [{ classId: k.id, date: "2026-12-02" }]);
+    const saved = (await w.listAllItems()).find((i) => i.id === item.id);
+    const [craft, ideas] = scoring.criteria.map((x) => x.id);
+    await sc.saveSubmission({ itemId: item.id, classId: k.id, studentId: students[0].id, status: null, scores: { [craft]: 2, [ideas]: 4 } }, { item: saved, scoring });
+    await sc.saveSubmission({ itemId: item.id, classId: k.id, studentId: students[1].id, status: null, scores: { [craft]: 1 } }, { item: saved, scoring });
+  });
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("3A");
+  await page.keyboard.press("ArrowRight"); // opens the Assignment view
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pot critique");
+  const criteria = page.getByRole("list", { name: "Criteria" });
+  await expect(criteria.locator("li").nth(0)).toContainText("Craft");
+  await expect(criteria.locator("li").nth(0)).toContainText("1.5/4 · 2 scored");
+  await expect(criteria.locator("li").nth(1)).toContainText("4/4 · 1 scored");
+  // Ana 6/8 = 75% falls in 70–79%.
+  await expect(page.getByRole("list", { name: "Spread of scores" }).locator("li", { hasText: "70–79%" })).toContainText("1 student");
+  await expect(page.locator(".data-summary")).toContainText("1 of 3 scored · 2 not graded yet");
+});
+
 test("a student's page: scores over time, by standard, flags and notes, missing", async ({ page }) => {
   await setup(page);
   // Link Ticket 1 to Anchor 1, and flag Ben's Ticket 1 with a note.

@@ -2,9 +2,15 @@
 //
 // Left panel:  the class, the period (whole year, a grading period, the last
 //              4 weeks), then "Class overview" and the roster.
-// Main view:   the class overview: every student × graded classwork, with
-//              overall and class averages; or one student's page: scores
-//              over time, by standard, flags and notes, missing and absent.
+// Main view:   three views, V cycles them (remembered on this computer):
+//              Class overview: every student × graded classwork, with
+//                overall and class averages, and insights.
+//              Student: the last picked student's page: scores over time,
+//                by standard, flags and notes, missing and absent.
+//              Assignment: one piece of classwork: the spread of scores,
+//                the average on each rubric criterion, missing and absent,
+//                and each student's score. ←/→ flip classwork.
+//              ↑/↓ flip students in every view (the left list stays).
 // Right panel: a short summary of the selected student.
 //
 // How grades add up is in data/insights.js.
@@ -13,6 +19,7 @@ import { h, fill, whileConnected } from "../ui/dom.js";
 import { getSetting, setSetting } from "../data/db.js";
 import { classLabel } from "../data/classes.js";
 import { itemName } from "../data/classwork.js";
+import { itemScoring } from "../data/scores.js";
 import { formatShort } from "../data/dates.js";
 import {
   loadGradeData,
@@ -62,6 +69,25 @@ function cellLabel(r) {
   return r.started ? "partly scored" : "not graded";
 }
 
+// Which view the main area shows: "class", "student" or "assignment".
+const VIEWS = ["class", "student", "assignment"];
+const VIEW_NAMES = { class: "Class overview", student: "Student", assignment: "Assignment" };
+function savedView() {
+  try {
+    const v = localStorage.getItem("dataView");
+    return VIEWS.includes(v) ? v : "class";
+  } catch {
+    return "class";
+  }
+}
+function saveView(v) {
+  try {
+    localStorage.setItem("dataView", v);
+  } catch {
+    // not remembered
+  }
+}
+
 function createView(showDetail) {
   const left = h("div", {});
   const main = h("div", { class: "data-view" });
@@ -69,7 +95,9 @@ function createView(showDetail) {
   let data = null;
   let classId = null;
   let periodId = "year";
-  let studentId = null; // null = class overview
+  let mode = savedView();
+  let studentId = null; // the last picked student
+  let taskKey = null; // the classwork the Assignment view shows
   let hardestShows = "classwork"; // what "Hardest for the class" lists
 
   // Worked out from the data for the current class and period.
@@ -95,7 +123,19 @@ function createView(showDetail) {
     tasks = classId ? classTasks(data, classId, period()) : [];
     grid = resultGrid(data, students, tasks);
     if (studentId && !students.some((s) => s.id === studentId)) studentId = null;
+    if (!tasks.some((t) => t.key === taskKey)) taskKey = latestGraded()?.key ?? null;
   }
+
+  // The newest classwork with any grade (or the newest of all).
+  function latestGraded() {
+    const done = tasks.filter((t) => students.some((s) => grid.get(s.id).get(t.key).done));
+    return done[done.length - 1] ?? tasks[tasks.length - 1] ?? null;
+  }
+
+  // The student the Student and Assignment views show: the last picked, or the first.
+  const currentStudent = () => students.find((s) => s.id === studentId) ?? null;
+  const currentTask = () => tasks.find((t) => t.key === taskKey) ?? null;
+  const chosenId = () => (mode === "class" ? null : studentId);
 
   const resultsOf = (id) => [...(grid.get(id)?.values() ?? [])];
 
@@ -136,7 +176,7 @@ function createView(showDetail) {
         {},
         h(
           "button",
-          { type: "button", class: "list-item", "aria-pressed": String(studentId === id), "data-id": id ?? "", onclick: () => select(id) },
+          { type: "button", class: "list-item", "aria-pressed": String(chosenId() === id), "data-id": id ?? "", onclick: () => select(id) },
           h("span", {}, label),
           detail ? h("span", { class: "list-detail muted small num" }, detail) : null,
         ),
@@ -161,26 +201,68 @@ function createView(showDetail) {
   function setClass(id) {
     classId = id;
     studentId = null;
+    taskKey = null;
     setSetting("dataClass", id);
     compute();
     render();
   }
 
+  function setMode(next) {
+    mode = next;
+    saveView(mode);
+    if (mode === "student" && !currentStudent() && students.length) studentId = students[0].id;
+    render();
+  }
+
+  // Picking a student: from the class overview this opens their page; in
+  // the Student and Assignment views the view stays and shows them.
+  // null = back to the class overview.
   function select(id) {
-    studentId = id;
-    renderLeft();
-    renderMain();
-    renderDetail();
+    if (id === null) {
+      if (mode !== "class") setMode("class");
+      else render();
+    } else {
+      studentId = id;
+      if (mode === "class") setMode("student");
+      else render();
+    }
     left.querySelector(`[data-id="${CSS.escape(id ?? "")}"]`)?.scrollIntoView({ block: "nearest" });
   }
 
-  // ↑/↓ through "Class overview" and the roster.
+  // ↑/↓ through "Class overview" and the roster. In the Assignment view
+  // only through the roster, so the classwork stays in view.
   function step(by) {
     if (!data?.classes?.length) return cantDo("No classes yet. Add them on the Classes tab.");
     if (!students.length) return cantDo("This class has no students yet. Add them on the Classes tab.");
-    const ids = [null, ...students.map((s) => s.id)];
-    const i = ids.indexOf(studentId);
-    select(ids[Math.max(0, Math.min(ids.length - 1, i + by))]);
+    const ids = [...(mode === "assignment" ? [] : [null]), ...students.map((s) => s.id)];
+    const i = ids.indexOf(chosenId());
+    select(ids[Math.max(0, Math.min(ids.length - 1, i < 0 ? (by > 0 ? 0 : ids.length - 1) : i + by))]);
+  }
+
+  // V: Class overview → Student → Assignment → Class overview.
+  function cycleView() {
+    if (!data?.classes?.length) return cantDo("No classes yet. Add them on the Classes tab.");
+    const next = VIEWS[(VIEWS.indexOf(mode) + 1) % VIEWS.length];
+    setMode(next);
+    announce(`${VIEW_NAMES[next]} view`);
+  }
+
+  // ←/→ through the classwork (oldest to newest). From another view they
+  // open the Assignment view first.
+  function stepTask(by) {
+    if (!data?.classes?.length) return cantDo("No classes yet. Add them on the Classes tab.");
+    if (!tasks.length) return cantDo("No graded work in this period yet. Grade some work, or choose a longer period.");
+    if (mode !== "assignment") return setMode("assignment");
+    const i = tasks.findIndex((t) => t.key === taskKey);
+    const next = tasks[i + by];
+    if (!next) return cantDo(by < 0 ? "This is the first graded classwork in this period." : "This is the last graded classwork in this period.");
+    taskKey = next.key;
+    render();
+  }
+
+  function openTask(key) {
+    taskKey = key;
+    setMode("assignment");
   }
 
   function stepClass(by) {
@@ -194,15 +276,18 @@ function createView(showDetail) {
   // ── Main: class overview ─────────────────
 
   function renderMain() {
-    if (studentId && students.some((s) => s.id === studentId)) {
-      renderStudent(students.find((s) => s.id === studentId));
-      return;
-    }
     if (!data.classes.length) {
       fill(main, h("h1", {}, "Data"), h("p", { class: "muted" }, "Add classes and grade some work to see data here."));
       return;
     }
     const klass = data.classes.find((k) => k.id === classId);
+    if (mode === "student") {
+      if (!currentStudent() && students.length) studentId = students[0].id;
+      if (currentStudent()) return renderStudent(currentStudent());
+      fill(main, h("h1", {}, classLabel(klass)), h("p", { class: "muted" }, "This class has no students yet."));
+      return;
+    }
+    if (mode === "assignment") return renderAssignment(klass);
     const all = students.flatMap((s) => resultsOf(s.id));
     const head = h(
       "div",
@@ -247,8 +332,12 @@ function createView(showDetail) {
             h(
               "th",
               { scope: "col", class: "num data-task-head", title: `${itemName(t.item)}${t.date ? ` · due ${formatShort(t.date)}` : ""}` },
-              h("span", { class: "data-task-name" }, itemName(t.item)),
-              h("span", { class: "muted small" }, t.date ? formatShort(t.date) : "no date"),
+              h(
+                "button",
+                { type: "button", class: "link-button data-task-link", onclick: () => openTask(t.key) },
+                h("span", { class: "data-task-name" }, itemName(t.item)),
+                h("span", { class: "muted small" }, t.date ? formatShort(t.date) : "no date"),
+              ),
             ),
           ),
         ),
@@ -260,7 +349,7 @@ function createView(showDetail) {
           const row = grid.get(st.id);
           return h(
             "tr",
-            { class: st.id === studentId ? "is-current" : null },
+            { class: st.id === chosenId() ? "is-current" : null },
             h("th", { scope: "row" }, h("button", { type: "button", class: "link-button", onclick: () => select(st.id) }, st.name)),
             h("td", { class: "num data-overall" }, pct(overall([...row.values()]))),
             tasks.map((t) => {
@@ -419,6 +508,25 @@ function createView(showDetail) {
   };
   const flagsOf = (r) => data.flags.filter((f) => r.sub?.flags?.includes(f.id));
   const when = (r) => (r.task.date ? formatShort(r.task.date) : "no date");
+  const taskLink = (task) => h("button", { type: "button", class: "link-button", onclick: () => openTask(task.key) }, itemName(task.item));
+  const section = (title, ...content) => h("section", { class: "data-section", "aria-label": title }, h("h2", { class: "label" }, title), ...content);
+  const overviewLink = () => h("button", { type: "button", class: "link-button", onclick: () => select(null) }, "Class overview");
+
+  // Rows of labeled bars: [{ label, detail, percent (bar length), text }].
+  const bars = (rows, name) =>
+    h(
+      "ul",
+      { class: "plain-list standard-bars", "aria-label": name },
+      rows.map(({ label, detail, percent, text }) =>
+        h(
+          "li",
+          { class: "standard-bar" },
+          h("span", { class: "standard-bar-label" }, h("strong", {}, label), detail ? h("span", { class: "muted small" }, ` ${detail}`) : null),
+          h("span", { class: "bar-track", "aria-hidden": "true" }, h("span", { class: "bar-fill", style: `width: ${Math.max(0, Math.min(100, percent ?? 0))}%` })),
+          h("span", { class: "num small" }, text),
+        ),
+      ),
+    );
 
   function renderStudent(st) {
     const klass = data.classes.find((k) => k.id === classId);
@@ -430,21 +538,7 @@ function createView(showDetail) {
     const noted = [...results].reverse().filter((r) => flagsOf(r).length || r.sub?.note?.trim());
     const { standards, targets } = standardScores(data, results);
 
-    const section = (title, ...content) => h("section", { class: "data-section", "aria-label": title }, h("h2", { class: "label" }, title), ...content);
-    const bars = (rows, name) =>
-      h(
-        "ul",
-        { class: "plain-list standard-bars", "aria-label": name },
-        rows.map(({ label, detail, percent, pieces }) =>
-          h(
-            "li",
-            { class: "standard-bar" },
-            h("span", { class: "standard-bar-label" }, h("strong", {}, label), detail ? h("span", { class: "muted small" }, ` ${detail}`) : null),
-            h("span", { class: "bar-track", "aria-hidden": "true" }, h("span", { class: "bar-fill", style: `width: ${Math.max(0, Math.min(100, percent))}%` })),
-            h("span", { class: "num small" }, `${pct(percent)} · ${pieces} ${pieces === 1 ? "piece" : "pieces"}`),
-          ),
-        ),
-      );
+    const piecesText = (percent, pieces) => `${pct(percent)} · ${pieces} ${pieces === 1 ? "piece" : "pieces"}`;
 
     fill(
       main,
@@ -455,7 +549,7 @@ function createView(showDetail) {
           "div",
           {},
           h("h1", {}, st.name),
-          h("p", { class: "muted small" }, [classLabel(klass), period().label].join(" · "), " · ", h("button", { type: "button", class: "link-button", onclick: () => select(null) }, "Class overview")),
+          h("p", { class: "muted small" }, [classLabel(klass), period().label].join(" · "), " · ", overviewLink()),
         ),
       ),
       h(
@@ -487,7 +581,7 @@ function createView(showDetail) {
                       "tr",
                       { class: r.status ? `is-${r.status}` : null },
                       h("td", { class: "num" }, when(r)),
-                      h("td", {}, itemName(r.task.item)),
+                      h("td", {}, taskLink(r.task)),
                       h("td", { class: "num" }, scoreText(r)),
                       h("td", {}, flagsOf(r).map((f) => [flagMark(f), h("span", { class: "visually-hidden" }, ` ${f.name}`)])),
                     ),
@@ -502,10 +596,10 @@ function createView(showDetail) {
         standards.length || targets.length
           ? [
               standards.length
-                ? bars(standards.map(({ standard, percent, pieces }) => ({ label: standard.code, detail: standard.text, percent, pieces })), "Standards")
+                ? bars(standards.map(({ standard, percent, pieces }) => ({ label: standard.code, detail: standard.text, percent, text: piecesText(percent, pieces) })), "Standards")
                 : null,
               targets.length
-                ? [h("h3", { class: "label" }, "Learning targets"), bars(targets.map(({ target, percent, pieces }) => ({ label: target.text, detail: "", percent, pieces })), "Learning targets")]
+                ? [h("h3", { class: "label" }, "Learning targets"), bars(targets.map(({ target, percent, pieces }) => ({ label: target.text, detail: "", percent, text: piecesText(percent, pieces) })), "Learning targets")]
                 : null,
             ]
           : h(
@@ -546,10 +640,158 @@ function createView(showDetail) {
     );
   }
 
+  // ── Main: one piece of classwork ─────────
+
+  // How the class's scores spread out. A quick scale with up to 11 levels
+  // gets a bar per level; anything else gets percent bands (90–100, 80–89,
+  // 70–79, 60–69, under 60). Bar length = share of the scored students.
+  function spreadRows(scoring, scored) {
+    const share = (n) => (scored.length ? (n / scored.length) * 100 : 0);
+    const count = (n) => `${n} ${n === 1 ? "student" : "students"}`;
+    if (scoring.kind === "quick" && scoring.levels.length <= 11) {
+      return [...scoring.levels]
+        .sort((a, b) => b.value - a.value)
+        .map((l) => {
+          const n = scored.filter((r) => r.sub?.scores?.quick === l.value).length;
+          const word = l.label && l.label !== String(l.value) ? l.label : "";
+          return { label: String(l.value), detail: word, percent: share(n), text: count(n) };
+        });
+    }
+    const bands = [
+      ["90–100%", 90, Infinity],
+      ["80–89%", 80, 90],
+      ["70–79%", 70, 80],
+      ["60–69%", 60, 70],
+      ["Under 60%", -Infinity, 60],
+    ];
+    return bands.map(([label, low, high]) => {
+      const n = scored.filter((r) => Math.round(r.percent) >= low && Math.round(r.percent) < high).length;
+      return { label, detail: "", percent: share(n), text: count(n) };
+    });
+  }
+
+  // Each rubric criterion's average level, in the rubric's order.
+  function criterionRows(scoring, results) {
+    const top = Math.max(0, ...scoring.levels.map((l) => l.value));
+    return scoring.criteria.map((c) => {
+      const levels = results.filter((r) => !r.status).map((r) => r.sub?.scores?.[c.id]).filter((v) => typeof v === "number");
+      const avg = levels.length ? levels.reduce((a, b) => a + b, 0) / levels.length : null;
+      return {
+        label: c.name || "Criterion",
+        detail: "",
+        percent: avg !== null && top ? (avg / top) * 100 : 0,
+        text: avg === null ? "not scored yet" : `${Math.round(avg * 10) / 10}/${top} · ${levels.length} scored`,
+      };
+    });
+  }
+
+  function renderAssignment(klass) {
+    const task = currentTask();
+    if (!students.length || !task) {
+      fill(
+        main,
+        h("div", { class: "page-heading" }, h("div", {}, h("h1", {}, classLabel(klass)), h("p", { class: "muted small" }, [period().label, "Assignment view"].join(" · "), " · ", overviewLink()))),
+        h("p", { class: "muted" }, !students.length ? "This class has no students yet." : "No graded work in this period yet."),
+      );
+      return;
+    }
+    const scoring = itemScoring(task.item, data.targets);
+    const rubric = scoring.kind === "rubric";
+    const results = students.map((s) => grid.get(s.id).get(task.key));
+    const scored = results.filter((r) => r.percent !== null);
+    const missing = results.filter((r) => r.status === "missing");
+    const absent = results.filter((r) => r.status === "absent");
+    const waiting = results.length - scored.length - missing.length - absent.length;
+    const i = tasks.indexOf(task);
+    const nameOf = (r) => students.find((s) => s.id === r.studentId);
+
+    fill(
+      main,
+      h(
+        "div",
+        { class: "page-heading" },
+        h(
+          "div",
+          {},
+          h("h1", {}, itemName(task.item)),
+          h(
+            "p",
+            { class: "muted small" },
+            [classLabel(klass), task.date ? `due ${formatShort(task.date)}` : "no date", task.unit ? task.unit.title || "Untitled unit" : null, `${i + 1} of ${tasks.length} in ${period().label}`]
+              .filter(Boolean)
+              .join(" · "),
+            " · ",
+            overviewLink(),
+          ),
+        ),
+      ),
+      h(
+        "p",
+        { class: "data-summary" },
+        "Class average ",
+        h("strong", { class: "num" }, pct(taskAverage(results))),
+        ` · ${scored.length} of ${results.length} scored`,
+        missing.length ? ` · ${missing.length} missing` : "",
+        absent.length ? ` · ${absent.length} absent` : "",
+        waiting ? ` · ${waiting} not graded yet` : "",
+      ),
+      section("Spread of scores", scored.length ? bars(spreadRows(scoring, scored), "Spread of scores") : h("p", { class: "muted small" }, "No one is fully scored yet.")),
+      rubric ? section("By criterion", bars(criterionRows(scoring, results), "Criteria")) : null,
+      section(
+        "Missing and absent",
+        missing.length || absent.length
+          ? h(
+              "ul",
+              { class: "plain-list data-missing" },
+              [...missing, ...absent].map((r) => h("li", {}, studentLink(nameOf(r)), " · ", h("strong", {}, r.status === "missing" ? "Missing" : "Absent"))),
+            )
+          : h("p", { class: "muted small" }, "No one is missing or absent."),
+      ),
+      section(
+        "Every student",
+        h(
+          "table",
+          { class: "data-table data-assignment-table", "aria-label": "Each student's score" },
+          h(
+            "thead",
+            {},
+            h(
+              "tr",
+              {},
+              h("th", { scope: "col" }, "Student"),
+              h("th", { scope: "col", class: "num" }, "Score"),
+              rubric ? scoring.criteria.map((c) => h("th", { scope: "col", class: "num" }, c.name || "Criterion")) : null,
+              h("th", { scope: "col" }, "Flags"),
+            ),
+          ),
+          h(
+            "tbody",
+            {},
+            results.map((r) =>
+              h(
+                "tr",
+                { class: [r.status ? `is-${r.status}` : "", r.studentId === studentId ? "is-current" : ""].join(" ").trim() || null },
+                h("th", { scope: "row" }, studentLink(nameOf(r))),
+                h("td", { class: "num data-score" }, scoreText(r)),
+                rubric
+                  ? scoring.criteria.map((c) => {
+                      const v = r.status ? null : r.sub?.scores?.[c.id];
+                      return h("td", { class: "num" }, typeof v === "number" ? String(v) : "·");
+                    })
+                  : null,
+                h("td", {}, flagsOf(r).map((f) => [flagMark(f), h("span", { class: "visually-hidden" }, ` ${f.name}`)])),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   // ── Right panel ──────────────────────────
 
   function renderDetail() {
-    const st = students.find((s) => s.id === studentId);
+    const st = mode === "class" ? null : currentStudent();
     if (!st) {
       showDetail(h("p", { class: "muted" }, "Choose a student for a summary."));
       return;
@@ -572,6 +814,7 @@ function createView(showDetail) {
           h("dd", { class: "num" }, String(countStatus(results, "missing"))),
           h("dt", {}, "Absent"),
           h("dd", { class: "num" }, String(countStatus(results, "absent"))),
+          mode === "assignment" && currentTask() ? [h("dt", {}, "This classwork"), h("dd", { class: "num" }, scoreText(grid.get(st.id).get(taskKey)))] : null,
         ),
       ),
     );
@@ -735,7 +978,7 @@ function createView(showDetail) {
 
   whileConnected(main, "datachange", () => load().catch(() => {}));
 
-  return { left, main, load, step, stepClass, overview: () => select(null), openExport };
+  return { left, main, load, step, stepClass, stepTask, cycleView, overview: () => select(null), openExport };
 }
 
 export const dataPage = {
@@ -748,7 +991,9 @@ export const dataPage = {
     {
       title: "Moving around",
       rows: [
+        { ids: ["data-view"], text: "Class overview / Student / Assignment" },
         { ids: ["data-up", "data-down"], text: "Previous / next student" },
+        { ids: ["data-prev-task", "data-next-task"], text: "Previous / next classwork (Assignment view)" },
         { ids: ["data-prev-class", "data-next-class"], text: "Previous / next class" },
         { ids: ["data-overview"], text: "Back to the class overview" },
       ],
@@ -756,6 +1001,9 @@ export const dataPage = {
   ],
   actions: [
     { id: "data-export", key: "e", label: "Export grades…", description: "Export grades as a spreadsheet (CSV)", run: () => view?.openExport() },
+    { id: "data-view", key: "v", label: "Class / Student / Assignment", description: "Switch between the class overview, a student, and one assignment", run: () => view?.cycleView() },
+    { id: "data-prev-task", key: "ArrowLeft", description: "Previous classwork", run: () => view?.stepTask(-1), toolbar: false },
+    { id: "data-next-task", key: "ArrowRight", description: "Next classwork", run: () => view?.stepTask(1), toolbar: false },
     { id: "data-up", key: "ArrowUp", description: "Previous student", run: () => view?.step(-1), toolbar: false },
     { id: "data-down", key: "ArrowDown", description: "Next student", run: () => view?.step(1), toolbar: false },
     { id: "data-prev-class", key: "Shift+ArrowUp", description: "Previous class", run: () => view?.stepClass(-1), toolbar: false },

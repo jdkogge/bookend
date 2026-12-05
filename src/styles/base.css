@@ -3119,6 +3119,17 @@ select.flag-filter {
   overflow: hidden;
   line-height: 1.25;
 }
+/* Classwork names in the header open the Assignment view. */
+.data-task-link {
+  display: block;
+  width: 100%;
+  text-align: inherit;
+  text-decoration: none;
+  color: inherit;
+}
+.data-task-link:hover .data-task-name {
+  text-decoration: underline;
+}
 .data-grid .data-overall {
   font-weight: bold;
   border-right: var(--border-width) solid var(--color-border);
@@ -3153,6 +3164,25 @@ select.flag-filter {
 }
 .data-student-table tr.is-absent td {
   color: var(--color-muted);
+}
+/* Data: one assignment */
+.data-assignment-table th,
+.data-assignment-table td {
+  padding: var(--space-1) var(--space-3) var(--space-1) 0;
+  white-space: nowrap;
+}
+.data-assignment-table thead th {
+  text-transform: none;
+  letter-spacing: normal;
+}
+.data-assignment-table tr.is-missing .data-score {
+  font-weight: bold;
+}
+.data-assignment-table tr.is-absent td {
+  color: var(--color-muted);
+}
+.data-assignment-table tr.is-current {
+  background: var(--color-hover);
 }
 .standard-bars li {
   display: grid;
