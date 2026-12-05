@@ -386,7 +386,7 @@ function createView(showDetail) {
             message,
           ),
           h("div", { class: "grade-head-tools" }, viewSwitch()),
-          h("div", { class: "grade-head-stats" }, progressLine, markMissingSlot),
+          h("div", { class: "grade-head-stats" }, progressLine),
           focus ? null : h("div", { class: "grade-head-find" }, flagFilterControl(), pagesView.nameArea, focusButton),
         ),
         pagesView.element,
@@ -480,9 +480,16 @@ function createView(showDetail) {
 
     fill(
       main,
-      h("div", { class: "roster-top" }, head, progressLine, hint),
-      h("div", { class: "flag-filter-row" }, markMissingSlot, filterControl, filterControl && flagFilter ? h("span", { class: "muted small" }, `Showing ${shownCount} of ${students.length}`) : null),
-      shownCount ? h("div", { class: "grade-grid-wrap" }, table) : h("p", { class: "muted" }, "No students match. Choose “Filter scans by…” to see the whole class."),
+      // Title on top; under it progress and keys on the left, the flag
+      // filter on the right, both sitting on the same bottom line.
+      h(
+        "div",
+        { class: "roster-top" },
+        head,
+        h("div", { class: "roster-info" }, progressLine, hint),
+        h("div", { class: "flag-filter-row" }, filterControl, filterControl && flagFilter ? h("span", { class: "muted small" }, `Showing ${shownCount} of ${students.length}`) : null),
+      ),
+      shownCount ? h("div", { class: "grade-grid-wrap" }, table) : h("p", { class: "muted" }, "No students match. Choose “Filter by flag…” to see the whole class."),
     );
     main.querySelector("tr.is-current")?.scrollIntoView({ block: "nearest" });
   }
@@ -859,7 +866,7 @@ function createView(showDetail) {
     const select = h(
       "select",
       { id: "grades-flag-filter", class: "flag-filter", "aria-label": "Filter by flag" },
-      h("option", { value: "" }, "Filter scans by…"),
+      h("option", { value: "" }, "Filter by flag…"),
       h("option", { value: "any", selected: flagFilter === "any" }, "Any flag"),
       flags.map((f) => h("option", { value: f.id, selected: flagFilter === f.id }, `${flagColor(f).shape} ${f.name}`)),
     );
@@ -1001,7 +1008,8 @@ function createView(showDetail) {
       "div",
       { class: "scan-progress" },
       unnamed ? stat("Not named", `${unnamed} ${unnamed === 1 ? "page" : "pages"}`) : null,
-      without.length ? stat("No work yet", String(without.length)) : null,
+      // Mark missing… sits right after the count it acts on.
+      without.length ? [h("dt", {}, "No work yet"), h("dd", { class: "num" }, String(without.length), " ", markMissingSlot)] : null,
     );
   }
 

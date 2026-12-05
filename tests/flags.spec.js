@@ -94,7 +94,7 @@ test("show only flagged students; arrows skip the others", async ({ page }) => {
   await expect(panel(page)).toContainText("Ana");
   await page.keyboard.press("4"); // grades Ana, then on to Cara (not Ben)
   await expect(panel(page)).toContainText("Cara");
-  await page.getByLabel("Filter by flag").selectOption({ label: "Filter scans by…" });
+  await page.getByLabel("Filter by flag").selectOption({ label: "Filter by flag…" });
   await expect(rows(page)).toHaveCount(3);
 });
 
@@ -120,7 +120,7 @@ test("pages: flags show in the film strip, and the filter shows just those pages
   await page.getByLabel("Filter by flag").selectOption({ label: "Any flag" });
   await expect(strip).toHaveCount(1);
   await expect(page.locator(".page-info")).toContainText("Ana");
-  await page.getByLabel("Filter by flag").selectOption({ label: "Filter scans by…" });
+  await page.getByLabel("Filter by flag").selectOption({ label: "Filter by flag…" });
   await expect(strip).toHaveCount(3);
 });
 
