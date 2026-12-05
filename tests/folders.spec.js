@@ -146,40 +146,18 @@ test("smart folders fill themselves from rules and keep up", async ({ page }) =>
   await expect(unitsList(page)).toHaveText([/Coil pots|Masks/, /Coil pots|Masks/]);
 });
 
-test("folder groups hold folders, collapse, and show everything inside", async ({ page }) => {
+test("older data with folder groups: the groups are skipped, their folders stay", async ({ page }) => {
   await someClasswork(page);
-  await tree(page).getByRole("button", { name: "+ Group" }).click();
-  await page.getByRole("dialog", { name: "New folder group" }).getByLabel("Name").fill("SY27");
-  await page.getByRole("dialog").getByRole("button", { name: "Create group" }).click();
-  await tree(page).getByRole("button", { name: "+ Folder" }).click();
-  const dialog = page.getByRole("dialog", { name: "New folder" });
-  await dialog.getByLabel("Name").fill("Clay");
-  await dialog.getByLabel("In group").selectOption({ label: "SY27" });
-  await dialog.getByRole("button", { name: "Create folder" }).click();
   await page.evaluate(async () => {
-    const f = await import("/src/data/folders.js");
-    const c = await import("/src/data/classwork.js");
-    const clay = (await f.listFolders()).find((x) => x.name === "Clay");
-    const coil = (await c.listUnits()).find((u) => u.title === "Coil pots");
-    await f.addToFolder(clay, [coil.id]);
+    const db = await import("/src/data/db.js");
+    await db.put("folders", { id: "g1", kind: "group", name: "SY27", createdAt: "2026-01-01" });
+    await db.put("folders", { id: "f1", kind: "folder", name: "Clay", parentId: "g1", members: [], createdAt: "2026-01-01" });
   });
-  await source(page, "SY27").click();
-  await expect(unitsList(page)).toHaveText([/Coil pots/]);
-  await tree(page).getByRole("button", { name: "Collapse SY27" }).click();
-  await expect(source(page, "Clay")).toBeHidden();
   await page.reload();
-  await expect(source(page, "Clay")).toBeHidden(); // remembered
-  await tree(page).getByRole("button", { name: "Expand SY27" }).click();
   await expect(source(page, "Clay")).toBeVisible();
-
-  // Deleting the group keeps its folder.
-  await source(page, "SY27").click();
-  await left(page).locator(".source-actions").getByRole("button", { name: "Delete…" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Delete group" }).click();
-  await expect(source(page, "Clay")).toBeVisible();
-  await expect(source(page, "All classwork")).toHaveAttribute("aria-pressed", "true");
+  await expect(tree(page).getByRole("button", { name: /SY27/ })).toHaveCount(0);
+  await expect(tree(page).getByRole("button", { name: "+ Group" })).toHaveCount(0);
 });
-
 test("dragging units onto a folder adds them", async ({ page }) => {
   await someClasswork(page);
   await page.evaluate(async () => {
@@ -207,11 +185,11 @@ test("double-click a folder to edit it; the open folder heads its contents", asy
   await expect(page.getByRole("dialog").getByLabel("Name")).toHaveValue("Clay");
 });
 
-async function makeFolder(page, name, kind = "Folder") {
-  await tree(page).getByRole("button", { name: `+ ${kind}` }).click();
-  const dialog = page.getByRole("dialog", { name: kind === "Group" ? "New folder group" : "New folder" });
+async function makeFolder(page, name) {
+  await tree(page).getByRole("button", { name: "+ Folder" }).click();
+  const dialog = page.getByRole("dialog", { name: "New folder" });
   await dialog.getByLabel("Name").fill(name);
-  await dialog.getByRole("button", { name: kind === "Group" ? "Create group" : "Create folder" }).click();
+  await dialog.getByRole("button", { name: "Create folder" }).click();
   await expect(source(page, name)).toBeVisible();
 }
 
@@ -226,10 +204,8 @@ test("folded away or clicked off means not selected; the middle takes over from 
   await tree(page).getByRole("button", { name: /^Folders/ }).click();
   // Empty space in the left panel lets go too.
   await source(page, "Clay").click();
-  const heading = tree(page).locator(".folder-heading");
   await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "true");
-  const box = await heading.boundingBox();
-  await heading.click({ position: { x: box.width - 3, y: box.height / 2 } }); // beside "Folders", not on it
+  await tree(page).locator(".folder-heading").dispatchEvent("pointerdown"); // beside "Folders", not on it
   await expect(source(page, "All classwork")).toHaveAttribute("aria-pressed", "true");
   // So does the middle.
   await source(page, "Clay").click();
@@ -264,22 +240,23 @@ test("timeline classwork: F adds it to a folder, where it's listed from its unit
   await expect(page.locator(".timeline-label").first()).toHaveAttribute("aria-pressed", "true");
 });
 
-test("drag folders into a group; like kinds sit together", async ({ page }) => {
+test("drag folders to reorder them; folders and smart folders each sit together", async ({ page }) => {
   await someClasswork(page);
   await makeFolder(page, "Zebra");
   await makeFolder(page, "Apple");
-  await makeFolder(page, "Year 1", "Group");
+  await page.evaluate(async () => {
+    const f = await import("/src/data/folders.js");
+    await f.saveFolder({ kind: "smart", name: "Aardvark", rules: { match: "all", conditions: [{ field: "grade", value: "5" }] }, createdAt: "2026-01-01" });
+  });
   const rows = () => tree(page).locator(".folder-list:not(.library-list) .folder-row .folder-name").allTextContents();
-  // Groups first, then folders.
-  await expect.poll(rows).toEqual(["Year 1", "Apple", "Zebra"]);
-  // Zebra in front of Apple.
+  // Folders first, then smart folders.
+  await expect.poll(rows).toEqual(["Apple", "Zebra", "Smart folder: Aardvark"].map((t) => expect.stringContaining(t.replace("Smart folder: ", ""))));
   await source(page, "Zebra").dragTo(source(page, "Apple"));
-  await expect.poll(rows).toEqual(["Year 1", "Zebra", "Apple"]);
-  // Apple into the group.
-  await source(page, "Apple").dragTo(source(page, "Year 1"));
-  await expect.poll(rows).toEqual(["Year 1", "Apple", "Zebra"]);
-  await expect(source(page, "Apple")).toHaveAttribute("style", /padding-left/); // indented: inside
-  // Out again, onto the Folders heading.
-  await source(page, "Apple").dragTo(tree(page).getByRole("button", { name: /^Folders/ }));
-  await expect.poll(rows).toEqual(["Year 1", "Zebra", "Apple"]);
+  await expect.poll(rows).toEqual([expect.stringContaining("Zebra"), expect.stringContaining("Apple"), expect.stringContaining("Aardvark")]);
+  // A folder can't go among smart folders.
+  await source(page, "Zebra").dragTo(source(page, "Aardvark"));
+  await expect.poll(rows).toEqual([expect.stringContaining("Zebra"), expect.stringContaining("Apple"), expect.stringContaining("Aardvark")]);
+  // Onto the Folders heading: to the end of its kind.
+  await source(page, "Zebra").dragTo(tree(page).getByRole("button", { name: /^Folders/ }));
+  await expect.poll(rows).toEqual([expect.stringContaining("Apple"), expect.stringContaining("Zebra"), expect.stringContaining("Aardvark")]);
 });

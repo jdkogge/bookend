@@ -1,6 +1,6 @@
-// Create or edit a smart folder: a name, an optional group, and rules.
+// Create or edit a smart folder: a name and rules.
 //
-//   const result = await openSmartFolderDialog({ existing, groups, fields, countFor });
+//   const result = await openSmartFolderDialog({ existing, fields, countFor });
 //   // result: folder fields to save, { action: "delete" }, or null.
 //   // countFor(rules) -> how many things match (shown live).
 
@@ -8,19 +8,13 @@ import { h, fill } from "../../ui/dom.js";
 
 let count = 0;
 
-export function openSmartFolderDialog({ existing = null, groups, fields, countFor }) {
+export function openSmartFolderDialog({ existing = null, fields, countFor }) {
   return new Promise((resolve) => {
     const n = ++count;
     let finished = false;
     const conditions = structuredClone(existing?.rules?.conditions ?? [{ field: "grade", value: "", not: false }]);
 
     const name = h("input", { type: "text", id: `sf-name-${n}`, value: existing?.name ?? "", required: true, autocomplete: "off", placeholder: "e.g. 5th grade clay units" });
-    const group = h(
-      "select",
-      { id: `sf-group-${n}` },
-      h("option", { value: "" }, "— none —"),
-      groups.map((g) => h("option", { value: g.id, selected: g.id === existing?.parentId }, g.name)),
-    );
     const match = h(
       "select",
       { id: `sf-match-${n}`, "aria-label": "Match" },
@@ -132,7 +126,7 @@ export function openSmartFolderDialog({ existing = null, groups, fields, countFo
       { class: "smart-dialog", "aria-labelledby": `sf-title-${n}` },
       h("h2", { id: `sf-title-${n}` }, existing ? "Edit smart folder" : "New smart folder"),
       h("p", { class: "muted small" }, "A smart folder fills itself with the units and classwork that fit its rules, and keeps up as things change."),
-      h("div", { class: "field-pair" }, h("div", { class: "form-row" }, h("label", { for: `sf-name-${n}` }, "Name"), name), h("div", { class: "form-row" }, h("label", { for: `sf-group-${n}` }, "In group"), group)),
+      h("div", { class: "form-row" }, h("label", { for: `sf-name-${n}` }, "Name"), name),
       h("p", {}, "Match ", match, " of these rules:"),
       rows,
       addRule,
@@ -152,7 +146,7 @@ export function openSmartFolderDialog({ existing = null, groups, fields, countFo
         return;
       }
       finished = true;
-      resolve({ ...existing, kind: "smart", name: name.value, parentId: group.value || null, rules: rules() });
+      resolve({ ...existing, kind: "smart", name: name.value, rules: rules() });
       dialog.close();
     });
     del?.addEventListener("click", () => {

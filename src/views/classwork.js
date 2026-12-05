@@ -171,7 +171,7 @@ function createView(showDetail) {
 
   // ── Left panel: search and filters, Folders, then the lists ──
   // Like Lightroom: pick a source on the left (a built-in Library view, a
-  // folder, a smart folder, or a folder group), narrow it with the filter
+  // folder, or a smart folder), narrow it with the filter
   // bar, and the units and classwork it holds are listed below.
   let folders = [];
   let allItems = []; // every classwork item, for looking inside units
@@ -198,7 +198,7 @@ function createView(showDetail) {
   }
 
   // A collapsible section heading for the left panel ("── FOLDERS ▾").
-  // Open unless closed before (remembered with the folder groups).
+  // Open unless closed before (remembered on this computer).
   const sectionHead = (key, title, extra = null) => {
     const open = !collapsed.has(key);
     return h(
@@ -379,27 +379,19 @@ function createView(showDetail) {
     });
   }
 
+  // In front of a folder of the same kind, or (on the Folders heading) to
+  // the end of its kind.
   async function dropFolderOn(target) {
     const moving = folders.find((f) => f.id === draggingFolder);
     draggingFolder = null;
     if (!moving || moving.id === target?.id) return;
-    if (!target) {
-      // On the Folders heading: out of its group, to the end of its kind.
-      await moveFolder(moving.id, { parentId: null });
-      announce(`Moved “${moving.name}”.`);
-    } else if (target.kind === "group" && moving.kind !== "group") {
-      await moveFolder(moving.id, { parentId: target.id });
-      announce(`Moved “${moving.name}” into “${target.name}”.`);
-    } else {
-      // Next to the target: same group, and in front of it if it's the same kind.
-      await moveFolder(moving.id, { parentId: moving.kind === "group" ? null : target.parentId ?? null, beforeId: target.kind === moving.kind ? target.id : null });
-      announce(`Moved “${moving.name}”.`);
-    }
+    await moveFolder(moving.id, { beforeId: target?.id ?? null });
+    announce(`Moved “${moving.name}”.`);
   }
 
   function renderTree(all, fields) {
-    const count = (x) => contentsOf(x, all, folders, fields).length;
-    const row = (x, { depth = 0, label = x.name } = {}) => {
+    const count = (x) => contentsOf(x, all, fields).length;
+    const row = (x) => {
       const button = h(
         "button",
         {
@@ -407,16 +399,15 @@ function createView(showDetail) {
           class: `folder-row${x.kind === "folder" ? " droppable" : ""}`,
           "data-source": x.id,
           "aria-pressed": String(x.id === sourceId),
-          style: depth ? `padding-left: calc(var(--space-2) + ${depth * 1.25}rem);` : null,
           onclick: () => selectSource(x.id),
-          // Double-click: edit (rename, rules, group). Built-ins can't change.
+          // Double-click: edit (rename, rules). Built-ins can't change.
           ondblclick: () => (isUserFolder(x) ? editFolder(x) : cantDo("This is a built-in view, not a folder, so it can’t be edited. + Smart makes a folder that fills itself the way you choose.")),
         },
-        h("span", { class: "folder-name" }, sourceMark(x), label),
+        h("span", { class: "folder-name" }, sourceMark(x), x.name),
         h("span", { class: "muted small num" }, String(count(x))),
       );
       if (isUserFolder(x)) {
-        // Drag a folder to move it: into a group, or among its own kind.
+        // Drag a folder to move it among its own kind.
         button.setAttribute("draggable", "true");
         button.addEventListener("dragstart", (e) => {
           draggingFolder = x.id;
@@ -425,8 +416,8 @@ function createView(showDetail) {
         });
         button.addEventListener("dragend", () => (draggingFolder = null));
         dropZone(button, {
-          // Classwork goes into hand-made folders; folders move next to (or into) folders.
-          accept: (kind) => (kind === "classwork" ? x.kind === "folder" : draggingFolder && draggingFolder !== x.id),
+          // Classwork goes into hand-made folders; a folder moves in front of one of its own kind.
+          accept: (kind) => (kind === "classwork" ? x.kind === "folder" : Boolean(draggingFolder) && draggingFolder !== x.id && folders.find((f) => f.id === draggingFolder)?.kind === x.kind),
           drop: async (kind, e) => {
             if (kind === "folder") return dropFolderOn(x);
             const ids = JSON.parse(e.dataTransfer.getData(CLASSWORK_TYPE) || "[]");
@@ -440,21 +431,16 @@ function createView(showDetail) {
       return h("li", {}, button);
     };
     // The open folder's contents, nested right under its row.
-    const withContents = (f, depth) =>
-      f.id === sourceId ? h("li", { class: "folder-contents", style: depth ? `margin-left: ${depth * 1.25}rem;` : null }, sourceBox) : null;
-    const sorted = sortFolders(folders);
-    const groups = sorted.filter((f) => f.kind === "group");
-    const loose = sorted.filter((f) => f.kind !== "group" && !groups.some((g) => g.id === f.parentId));
+    const withContents = (f) => (f.id === sourceId ? h("li", { class: "folder-contents" }, sourceBox) : null);
     const open = isOpen("sec:folders");
-    // Dropping a folder on the heading takes it out of its group.
+    // Dropping a folder on the heading moves it to the end of its kind.
     const heading = sectionHead("sec:folders", "Folders");
     dropZone(heading, { accept: (kind) => kind === "folder" && Boolean(draggingFolder), drop: () => dropFolderOn(null) });
 
     // The built-in views (All classwork, Units, Not scheduled...) sit right
     // under the panel's Classwork heading. They aren't folders, so they
     // have no mark and can't be edited. Below them: the buttons to make
-    // folders, then the teacher's own folders (groups, folders, smart
-    // folders, each kind together).
+    // folders, then the teacher's own folders, then smart folders.
     fill(
       tree,
       h("ul", { class: "plain-list folder-list library-list", "aria-label": "Views" }, LIBRARY.map((x) => row(x))),
@@ -463,43 +449,9 @@ function createView(showDetail) {
         { class: "folder-add" },
         h("button", { type: "button", class: "small-button", onclick: () => newFolder("folder") }, "+ Folder"),
         h("button", { type: "button", class: "small-button", onclick: () => newFolder("smart") }, "+ Smart"),
-        h("button", { type: "button", class: "small-button", onclick: () => newFolder("group") }, "+ Group"),
       ),
       heading,
-      !open
-        ? null
-        : h(
-            "ul",
-            { class: "plain-list folder-list" },
-            groups.map((g) => {
-              const groupOpen = !collapsed.has(g.id);
-              const children = sorted.filter((f) => f.parentId === g.id);
-              const toggle = h(
-                "button",
-                {
-                  type: "button",
-                  class: "disclosure",
-                  "aria-expanded": String(groupOpen),
-                  "aria-label": `${groupOpen ? "Collapse" : "Expand"} ${g.name}`,
-                  onclick: () => {
-                    if (groupOpen) {
-                      collapsed.add(g.id);
-                      // Folded away: a folder inside it isn't selected any more.
-                      if (children.some((f) => f.id === sourceId)) sourceId = "lib:all";
-                    } else collapsed.delete(g.id);
-                    saveCollapsed();
-                    renderLeft();
-                  },
-                },
-                groupOpen ? "▾" : "▸",
-              );
-              const head = row(g);
-              head.prepend(toggle);
-              head.classList.add("group-row");
-              return [head, withContents(g, 0), groupOpen ? children.map((f) => [row(f, { depth: 1 }), withContents(f, 1)]) : null];
-            }),
-            loose.map((f) => [row(f), withContents(f, 0)]),
-          ),
+      open ? h("ul", { class: "plain-list folder-list" }, sortFolders(folders).map((f) => [row(f), withContents(f)])) : null,
       open && !folders.length ? h("p", { class: "muted small" }, "+ Folder makes one you fill by dragging units or timeline classwork onto it (a unit can be in several). + Smart makes one that fills itself, like “5th grade, not scheduled”.") : null,
     );
   }
@@ -546,7 +498,7 @@ function createView(showDetail) {
 
     const words = search.value.trim().toLowerCase();
     const name = (t) => (t.kind === "unit" ? unitName(t.record) : itemName(t.record));
-    let shown = contentsOf(currentSource(), all, folders, fields);
+    let shown = contentsOf(currentSource(), all, fields);
     if (filters.grade) shown = shown.filter((t) => fields.grade.test(t, filters.grade));
     if (filters.type) shown = shown.filter((t) => fields.type.test(t, filters.type));
     if (filters.classId) shown = shown.filter((t) => fields.class.test(t, filters.classId));
@@ -663,30 +615,20 @@ function createView(showDetail) {
   }
 
   // ── Folders ────────────────────────────
-  const groupOptions = () => [{ value: "", label: "— none —" }, ...folders.filter((f) => f.kind === "group").map((g) => ({ value: g.id, label: g.name }))];
-
   async function newFolder(kind) {
     if (kind === "smart") return editSmart(null);
     const selected = listSel.size > 1 ? listSel.list() : [];
     const values = await openFormDialog({
-      title: kind === "group" ? "New folder group" : "New folder",
-      intro:
-        kind === "group"
-          ? "A group holds multiple folders."
-          : selected.length
-            ? `The ${selected.length} selected will be added to it.`
-            : "Add units and classwork by dragging them onto the folder, or with F.",
-      fields: [
-        { name: "name", label: "Name", required: true },
-        ...(kind === "folder" ? [{ name: "parentId", label: "In group", type: "select", value: "", options: groupOptions() }] : []),
-      ],
-      submitLabel: kind === "group" ? "Create group" : "Create folder",
+      title: "New folder",
+      intro: selected.length ? `The ${selected.length} selected will be added to it.` : "Add units and classwork by dragging them onto the folder, or with F.",
+      fields: [{ name: "name", label: "Name", required: true }],
+      submitLabel: "Create folder",
     });
     if (!values) return;
-    const saved = await saveFolder({ kind, name: values.name, parentId: values.parentId || null, members: kind === "folder" ? selected : [], createdAt: new Date().toISOString() });
+    const saved = await saveFolder({ kind, name: values.name, members: selected, createdAt: new Date().toISOString() });
     // An empty folder isn't opened, so the units stay in view to drag onto it.
-    if (kind === "folder" && selected.length) selectSource(saved.id);
-    else announce(kind === "group" ? `Made “${saved.name}”. To put a folder in it, Edit the folder and choose this group.` : `Made “${saved.name}”. Drag units onto it, or select them and press F.`);
+    if (selected.length) selectSource(saved.id);
+    else announce(`Made “${saved.name}”. Drag units onto it, or select them and press F.`);
   }
 
   async function editSmart(existing) {
@@ -694,7 +636,6 @@ function createView(showDetail) {
     const all = things();
     const result = await openSmartFolderDialog({
       existing,
-      groups: folders.filter((f) => f.kind === "group"),
       fields,
       countFor: (rules) => all.filter((t) => matchesRules(t, rules, fields)).length,
     });
@@ -707,27 +648,20 @@ function createView(showDetail) {
   async function editFolder(x) {
     if (x.kind === "smart") return editSmart(x);
     const values = await openFormDialog({
-      title: x.kind === "group" ? "Edit folder group" : "Edit folder",
-      fields: [
-        { name: "name", label: "Name", value: x.name, required: true },
-        ...(x.kind === "folder" ? [{ name: "parentId", label: "In group", type: "select", value: x.parentId ?? "", options: groupOptions() }] : []),
-      ],
-      extraButton: { id: "delete", label: x.kind === "group" ? "Delete group…" : "Delete folder…" },
+      title: "Edit folder",
+      fields: [{ name: "name", label: "Name", value: x.name, required: true }],
+      extraButton: { id: "delete", label: "Delete folder…" },
     });
     if (!values) return;
     if (values.action === "delete") return removeFolder(x);
-    await saveFolder({ ...x, name: values.name, parentId: x.kind === "folder" ? values.parentId || null : null });
+    await saveFolder({ ...x, name: values.name });
   }
 
   async function removeFolder(x) {
     const ok = await confirmAction({
       title: `Delete ${x.name}?`,
-      message: [
-        x.kind === "group"
-          ? "Its folders stay, outside any group. No units or classwork are deleted."
-          : "Only the folder is deleted. The units and classwork in it stay in Plans.",
-      ],
-      confirmLabel: x.kind === "group" ? "Delete group" : "Delete folder",
+      message: ["Only the folder is deleted. The units and classwork in it stay in Plans."],
+      confirmLabel: "Delete folder",
     });
     if (!ok) return;
     await deleteFolder(x);
@@ -750,7 +684,7 @@ function createView(showDetail) {
     }
     const picked = await openPickDialog({
       title: `Add ${ids.length === 1 ? "it" : `${ids.length}`} to folders`,
-      items: manual.map((f) => ({ id: f.id, label: f.name, detail: folders.find((g) => g.id === f.parentId)?.name ?? "" })),
+      items: manual.map((f) => ({ id: f.id, label: f.name })),
       selected: manual.filter((f) => ids.every((id) => f.members?.includes(id))).map((f) => f.id),
     });
     if (!picked) return;
