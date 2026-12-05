@@ -120,6 +120,10 @@
   --color-hover: color-mix(in srgb, var(--color-bg), var(--tone) var(--hover-mix));
   --color-side: color-mix(in srgb, var(--color-bg), var(--tone) var(--side-mix));
   --color-side-hover: color-mix(in srgb, var(--color-bg), var(--tone) var(--side-hover-mix));
+  /* The middle while something from the left panel is dragged over it
+     (a light tint of the accent; text keeps its contrast). */
+  --color-drop: color-mix(in srgb, var(--color-bg), var(--color-accent) 10%);
+  --color-drop-over: color-mix(in srgb, var(--color-bg), var(--color-accent) 18%);
 }
 :root[data-theme="dark"] {
   --tone: white;

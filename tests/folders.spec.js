@@ -280,3 +280,31 @@ test("clicking the open folder closes it; ⌫ with a folder selected deletes the
   await expect(source(page, "Clay")).toHaveCount(0);
   await expect(unitsList(page)).toHaveCount(3); // the units stay
 });
+
+test("drag a folder onto the middle to delete it; drag classwork there to take it out of the folder", async ({ page }) => {
+  await someClasswork(page);
+  await makeFolder(page, "Clay");
+  await makeFolder(page, "Paint");
+  await unitsList(page).filter({ hasText: "Masks" }).dragTo(source(page, "Clay"));
+  await expect(source(page, "Clay")).toContainText("1");
+  // No Delete… button on the folder any more.
+  await source(page, "Clay").click();
+  await expect(left(page).locator(".source-actions").getByRole("button", { name: "Delete…" })).toHaveCount(0);
+  // Classwork out of the folder (dragged by hand: the middle changes once the drag starts).
+  const dragToMiddle = async (from) => {
+    await from.hover();
+    await page.mouse.down();
+    const box = await page.locator(".builder").boundingBox();
+    await page.mouse.move(box.x + 40, box.y + 40, { steps: 5 });
+    await expect(page.locator(".center-drop")).toBeVisible();
+    await page.mouse.move(box.x + 60, box.y + 60, { steps: 3 });
+    await page.mouse.up();
+  };
+  await dragToMiddle(unitsList(page).filter({ hasText: "Masks" }));
+  await expect(source(page, "Clay")).toContainText("0");
+  await expect(page.locator(".center-drop")).toHaveCount(0);
+  // A folder, deleted (its classwork stays; Undo brings it back).
+  await dragToMiddle(source(page, "Paint"));
+  await expect(source(page, "Paint")).toHaveCount(0);
+  await expect(page.locator(".toolbar-status")).toContainText("Its classwork stays");
+});

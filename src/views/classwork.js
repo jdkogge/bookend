@@ -383,6 +383,55 @@ function createView(showDetail) {
     });
   }
 
+  // ── Dragging out of the left panel onto the middle ──
+  // Picking up a folder or classwork (in a hand-made folder) turns the
+  // middle into a drop zone: drop a folder to delete it, or classwork to
+  // take it out of the folder. Undo brings either back.
+  let centerDrop = null;
+  function showCenterDrop(what) {
+    hideCenterDrop();
+    const r = main.getBoundingClientRect();
+    const top = Math.max(r.top, 0);
+    const bottom = Math.min(r.bottom, window.innerHeight);
+    const zone = h(
+      "div",
+      { class: "center-drop", style: `left: ${r.left}px; top: ${top}px; width: ${r.width}px; height: ${Math.max(0, bottom - top)}px;` },
+      h("p", {}, what.title, h("span", { class: "muted" }, what.detail)),
+    );
+    for (const type of ["dragenter", "dragover"]) {
+      zone.addEventListener(type, (e) => {
+        e.preventDefault();
+        zone.classList.add("is-over");
+      });
+    }
+    zone.addEventListener("dragleave", () => zone.classList.remove("is-over"));
+    zone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      hideCenterDrop();
+      what.drop();
+    });
+    document.body.append(zone);
+    centerDrop = zone;
+  }
+  function hideCenterDrop() {
+    centerDrop?.remove();
+    centerDrop = null;
+  }
+  // However the drag ends (even if the list redrew under it), the zone goes.
+  whileConnected(main, "dragend", hideCenterDrop);
+  whileConnected(main, "drop", () => queueMicrotask(hideCenterDrop));
+
+  async function dropFolderToDelete(x) {
+    await deleteFolder(x);
+    if (sourceId === x.id) leaveFolder();
+    announce(`Deleted ${x.name}. Its classwork stays in Plans. Undo brings the folder back.`);
+  }
+  async function dropOutOfFolder(ids) {
+    const x = currentSource();
+    await removeFromFolder(x, ids);
+    announce(`Removed ${ids.length} from ${x.name}. ${ids.length === 1 ? "It stays" : "They stay"} in Plans.`);
+  }
+
   // In front of a folder of the same kind, or (on the Folders heading) to
   // the end of its kind.
   async function dropFolderOn(target) {
@@ -429,8 +478,12 @@ function createView(showDetail) {
           draggingFolder = x.id;
           e.dataTransfer.setData(FOLDER_TYPE, x.id);
           e.dataTransfer.effectAllowed = "move";
+          showCenterDrop({ title: `Delete folder “${x.name}”`, detail: "Its classwork stays in Plans.", drop: () => dropFolderToDelete(x) });
         });
-        button.addEventListener("dragend", () => (draggingFolder = null));
+        button.addEventListener("dragend", () => {
+          draggingFolder = null;
+          hideCenterDrop();
+        });
         dropZone(button, {
           // Classwork goes into hand-made folders; a folder moves in front of one of its own kind.
           accept: (kind) => (kind === "classwork" ? x.kind === "folder" : Boolean(draggingFolder) && draggingFolder !== x.id && folders.find((f) => f.id === draggingFolder)?.kind === x.kind),
@@ -473,7 +526,7 @@ function createView(showDetail) {
   }
 
   // Over the list: a view's name ("NOT SCHEDULED"), or, nested under a
-  // folder's row, just that folder's Edit… and Delete… buttons.
+  // folder's row, just that folder's Edit… button (⌫ or Edit deletes it).
   function renderSourceBar() {
     const x = currentSource();
     const nested = isUserFolder(x); // under its own row: no need to repeat the name
@@ -490,7 +543,6 @@ function createView(showDetail) {
               "span",
               { class: "source-buttons" },
               h("button", { type: "button", class: "small-button", onclick: () => editFolder(x) }, "Edit…"),
-              h("button", { type: "button", class: "small-button", onclick: () => removeFolder(x) }, "Delete…"),
             )
           : null,
       ),
@@ -531,8 +583,14 @@ function createView(showDetail) {
       button.addEventListener("dragstart", (e) => {
         const ids = listSel.has(id) && listSel.size > 1 ? listSel.list() : [id];
         e.dataTransfer.setData("application/x-classwork", JSON.stringify(ids));
-        e.dataTransfer.effectAllowed = "copy";
+        e.dataTransfer.effectAllowed = "copyMove";
+        // In a hand-made folder, the middle offers to take it out.
+        const x = currentSource();
+        if (x.kind === "folder") {
+          showCenterDrop({ title: `Remove from “${x.name}”`, detail: `${ids.length === 1 ? "It stays" : `All ${ids.length} stay`} in Plans.`, drop: () => dropOutOfFolder(ids) });
+        }
       });
+      button.addEventListener("dragend", hideCenterDrop);
       return button;
     };
     const unitButton = (t) =>
