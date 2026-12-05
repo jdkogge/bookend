@@ -190,3 +190,19 @@ test("dragging units onto a folder adds them", async ({ page }) => {
   await unitsList(page).filter({ hasText: "Coil pots" }).dragTo(source(page, "Clay"));
   await expect(source(page, "Clay")).toContainText("1");
 });
+
+test("double-click a folder to edit it; the open folder heads its contents", async ({ page }) => {
+  await someClasswork(page);
+  await expect(left(page).locator(".source-name")).toHaveText("In folder: All classwork");
+  await source(page, "Not scheduled").click();
+  await expect(left(page).locator(".source-name")).toContainText("Not scheduled");
+  await source(page, "Not scheduled").dblclick();
+  await expect(page.locator(".toolbar-status")).toContainText("can’t be edited");
+  await tree(page).getByRole("button", { name: "+ Folder" }).click();
+  const dialog = page.getByRole("dialog", { name: "New folder" });
+  await dialog.getByLabel("Name").fill("Clay");
+  await dialog.getByRole("button", { name: "Create folder" }).click();
+  await source(page, "Clay").dblclick();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("dialog").getByLabel("Name")).toHaveValue("Clay");
+});

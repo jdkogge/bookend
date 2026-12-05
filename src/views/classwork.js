@@ -238,7 +238,7 @@ function createView(showDetail) {
     filterToggle.setAttribute("aria-expanded", String(!filterBox.hidden));
     if (!filterBox.hidden) filterBox.querySelector("select")?.focus();
   });
-  leftBox.append(h("div", { class: "search-row" }, search, filterToggle), filterBox, tree, sourceBar, lists);
+  leftBox.append(h("div", { class: "search-row" }, search, filterToggle), filterBox, tree, h("div", { class: "source-box" }, sourceBar, h("div", { class: "source-contents" }, lists)));
 
   const ruleCtx = () => ({ standards, targets, classes, placements, schedule, labels, today: todayIso() });
 
@@ -288,6 +288,15 @@ function createView(showDetail) {
     );
   }
 
+  const isSmart = (x) => x.kind === "smart" || Boolean(x.rules) || Boolean(x.test && x.id !== "lib:all");
+  function sourceMark(x) {
+    if (isSmart(x)) return [h("span", { class: "smart-mark", "aria-hidden": "true", title: "Smart folder: fills itself" }, "⚙ "), h("span", { class: "visually-hidden" }, "Smart folder: ")];
+    const icon = h("span", { class: "folder-icon", "aria-hidden": "true" });
+    // A plain outline folder, drawn in the text color (a fixed string, not user text).
+    icon.innerHTML = '<svg viewBox="0 0 14 11" width="0.95em" height="0.75em"><path d="M0.75 1.75 h4 l1.25 1.25 h7.25 v7.25 h-12.5 z" fill="none" stroke="currentColor" stroke-width="1"/></svg>';
+    return icon;
+  }
+
   function renderTree(all, fields) {
     const count = (x) => contentsOf(x, all, folders, fields).length;
     const row = (x, { depth = 0, label = x.name } = {}) => {
@@ -300,14 +309,14 @@ function createView(showDetail) {
           "aria-pressed": String(x.id === sourceId),
           style: depth ? `padding-left: calc(var(--space-2) + ${depth * 1.25}rem);` : null,
           onclick: () => selectSource(x.id),
+          // Double-click: edit (rename, rules, group). Built-ins can't change.
+          ondblclick: () => (isUserFolder(x) ? editFolder(x) : cantDo("Built-in folders fill themselves and can’t be edited. + Smart makes one you can set up.")),
         },
         h(
           "span",
           { class: "folder-name" },
           // ⚙ marks a smart folder (one that fills itself), built in or made.
-          x.kind === "smart" || x.rules || (x.test && x.id !== "lib:all")
-            ? [h("span", { class: "smart-mark", "aria-hidden": "true", title: "Smart folder: fills itself" }, "⚙ "), h("span", { class: "visually-hidden" }, "Smart folder: ")]
-            : null,
+          sourceMark(x),
           label,
         ),
         h("span", { class: "muted small num" }, String(count(x))),
@@ -386,19 +395,25 @@ function createView(showDetail) {
     );
   }
 
+  // The folder you're in, as the heading over its contents (which are
+  // indented beneath it): "🗀 CLAY  Edit… Delete…" or "⚙ NOT SCHEDULED".
   function renderSourceBar() {
     const x = currentSource();
     fill(
       sourceBar,
-      isUserFolder(x)
-        ? h(
-            "p",
-            { class: "source-actions" },
-            h("span", { class: "small" }, x.name),
-            h("button", { type: "button", class: "small-button", onclick: () => editFolder(x) }, "Edit…"),
-            h("button", { type: "button", class: "small-button", onclick: () => removeFolder(x) }, "Delete…"),
-          )
-        : null,
+      h(
+        "div",
+        { class: "source-actions" },
+        h("h3", { class: "source-name" }, sourceMark(x), h("span", { class: "visually-hidden" }, "In folder: "), x.name),
+        isUserFolder(x)
+          ? h(
+              "span",
+              { class: "source-buttons" },
+              h("button", { type: "button", class: "small-button", onclick: () => editFolder(x) }, "Edit…"),
+              h("button", { type: "button", class: "small-button", onclick: () => removeFolder(x) }, "Delete…"),
+            )
+          : null,
+      ),
     );
   }
 

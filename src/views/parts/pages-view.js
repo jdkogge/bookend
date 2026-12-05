@@ -33,7 +33,7 @@ const ZOOM_KEY = "scanZoom"; // remembered on this computer
 // flagsFor(studentId): the student's flags, shown under their pages.
 // showPage(page): false hides the page from the strip (the flag filter).
 // barEnd: an element for the right end of the page line (the Full screen button).
-export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], showPage = () => true, barEnd = null }) {
+export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], showPage = () => true, barStart = null, barEnd = null }) {
   let scan = null;
   let students = [];
   let showHidden = false;
@@ -93,7 +93,7 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
   const keyHints = pageKeysOn() ? pageKeyHints(() => keysBrief?.remove()) : null;
   const stage = h("div", { class: "loupe", tabindex: "-1" }, canvas, stageNote, keyHints);
   const strip = h("ul", { class: "film-strip", "aria-label": "Pages" });
-  const element = h("div", { class: "pages-view" }, h("div", { class: "page-bar" }, pageInfo, h("div", { class: "page-bar-end" }, nameArea, barEnd)), stage, strip);
+  const element = h("div", { class: "pages-view" }, h("div", { class: "page-bar" }, h("div", { class: "page-bar-start" }, pageInfo, barStart), h("div", { class: "page-bar-end" }, nameArea, barEnd)), stage, strip);
 
   // ── Showing ──────────────────────────────
 

@@ -102,7 +102,10 @@ function createView(showDetail) {
     focusButton.title = label;
     fill(focusButton, h("span", { "aria-hidden": "true" }, focus ? "✕" : "⤢"));
   };
+  // The filter (and Mark missing…) sit on the page line: they're about the pages.
+  const pageTools = h("span", { class: "page-tools" });
   const pagesView = createPagesView({
+    barStart: pageTools,
     barEnd: focusButton,
     onSave: saveScanChange,
     onCurrentChange: pageChanged,
@@ -111,7 +114,9 @@ function createView(showDetail) {
   });
   // Done / missing / average... as label-value pairs in two columns.
   const progressLine = h("dl", { class: "grade-progress small", "aria-label": "Progress" });
-  const stat = (label, value, extra = null) => [h("dt", {}, label), h("dd", {}, h("span", { class: "num" }, value), extra)];
+  const stat = (label, value) => [h("dt", {}, label), h("dd", { class: "num" }, value)];
+  // "Mark missing…" sits with the tools, not in the progress grid.
+  const markMissingSlot = h("span", { class: "mark-missing-slot" });
   // Messages ("Name this page first") while the toolbar is hidden. Screen
   // readers still hear them from the toolbar's own status area.
   const message = h("span", { class: "grade-message small", "aria-hidden": "true" });
@@ -347,6 +352,7 @@ function createView(showDetail) {
       absent ? stat("Absent", String(absent)) : null,
       scanProgress(),
     );
+    renderMarkMissing();
 
     head.append(scanTools());
     const filterControl = flagFilterControl();
@@ -375,11 +381,12 @@ function createView(showDetail) {
             message,
           ),
           progressLine,
-          h("div", { class: "grade-head-tools" }, flagFilterControl(), viewSwitch()),
+          h("div", { class: "grade-head-tools" }, viewSwitch()),
         ),
         pagesView.element,
         focus ? focusBar : scanFooter(),
       );
+      fill(pageTools, markMissingSlot, flagFilterControl());
       renderFocusBar();
       fitHeight();
       return;
@@ -460,7 +467,7 @@ function createView(showDetail) {
       head,
       progressLine,
       hint,
-      filterControl ? h("div", { class: "flag-filter-row" }, filterControl, flagFilter ? h("span", { class: "muted small" }, `Showing ${shownCount} of ${students.length}`) : null) : null,
+      h("div", { class: "flag-filter-row" }, markMissingSlot, filterControl, filterControl && flagFilter ? h("span", { class: "muted small" }, `Showing ${shownCount} of ${students.length}`) : null),
       shownCount ? h("div", { class: "grade-grid-wrap" }, table) : h("p", { class: "muted" }, "No students match. Choose “Filter scans by…” to see the whole class."),
     );
     main.querySelector("tr.is-current")?.scrollIntoView({ block: "nearest" });
@@ -967,10 +974,10 @@ function createView(showDetail) {
     const fresh = scanProgress();
     if (old) fresh ? old.replaceWith(fresh) : old.remove();
     else if (fresh) progressLine.append(fresh);
+    renderMarkMissing();
   }
 
-  // "Not named 4 · No work yet 2 [Mark missing…]" (the button once every
-  // page is named, so the rest really have nothing turned in).
+  // "Not named 4 pages · No work yet 2"
   function scanProgress() {
     if (!scan?.pages.length) return null;
     const unnamed = pagesView.unnamedCount();
@@ -980,14 +987,14 @@ function createView(showDetail) {
       "div",
       { class: "scan-progress" },
       unnamed ? stat("Not named", `${unnamed} ${unnamed === 1 ? "page" : "pages"}`) : null,
-      without.length
-        ? stat(
-            "No work yet",
-            String(without.length),
-            unnamed ? null : [" ", h("button", { type: "button", class: "small-button", onclick: () => markWithoutPagesMissing() }, "Mark missing…")],
-          )
-        : null,
+      without.length ? stat("No work yet", String(without.length)) : null,
     );
+  }
+
+  // Shown once every page is named, so the rest really have nothing turned in.
+  function renderMarkMissing() {
+    const ready = scan?.pages.length && !pagesView.unnamedCount() && students.some((st) => noWorkYet(st.id, summarize(subs.get(st.id), scoring)));
+    fill(markMissingSlot, ready ? h("button", { type: "button", class: "small-button", onclick: () => markWithoutPagesMissing() }, "Mark missing…") : null);
   }
 
   async function markWithoutPagesMissing() {
