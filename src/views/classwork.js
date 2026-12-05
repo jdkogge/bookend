@@ -179,6 +179,9 @@ function createView(showDetail) {
   // After clicking empty space in the left panel (or working in the
   // middle), the lists don't highlight the open unit or classwork.
   let listQuiet = false;
+  // An open folder stays open while you work in the middle, but isn't
+  // selected then (not highlighted; ⌫ doesn't delete it).
+  let folderActive = true;
   const filters = { grade: "", type: "", labelId: "", classId: "" };
   const collapsed = new Set(loadCollapsed());
 
@@ -254,8 +257,8 @@ function createView(showDetail) {
   // The left panel and the middle take turns:
   //   empty space in the left panel: let go of the folder and the list
   //     selection (the open folder folds up);
-  //   anywhere in the middle: let go of the folder and the list selection,
-  //     so keys like F act on the timeline.
+  //   anywhere in the middle: the folder stays open but isn't selected,
+  //     and the list selection lets go, so keys like F act on the timeline.
   const CONTROLS = "button, input, select, textarea, a, label, [draggable='true']";
   leftBox.addEventListener("pointerdown", (e) => {
     if (e.target.closest(CONTROLS)) return;
@@ -267,9 +270,9 @@ function createView(showDetail) {
     renderRight();
   });
   main.addEventListener("pointerdown", () => {
-    const hadFolder = isUserFolder(currentSource());
+    const hadFolder = isUserFolder(currentSource()) && folderActive;
     if (!hadFolder && listSel.size <= 1) return;
-    if (hadFolder) leaveFolder();
+    folderActive = false; // still open, just not selected
     listSel.only(null, { silent: true });
     renderLeft();
   });
@@ -296,6 +299,7 @@ function createView(showDetail) {
 
   function selectSource(id) {
     sourceId = id;
+    folderActive = true;
     setSetting("classworkFolder", id);
     listSel.only(null, { silent: true });
     listQuiet = false;
@@ -396,13 +400,18 @@ function createView(showDetail) {
         "button",
         {
           type: "button",
-          class: `folder-row${x.kind === "folder" ? " droppable" : ""}`,
+          class: `folder-row${x.kind === "folder" ? " droppable" : ""}${x.id === sourceId && !folderActive && isUserFolder(x) ? " is-open-quiet" : ""}`,
           "data-source": x.id,
-          "aria-pressed": String(x.id === sourceId),
-          // Clicking the open folder again closes it (back to All classwork).
+          "aria-pressed": String(x.id === sourceId && (folderActive || !isUserFolder(x))),
+          // Clicking the open folder again closes it (back to All classwork);
+          // if it's open but not selected (after working in the middle), the
+          // click selects it again.
           onclick: () => {
             if (x.id !== sourceId || !isUserFolder(x)) return selectSource(x.id);
-            leaveFolder();
+            if (!folderActive) {
+              folderActive = true;
+              if (itemSel.size) itemSel.only(null);
+            } else leaveFolder();
             renderLeft();
             renderRight();
           },
@@ -1663,7 +1672,7 @@ function createView(showDetail) {
       const inRightPanel = Boolean(document.activeElement?.closest("#right-panel-body"));
       // A folder is selected (and nothing in its list): delete the folder.
       // It asks first; the units and classwork in it stay.
-      if (isUserFolder(currentSource()) && !inRightPanel && !lists.contains(document.activeElement)) return removeFolder(currentSource());
+      if (isUserFolder(currentSource()) && folderActive && !inRightPanel && !lists.contains(document.activeElement)) return removeFolder(currentSource());
       if (unit && inRightPanel && itemSel.size) return removeItems(itemSel.list());
       if (unit) return removeUnit();
       if (item) return removeItems([item.id]);

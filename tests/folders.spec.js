@@ -207,10 +207,13 @@ test("folded away or clicked off means not selected; the middle takes over from 
   await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "true");
   await tree(page).locator(".folder-heading").dispatchEvent("pointerdown"); // beside "Folders", not on it
   await expect(source(page, "All classwork")).toHaveAttribute("aria-pressed", "true");
-  // So does the middle.
+  // The middle: Clay stays open but isn't selected; a click selects it again.
   await source(page, "Clay").click();
   await page.locator(".builder").click({ position: { x: 5, y: 5 } });
-  await expect(source(page, "All classwork")).toHaveAttribute("aria-pressed", "true");
+  await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "false");
+  await expect(left(page).locator(".folder-contents")).toBeVisible();
+  await source(page, "Clay").click();
+  await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("timeline classwork: F adds it to a folder, where it's listed from its unit; dragging works too", async ({ page }) => {
@@ -231,7 +234,6 @@ test("timeline classwork: F adds it to a folder, where it's listed from its unit
   await source(page, "Clay").click();
   const fromUnits = left(page).locator(".unit-items-list").getByRole("button");
   await expect(fromUnits).toHaveText([/Masks work.*in Masks/]);
-  await page.locator(".builder").click({ position: { x: 5, y: 5 } }); // leave the folder
   await source(page, "All classwork").click();
   await unitsList(page).filter({ hasText: "Coil pots" }).click();
   await source(page, "Clay").click();

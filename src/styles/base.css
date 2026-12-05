@@ -1686,6 +1686,11 @@ body.is-typing .toolbar-empty {
   outline: 1px dashed var(--color-accent);
 }
 
+/* The open folder while you work in the middle: open, not selected. */
+.folder-row.is-open-quiet {
+  border-color: var(--color-border);
+}
+
 .folder-row.drop-target {
   border-style: dashed;
   border-color: var(--color-accent);
