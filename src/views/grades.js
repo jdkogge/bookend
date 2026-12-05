@@ -1438,7 +1438,6 @@ export const gradesPage = {
   actions: [
     { id: "grades-missing", key: "m", label: "Missing", description: "Mark the student missing (again to undo)", run: () => view?.toggleStatus("missing") },
     { id: "grades-absent", key: "a", label: "Absent", description: "Mark the student absent (again to undo)", run: () => view?.toggleStatus("absent") },
-    { id: "grades-clear", key: "Backspace", label: "Clear", description: "Clear the score", run: () => view?.clearScore() },
     { id: "grades-flag", key: "f", label: "Flag", description: "Flag the student: F, then the flag’s number", run: () => view?.armFlag(), toolbar: false },
     { id: "grades-note", key: "n", label: "Note", description: "Write a note about this student’s work", run: () => view?.focusNote() },
     { id: "grades-add-scans", key: "u", label: "Add scans…", description: "Add scans (PDFs or photos) for this classwork", run: () => view?.addScans() },
@@ -1461,6 +1460,7 @@ export const gradesPage = {
     { id: "grades-escape", key: "Escape", description: "Pages: select just the current page", run: () => view?.escape(), toolbar: false },
     { id: "grades-prev-task", key: "Shift+ArrowUp", description: "Previous classwork in the list", run: () => view?.stepTask(-1), toolbar: false },
     { id: "grades-next-task", key: "Shift+ArrowDown", description: "Next classwork in the list", run: () => view?.stepTask(1), toolbar: false },
+    { id: "grades-clear", key: "Backspace", description: "Clear the score", run: () => view?.clearScore(), toolbar: false },
     ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit),
   ],
   render: ({ showDetail }) => {
