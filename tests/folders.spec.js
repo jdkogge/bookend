@@ -193,11 +193,11 @@ test("dragging units onto a folder adds them", async ({ page }) => {
 
 test("double-click a folder to edit it; the open folder heads its contents", async ({ page }) => {
   await someClasswork(page);
-  await expect(left(page).locator(".source-name")).toHaveText("In folder: All classwork");
+  await expect(left(page).locator(".source-name")).toHaveText("Showing: All classwork");
   await source(page, "Not scheduled").click();
   await expect(left(page).locator(".source-name")).toContainText("Not scheduled");
   await source(page, "Not scheduled").dblclick();
-  await expect(page.locator(".toolbar-status")).toContainText("can’t be edited");
+  await expect(page.locator(".toolbar-status")).toContainText("built-in view");
   await tree(page).getByRole("button", { name: "+ Folder" }).click();
   const dialog = page.getByRole("dialog", { name: "New folder" });
   await dialog.getByLabel("Name").fill("Clay");

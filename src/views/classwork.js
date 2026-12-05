@@ -288,9 +288,11 @@ function createView(showDetail) {
     );
   }
 
-  const isSmart = (x) => x.kind === "smart" || Boolean(x.rules) || Boolean(x.test && x.id !== "lib:all");
+  // Built-in views (All classwork, Units...) aren't folders: no mark.
+  const isBuiltIn = (x) => String(x.id).startsWith("lib:");
   function sourceMark(x) {
-    if (isSmart(x)) return [h("span", { class: "smart-mark", "aria-hidden": "true", title: "Smart folder: fills itself" }, "⚙ "), h("span", { class: "visually-hidden" }, "Smart folder: ")];
+    if (isBuiltIn(x)) return null;
+    if (x.kind === "smart") return [h("span", { class: "smart-mark", "aria-hidden": "true", title: "Smart folder: fills itself" }, "⚙ "), h("span", { class: "visually-hidden" }, "Smart folder: ")];
     const icon = h("span", { class: "folder-icon", "aria-hidden": "true" });
     // A plain outline folder, drawn in the text color (a fixed string, not user text).
     icon.innerHTML = '<svg viewBox="0 0 14 11" width="0.95em" height="0.75em"><path d="M0.75 1.75 h4 l1.25 1.25 h7.25 v7.25 h-12.5 z" fill="none" stroke="currentColor" stroke-width="1"/></svg>';
@@ -310,7 +312,7 @@ function createView(showDetail) {
           style: depth ? `padding-left: calc(var(--space-2) + ${depth * 1.25}rem);` : null,
           onclick: () => selectSource(x.id),
           // Double-click: edit (rename, rules, group). Built-ins can't change.
-          ondblclick: () => (isUserFolder(x) ? editFolder(x) : cantDo("Built-in folders fill themselves and can’t be edited. + Smart makes one you can set up.")),
+          ondblclick: () => (isUserFolder(x) ? editFolder(x) : cantDo("This is a built-in view, not a folder, so it can’t be edited. + Smart makes a folder that fills itself the way you choose.")),
         },
         h(
           "span",
@@ -342,11 +344,14 @@ function createView(showDetail) {
     };
     const groups = folders.filter((f) => f.kind === "group");
     const loose = folders.filter((f) => f.kind !== "group" && !groups.some((g) => g.id === f.parentId));
-    // Built-in smart folders (All, Units, Not scheduled...) come first, then
-    // the teacher's own folders, groups and smart folders.
+    // The built-in views (All classwork, Units, Not scheduled...) sit right
+    // under the panel's Classwork heading. They aren't folders, so they
+    // have no mark and can't be edited. Below them: the teacher's own
+    // folders, groups and smart folders, with the buttons to make them.
     const open = isOpen("sec:folders");
     fill(
       tree,
+      h("ul", { class: "plain-list folder-list library-list", "aria-label": "Views" }, LIBRARY.map((x) => row(x))),
       sectionHead(
         "sec:folders",
         "Folders",
@@ -363,8 +368,6 @@ function createView(showDetail) {
         : h(
             "ul",
             { class: "plain-list folder-list" },
-            LIBRARY.map((x) => row(x)),
-            folders.length ? h("li", { class: "folder-divider", "aria-hidden": "true" }) : null,
             groups.map((g) => {
               const open = !collapsed.has(g.id);
               const children = folders.filter((f) => f.parentId === g.id);
@@ -391,12 +394,12 @@ function createView(showDetail) {
             }),
             loose.map((f) => row(f)),
           ),
-      open && !folders.length ? h("p", { class: "muted small" }, "⚙ smart folders fill themselves. + Folder makes one you fill by dragging units onto it (a unit can be in several).") : null,
+      open && !folders.length ? h("p", { class: "muted small" }, "+ Folder makes one you fill by dragging units onto it (a unit can be in several). + Smart makes one that fills itself, like “5th grade, not scheduled”.") : null,
     );
   }
 
   // The folder you're in, as the heading over its contents (which are
-  // indented beneath it): "🗀 CLAY  Edit… Delete…" or "⚙ NOT SCHEDULED".
+  // indented beneath it): "🗀 CLAY  Edit… Delete…" or "NOT SCHEDULED".
   function renderSourceBar() {
     const x = currentSource();
     fill(
@@ -404,7 +407,7 @@ function createView(showDetail) {
       h(
         "div",
         { class: "source-actions" },
-        h("h3", { class: "source-name" }, sourceMark(x), h("span", { class: "visually-hidden" }, "In folder: "), x.name),
+        h("h3", { class: "source-name" }, sourceMark(x), h("span", { class: "visually-hidden" }, isBuiltIn(x) ? "Showing: " : "In folder: "), x.name),
         isUserFolder(x)
           ? h(
               "span",
