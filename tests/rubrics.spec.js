@@ -52,7 +52,7 @@ test("edit a rubric: levels, descriptors, weights, a new criterion", async ({ pa
   await expect(dialog.getByRole("status")).toContainText("Up to 16 points"); // 4×1 + 4×2 + 4×1
   await dialog.getByRole("button", { name: "Done" }).click();
 
-  await expect(details(page)).toContainText("Rubric · 3 criteria · 4 Mastered to 0 Not yet · up to 16 points");
+  await expect(details(page)).toContainText("Rubric · 3 criteria · 4 (Mastered) to 0 (Not yet) · up to 16 points");
   await expect(details(page).locator(".criteria-line")).toContainText("×2");
   await expect(details(page).getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
 
@@ -101,7 +101,7 @@ test("closing the editor with changes asks first", async ({ page }) => {
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await ask.getByRole("button", { name: "Discard changes" }).click();
   await expect(dialog).toBeHidden();
-  await expect(details(page)).toContainText("4 Exceeds");
+  await expect(details(page)).toContainText("4 (Exceeds)");
 });
 
 test("max score adds the top level times each weight", async ({ page }) => {

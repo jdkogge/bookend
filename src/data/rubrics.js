@@ -128,11 +128,13 @@ export function checkScoring(scoring) {
   return null;
 }
 
-// One line, e.g. "Rubric · 3 criteria · 4 Exceeds to 0 Not yet · up to 12 points".
+// One line, e.g. "Rubric · 3 criteria · 4 (Exceeds) to 0 (Not yet) · up to 12 points".
+// A level whose label is just its number shows the number once.
 export function describeScoring(scoring) {
   if (!scoring || scoring.kind === "none") return "Not graded";
   const levels = sortLevels(scoring.levels);
-  const range = `${levels[0].value} ${levels[0].label} to ${levels[levels.length - 1].value} ${levels[levels.length - 1].label}`;
+  const named = (l) => (String(l.label).trim() === String(l.value) ? `${l.value}` : `${l.value} (${l.label})`);
+  const range = `${named(levels[0])} to ${named(levels[levels.length - 1])}`;
   if (scoring.kind === "quick" && scoring.preset === "range") return `Simple range · ${levels[levels.length - 1].value} to ${levels[0].value}`;
   if (scoring.kind === "quick") return `Quick scale · ${range}`;
   const n = scoring.criteria.length;
