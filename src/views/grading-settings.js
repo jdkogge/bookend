@@ -40,19 +40,27 @@ export function gradingSection() {
     keep,
   );
 
-  // Read the form and save it.
-  async function save() {
+  // Read the form and save it. Saves go one after another, and a reload
+  // of the form that started before an edit is dropped, so quick edits
+  // (a percent, then the minimum box) never get put back to old values.
+  let edits = 0;
+  let saving = Promise.resolve();
+  function save() {
+    edits++;
     const checked = missingSet.querySelector("input:checked")?.value ?? "zero";
     const clamp = (input, fallback) => {
       const n = Math.round(Number(input.value));
       return Number.isFinite(n) && input.value !== "" ? Math.min(100, Math.max(0, n)) : fallback;
     };
-    await saveGrading({
+    const grading = {
       missing: checked,
       missingPercent: clamp(missingPercent, DEFAULT_GRADING.missingPercent),
       minimum: minimumOn.checked ? clamp(minimum, 50) : null,
-    });
+    };
+    saving = saving.then(() => saveGrading(grading)).catch(() => {});
   }
+  // Typing counts as an edit too (the first load can finish after it).
+  section.addEventListener("input", () => edits++);
   // Typing in the percent box picks "A set percent".
   missingPercent.addEventListener("input", () => {
     missingSet.querySelector('input[value="percent"]').checked = true;
@@ -64,7 +72,10 @@ export function gradingSection() {
   });
 
   async function refresh() {
+    const at = edits;
+    await saving; // read what was just saved, not what was there before
     const [grading, chosen] = await Promise.all([loadGrading(), gradingChosen()]);
+    if (at !== edits) return; // edited meanwhile: the form is newer
     for (const input of missingSet.querySelectorAll('input[type="radio"]')) input.checked = input.value === grading.missing;
     missingPercent.value = String(grading.missingPercent);
     minimumOn.checked = grading.minimum !== null;

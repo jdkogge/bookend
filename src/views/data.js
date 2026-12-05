@@ -120,8 +120,13 @@ function createView(showDetail) {
   let tasks = [];
   let grid = new Map();
 
+  // Only the newest load counts (two can overlap, and the older one
+  // could finish last with old numbers).
+  let loads = 0;
   async function load() {
+    const n = ++loads;
     const [d, savedClass, savedPeriod, savedHardest] = await Promise.all([loadGradeData(), getSetting("dataClass"), getSetting("dataPeriod", "year"), getSetting("dataHardest", "classwork")]);
+    if (n !== loads) return;
     data = d;
     hardestShows = ["classwork", "targets", "standards"].includes(savedHardest) ? savedHardest : "classwork";
     data.classes.sort((a, b) => classLabel(a).localeCompare(classLabel(b)));
@@ -1061,6 +1066,8 @@ function createView(showDetail) {
   }
 
   whileConnected(main, "datachange", () => load().catch(() => {}));
+  // Grading options (missing work, minimum) change the numbers too.
+  whileConnected(main, "settingschange", (e) => ["grading", "all"].includes(e.detail?.name) && load().catch(() => {}));
 
   return { left, main, load, step, stepClass, stepTask, cycleView, printView, overview: () => select(null), openExport, openCurve };
 }

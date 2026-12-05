@@ -81,6 +81,9 @@ test("Setup → Grading: missing work and a minimum change Data and export; chec
 
   // Missing counts as 60%, minimum 50%.
   await page.goto("/#/settings/grading");
+  // Wait for the saved value to show (typing into the still-empty box can
+  // land before it and become "5060").
+  await expect(section.getByLabel("Missing work counts as this percent")).toHaveValue("50");
   await section.getByLabel("Missing work counts as this percent").fill("60");
   await section.getByLabel("Missing work counts as this percent").blur();
   await expect(section.getByRole("radio", { name: /A set percent/ })).toBeChecked();
