@@ -481,6 +481,7 @@ function createView(showDetail) {
 
   const levelHint = () => [
     h("kbd", {}, levels().length ? `${levels()[levels().length - 1].value}–${levels()[0].value}` : "0–9"), " level",
+    " · ", keyCaps(keyFor("grades-clear")), " clear",
     " · ", keyCaps(keyFor("grades-missing")), " missing · ", keyCaps(keyFor("grades-absent")), " absent · ", keyCaps(keyFor("grades-note")), " note",
     flags.length ? [" · ", keyCaps(keyFor("grades-flag")), " flag"] : null,
   ];
