@@ -10,8 +10,9 @@ import { labelMarks } from "../../ui/label-mark.js";
 
 // isSelected(id): whether a row is selected. onClick(id, event): a click
 // (the event carries Shift/⌘ for multi-select). labels: the color labels
-// list, so each row shows its item's labels.
-export function renderTimeline(box, { items, length, isSelected, onClick, labels = [] }) {
+// list, so each row shows its item's labels. onOpen(id): a double-click,
+// to edit the item in a bigger view.
+export function renderTimeline(box, { items, length, isSelected, onClick, onOpen, labels = [] }) {
   if (!items.length) {
     fill(box, h("p", { class: "muted" }, "No classwork yet. Add the first item to start the timeline."));
     return;
@@ -47,6 +48,7 @@ export function renderTimeline(box, { items, length, isSelected, onClick, labels
             event.currentTarget.focus({ preventScroll: true }); // Safari doesn't focus on click
             onClick(item.id, event);
           },
+          ondblclick: () => onOpen?.(item.id),
         },
         h("span", { class: "timeline-name" }, itemName(item), labelMarks(item, labels)),
         h("span", { class: "timeline-type" }, typeLabel(item.type).split(" /")[0]),
@@ -58,6 +60,7 @@ export function renderTimeline(box, { items, length, isSelected, onClick, labels
           "aria-hidden": "true",
           style: `grid-row: ${row}; grid-column: ${item.startDay + 1} / span ${item.days};`,
           onclick: (event) => onClick(item.id, event),
+          ondblclick: () => onOpen?.(item.id),
         },
         isQuick(item.type) && item.days === 1 ? "◆" : "",
       ),

@@ -3,7 +3,7 @@
 // save as they go, so skipping keeps whatever was entered.
 
 import { h, fill } from "../../ui/dom.js";
-import { openWizard } from "../../ui/wizard.js";
+import { openWizard, openAllSteps } from "../../ui/wizard.js";
 import { GRADES, gradeLabel } from "../../data/grades.js";
 import { listStandards, listPacks } from "../../data/standards.js";
 import { listClasses } from "../../data/classes.js";
@@ -24,7 +24,7 @@ import {
   unitName,
   unitLength,
 } from "../../data/classwork.js";
-import { QUICK_PRESETS, quickScoring, rubricScoring, scoringFor, describeScoring } from "../../data/rubrics.js";
+import { QUICK_PRESETS, OLD_QUICK_PRESETS, RANGE_LIMIT, quickScoring, rangeScoring, rubricScoring, scoringFor, describeScoring } from "../../data/rubrics.js";
 import { listPlacements, scheduleUnit, scheduleItem, unitDates, defaultStart } from "../../data/scheduling.js";
 import { renderStandardsField } from "./standards-field.js";
 import { renderTargetsField } from "./targets-field.js";
@@ -91,8 +91,23 @@ function scoringRow(item, targetOptions, onChange) {
     const select = h(
       "select",
       { "aria-label": `How ${itemName(item)} is scored` },
-      [["none", "Not graded"], ...QUICK_PRESETS.map((p) => [`quick:${p.id}`, `Quick: ${p.label}`]), ["rubric", "Rubric"]].map(([v, l]) => h("option", { value: v, selected: v === mode }, l)),
+      [
+        ["none", "Not graded"],
+        ...QUICK_PRESETS.map((p) => [`quick:${p.id}`, p.label]),
+        ...OLD_QUICK_PRESETS.filter((p) => mode === `quick:${p.id}`).map((p) => [`quick:${p.id}`, p.label]),
+        ["rubric", "Rubric"],
+      ].map(([v, l]) => h("option", { value: v, selected: v === mode }, l)),
     );
+    // Simple range: "From [0] to [4]".
+    const end = (key, label) => {
+      const input = h("input", { type: "number", class: "range-input num", min: "0", max: String(RANGE_LIMIT), step: "1", value: String(sc[key]), "aria-label": `${label}, ${itemName(item)}` });
+      input.addEventListener("change", async () => {
+        item.scoring = rangeScoring(key === "min" ? input.value : sc.min, key === "max" ? input.value : sc.max);
+        await onChange();
+        draw();
+      });
+      return input;
+    };
     select.addEventListener("change", async () => {
       const v = select.value;
       item.scoring = v === "none" ? { kind: "none" } : v === "rubric" ? rubricScoring(covered()) : quickScoring(v.split(":")[1]);
@@ -103,7 +118,8 @@ function scoringRow(item, targetOptions, onChange) {
       box,
       h("p", {}, h("strong", {}, itemName(item)), " ", select),
       h("p", { class: "muted small" }, describeScoring(sc)),
-      sc.kind !== "none"
+      sc.preset === "range" ? h("p", { class: "range-row" }, "From ", end("min", "Lowest score"), " to ", end("max", "Highest score")) : null,
+      sc.kind !== "none" && sc.preset !== "range"
         ? h(
             "button",
             {
@@ -360,7 +376,9 @@ export async function openUnitGuide(unitId) {
 
 // ── New classwork (standalone, or inside a unit) ──
 
-export async function openItemGuide(itemId) {
+// allAtOnce: every step on one page, to edit existing classwork in a
+// bigger view than the side panel.
+export async function openItemGuide(itemId, { allAtOnce = false } = {}) {
   const item = await getItem(itemId);
   if (!item) return;
   const unit = item.unitId ? await getUnit(item.unitId) : null;
@@ -404,10 +422,12 @@ export async function openItemGuide(itemId) {
       render(box) {
         const prompt = h("textarea", { id: "gi-prompt", rows: 2 }, item.prompt ?? "");
         const notes = h("textarea", { id: "gi-notes", rows: 4 }, item.notes ?? "");
+        const materials = h("textarea", { id: "gi-materials", rows: 2 }, item.materials ?? "");
         prompt.addEventListener("input", () => (item.prompt = prompt.value));
         notes.addEventListener("input", () => (item.notes = notes.value));
+        materials.addEventListener("input", () => (item.materials = materials.value));
         if (isQuick(item.type)) box.append(row("gi-prompt", "Question", prompt, "what students answer"));
-        box.append(row("gi-notes", "Lesson notes", notes));
+        box.append(row("gi-notes", "Lesson notes", notes), row("gi-materials", "Materials and prep", materials, "shows on the Day view"));
       },
       async leave() {
         await save();
@@ -503,6 +523,7 @@ export async function openItemGuide(itemId) {
         ]),
   ];
 
-  await openWizard({ title: unit ? `New classwork in ${unitName(unit)}` : "New classwork", steps });
+  if (allAtOnce) await openAllSteps({ title: `Edit: ${itemName(item)}`, steps });
+  else await openWizard({ title: unit ? `New classwork in ${unitName(unit)}` : "New classwork", steps });
   announceEdited();
 }

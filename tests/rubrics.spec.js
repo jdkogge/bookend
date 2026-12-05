@@ -123,3 +123,22 @@ test("simple range: set its ends in the panel; E goes to the first box", async (
   await expect(details(page)).toContainText("Simple range · 0 to 10");
   await expect.poll(() => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listAllItems())[0].scoring.levels.length)).toBe(11);
 });
+
+test("double-click on the timeline: every field at once, saved on Done", async ({ page }) => {
+  await unitWithItem(page, "do-now");
+  await page.locator(".timeline-label").first().dblclick();
+  const dialog = page.getByRole("dialog", { name: "Edit: Build the pot" });
+  await expect(dialog.getByRole("heading", { name: "What it is" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Scoring" })).toBeVisible();
+  await dialog.getByLabel("Title").fill("Roll the coils");
+  await dialog.getByLabel("Lesson notes").fill("Demo first.");
+  await dialog.getByRole("button", { name: /Done/ }).click();
+  await expect(dialog).toBeHidden();
+  await expect(details(page).getByLabel("Title")).toHaveValue("Roll the coils");
+  // Shift+E opens it too.
+  await page.locator("body").click({ position: { x: 5, y: 300 } });
+  await page.keyboard.press("Shift+E");
+  await expect(page.getByRole("dialog", { name: "Edit: Roll the coils" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+});

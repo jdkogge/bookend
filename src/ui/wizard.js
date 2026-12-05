@@ -140,3 +140,65 @@ export function openWizard({ title, steps, finishLabel = "Finish" }) {
     dialog.showModal();
   });
 }
+
+// Every step of a guide on one page, for editing something that already
+// exists in a bigger view (e.g. double-clicking classwork on a timeline).
+// Steps save when the page closes (Done, Esc, or going to another page).
+export function openAllSteps({ title, steps }) {
+  return new Promise((resolve) => {
+    const n = ++count;
+    const done = h("button", { type: "button", class: "button-strong" }, "Done ", keyCaps(isMac ? "Meta+Enter" : "Ctrl+Enter"));
+    const sections = steps.map((step, i) => {
+      const box = h("div", { class: "all-steps-body" });
+      step.render(box);
+      return h(
+        "section",
+        { class: "all-steps-section", "aria-labelledby": `all-step-${n}-${i}` },
+        h("h3", { class: "label", id: `all-step-${n}-${i}` }, step.title),
+        step.hint ? h("p", { class: "muted small" }, step.hint) : null,
+        box,
+      );
+    });
+    const dialog = h(
+      "dialog",
+      { class: "wizard all-steps", "aria-labelledby": `all-title-${n}` },
+      h("div", { class: "wizard-head" }, h("h2", { id: `all-title-${n}` }, title)),
+      h("div", { class: "all-steps-grid" }, sections),
+      h("div", { class: "dialog-actions" }, done),
+    );
+
+    let closing = null;
+    const close = () => {
+      closing ??= (async () => {
+        for (const step of steps) await step.leave?.({ check: false });
+        dialog.close();
+      })();
+      return closing;
+    };
+    done.addEventListener("click", close);
+    dialog.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      close();
+    });
+    const onKey = (event) => {
+      if (event.key !== "Enter" || !(isMac ? event.metaKey : event.ctrlKey)) return;
+      const open = [...document.querySelectorAll("dialog[open]")];
+      if (open[open.length - 1] !== dialog) return;
+      event.preventDefault();
+      close();
+    };
+    const onLeavePage = () => dialog.open && close();
+    document.addEventListener("keydown", onKey, true);
+    window.addEventListener("hashchange", onLeavePage);
+    dialog.addEventListener("close", () => {
+      window.removeEventListener("hashchange", onLeavePage);
+      document.removeEventListener("keydown", onKey, true);
+      dialog.remove();
+      resolve(true);
+    });
+
+    document.body.append(dialog);
+    dialog.showModal();
+    queueMicrotask(() => dialog.querySelector("input:not([type=checkbox]):not([type=radio]), textarea, select")?.focus());
+  });
+}

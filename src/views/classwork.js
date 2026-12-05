@@ -1140,7 +1140,7 @@ function createView(showDetail) {
     if (!timelineBox) return;
     const hadFocus = timelineBox.contains(document.activeElement);
     const items = unitItems.map((i) => (i.id === item?.id ? item : i));
-    renderTimeline(timelineBox, { items, length: unitLength(items), isSelected: (id) => itemSel.has(id), onClick: (id, event) => itemSel.click(id, event), labels });
+    renderTimeline(timelineBox, { items, length: unitLength(items), isSelected: (id) => itemSel.has(id), onClick: (id, event) => itemSel.click(id, event), onOpen: (id) => editLarge(id), labels });
     if (hadFocus) restoreFocus(timelineBox, itemSel);
   }
 
@@ -1525,6 +1525,13 @@ function createView(showDetail) {
     rebuildNext = true;
     refresh();
   });
+  // Double-click on the timeline (or Shift+E): every field of the classwork
+  // at once, in a big window. Saves what's typed in the side panel first.
+  async function editLarge(id) {
+    await flushAll();
+    await openItemGuide(id, { allAtOnce: true });
+  }
+
   const onPageHide = () => (main.isConnected ? flushAll() : window.removeEventListener("pagehide", onPageHide));
   window.addEventListener("pagehide", onPageHide);
 
@@ -1554,6 +1561,7 @@ function createView(showDetail) {
       if (item) return removeItems([item.id]);
       return cantDo("Select a unit or classwork first.");
     },
+    editLarge: () => (item ? editLarge(item.id) : cantDo("Open a classwork item first (click it on the timeline or in the list).")),
     editScoring: () => (itemEditor ? itemEditor.editScoring() : cantDo("Open a classwork item first (click it on the timeline or in the list).")),
     schedule: () => (unit ? scheduleUnitFlow() : item ? scheduleStandaloneFlow() : cantDo("Open a unit or classwork first.")),
     addToFolder: () => addToFolderFlow(),
@@ -1577,6 +1585,7 @@ export const classworkPage = {
     {
       title: "The selected item",
       rows: [
+        { ids: ["classwork-edit-large"], text: "Edit everything at once, in a big window (or double-click it on the timeline)" },
         { ids: ["classwork-edit-scoring"], text: "Edit its rubric or scale" },
         { ids: ["classwork-schedule"], text: "Schedule it for classes" },
         { ids: ["classwork-add-to-folder"], text: "Add it to folders" },
@@ -1605,6 +1614,7 @@ export const classworkPage = {
     { id: "classwork-add-to-folder", key: "f", label: "Add to folder…", description: "Add the selected (or open) unit or classwork to folders", run: () => view?.addToFolder() },
     { id: "classwork-schedule", key: "Shift+S", label: "Schedule…", description: "Schedule the open unit (or standalone classwork) for classes", run: () => view?.schedule() },
     { id: "classwork-label", key: "l", label: "Color label", description: "Color label: L, then the label’s number", run: () => view?.armLabel(), toolbar: false },
+    { id: "classwork-edit-large", key: "Shift+E", label: "Edit all…", description: "Edit the open classwork with every field at once", run: () => view?.editLarge(), toolbar: false },
     { id: "classwork-edit-scoring", key: "e", label: "Edit rubric", description: "Edit the selected classwork’s rubric or scale", run: () => view?.editScoring() },
     { id: "classwork-next-item", key: "ArrowDown", description: "Next item on the timeline", run: () => view?.stepItem(1), toolbar: false },
     { id: "classwork-prev-item", key: "ArrowUp", description: "Previous item on the timeline", run: () => view?.stepItem(-1), toolbar: false },
