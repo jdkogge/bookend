@@ -34,7 +34,7 @@ export function renderToolbar(allActions, runAction) {
   const actions = allActions.filter((action) => action.toolbar !== false);
   const buttons = actions.map((action) => {
     const key = keyFor(action.id);
-    return h("button", { type: "button", onclick: () => runAction(action.id) }, action.label, key ? [" ", keyCaps(key)] : null);
+    return h("button", { type: "button", "data-action": action.id, onclick: () => runAction(action.id) }, action.label, key ? [" ", keyCaps(key)] : null);
   });
   // A page with no actions gets no toolbar row, but keeps the status
   // area so messages can still be announced.

@@ -113,10 +113,14 @@ test("Shift+C curves one piece of classwork in the Assignment view; Undo removes
   // Not in the Assignment view: it says why.
   await page.keyboard.press("Shift+C");
   await expect(page.getByRole("status").filter({ hasText: "Assignment view" }).first()).toBeVisible();
+  // The toolbar's Curve… button only shows in the Assignment view.
+  const curveButton = page.locator(".toolbar").getByRole("button", { name: /Curve…/ });
+  await expect(curveButton).toBeHidden();
 
   await page.keyboard.press("v");
   await page.keyboard.press("v");
   await expect(page.locator(".data-summary")).toContainText("Class average");
+  await expect(curveButton).toBeVisible();
   await page.keyboard.press("Shift+C");
   const dialog = page.getByRole("dialog", { name: "Curve" });
   await expect(dialog).toBeVisible();

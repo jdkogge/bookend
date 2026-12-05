@@ -158,6 +158,7 @@ function createView(showDetail) {
     renderLeft();
     renderMain();
     renderDetail();
+    showCurveButton();
   }
 
   // ── Left panel ───────────────────────────
@@ -220,6 +221,12 @@ function createView(showDetail) {
     setSetting("dataClass", id);
     compute();
     render();
+  }
+
+  // The toolbar's Curve… button only shows in the Assignment view
+  // (curves belong to one piece of classwork).
+  function showCurveButton() {
+    document.querySelector('.toolbar [data-action="data-curve"]')?.toggleAttribute("hidden", mode !== "assignment");
   }
 
   function setMode(next) {
@@ -1087,7 +1094,7 @@ export const dataPage = {
   actions: [
     { id: "data-export", key: "e", label: "Export grades…", description: "Export grades as a spreadsheet (CSV)", run: () => view?.openExport() },
     { id: "data-print", key: "Shift+P", label: "Print…", description: "Print the view on screen", run: () => view?.printView() },
-    { id: "data-curve", key: "Shift+C", description: "Curve this classwork for this class", run: () => view?.openCurve(), toolbar: false },
+    { id: "data-curve", key: "Shift+C", label: "Curve…", description: "Curve this classwork for this class", run: () => view?.openCurve() },
     { id: "data-view", key: "v", label: "Class / Student / Assignment", description: "Switch between the class overview, a student, and one assignment", run: () => view?.cycleView() },
     { id: "data-prev-task", key: "ArrowLeft", description: "Previous classwork", run: () => view?.stepTask(-1), toolbar: false },
     { id: "data-next-task", key: "ArrowRight", description: "Next classwork", run: () => view?.stepTask(1), toolbar: false },
