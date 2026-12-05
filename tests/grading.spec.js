@@ -134,7 +134,7 @@ test("Shift+C curves one piece of classwork in the Assignment view; Undo removes
   await expect(dialog).toHaveCount(0);
 
   await expect(page.locator(".data-summary")).toContainText("curved +10");
-  await expect(page.locator(".data-summary")).toContainText("Change curve…");
+  await expect(page.locator(".data-summary").getByRole("button", { name: /curve/i })).toHaveCount(0);
   const ben = page.getByRole("table", { name: "Each student's score" }).locator("tbody tr").nth(1);
   await expect(ben.locator(".data-score")).toHaveText("1.4/4 · 35%*");
   await expect(ben.locator(".data-score")).toHaveAttribute("title", "Raw 25% · curved +10");

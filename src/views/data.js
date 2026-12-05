@@ -758,7 +758,6 @@ function createView(showDetail) {
         absent.length ? ` · ${absent.length} absent` : "",
         waiting ? ` · ${waiting} not graded yet` : "",
         curveFor(task.item, task.classId) ? ` · ${curveWords(curveFor(task.item, task.classId))}` : "",
-        h("span", { class: "data-curve-link" }, " · ", h("button", { type: "button", class: "link-button", onclick: () => openCurve() }, curveFor(task.item, task.classId) ? "Change curve…" : "Curve…")),
       ),
       section("Spread of scores", scored.length ? bars(spreadRows(scoring, scored), "Spread of scores") : h("p", { class: "muted small" }, "No one is fully scored yet.")),
       rubric ? section("By criterion", bars(criterionRows(scoring, results), "Criteria")) : null,
@@ -855,7 +854,7 @@ function createView(showDetail) {
     if (!data?.classes?.length) return cantDo("No classes yet. Add them on the Classes tab.");
     const copy = main.cloneNode(true);
     for (const select of copy.querySelectorAll("select")) select.replaceWith(h("span", {}, select.selectedOptions[0]?.textContent ?? ""));
-    for (const el of copy.querySelectorAll(".data-overview-link, .data-curve-link")) el.remove();
+    for (const el of copy.querySelectorAll(".data-overview-link")) el.remove();
     // Buttons become plain text, keeping what's inside (a classwork name and its date).
     for (const button of copy.querySelectorAll("button")) {
       const span = h("span", { class: button.classList.contains("data-task-link") ? "data-task-link" : null });
