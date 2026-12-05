@@ -312,11 +312,22 @@ function createView(showDetail) {
   }
 
   // Not in a folder any more: nothing selected (everything shows). The
-  // caller redraws.
+  // caller redraws; then the middle takes over (see focusCenter).
   function leaveFolder() {
     sourceId = null;
     setSetting("classworkFolder", sourceId);
     listSel.only(null, { silent: true });
+    queueMicrotask(focusCenter);
+  }
+
+  // Hand the selection to the middle: the open unit's timeline, with its
+  // top classwork selected (unless something there is already), and the
+  // keyboard on it, so arrows, F and the rest act there.
+  function focusCenter() {
+    if (!unit || !unitItems.length || !main.isConnected) return;
+    if (!itemSel.size) itemSel.only(unitItems[0].id);
+    const id = itemSel.list()[0];
+    main.querySelector(`.timeline-label[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
   }
 
   // Nothing in the lists selected or highlighted (the open unit stays open
@@ -460,8 +471,12 @@ function createView(showDetail) {
           // click selects it again.
           onclick: () => {
             if (x.id !== sourceId) return selectSource(x.id);
-            // The selected view again: deselect it (everything shows).
-            if (!isUserFolder(x)) return selectSource(null);
+            // The selected view again: deselect it (everything shows), and
+            // the middle takes over.
+            if (!isUserFolder(x)) {
+              selectSource(null);
+              return focusCenter();
+            }
             if (!folderActive) {
               folderActive = true;
               if (itemSel.size) itemSel.only(null);

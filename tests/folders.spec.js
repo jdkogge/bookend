@@ -319,3 +319,21 @@ test("clicking the selected view again deselects it; everything shows", async ({
   await expect(unitsList(page)).toHaveCount(3);
   await expect(standaloneList(page)).toHaveCount(1);
 });
+
+test("closing a folder or deselecting a view hands over to the timeline: its top classwork is selected", async ({ page }) => {
+  await someClasswork(page);
+  await makeFolder(page, "Clay");
+  await unitsList(page).filter({ hasText: "Masks" }).click();
+  const top = page.locator(".timeline-label").first();
+  await expect(top).toHaveAttribute("aria-pressed", "false");
+  await source(page, "Clay").click();
+  await source(page, "Clay").click(); // closes it
+  await expect(top).toHaveAttribute("aria-pressed", "true");
+  await expect(top).toBeFocused();
+  // A view, deselected.
+  await source(page, "Units").click();
+  await expect(top).toHaveAttribute("aria-pressed", "false"); // (the left panel took over)
+  await source(page, "Units").click();
+  await expect(top).toHaveAttribute("aria-pressed", "true");
+  await expect(top).toBeFocused();
+});
