@@ -4039,3 +4039,21 @@ dialog.tour-box {
 .page-bar:empty {
   display: none;
 }
+
+/* Classes list with grade bands: the band is a label heading; its grades
+   are plain gray text, indented behind a thin line (like an open folder's
+   contents in Plans). */
+.class-band-body {
+  border-left: var(--border-width) solid var(--color-border);
+  padding-left: var(--space-2);
+  margin: 0 0 var(--space-3) 0.3rem;
+}
+.class-band-grade {
+  font-size: var(--font-size-small);
+  font-weight: normal;
+  color: var(--color-muted);
+  margin: var(--space-2) 0 var(--space-1);
+}
+.class-band-grade:first-child {
+  margin-top: 0;
+}

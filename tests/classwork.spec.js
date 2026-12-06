@@ -134,6 +134,7 @@ test("a unit can cover a range of grades; the standards picker starts on the ran
   await page.getByLabel("Grade level").selectOption({ label: "5th grade" });
   await expect(page.getByLabel(/^To grade/)).toHaveValue("");
   await page.getByLabel(/^To grade/).selectOption({ label: "8th grade" });
+  await expect.poll(() => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listUnits())[0]?.gradeTo)).toBe("8");
   await page.reload();
   await expect(page.getByLabel(/^To grade/)).toHaveValue("8");
   await expect(page.getByRole("complementary", { name: "Classwork" }).getByText("5th–8th grade")).toBeVisible();

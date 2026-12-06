@@ -17,7 +17,8 @@ import { announce, cantDo } from "../ui/toolbar.js";
 import { confirmAction } from "../ui/confirm.js";
 import { openFormDialog } from "../ui/form-dialog.js";
 import { createSelection, attachListKeys, restoreFocus, selectOnClick } from "../ui/selection.js";
-import { GRADES, gradeLabel, gradeGroups } from "../data/grades.js";
+import { GRADES, gradeLabel } from "../data/grades.js";
+import { listBands, classGroups } from "../data/grade-bands.js";
 import {
   listClasses,
   saveClass,
@@ -169,6 +170,7 @@ function createView(showDetail) {
   const main = h("div", {});
 
   let classes = [];
+  let bands = []; // grade bands (Setup), for grouping the class list
   let klass = null; // the open class
   let students = [];
   // Roster selection: click, Shift-click, ⌘-click, Shift+↑/↓, ⌘A.
@@ -242,44 +244,44 @@ function createView(showDetail) {
     showDetail(h("p", { class: "muted" }, klass ? "Select a student to see their summary." : "Add a class first."));
   }
 
-  // Left panel: classes grouped by grade.
+  // Left panel: classes grouped by grade (and grade band, if any).
   function renderClassList() {
     if (!classes.length) {
       fill(classList, h("p", { class: "muted" }, "No classes yet."));
       return;
     }
-    const groups = [];
-    for (const { label, classes: inGrade } of gradeGroups(classes)) {
-      groups.push(
-        h("h3", { class: "label" }, label),
+    const item = (c) =>
+      h(
+        "li",
+        {},
         h(
-          "ul",
-          { class: "plain-list" },
-          inGrade.map((c) =>
-            h(
-              "li",
-              {},
-              h(
-                "button",
-                {
-                  type: "button",
-                  class: "list-item",
-                  "aria-pressed": String(c.id === klass?.id),
-                  // Choosing a class lets go of selected students, so ⌫
-                  // then acts on the class.
-                  onclick: () => {
-                    sel.only(null);
-                    setCurrentClassId(c.id);
-                  },
-                },
-                c.name,
-                c.room ? h("span", { class: "muted small" }, ` (${c.room})`) : null,
-              ),
-            ),
-          ),
+          "button",
+          {
+            type: "button",
+            class: "list-item",
+            "aria-pressed": String(c.id === klass?.id),
+            // Choosing a class lets go of selected students, so ⌫
+            // then acts on the class.
+            onclick: () => {
+              sel.only(null);
+              setCurrentClassId(c.id);
+            },
+          },
+          c.name,
+          c.room ? h("span", { class: "muted small" }, ` (${c.room})`) : null,
         ),
       );
-    }
+    const list = (inGrade) => h("ul", { class: "plain-list" }, inGrade.map(item));
+    // With grade bands (Setup), a band's grades sit under its heading.
+    const groups = classGroups(classes, bands).map((group) =>
+      group.band
+        ? h("div", { class: "class-band" },
+            h("h3", { class: "label" }, group.label),
+            // Its grades: plain gray text, indented behind a thin line.
+            h("div", { class: "class-band-body" },
+              group.grades.map((g) => [h("h4", { class: "class-band-grade" }, g.label), list(g.classes)])))
+        : [h("h3", { class: "label" }, group.label), list(group.grades[0].classes)],
+    );
     fill(classList, ...groups);
   }
 
@@ -527,7 +529,7 @@ function createView(showDetail) {
   }
 
   async function load() {
-    classes = await listClasses();
+    [classes, bands] = await Promise.all([listClasses(), listBands()]);
     const nextClass = await currentClass(classes);
     if (nextClass?.id !== klass?.id) sel.only(null, { silent: true }); // new class: clear selection
     klass = nextClass;
