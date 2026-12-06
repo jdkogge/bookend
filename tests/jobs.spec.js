@@ -231,6 +231,18 @@ test("a folder's Where used covers all its jobs: a Clay folder on clay days, a P
   await section.getByRole("button", { name: "Where Primary is used" }).click();
   dialog = page.getByRole("dialog", { name: "Where used · Primary" });
   await dialog.getByRole("checkbox", { name: /Primary/ }).check();
+  // Ticking the band ticks (and greys) its classes, so it's clear who's in it.
+  const kBox = dialog.getByRole("checkbox", { name: /Test K/ });
+  await expect(kBox).toBeChecked();
+  await expect(kBox).toBeDisabled();
+  await expect(dialog).toContainText("Test K (in Primary)");
+  await expect(dialog.getByRole("checkbox", { name: /Test 3/ })).not.toBeChecked();
+  // Every class ticks everything; unticking it puts the band's ticks back.
+  await dialog.getByRole("checkbox", { name: "Every class", exact: true }).check();
+  await expect(dialog.getByRole("checkbox", { name: /Test 3/ })).toBeChecked();
+  await dialog.getByRole("checkbox", { name: "Every class", exact: true }).uncheck();
+  await expect(dialog.getByRole("checkbox", { name: /Test 3/ })).not.toBeChecked();
+  await expect(kBox).toBeChecked();
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(section).toContainText("Primary · every day");
   await expect(section.locator(".job-asleep")).toHaveCount(1); // Line leader

@@ -17,7 +17,7 @@ import { openPickDialog } from "../ui/pick-dialog.js";
 import { cantDo } from "../ui/toolbar.js";
 import { listClasses, classLabel } from "../data/classes.js";
 import { listUnits, listAllItems, unitName, itemName } from "../data/classwork.js";
-import { listBands, bandRangeText } from "../data/grade-bands.js";
+import { listBands, bandRangeText, bandGrades } from "../data/grade-bands.js";
 
 const bandLabel = (b) => (b.name ? `${b.name} (${bandRangeText(b)})` : bandRangeText(b));
 
@@ -247,8 +247,16 @@ export function jobsSection() {
     const subject = job ? job.name : folder;
     const standalone = items.filter((i) => !i.unitId);
     const inUnit = (u) => items.filter((i) => i.unitId === u.id).sort((a, b) => a.startDay - b.startDay || itemName(a).localeCompare(itemName(b)));
+    // data-own keeps a box's own tick while a band or Every class ticks it.
     const box = (name, value, checked, label) =>
-      h("label", { class: "check-label" }, h("input", { type: "checkbox", name, value, checked: checked || null }), ` ${label}`);
+      h(
+        "label",
+        { class: "check-label" },
+        h("input", { type: "checkbox", name, value, checked: checked || null, "data-own": checked ? "1" : "" }),
+        ` ${label}`,
+        h("span", { class: "muted small job-scope-via" }),
+      );
+    const sub = (text) => h("h3", { class: "job-scope-sub" }, text);
     const work = new Set(scope.duringWork);
     const cancel = h("button", { type: "button" }, "Cancel");
     const save = h("button", { type: "button", class: "button-strong" }, "Save");
@@ -260,17 +268,19 @@ export function jobsSection() {
       h(
         "fieldset",
         { class: "export-fieldset" },
-        h("legend", { class: "label" }, "Classes"),
+        h("legend", { class: "label" }, "Which classes"),
         h("p", { class: "muted small" }, "Which classes have it. Bands follow Setup → Grade bands, so new classes in a band join in. None ticked: any class that has the work below."),
         box("every", "1", scope.everyClass, "Every class"),
-        bands.length ? h("div", { class: "job-scope-items" }, h("p", { class: "small" }, "Grade bands"), bands.map((b) => box("band", b.id, scope.bandIds.includes(b.id), bandLabel(b)))) : null,
-        classes.length ? h("div", { class: "job-scope-items" }, h("p", { class: "small" }, "Classes"), classes.map((c) => box("class", c.id, scope.classIds.includes(c.id), classLabel(c)))) : h("p", { class: "muted small" }, "No classes yet."),
+        bands.length ? [sub("Grade bands"), h("div", { class: "job-scope-items" }, bands.map((b) => box("band", b.id, scope.bandIds.includes(b.id), bandLabel(b))))] : null,
+        sub("Classes"),
+        classes.length ? h("div", { class: "job-scope-items" }, classes.map((c) => box("class", c.id, scope.classIds.includes(c.id), classLabel(c)))) : h("p", { class: "muted small" }, "No classes yet."),
       ),
       h(
         "fieldset",
         { class: "export-fieldset" },
-        h("legend", { class: "label" }, "Days"),
+        h("legend", { class: "label" }, "Which days"),
         h("p", { class: "muted small" }, "Only on days the class has this unit or classwork. Tick a whole unit, or just the lessons in it that need the job. None ticked: every day."),
+        units.length ? sub("Units") : null,
         units.map((u) =>
           h(
             "div",
@@ -279,13 +289,35 @@ export function jobsSection() {
             h("div", { class: "job-scope-items" }, inUnit(u).map((i) => box("work", i.id, work.has(i.id), itemName(i)))),
           ),
         ),
-        standalone.length ? [h("p", { class: "small" }, "Standalone classwork"), standalone.map((i) => box("work", i.id, work.has(i.id), itemName(i)))] : null,
+        standalone.length ? [sub("Standalone classwork"), h("div", { class: "job-scope-items" }, standalone.map((i) => box("work", i.id, work.has(i.id), itemName(i))))] : null,
         !units.length && !standalone.length ? h("p", { class: "muted small" }, "No classwork yet. Add some in Plans.") : null,
       ),
       h("p", { class: "muted small" }, "Nothing ticked: not in use. It stays here, asleep, until you need it."),
       h("div", { class: "dialog-actions" }, cancel, save),
     );
-    const picked = (name) => [...dialog.querySelectorAll(`input[name="${name}"]:checked`)].map((i) => i.value);
+    // Ticks that follow from others: Every class ticks every band and
+    // class; a band ticks its classes. Those show ticked and greyed, with
+    // why, and aren't saved on their own (the band already covers them).
+    const inputs = (name) => [...dialog.querySelectorAll(`input[name="${name}"]`)];
+    const cover = (input, why) => {
+      input.disabled = Boolean(why);
+      input.checked = why ? true : input.dataset.own === "1";
+      fill(input.parentElement.querySelector(".job-scope-via"), why ? ` (${why})` : "");
+    };
+    function sync() {
+      const every = inputs("every")[0].checked;
+      for (const b of inputs("band")) cover(b, every ? "every class" : "");
+      const ticked = every ? [] : bands.filter((b) => inputs("band").find((i) => i.value === b.id)?.checked);
+      for (const c of inputs("class")) {
+        const klass = classes.find((k) => k.id === c.value);
+        const band = ticked.find((b) => bandGrades(b).includes(klass.grade));
+        cover(c, every ? "every class" : band ? `in ${band.name || bandRangeText(band)}` : "");
+      }
+    }
+    for (const input of [...inputs("band"), ...inputs("class")]) input.addEventListener("change", () => (input.dataset.own = input.checked ? "1" : ""));
+    for (const input of [...inputs("every"), ...inputs("band")]) input.addEventListener("change", sync);
+    sync();
+    const picked = (name) => [...dialog.querySelectorAll(`input[name="${name}"]:checked:not(:disabled)`)].map((i) => i.value);
     cancel.addEventListener("click", () => dialog.close());
     dialog.addEventListener("close", () => dialog.remove());
     save.addEventListener("click", async () => {

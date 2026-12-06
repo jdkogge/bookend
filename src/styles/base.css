@@ -2956,6 +2956,19 @@ select.flag-filter {
 .job-scope-items {
   padding-left: var(--space-4);
 }
+/* Where used…: subheadings as large as the options, in bold, options
+   indented under them; a unit's own box is bold above its lessons. */
+.job-scope-sub {
+  font-size: inherit;
+  font-weight: bold;
+  margin: var(--space-3) 0 var(--space-1);
+}
+.job-scope-unit > .check-label {
+  font-weight: bold;
+}
+.job-scope-unit .job-scope-items .check-label {
+  font-weight: normal;
+}
 .job-folder-scope {
   margin: 0 0 var(--space-1);
 }
