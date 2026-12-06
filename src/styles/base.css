@@ -2956,6 +2956,13 @@ select.flag-filter {
 .job-scope-items {
   padding-left: var(--space-4);
 }
+.job-folder-scope {
+  margin: 0 0 var(--space-1);
+}
+/* A job used nowhere: it sleeps, shown dimmer (its text stays readable). */
+.job-asleep .flag-name-input {
+  color: var(--color-muted);
+}
 .flag-name-input {
   width: 16rem;
   max-width: 100%;

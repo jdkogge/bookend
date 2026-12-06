@@ -1,43 +1,66 @@
-// The Jobs box on the Classes tab: who has which job this week, with
-// ← / → for other weeks and "Change…" to set a week by hand.
+// The Jobs box on the Classes tab: who has which job this week (or today,
+// when jobs rotate daily), with ← / → for other weeks or days and
+// "Change…" to set one by hand. Only the jobs this class needs then are
+// listed (sleeping jobs and jobs for other classes or other work aren't).
 
 import { h, fill } from "../../ui/dom.js";
-import { addDays, formatShort, mondayOf, todayIso } from "../../data/dates.js";
-import { loadJobData, jobsForWeek, saveJobWeek, clearJobWeek, jobIsLimited } from "../../data/jobs.js";
+import { addDays, formatShort, todayIso } from "../../data/dates.js";
+import { loadJobData, jobsFor, saveJobWeek, clearJobWeek, jobOnlySomeDays, periodStart, periodDates, jobInUse } from "../../data/jobs.js";
+import { loadCalendarContext, workIdsFor } from "../../data/calendar.js";
+import { isSchoolDay } from "../../data/schedule.js";
 import { announce, cantDo } from "../../ui/toolbar.js";
 
 export function createJobsBox() {
   const body = h("div", {});
   const el = h("section", { class: "class-jobs", "aria-labelledby": "class-jobs-heading" }, h("h2", { class: "label", id: "class-jobs-heading" }, "Jobs"), body);
-  let week = mondayOf(todayIso());
+  let date = null; // a day in the week (or the day) shown; null = now
   let klass = null;
   let students = [];
   let shown = null;
+
+  // The school day to start on: today, or the next one.
+  const nextSchoolDay = (from, by, closed) => {
+    let d = from;
+    for (let i = 0; i < 30 && !isSchoolDay(d, closed); i++) d = addDays(d, by);
+    return d;
+  };
 
   async function show(nextClass, nextStudents) {
     klass = nextClass;
     students = nextStudents;
     if (!klass) return;
-    const data = await loadJobData();
-    shown = { data, result: jobsForWeek({ ...data, students }, klass.id, week) };
+    const [data, ctx] = await Promise.all([loadJobData(), loadCalendarContext()]);
+    const now = data.rotate === "day" ? nextSchoolDay(todayIso(), 1, ctx.schedule.closed) : todayIso();
+    const at = date ?? now;
+    const workIds = workIdsFor(klass.id, periodDates(at, data.rotate), ctx);
+    shown = { data, ctx, at, now, result: jobsFor({ ...data, students }, klass.id, at, workIds) };
     draw();
   }
 
   function draw() {
-    const { data, result } = shown;
-    const thisWeek = week === mondayOf(todayIso());
+    const { data, result, at, now } = shown;
+    const daily = data.rotate === "day";
+    const current = periodStart(at, data.rotate) === periodStart(now, data.rotate);
+    const what = daily ? "day" : "week";
+    const title = daily ? `${current ? "Today" : formatShort(at)}` : `${current ? "This week" : "Week of"} ${formatShort(result.week)}`;
     const nav = h(
       "div",
       { class: "button-row class-jobs-nav" },
-      h("button", { type: "button", class: "small-button", "aria-label": "Previous week", onclick: () => go(-7) }, "←"),
-      h("span", { class: "num" }, `${thisWeek ? "This week" : "Week of"} ${formatShort(week)}`),
-      h("button", { type: "button", class: "small-button", "aria-label": "Next week", onclick: () => go(7) }, "→"),
-      thisWeek ? null : h("button", { type: "button", class: "small-button", onclick: () => go(0) }, "This week"),
+      h("button", { type: "button", class: "small-button", "aria-label": `Previous ${what}`, onclick: () => go(-1) }, "←"),
+      h("span", { class: "num" }, title),
+      h("button", { type: "button", class: "small-button", "aria-label": `Next ${what}`, onclick: () => go(1) }, "→"),
+      current ? null : h("button", { type: "button", class: "small-button", onclick: () => go(0) }, daily ? "Today" : "This week"),
       h("span", { class: "muted small" }, result.byHand ? "set by hand" : data.auto ? "automatic" : ""),
     );
     if (!result.rows.length) {
-      const none = data.jobs.length ? "No jobs for this class. " : "No jobs yet. ";
-      fill(body, h("p", { class: "muted small" }, none, h("a", { href: "#/settings/jobs" }, data.jobs.length ? "Change jobs in Setup" : "Add jobs in Setup"), "."));
+      const any = data.jobs.length > 0;
+      const inUse = data.jobs.some((j) => jobInUse(j, data));
+      const none = !any ? "No jobs yet. " : inUse ? `No jobs for this class this ${what}. ` : "No jobs in use yet. ";
+      fill(
+        body,
+        any ? nav : null,
+        h("p", { class: "muted small" }, none, h("a", { href: "#/settings/jobs" }, any ? "Choose where jobs are used in Setup" : "Add jobs in Setup"), "."),
+      );
       return;
     }
     fill(
@@ -52,34 +75,41 @@ export function createJobsBox() {
             "dd",
             {},
             r.students.length ? r.students.map((s) => s.name).join(", ") : h("span", { class: "muted" }, "—"),
-            jobIsLimited(r.job) ? h("span", { class: "muted small" }, " (only some days)") : null,
+            !daily && jobOnlySomeDays(r.job, data, klass) ? h("span", { class: "muted small" }, " (only some days)") : null,
           ),
         ]),
       ),
-      !data.auto && !result.byHand ? h("p", { class: "muted small" }, "Not set for this week (automatic rotation is off in Setup).") : null,
+      !data.auto && !result.byHand ? h("p", { class: "muted small" }, `Not set for this ${what} (automatic rotation is off in Setup).`) : null,
       h(
         "div",
         { class: "button-row" },
         h("button", { type: "button", onclick: () => edit() }, "Change jobs…"),
-        result.byHand && data.auto ? h("button", { type: "button", onclick: () => clearJobWeek(klass.id, week).then(() => announce("Jobs back to automatic.")) }, "Back to automatic") : null,
+        result.byHand && data.auto ? h("button", { type: "button", onclick: () => clearJobWeek(klass.id, result.week).then(() => announce("Jobs back to automatic.")) }, "Back to automatic") : null,
       ),
     );
   }
 
-  function go(days) {
-    week = days ? addDays(week, days) : mondayOf(todayIso());
+  // by: -1 / 1 for the previous / next week or school day; 0 for now.
+  function go(by) {
+    const { data, ctx, at } = shown;
+    if (!by) date = null;
+    else if (data.rotate === "day") date = nextSchoolDay(addDays(at, by), by, ctx.schedule.closed);
+    else date = addDays(at, 7 * by);
     show(klass, students);
   }
 
-  // Set this week by hand: a dropdown for each place in each job.
+  // Set this week (or day) by hand: a dropdown for each place in each job.
   function edit() {
     if (!klass || !shown) return;
-    if (!shown.result.rows.length) {
-      return cantDo(shown.data.jobs.length ? `No jobs for ${klass.name}. Choose which classes have each job in Setup → Jobs.` : "No jobs yet. Add them in Setup → Jobs.");
+    const { data, result } = shown;
+    const what = data.rotate === "day" ? "day" : "week";
+    if (!result.rows.length) {
+      if (!data.jobs.length) return cantDo("No jobs yet. Add them in Setup → Jobs.");
+      return cantDo(`No jobs for ${klass.name} this ${what}. Choose where each job is used in Setup → Jobs.`);
     }
     const sorted = [...students].sort((a, b) => a.name.localeCompare(b.name));
     const pickers = [];
-    const rows = shown.result.rows.map(({ job, students: current }) =>
+    const rows = result.rows.map(({ job, students: current }) =>
       h(
         "fieldset",
         { class: "export-fieldset" },
@@ -98,22 +128,23 @@ export function createJobsBox() {
     );
     const cancel = h("button", { type: "button" }, "Cancel");
     const save = h("button", { type: "button", class: "button-strong" }, "Save");
+    const when = what === "day" ? formatShort(result.week) : `week of ${formatShort(result.week)}`;
     const dialog = h(
       "dialog",
       { class: "export-dialog", "aria-labelledby": "jobs-dialog-title" },
-      h("h2", { id: "jobs-dialog-title" }, `Jobs · ${klass.name} · week of ${formatShort(week)}`),
+      h("h2", { id: "jobs-dialog-title" }, `Jobs · ${klass.name} · ${when}`),
       rows,
-      h("p", { class: "muted small" }, "This week stays as you set it; other weeks keep rotating."),
+      h("p", { class: "muted small" }, `This ${what} stays as you set it; the others keep rotating.`),
       h("div", { class: "dialog-actions" }, cancel, save),
     );
     cancel.addEventListener("click", () => dialog.close());
     dialog.addEventListener("close", () => dialog.remove());
     save.addEventListener("click", async () => {
-      const assign = Object.fromEntries(shown.data.jobs.map((j) => [j.id, []]));
+      const assign = Object.fromEntries(result.rows.map((r) => [r.job.id, []]));
       for (const { jobId, select } of pickers) if (select.value && !assign[jobId].includes(select.value)) assign[jobId].push(select.value);
-      await saveJobWeek(klass.id, week, assign);
+      await saveJobWeek(klass.id, result.week, assign);
       dialog.close();
-      announce("Jobs saved for this week.");
+      announce(`Jobs saved for this ${what}.`);
     });
     document.body.append(dialog);
     dialog.showModal();

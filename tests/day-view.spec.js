@@ -37,7 +37,8 @@ async function setup(page) {
     await sc.saveSubmission({ itemId: t1.id, classId: a.id, studentId: st[1].id, status: "missing", scores: {} }, { item: saved, scoring });
     await sc.saveSubmission({ itemId: t1.id, classId: a.id, studentId: st[2].id, status: "absent", scores: {} }, { item: saved, scoring });
     await n.addNote({ classId: a.id, studentId: st[0].id, date: "2026-12-02", text: "Talk about the broken pot", checkIn: true });
-    await j.addJob("Materials");
+    const mat = await j.addJob("Materials");
+    await j.updateJob(mat.id, { everyClass: true });
     await db.setSetting("calendarView", "day");
   });
   await page.reload();

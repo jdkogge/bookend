@@ -14,9 +14,11 @@
 //        placements, dayNotes, onlyClassIds (Set or null) }
 
 import { getAll, put, remove } from "./db.js";
-import { classesOn, isSchoolDay } from "./schedule.js";
-import { unitDates, effectiveDate, hasSchedule, meetsOn } from "./scheduling.js";
+import { classesOn, isSchoolDay, loadSchedule } from "./schedule.js";
+import { unitDates, effectiveDate, hasSchedule, meetsOn, listPlacements } from "./scheduling.js";
 import { absencesFor } from "./absences.js";
+import { listClasses } from "./classes.js";
+import { listUnits, listAllItems } from "./classwork.js";
 
 // ── Day notes ──────────────────────────────
 
@@ -95,4 +97,29 @@ export function dayEntries(dates, ctx) {
     result.set(date, [...entries.values()]);
   }
   return result;
+}
+
+// ── What a class works on ──────────────────
+
+// Everything dayEntries needs, loaded fresh (for views other than Schedule).
+export async function loadCalendarContext() {
+  const [schedule, classes, units, allItems, placements] = await Promise.all([loadSchedule(), listClasses(), listUnits(), listAllItems(), listPlacements()]);
+  const itemsByUnit = new Map();
+  for (const i of allItems) if (i.unitId) itemsByUnit.set(i.unitId, [...(itemsByUnit.get(i.unitId) ?? []), i]);
+  for (const list of itemsByUnit.values()) list.sort((a, b) => a.startDay - b.startDay);
+  return { schedule, classes, units, itemsByUnit, standaloneItems: allItems.filter((i) => !i.unitId), placements, dayNotes: [], onlyClassIds: null };
+}
+
+// The ids of the units (not paused) and classwork a class has on any of
+// the dates, e.g. to tell which jobs it needs that week.
+export function workIdsFor(classId, dates, ctx) {
+  const ids = new Set();
+  for (const entries of dayEntries(dates, { ...ctx, onlyClassIds: new Set([classId]) }).values()) {
+    for (const e of entries) {
+      for (const u of e.units) if (!u.paused) ids.add(u.unit.id);
+      for (const i of e.items) ids.add(i.item.id);
+      for (const s of e.standalone) ids.add(s.item.id);
+    }
+  }
+  return ids;
 }

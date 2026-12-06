@@ -16,7 +16,8 @@
 import { getAll, getSetting } from "./db.js";
 import { addDays } from "./dates.js";
 import { loadGradeData } from "./insights.js";
-import { loadJobData, jobsForWeek, jobOnDay } from "./jobs.js";
+import { loadJobData, jobsFor, jobApplies, periodDates } from "./jobs.js";
+import { workIdsFor } from "./calendar.js";
 import { openCheckIns } from "./student-notes.js";
 import { itemName } from "./classwork.js";
 
@@ -68,7 +69,8 @@ const classOrder = (type) => {
   return i === -1 ? CLASS_ORDER.indexOf("other") : i;
 };
 
-export function classDay(entry, date, extras, { classes, itemsByUnit }) {
+export function classDay(entry, date, extras, ctx) {
+  const { classes } = ctx;
   const klass = classes.find((c) => c.id === entry.classId) ?? null;
   const work = [
     ...entry.items.map((it) => ({ item: it.item, part: it.of > 1 ? `${it.day}/${it.of}` : null })),
@@ -79,9 +81,14 @@ export function classDay(entry, date, extras, { classes, itemsByUnit }) {
   for (const u of entry.units) if (u.unit.materials?.trim() && !u.paused) materials.push(u.unit.materials.trim());
   const students = extras.grades.students.filter((s) => s.classId === entry.classId);
   const running = entry.units.filter((u) => !u.paused).map((u) => u.unit.id);
-  const jobs = extras.jobData.jobs.length
-    ? jobsForWeek({ ...extras.jobData, students }, entry.classId, date).rows.filter((r) => r.students.length && jobOnDay(r.job, work, running))
-    : [];
+  // Who has jobs this week (or day), then only the jobs needed today.
+  const jobData = extras.jobData;
+  let jobs = [];
+  if (jobData.jobs.length && klass) {
+    const today = new Set([...running, ...work.map((w) => w.item.id)]);
+    const period = jobData.rotate === "day" ? today : workIdsFor(entry.classId, periodDates(date, jobData.rotate), ctx);
+    jobs = jobsFor({ ...jobData, students }, entry.classId, date, period).rows.filter((r) => r.students.length && jobApplies(r.job, jobData, klass, today));
+  }
   return {
     classId: entry.classId,
     klass,

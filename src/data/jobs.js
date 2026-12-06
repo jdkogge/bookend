@@ -1,29 +1,41 @@
 // Classroom jobs, like "Materials helper" or "Clay cleanup". One list,
-// kept in Setup → Jobs. A job can be for every class or only some, and
-// for every day or only days with certain classwork.
+// kept in Setup → Jobs. Where a job is used is set on the job itself, on
+// its folder, or both ("Where used"):
 //
-// job:     { id, name, count (students it needs), order,
-//            folder: "Clay" ("" or missing = not in a folder; folders only
-//              organize the list in Setup, they don't change who or when),
-//            classIds: [] (empty = every class),
-//            duringWork: [unitId or itemId...]
-//              (empty = every day; otherwise only on days the class has
-//               one of those units or classwork items, e.g. "Table wiper"
-//               during the "Coil pots" lesson) }
-//          (Older jobs may carry duringTypes, by classwork type. It is no
-//           longer used: not every lesson needs the same jobs.)
-// jobWeek: { id: "classId|monday", classId, week (Monday, YYYY-MM-DD),
+// scope:   { everyClass: true/false,
+//            classIds: [classId...],
+//            bandIds: [grade band id...]  (follows Setup → Grade bands, so
+//              a new 1st-grade class joins a "Primary" band's jobs),
+//            duringWork: [unitId or itemId...]  (only on days a class has
+//              one of these units or classwork items, e.g. "Clay days") }
+//   Classes or bands alone: those classes, every day. Work alone: any
+//   class, on days with that work. Both: those classes, on those days.
+//   Nothing set: the job sleeps. It stays in Setup but shows nowhere and
+//   takes no turns. (Before 2026-12-06 an unset job meant every class.)
+//
+// job:     { id, name, count (students it needs), order, folder: "Clay"
+//            ("" or missing = no folder), ...scope }
+//          (Older jobs may carry duringTypes, by classwork type. No longer
+//           used: not every lesson needs the same jobs.)
+// folders: the data setting "jobFolders" = { folderName: scope }. Every job
+//          in the folder is used wherever the folder is, and also wherever
+//          its own scope says.
+// jobWeek: { id: "classId|start", classId, week (start: the Monday when
+//            jobs rotate weekly, the day itself when they rotate daily),
 //            assign: { jobId: [studentId, ...] } }
-//          Who has which job in one class for one week, when set by hand.
-//          Weeks without one are filled in automatically (if that's on).
+//          Who has which job in one class for one week (or day), when set
+//          by hand. The rest is filled in automatically (if that's on).
 //
-// Automatic: every week the jobs move on to the next students on the
-// roster (alphabetical), so everyone gets a turn before anyone repeats.
-// It's worked out from the week, not stored, so it never needs updating.
-// (Adding or removing students shifts who's next.)
+// Automatic: every week (or school day) the jobs move on to the next
+// students on the roster (alphabetical), so everyone gets a turn before
+// anyone repeats. It's worked out from the date, not stored. (Adding or
+// removing students shifts who's next.) A class only rotates the jobs it
+// needs that week or day: clay jobs take no turns in a week with no clay.
 
-import { getAll, write, newId, getSetting, setSetting } from "./db.js";
-import { mondayOf, toDate } from "./dates.js";
+import { getAll, write, newId, getSetting, setSetting, SETTINGS_STORE } from "./db.js";
+import { addDays, mondayOf, toDate } from "./dates.js";
+import { listBands, bandGrades } from "./grade-bands.js";
+import { listClasses } from "./classes.js";
 
 export const MAX_JOB_COUNT = 6;
 
@@ -89,14 +101,105 @@ export function setJobsFolder(ids, folder, label = "Move jobs to folder") {
   }, { label });
 }
 
-// Rename a folder, or remove it (newName "": its jobs stay, out of any folder).
+// Rename a folder, or remove it (newName "": its jobs stay, out of any
+// folder, and where the folder was used no longer counts for them).
+// Its "Where used" moves with it, in the same Undo step.
 export async function renameJobFolder(oldName, newName) {
+  const name = newName.trim();
   const ids = (await listJobs()).filter((j) => folderOf(j) === oldName).map((j) => j.id);
-  return setJobsFolder(ids, newName, newName ? "Rename folder" : "Remove folder");
+  const folders = await listFolderScopes();
+  const { [oldName]: scope, ...rest } = folders;
+  const next = scope && name ? { ...rest, [name]: scope } : rest;
+  await write(["jobs"], async (tx) => {
+    const store = tx.objectStore("jobs");
+    for (const id of ids) {
+      const job = await store.get(id);
+      if (job) await store.put({ ...job, folder: name });
+    }
+    if (scope) await tx.objectStore(SETTINGS_STORE).put(next, "jobFolders");
+  }, { label: name ? "Rename folder" : "Remove folder" });
+  if (scope) document.dispatchEvent(new CustomEvent("settingschange", { detail: { name: "jobFolders" } }));
 }
+
+// ── Where used ──
+export const listFolderScopes = async () => (await getSetting("jobFolders", {})) ?? {};
+
+export async function setFolderScope(folder, scope) {
+  const folders = await listFolderScopes();
+  const value = { ...folders, [folder]: cleanScope(scope) };
+  await write([], (tx) => tx.objectStore(SETTINGS_STORE).put(value, "jobFolders"), { label: "Change folder" });
+  document.dispatchEvent(new CustomEvent("settingschange", { detail: { name: "jobFolders" } }));
+}
+
+export const cleanScope = (s = {}) => ({
+  everyClass: Boolean(s.everyClass),
+  classIds: s.classIds ?? [],
+  bandIds: s.bandIds ?? [],
+  duringWork: s.duringWork ?? [],
+});
+
+// Ids of deleted classes, bands or classwork don't count.
+// known: { classes, bands, workIds (Set, or null to keep every work id) }
+export function liveScope(scope, { classes, bands, workIds = null }) {
+  const s = cleanScope(scope);
+  return {
+    everyClass: s.everyClass,
+    classIds: s.classIds.filter((id) => classes.some((c) => c.id === id)),
+    bandIds: s.bandIds.filter((id) => bands.some((b) => b.id === id)),
+    duringWork: workIds ? s.duringWork.filter((id) => workIds.has(id)) : s.duringWork,
+  };
+}
+
+const hasWho = (s) => s.everyClass || s.classIds.length > 0 || s.bandIds.length > 0;
+export const scopeInUse = (s) => hasWho(s) || s.duringWork.length > 0;
+
+// Is the class one of the scope's classes (or in one of its bands)?
+// A scope with only work fits any class.
+function fitsClass(s, klass, bands) {
+  if (!hasWho(s)) return true;
+  if (s.everyClass || s.classIds.includes(klass.id)) return true;
+  return s.bandIds.some((id) => {
+    const band = bands.find((b) => b.id === id);
+    return band ? bandGrades(band).includes(klass.grade) : false;
+  });
+}
+
+// The job's own scope and its folder's, each tidied up.
+export function scopesOf(job, data) {
+  const own = liveScope(job, data);
+  const folder = folderOf(job) && data.folders?.[folderOf(job)];
+  return folder ? [own, liveScope(folder, data)] : [own];
+}
+
+// Is the job used anywhere (not sleeping)?
+export const jobInUse = (job, data) => scopesOf(job, data).some(scopeInUse);
+
+// Is the job used in this class, with this work? workIds: the units and
+// classwork ids the class has in the time asked about (a Set), or null
+// to ignore the work and ask only about the class.
+export function jobApplies(job, data, klass, workIds) {
+  return scopesOf(job, data).some(
+    (s) => scopeInUse(s) && fitsClass(s, klass, data.bands) && (!s.duringWork.length || !workIds || s.duringWork.some((id) => workIds.has(id))),
+  );
+}
+
+// Is the job in this class only on days with certain work?
+export const jobOnlySomeDays = (job, data, klass) =>
+  !scopesOf(job, data).some((s) => scopeInUse(s) && fitsClass(s, klass, data.bands) && !s.duringWork.length);
 
 export const jobsAuto = async () => (await getSetting("jobsAuto", true)) !== false;
 export const setJobsAuto = (on) => setSetting("jobsAuto", Boolean(on));
+
+// Rotate every week ("week", the usual) or every school day ("day").
+export const jobsRotation = async () => ((await getSetting("jobsRotate", "week")) === "day" ? "day" : "week");
+export const setJobsRotation = (how) => setSetting("jobsRotate", how === "day" ? "day" : "week");
+
+// The week (its Monday) or day a date's jobs belong to.
+export const periodStart = (date, rotate) => (rotate === "day" ? date : mondayOf(date));
+
+// The dates whose classwork counts for a week (Monday to Friday) or a day.
+export const periodDates = (date, rotate) =>
+  rotate === "day" ? [date] : Array.from({ length: 5 }, (_, i) => addDays(mondayOf(date), i));
 
 export const listJobWeeks = () => getAll("jobWeeks");
 
@@ -108,52 +211,44 @@ export function clearJobWeek(classId, week) {
   return write(["jobWeeks"], (tx) => tx.objectStore("jobWeeks").delete(`${classId}|${week}`), { label: "Jobs back to automatic" });
 }
 
-// Weeks counted from a fixed Monday, so every week has its own number.
+// Weeks (or weekdays) counted from a fixed Monday, so each has its own number.
 const BASE = "2024-01-01";
-const weekNumber = (monday) => Math.round((toDate(monday) - toDate(BASE)) / (7 * 864e5));
+const daysSince = (date) => Math.round((toDate(date) - toDate(BASE)) / 864e5);
+export function periodNumber(date, rotate) {
+  const week = Math.floor(daysSince(mondayOf(date)) / 7);
+  if (rotate !== "day") return week;
+  return week * 5 + Math.min(4, daysSince(date) - week * 7); // a weekend counts as Friday
+}
 
-// The automatic jobs for one week: { jobId: [studentId...] }.
-export function autoAssign(jobs, students, week) {
+// The automatic jobs for one week or day: { jobId: [studentId...] }.
+// n: that week's or day's number (periodNumber).
+export function autoAssign(jobs, students, n) {
   const slots = jobs.flatMap((j) => Array.from({ length: Math.max(1, j.count || 1) }, () => j.id));
   const assign = Object.fromEntries(jobs.map((j) => [j.id, []]));
-  const n = students.length;
-  if (!n || !slots.length) return assign;
-  const start = (((weekNumber(week) * slots.length) % n) + n) % n;
-  slots.slice(0, n).forEach((jobId, i) => assign[jobId].push(students[(start + i) % n].id));
+  const total = students.length;
+  if (!total || !slots.length) return assign;
+  const start = (((n * slots.length) % total) + total) % total;
+  slots.slice(0, total).forEach((jobId, i) => assign[jobId].push(students[(start + i) % total].id));
   return assign;
 }
 
-// Is the job used in this class?
-export const jobForClass = (job, classId) => !job.classIds?.length || job.classIds.includes(classId);
-
-// Is the job only for days with certain classwork?
-export const jobIsLimited = (job) => Boolean(job.duringWork?.length);
-
-// Does the job happen on a class day? work: [{ item }] that day;
-// unitIds: the units running that day.
-export function jobOnDay(job, work, unitIds = []) {
-  if (!jobIsLimited(job)) return true;
-  const ids = job.duringWork ?? [];
-  return (
-    work.some((w) => ids.includes(w.item.id) || (w.item.unitId && ids.includes(w.item.unitId))) ||
-    unitIds.some((id) => ids.includes(id))
-  );
-}
-
-// Who has which job in a class on a date (any day of the week).
-// Only the class's own jobs are counted, so a job for other classes never
-// takes a turn here. (Jobs limited to some classwork still rotate weekly;
-// the Day view shows them only on days with that work.)
-//   -> { week, byHand, auto, rows: [{ job, students: [student...] }] }
-export function jobsForWeek({ jobs, students, jobWeeks, auto }, classId, date) {
-  const week = mondayOf(date);
+// Who has which job in a class on a date.
+// data: loadJobData() plus the class's students. workIds: the units and
+// classwork the class has that week (or day) — see periodDates — so jobs
+// for other work take no turn; null counts every job the class could have.
+//   -> { week (start), rotate, byHand, auto, rows: [{ job, students: [student...] }] }
+export function jobsFor(data, classId, date, workIds = null) {
+  const { jobs, students, jobWeeks, auto, rotate, classes } = data;
+  const week = periodStart(date, rotate);
+  const klass = classes.find((c) => c.id === classId) ?? { id: classId, grade: "" };
   const saved = jobWeeks.find((w) => w.classId === classId && w.week === week);
   const sorted = [...students].sort((a, b) => a.name.localeCompare(b.name));
-  const mine = jobs.filter((j) => jobForClass(j, classId));
-  const assign = saved?.assign ?? (auto ? autoAssign(mine, sorted, week) : {});
+  const mine = jobs.filter((j) => jobApplies(j, data, klass, workIds));
+  const assign = saved?.assign ?? (auto ? autoAssign(mine, sorted, periodNumber(date, rotate)) : {});
   const byId = new Map(students.map((s) => [s.id, s]));
   return {
     week,
+    rotate,
     byHand: Boolean(saved),
     auto,
     rows: mine.map((job) => ({ job, students: (assign[job.id] ?? []).map((id) => byId.get(id)).filter(Boolean) })),
@@ -161,6 +256,14 @@ export function jobsForWeek({ jobs, students, jobWeeks, auto }, classId, date) {
 }
 
 export async function loadJobData() {
-  const [jobs, jobWeeks, auto] = await Promise.all([listJobs(), listJobWeeks(), jobsAuto()]);
-  return { jobs, jobWeeks, auto };
+  const [jobs, jobWeeks, auto, rotate, folders, bands, classes] = await Promise.all([
+    listJobs(),
+    listJobWeeks(),
+    jobsAuto(),
+    jobsRotation(),
+    listFolderScopes(),
+    listBands(),
+    listClasses(),
+  ]);
+  return { jobs, jobWeeks, auto, rotate, folders, bands, classes };
 }

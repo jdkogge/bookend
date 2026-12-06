@@ -1,24 +1,36 @@
-// Setup section: jobs. One list; each job needs one or more students, and
-// can be for every class or only some, and every day or only days with
-// certain units or classwork ("Table wiper" during a clay pots lesson).
-// Not by classwork type: not every lesson needs a table wiper. Jobs can move
-// on to new students every week by themselves, and any class's week can
-// be changed by hand on Classes.
+// Setup section: jobs. One list; each job needs one or more students.
+// "Where used" can be set on a folder (Clay: on days with the clay units;
+// Primary: K–2nd) or on one job, by classes, grade bands, and units or
+// classwork. A job with nothing set sleeps: it stays here but shows
+// nowhere. Not by classwork type: not every lesson needs a table wiper.
+// Jobs move on to new students every week (or school day) by themselves,
+// and any class's week can be changed by hand on Classes.
 
 import { h, fill, whileConnected } from "../ui/dom.js";
 import { confirmAction } from "../ui/confirm.js";
-import { listJobs, updateJob, addJob, moveJob, deleteJob, jobsAuto, setJobsAuto, MAX_JOB_COUNT, folderOf, jobFolders, setJobsFolder, renameJobFolder } from "../data/jobs.js";
+import {
+  listJobs, updateJob, addJob, moveJob, deleteJob, jobsAuto, setJobsAuto, jobsRotation, setJobsRotation, MAX_JOB_COUNT,
+  folderOf, jobFolders, setJobsFolder, renameJobFolder, listFolderScopes, setFolderScope, liveScope, scopeInUse, cleanScope,
+} from "../data/jobs.js";
 import { openFormDialog } from "../ui/form-dialog.js";
 import { openPickDialog } from "../ui/pick-dialog.js";
 import { cantDo } from "../ui/toolbar.js";
 import { listClasses, classLabel } from "../data/classes.js";
 import { listUnits, listAllItems, unitName, itemName } from "../data/classwork.js";
+import { listBands, bandRangeText } from "../data/grade-bands.js";
 
-// "Every class · every day", "3A, 4B · only days with Coil pots or Pinch pot"
-function scopeText(job, { classes, names }) {
-  const classIds = (job.classIds ?? []).filter((id) => classes.some((c) => c.id === id));
-  const who = classIds.length ? classIds.map((id) => classLabel(classes.find((c) => c.id === id))).join(", ") : "Every class";
-  const work = (job.duringWork ?? []).map((id) => names.get(id)).filter(Boolean);
+const bandLabel = (b) => (b.name ? `${b.name} (${bandRangeText(b)})` : bandRangeText(b));
+
+// "Every class · every day", "Primary, 3A · only days with Coil pots or
+// Pinch pot", "Any class · only days with Clay", or "" when not in use.
+function scopeText(scope, lists) {
+  const s = liveScope(scope, lists);
+  if (!scopeInUse(s)) return "";
+  const who = s.everyClass
+    ? "Every class"
+    : [...s.bandIds.map((id) => lists.bands.find((b) => b.id === id)?.name || bandRangeText(lists.bands.find((b) => b.id === id))), ...s.classIds.map((id) => classLabel(lists.classes.find((c) => c.id === id)))].join(", ") ||
+      "Any class";
+  const work = s.duringWork.map((id) => lists.names.get(id)).filter(Boolean);
   return `${who} · ${work.length ? `only days with ${work.join(" or ")}` : "every day"}`;
 }
 
@@ -26,11 +38,18 @@ export function jobsSection() {
   const list = h("ol", { class: "plain-list job-list", "aria-label": "Jobs" });
   const auto = h("input", { type: "checkbox", id: "jobs-auto" });
   auto.addEventListener("change", () => setJobsAuto(auto.checked));
+  const rotate = h(
+    "select",
+    { "aria-label": "How often jobs rotate" },
+    h("option", { value: "week" }, "every week"),
+    h("option", { value: "day" }, "every school day"),
+  );
+  rotate.addEventListener("change", () => setJobsRotation(rotate.value));
   const section = h(
     "section",
     { class: "panel", id: "jobs", "aria-labelledby": "jobs-heading" },
     h("h2", { class: "label", id: "jobs-heading" }, "Jobs"),
-    h("p", { class: "small" }, "Jobs for students, like Materials helper or Table wiper. A job can be for every class or only some (Door holder for kindergarten), and every day or only days with certain units or classwork (Clay collector during a clay unit, Table wiper during one lesson). Put related jobs in a folder (Clay) to keep the list short. See and change who has which job on the Classes tab."),
+    h("p", { class: "small" }, "Jobs for students, like Materials helper or Table wiper. Choose where each is used with Where used…: some classes or grade bands (Door holder for Primary), and/or days with certain units or classwork (Clay collector on clay days). Set it on a folder (Clay) and every job in it follows. A job used nowhere sleeps until you need it. See and change who has which job on the Classes tab."),
     list,
     h(
       "div",
@@ -41,21 +60,26 @@ export function jobsSection() {
     h(
       "p",
       {},
-      h("label", { class: "check-label", for: "jobs-auto" }, auto, " Rotate automatically every week"),
+      h("label", { class: "check-label", for: "jobs-auto" }, auto, " Rotate automatically"),
+      " ",
+      rotate,
     ),
-    h("p", { class: "muted small" }, "Each week the jobs move on to the next students in the roster (alphabetical), so everyone gets a turn before anyone repeats. A week you change by hand stays as you set it."),
+    h("p", { class: "muted small" }, "Jobs move on to the next students in the roster (alphabetical), so everyone gets a turn before anyone repeats. A class only rotates the jobs it needs that week or day. A week or day you change by hand stays as you set it."),
   );
 
   let jobs = [];
-  let lists = { classes: [], units: [], items: [], names: new Map() };
+  let lists = { classes: [], bands: [], folders: {}, units: [], items: [], names: new Map(), workIds: new Set() };
   async function refresh() {
-    let classes, units, items;
-    [jobs, auto.checked, classes, units, items] = await Promise.all([listJobs(), jobsAuto(), listClasses(), listUnits(), listAllItems()]);
+    let classes, units, items, bands, folders;
+    [jobs, auto.checked, rotate.value, classes, units, items, bands, folders] = await Promise.all([
+      listJobs(), jobsAuto(), jobsRotation(), listClasses(), listUnits(), listAllItems(), listBands(), listFolderScopes(),
+    ]);
     const names = new Map([...units.map((u) => [u.id, unitName(u)]), ...items.map((i) => [i.id, itemName(i)])]);
-    lists = { classes, units, items, names };
+    lists = { classes, bands, folders, units, items, names, workIds: new Set(names.keys()) };
     if (list.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
     draw();
   }
+  const folderInUse = (folder) => Boolean(lists.folders[folder]) && scopeInUse(liveScope(lists.folders[folder], lists));
 
   // Which folders are closed (this computer only). Folders start open.
   const CLOSED_KEY = "jobFoldersClosed";
@@ -102,9 +126,11 @@ export function jobsSection() {
               h("span", { class: "label" }, folder),
               h("span", { class: "muted small" }, ` ${inside.length} ${inside.length === 1 ? "job" : "jobs"}`),
             ),
+            h("button", { type: "button", class: "small-button", "aria-label": `Where ${folder} is used`, onclick: () => editScope({ folder }) }, "Where used…"),
             h("button", { type: "button", class: "small-button", "aria-label": `Rename folder ${folder}`, onclick: () => renameFolder(folder) }, "Rename…"),
             h("button", { type: "button", class: "small-button", "aria-label": `Remove folder ${folder}`, onclick: () => removeFolder(folder) }, "Remove folder…"),
           ),
+          h("p", { class: "muted small job-folder-scope" }, scopeText(lists.folders[folder], lists) || "Not in use: choose Where used… to put these jobs to work."),
           open ? h("ol", { class: "plain-list job-list job-folder-list", "aria-label": `Jobs in ${folder}` }, inside.map((job, i) => jobRow(job, i, inside.length))) : null,
         );
       }),
@@ -145,9 +171,13 @@ export function jobsSection() {
       }
       await setJobsFolder([job.id], value, value ? "Move job to folder" : "Take job out of folder");
     });
+    const own = scopeText(job, lists);
+    const inFolder = folderOf(job) && folderInUse(folderOf(job));
+    const asleep = !own && !inFolder;
+    const where = own ? (inFolder ? `${own}; and wherever ${folderOf(job)} is used` : own) : inFolder ? `Wherever ${folderOf(job)} is used` : "Not in use";
     return h(
       "li",
-      { class: "flag-row" },
+      { class: asleep ? "flag-row job-asleep" : "flag-row" },
       name,
       count,
       folder,
@@ -157,9 +187,9 @@ export function jobsSection() {
       h(
         "div",
         { class: "job-scope" },
-        h("span", { class: "muted small" }, scopeText(job, lists)),
+        h("span", { class: "muted small" }, where),
         " ",
-        h("button", { type: "button", class: "small-button", "aria-label": `Classes and days for ${job.name}`, onclick: () => editScope(job) }, "Classes and days…"),
+        h("button", { type: "button", class: "small-button", "aria-label": `Where ${job.name} is used`, onclick: () => editScope({ job }) }, "Where used…"),
       ),
     );
   }
@@ -195,7 +225,7 @@ export function jobsSection() {
   async function removeFolder(folder) {
     const ok = await confirmAction({
       title: `Remove the folder “${folder}”?`,
-      message: "Its jobs stay, just not in a folder. Undo puts them back.",
+      message: "Its jobs stay, just not in a folder, and are no longer used where the folder was. Undo puts them back.",
       confirmLabel: "Remove folder",
     });
     if (ok) await renameJobFolder(folder, "");
@@ -209,33 +239,38 @@ export function jobsSection() {
     box?.select();
   }
 
-  // Which classes use the job, and on which days.
-  function editScope(job) {
-    const { classes, units, items } = lists;
+  // Where a job, or every job in a folder, is used: classes and grade
+  // bands, and days with certain units or classwork.
+  function editScope({ job = null, folder = null }) {
+    const { classes, bands, units, items } = lists;
+    const scope = cleanScope(job ?? lists.folders[folder]);
+    const subject = job ? job.name : folder;
     const standalone = items.filter((i) => !i.unitId);
     const inUnit = (u) => items.filter((i) => i.unitId === u.id).sort((a, b) => a.startDay - b.startDay || itemName(a).localeCompare(itemName(b)));
     const box = (name, value, checked, label) =>
       h("label", { class: "check-label" }, h("input", { type: "checkbox", name, value, checked: checked || null }), ` ${label}`);
-    const classIds = new Set(job.classIds ?? []);
-    const work = new Set(job.duringWork ?? []);
+    const work = new Set(scope.duringWork);
     const cancel = h("button", { type: "button" }, "Cancel");
     const save = h("button", { type: "button", class: "button-strong" }, "Save");
     const dialog = h(
       "dialog",
       { class: "export-dialog job-scope-dialog", "aria-labelledby": "job-scope-title" },
-      h("h2", { id: "job-scope-title" }, `Classes and days · ${job.name}`),
+      h("h2", { id: "job-scope-title" }, `Where used · ${subject}`),
+      folder ? h("p", { class: "small" }, `Every job in ${folder} is used here. A job can add more places with its own Where used….`) : null,
       h(
         "fieldset",
         { class: "export-fieldset" },
         h("legend", { class: "label" }, "Classes"),
-        h("p", { class: "muted small" }, "Tick the classes that have this job. None ticked = every class."),
-        classes.length ? classes.map((c) => box("class", c.id, classIds.has(c.id), classLabel(c))) : h("p", { class: "muted small" }, "No classes yet."),
+        h("p", { class: "muted small" }, "Which classes have it. Bands follow Setup → Grade bands, so new classes in a band join in. None ticked: any class that has the work below."),
+        box("every", "1", scope.everyClass, "Every class"),
+        bands.length ? h("div", { class: "job-scope-items" }, h("p", { class: "small" }, "Grade bands"), bands.map((b) => box("band", b.id, scope.bandIds.includes(b.id), bandLabel(b)))) : null,
+        classes.length ? h("div", { class: "job-scope-items" }, h("p", { class: "small" }, "Classes"), classes.map((c) => box("class", c.id, scope.classIds.includes(c.id), classLabel(c)))) : h("p", { class: "muted small" }, "No classes yet."),
       ),
       h(
         "fieldset",
         { class: "export-fieldset" },
         h("legend", { class: "label" }, "Days"),
-        h("p", { class: "muted small" }, "Only on days the class has this unit or classwork. Tick a whole unit, or just the lessons in it that need the job. None ticked = every day."),
+        h("p", { class: "muted small" }, "Only on days the class has this unit or classwork. Tick a whole unit, or just the lessons in it that need the job. None ticked: every day."),
         units.map((u) =>
           h(
             "div",
@@ -247,15 +282,17 @@ export function jobsSection() {
         standalone.length ? [h("p", { class: "small" }, "Standalone classwork"), standalone.map((i) => box("work", i.id, work.has(i.id), itemName(i)))] : null,
         !units.length && !standalone.length ? h("p", { class: "muted small" }, "No classwork yet. Add some in Plans.") : null,
       ),
+      h("p", { class: "muted small" }, "Nothing ticked: not in use. It stays here, asleep, until you need it."),
       h("div", { class: "dialog-actions" }, cancel, save),
     );
     const picked = (name) => [...dialog.querySelectorAll(`input[name="${name}"]:checked`)].map((i) => i.value);
     cancel.addEventListener("click", () => dialog.close());
     dialog.addEventListener("close", () => dialog.remove());
     save.addEventListener("click", async () => {
-      const changes = { classIds: picked("class"), duringWork: picked("work"), duringTypes: [] }; // types are no longer used
+      const next = { everyClass: picked("every").length > 0, classIds: picked("class"), bandIds: picked("band"), duringWork: picked("work") };
       dialog.close();
-      await updateJob(job.id, changes, "Change job");
+      if (job) await updateJob(job.id, { ...next, duringTypes: [] }, "Change job"); // types are no longer used
+      else await setFolderScope(folder, next);
     });
     document.body.append(dialog);
     dialog.showModal();
