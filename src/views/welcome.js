@@ -67,9 +67,9 @@ function openWelcome() {
       { class: "welcome-list" },
       // "\uFE0E" asks for the plain text glyph, never a color emoji.
       [
-        ["✎", "Plan classwork, quickly grade student work, and see insights on how each class and student is doing."],
-        ["▣", "Everything stays on this computer: there’s no account and nothing is sent anywhere. Make a back up now and then (the app reminds you)."],
+        ["✎", "Plan classwork, quickly grade student work, and see smart insights on how each student is doing."],
         ["⚙", "Setup takes about ten minutes: your school year, bell schedule, classes, and rosters. The checklist will walk you through."],
+        ["▣", "Everything stays on this computer: there’s no account and nothing is sent anywhere. Make a back up now and then (the app reminds you)."],
       ].map(([glyph, text]) => h("li", {}, h("span", { class: "welcome-glyph", "aria-hidden": "true" }, glyph + "\uFE0E"), h("span", {}, text))),
     ),
     h(

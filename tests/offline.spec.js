@@ -7,7 +7,11 @@ const BUILT = "http://localhost:5198/";
 
 test("after one visit, the built app opens with no internet", async ({ page, context }) => {
   await page.goto(BUILT);
-  await expect(page.getByText("Your data stays with you")).toBeVisible(); // a first visit opens About
+  // A first visit opens Schedule with the welcome box (this port has no test storage).
+  const welcome = page.getByRole("dialog", { name: "Welcome to Bookended" });
+  await expect(welcome).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(welcome).toHaveCount(0);
   // Wait until the service worker has saved the app and is in charge of this page.
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
   // The very first visit has nothing to update from, so no update notice.
@@ -15,7 +19,7 @@ test("after one visit, the built app opens with no internet", async ({ page, con
 
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByText("Your data stays with you")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Schedule" })).toBeVisible();
   await page.goto(`${BUILT}#/classes`);
   await expect(page.getByRole("heading", { name: "Classes" }).first()).toBeAttached();
   await context.setOffline(false);
@@ -27,6 +31,9 @@ test("after one visit, the built app opens with no internet", async ({ page, con
 test("a new version shows a notice, and Reload switches to it", async ({ page, context, browserName }) => {
   test.skip(browserName !== "chromium", "changes the shared built files");
   await page.goto(BUILT);
+  // Close the welcome box (a first visit on this port) so it doesn't cover the notice.
+  await expect(page.getByRole("dialog", { name: "Welcome to Bookended" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
   const original = readFileSync("dist/sw.js", "utf8");
   // A different version string is enough for the browser to see an update.

@@ -64,7 +64,7 @@ Click a day or class to see its plan: notes, materials, check-ins and jobs. **Pr
 
 ## Units and classwork
 @ .side-panel-left
-Your units and one-off classwork. **Search, filter, and add** them to folders ({key:classwork-add-to-folder}). Drag classwork into a folder, drag a folder to reorder it, or drop it in the middle to delete it.
+Your units and one-off classwork. **Search, filter, and add** classwork to folders ({key:classwork-add-to-folder}). Drag and drop to reorganize folders.
 
 ## The timeline
 @ .timeline-grid
