@@ -70,6 +70,7 @@ import { openMergeDialog } from "./parts/merge-dialog.js";
 import { flagsSection } from "./flags-settings.js";
 import { toursOn, setToursOn, startTour, resetToursSeen } from "../ui/tour.js";
 import { labelsSection } from "./labels-settings.js";
+import { gradeBandsSection } from "./grade-bands-settings.js";
 import { jobsSection } from "./jobs-settings.js";
 
 const COUNT_LABELS = [
@@ -553,6 +554,7 @@ const GROUPS = [
       ["grading", "%", "Grading", "Optional: missing work, a minimum score"],
       ["flags", "⚑", "Flags", "Your markers for student work"],
       ["labels", "●", "Color labels", "Marks on classwork, like rigor or focus"],
+      ["grade-bands", "≡", "Grade bands", "Optional: names for groups of grades"],
       ["jobs", "☐", "Jobs", "Classroom jobs that rotate each week"],
     ],
   },
@@ -566,7 +568,7 @@ export const settingsPage = {
   // Settings is a single page with no side panels: every section in
   // groups, each one line (symbol, name, description) until opened.
   render: () => {
-    const built = [appearanceSection(), guidesSection(), backupSection(), storageSection(), ...scheduleSections(), standardsSection(), gradingSection(), flagsSection(), labelsSection(), jobsSection()];
+    const built = [appearanceSection(), guidesSection(), backupSection(), storageSection(), ...scheduleSections(), standardsSection(), gradingSection(), flagsSection(), labelsSection(), gradeBandsSection(), jobsSection()];
     const byId = new Map(built.map((el) => [el.id, el]));
     const all = [];
 

@@ -1,9 +1,12 @@
 // The grade field for units and classwork: a first grade, then an
 // optional last grade for work that fits several grades (6th to 8th).
 // record.grade and record.gradeTo are set; onChange() runs after each change.
+// The teacher's grade bands (Setup) are listed first in the first box:
+// picking one fills in both boxes with its grades.
 
 import { h, fill } from "../../ui/dom.js";
 import { GRADES, laterGrades } from "../../data/grades.js";
+import { listBands, bandRangeText } from "../../data/grade-bands.js";
 
 // id goes on the first box (for its label); the second gets id + "-to".
 export function gradeRangeControl(id, record, onChange) {
@@ -26,8 +29,28 @@ export function gradeRangeControl(id, record, onChange) {
   }
   fillTo();
 
+  // Bands are added once they're read (only if there are any).
+  let bands = [];
+  listBands().then((found) => {
+    bands = found;
+    if (!bands.length) return;
+    from.insertBefore(
+      h("optgroup", { label: "Grade bands" },
+        bands.map((b) => h("option", { value: `band:${b.id}` }, b.name ? `${b.name} (${bandRangeText(b)})` : bandRangeText(b)))),
+      from.options[1] ?? null,
+    );
+    from.value = record.grade; // keeps showing the record's grade
+  });
+
   from.addEventListener("change", () => {
-    record.grade = from.value;
+    const band = bands.find((b) => `band:${b.id}` === from.value);
+    if (band) {
+      record.grade = band.from;
+      record.gradeTo = band.to === band.from ? "" : band.to;
+      from.value = record.grade;
+    } else {
+      record.grade = from.value;
+    }
     fillTo();
     onChange();
   });
