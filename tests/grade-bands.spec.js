@@ -37,7 +37,7 @@ test("Setup → Grade bands: add, name, set grades (no overlaps), delete", async
   await expect(section.getByLabel("Grade band 1 name")).toHaveValue("Middle school");
 });
 
-test("picking a grade band in a unit's grade level fills in its grades", async ({ page }) => {
+test("picking a grade band in a unit's grade level fills in its grades and hides the To box", async ({ page }) => {
   await page.goto("/#/classwork");
   await page.evaluate(async () => {
     const b = await import("/src/data/grade-bands.js");
@@ -50,9 +50,40 @@ test("picking a grade band in a unit's grade level fills in its grades", async (
   await expect(page.getByLabel("Title")).toBeFocused();
   await page.keyboard.type("Do-nows");
   await page.getByLabel("Title").blur();
-  await page.getByLabel("Grade level").selectOption({ label: "Middle school (6th–8th grade)" });
-  await expect(page.getByLabel("Grade level")).toHaveValue("6");
-  await expect(page.getByLabel(/^To grade/)).toHaveValue("8");
+  const grade = page.getByLabel("Grade level");
+  const to = page.getByLabel(/^To grade/);
+  await grade.selectOption({ label: "Middle school (6th–8th grade)" });
+  await expect(grade.locator("option:checked")).toHaveText("Middle school (6th–8th grade)");
+  await expect(to).toBeHidden();
   await page.reload();
-  await expect(page.getByLabel(/^To grade/)).toHaveValue("8");
+  await expect(grade.locator("option:checked")).toHaveText("Middle school (6th–8th grade)");
+  await expect(to).toBeHidden();
+  const saved = await page.evaluate(async () => (await (await import("/src/data/classwork.js")).listUnits())[0]);
+  expect([saved.grade, saved.gradeTo]).toEqual(["6", "8"]);
+
+  // A single grade brings the To box back, starting on just that grade.
+  await grade.selectOption({ label: "7th grade" });
+  await expect(to).toBeVisible();
+  await expect(to).toHaveValue("");
+  // Choosing exactly a band's grades shows the band.
+  await grade.selectOption({ label: "6th grade" });
+  await to.selectOption({ label: "8th grade" });
+  await expect(grade.locator("option:checked")).toHaveText("Middle school (6th–8th grade)");
+  await expect(to).toBeHidden();
+});
+
+test("the new-unit guide offers grade bands too", async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem("guidesOff"));
+  await page.goto("/#/classwork");
+  await page.evaluate(async () => {
+    const b = await import("/src/data/grade-bands.js");
+    const band = await b.addBand();
+    await b.updateBand(band.id, { name: "Primary", from: "K", to: "2" });
+  });
+  await page.reload();
+  await expect(page.getByRole("navigation", { name: "Library and folders" })).toBeVisible();
+  await page.keyboard.press("n");
+  const wizard = page.locator("dialog.wizard");
+  await wizard.getByLabel(/Grade level/).selectOption({ label: "Primary (K–2nd grade)" });
+  await expect(wizard.getByLabel(/^To grade/)).toBeHidden();
 });

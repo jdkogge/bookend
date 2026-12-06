@@ -823,6 +823,10 @@ input[type="radio"]:disabled {
   max-width: 28rem;
 }
 
+.grade-range-to:not([hidden]) {
+  display: contents;
+}
+
 .form-row .grade-range select {
   width: auto;
   flex: 1 1 10rem;
