@@ -374,3 +374,47 @@ test("a table job is done by one seat at each table and rotates through the seat
   await page.goto("/#/classes");
   await expect(box(page).locator("dt", { hasText: "Clay getter" }).locator("+ dd")).toContainText("Seat 3 at each table");
 });
+
+test("a class with assigned seats names who does a table job at each table", async ({ page }) => {
+  await twoClasses(page);
+  await page.evaluate(async () => {
+    const j = await import("/src/data/jobs.js");
+    const job = await j.addJob("Clay getter");
+    await j.updateJob(job.id, { everyClass: true, perTable: true });
+  });
+  await page.goto("/#/classes");
+  await expect(box(page)).toContainText("at each table");
+  // No seating chart yet: just the seat.
+  await expect(box(page).locator(".seat-who")).toHaveCount(0);
+  await box(page).getByRole("button", { name: "Change jobs…" }).click();
+  let dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Clay getter: seat").selectOption("Reds at each table");
+  await dialog.getByRole("button", { name: "Save" }).click();
+
+  await box(page).getByRole("button", { name: "Seating chart…" }).click();
+  dialog = page.getByRole("dialog", { name: "Seating chart · Test 3" });
+  await expect(dialog.getByLabel("Cy: table")).toBeHidden();
+  await dialog.getByLabel("This class has assigned seats").check();
+  await dialog.getByLabel("Cy: table").fill("2");
+  await dialog.getByLabel("Cy: seat").selectOption("Red");
+  await dialog.getByLabel("Dee: table").fill("1");
+  await dialog.getByLabel("Dee: seat").selectOption("Red");
+  await dialog.getByLabel("Eli: table").fill("1");
+  await dialog.getByLabel("Eli: seat").selectOption("Red");
+  await expect(dialog).toContainText("Same seat: Dee and Eli (Table 1, Red)");
+  await dialog.getByLabel("Eli: seat").selectOption("Blue");
+  await expect(dialog).not.toContainText("Same seat");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(box(page).locator(".seat-who")).toHaveText(": Table 1 Dee, Table 2 Cy");
+
+  // Turning assigned seats off keeps the chart but stops naming students.
+  await box(page).getByRole("button", { name: "Seating chart…" }).click();
+  dialog = page.getByRole("dialog", { name: "Seating chart · Test 3" });
+  await dialog.getByLabel("This class has assigned seats").uncheck();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(box(page).locator(".seat-who")).toHaveCount(0);
+  await box(page).getByRole("button", { name: "Seating chart…" }).click();
+  dialog = page.getByRole("dialog", { name: "Seating chart · Test 3" });
+  await dialog.getByLabel("This class has assigned seats").check();
+  await expect(dialog.getByLabel("Cy: table")).toHaveValue("2");
+});

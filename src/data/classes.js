@@ -1,12 +1,17 @@
 // Classes and their rosters.
 //
-// A class: { id, name, grade, room }
+// A class: { id, name, grade, room, seated }
 //   name   what you call it, e.g. "3A" or "Art I"
 //   grade  a grade id from grades.js, e.g. "7" or "HSI"
 //   room   optional room number or note, e.g. "12" or "14 & 15"
+//   seated true when the class has assigned seats (a seating chart);
+//          classes that choose their own seats leave it off
 // Which period a class meets in comes from the rotation groups.
-// A student: { id, classId, name, about }
+// A student: { id, classId, name, about, table, seat }
 //   about  optional, always-visible notes (seating, accommodations...)
+//   table  their table number (1, 2, ...) and seat, the seat's index in
+//   seat   Setup → Jobs → Table seats (0 = Red or Seat 1); only used when
+//          the class is seated. Missing = not set.
 
 import { removeScansWhere } from "./scans.js";
 import { getAll, getAllByIndex, put, putMany, remove, write, getSetting, setSetting } from "./db.js";
@@ -150,6 +155,24 @@ export async function addStudents(classId, names) {
   }
   if (added.length) await putMany("students", added, { label: added.length === 1 ? "Add student" : `Add ${added.length} students` });
   return { added: added.map((s) => s.name), skipped, flipped };
+}
+
+// A class's seating chart: assigned seats on or off, and each student's
+// table and seat ({ studentId: { table, seat } }, null to clear), in one
+// Undo step. Turning it off keeps the chart, in case it's turned back on.
+export function saveSeating(classId, seated, chart) {
+  return write(["classes", "students"], async (tx) => {
+    const classes = tx.objectStore("classes");
+    const klass = await classes.get(classId);
+    if (klass) await classes.put({ ...klass, seated: Boolean(seated) });
+    const students = tx.objectStore("students");
+    for (const [id, place] of Object.entries(chart)) {
+      const student = await students.get(id);
+      if (!student) continue;
+      const { table: _t, seat: _s, ...rest } = student;
+      await students.put(place && Number.isInteger(place.table) && Number.isInteger(place.seat) ? { ...rest, table: place.table, seat: place.seat } : rest);
+    }
+  }, { label: "Change seating chart" });
 }
 
 export function renameStudent(student, name) {

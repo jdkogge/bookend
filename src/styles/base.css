@@ -4069,3 +4069,28 @@ dialog.tour-box {
 .page-bar:empty {
   display: none;
 }
+
+/* Classes → Jobs → Seating chart…: a student's table and seat. */
+.seat-dialog {
+  max-height: 85vh;
+  overflow-y: auto;
+}
+.seat-chart {
+  border-collapse: collapse;
+  margin: var(--space-2) 0;
+}
+.seat-chart th,
+.seat-chart td {
+  text-align: left;
+  padding: 2px var(--space-3) 2px 0;
+  font-weight: normal;
+}
+.seat-chart thead th {
+  font-size: var(--font-size-label);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.seat-table-input {
+  width: 4em;
+  font-variant-numeric: tabular-nums;
+}
