@@ -341,7 +341,7 @@ function createView(showDetail) {
         { class: "add-students" },
         h("label", { for: "add-students" }, "Add students ", keyCaps(keyFor("classes-add-students"))),
         addInput,
-        h("p", { class: "muted small" }, "One name per line when pasting. If a line has columns, only the first is kept."),
+        h("p", { class: "muted small" }, "One name per line when pasting. If a line has columns, only the first is kept. \"Last, First\" names become \"First Last\"."),
         addMessage,
       ),
       rosterHeading,
@@ -363,9 +363,10 @@ function createView(showDetail) {
   }
 
   async function addAndReport(classId, names) {
-    const { added, skipped } = await addStudents(classId, names);
+    const { added, skipped, flipped } = await addStudents(classId, names);
     const parts = [];
     if (added.length) parts.push(`Added ${added.length} ${added.length === 1 ? "student" : "students"}.`);
+    if (flipped) parts.push(`Turned ${flipped} "Last, First" ${flipped === 1 ? "name" : "names"} into "First Last".`);
     if (skipped.length) parts.push(`Skipped ${skipped.length} already on the roster: ${skipped.join(", ")}.`);
     addMessage.textContent = parts.join(" ");
   }

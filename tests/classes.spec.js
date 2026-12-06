@@ -57,6 +57,20 @@ test("paste a list: duplicates skipped, extra columns dropped", async ({ page, b
   await expect(page.getByText("Added 2 students. Skipped 2 already on the roster: ana diaz, Ben Ortiz.")).toBeVisible();
 });
 
+test("\"Last, First\" names are turned around", async ({ page }) => {
+  await addClass(page, "3A", "3rd grade");
+  await page.keyboard.type("Diaz, Ana Maria");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText('Added 1 student. Turned 1 "Last, First" name into "First Last".')).toBeVisible();
+  for (const name of ["Ben Ortiz, Jr.", "Ana Maria Diaz"]) {
+    await page.keyboard.type(name);
+    await page.keyboard.press("Enter");
+  }
+  // A suffix after the comma isn't "Last, First"; the same name twice is skipped.
+  await expect(page.getByText("Skipped 1 already on the roster: Ana Maria Diaz.")).toBeVisible();
+  await expect(roster(page).getByRole("button")).toHaveText(["Ana Maria Diaz", "Ben Ortiz, Jr."]);
+});
+
 test("select, move with arrows, rename, and remove students", async ({ page }) => {
   await addClass(page, "3A", "3rd grade");
   for (const name of ["Ana Diaz", "Ben Ortiz", "Cara Lee"]) {
@@ -164,9 +178,9 @@ test("Setup → Appearance can sort the roster by last name", async ({ page }) =
     await page.keyboard.type(name);
     await page.keyboard.press("Enter");
   }
-  await expect(roster(page).getByRole("button")).toHaveText(["Ortiz, Ben", "Nia Simmons", "Sam Nguyen"]); // "Ortiz, Ben" counts as Ben
+  await expect(roster(page).getByRole("button")).toHaveText(["Ben Ortiz", "Nia Simmons", "Sam Nguyen"]); // "Ortiz, Ben" is turned around
   await page.goto("/#/settings/appearance");
   await page.getByRole("region", { name: "Appearance" }).getByLabel("Sort students by").selectOption({ label: "Last name" });
   await page.goto("/#/classes");
-  await expect(roster(page).getByRole("button")).toHaveText(["Sam Nguyen", "Ortiz, Ben", "Nia Simmons"]);
+  await expect(roster(page).getByRole("button")).toHaveText(["Sam Nguyen", "Ben Ortiz", "Nia Simmons"]);
 });

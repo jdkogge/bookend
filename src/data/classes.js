@@ -113,13 +113,34 @@ export function namesFromText(text) {
     .filter(Boolean);
 }
 
-// Add names to a class. Names already on the roster (or repeated in the
-// list) are skipped. Returns { added: [...], skipped: [...] }.
+// Name suffixes that can follow a comma ("Ana Ruiz, Jr.") without the
+// name being written last-name-first.
+const SUFFIXES = /^(jr|sr|ii|iii|iv|v)\.?$/i;
+
+// School systems often list names as "Last, First" ("Ruiz, Ana Maria").
+// Turn those around to "First Last" ("Ana Maria Ruiz"). Names with no
+// comma, more than one comma, or a suffix after the comma stay as typed.
+export function firstNameFirst(name) {
+  const clean = cleanName(name);
+  const parts = clean.split(",");
+  if (parts.length !== 2) return clean;
+  const [last, first] = parts.map((p) => p.trim());
+  if (!last || !first || SUFFIXES.test(first)) return clean;
+  return `${first} ${last}`;
+}
+
+// Add names to a class. "Last, First" names are turned around to
+// "First Last". Names already on the roster (or repeated in the list)
+// are skipped, even if one is written "Last, First" and the other not.
+// Returns { added: [...], skipped: [...], flipped: number }.
 export async function addStudents(classId, names) {
-  const existing = new Set((await listStudents(classId)).map((s) => s.name.toLowerCase()));
+  const existing = new Set((await listStudents(classId)).map((s) => firstNameFirst(s.name).toLowerCase()));
   const added = [];
   const skipped = [];
-  for (const name of names.map(cleanName).filter(Boolean)) {
+  let flipped = 0;
+  for (const typed of names.map(cleanName).filter(Boolean)) {
+    const name = firstNameFirst(typed);
+    if (name !== typed) flipped++;
     if (existing.has(name.toLowerCase())) {
       skipped.push(name);
     } else {
@@ -128,7 +149,7 @@ export async function addStudents(classId, names) {
     }
   }
   if (added.length) await putMany("students", added, { label: added.length === 1 ? "Add student" : `Add ${added.length} students` });
-  return { added: added.map((s) => s.name), skipped };
+  return { added: added.map((s) => s.name), skipped, flipped };
 }
 
 export function renameStudent(student, name) {
