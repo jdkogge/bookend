@@ -1568,6 +1568,13 @@ body.is-typing .toolbar-empty {
   margin-bottom: var(--space-3);
 }
 
+/* Student panel: + ★ and − ★ side by side, under the star count */
+.heart-buttons {
+  display: flex;
+  gap: var(--space-2);
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+}
+
 .heart-row .heart-count {
   font-size: 1.25rem;
 }
