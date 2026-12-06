@@ -58,7 +58,8 @@ import { todayIso } from "../data/dates.js";
 import { openUnitGuide, openItemGuide, guidesOn } from "./parts/guides.js";
 import { listFolders, saveFolder, deleteFolder, addToFolder, removeFromFolder, moveFolder, sortFolders, ruleFields, matchesRules, contentsOf, LIBRARY } from "../data/folders.js";
 import { classLabel } from "../data/classes.js";
-import { listLabels, labelColor, toggleLabel } from "../data/labels.js";
+import { listLabels, toggleLabel } from "../data/labels.js";
+import { markShape } from "../data/flags.js";
 import { listBands, gradeText, bandRangeText } from "../data/grade-bands.js";
 import { labelMark, labelMarks, labelKeys, waitForDigit } from "../ui/label-mark.js";
 import { loadSchedule } from "../data/schedule.js";
@@ -348,7 +349,7 @@ function createView(showDetail) {
       make("filter-grade", "Grade", "Any grade", GRADES.map((g) => [g.id, g.label]), "grade"),
       bands.length ? make("filter-band", "Band", "Any band", bands.map((b) => [b.id, b.name || bandRangeText(b)]), "bandId") : null,
       make("filter-type", "Type", "Any type", ITEM_TYPES.map((t) => [t.id, t.label]), "type"),
-      labels.length ? make("filter-label", "Label", "Any label", labels.map((l) => [l.id, `${labelColor(l).shape} ${l.name}`]), "labelId") : null,
+      labels.length ? make("filter-label", "Label", "Any label", labels.map((l) => [l.id, `${markShape(l)} ${l.name}`]), "labelId") : null,
       make("filter-class", "Class", "Any class", classes.map((c) => [c.id, classLabel(c)]), "classId"),
       active
         ? h("button", { type: "button", class: "small-button", onclick: () => { filters.grade = filters.bandId = filters.type = filters.labelId = filters.classId = ""; renderLeft(); } }, "Clear filters")

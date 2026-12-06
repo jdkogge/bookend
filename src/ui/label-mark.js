@@ -1,11 +1,12 @@
-// How a color label looks on classwork: its shape in its color
-// (● ▲ ◆ ■ ★ ✚), with its name for screen readers and on hover.
+// How a color label looks on classwork: its shape (● ▲ ◆ ■ ★ ✚) in its
+// color, with its name for screen readers and on hover.
 
 import { h } from "./dom.js";
 import { labelColor, labelsOf } from "../data/labels.js";
+import { markShape } from "../data/flags.js";
 
 export const labelMark = (label) =>
-  h("span", { class: `flag-mark label-mark flag-${labelColor(label).id}`, "aria-hidden": "true", title: label.name }, labelColor(label).shape);
+  h("span", { class: `flag-mark label-mark flag-${labelColor(label).id}`, "aria-hidden": "true", title: label.name }, markShape(label));
 
 // An item's labels in a row, or null if it has none.
 export function labelMarks(item, labels) {

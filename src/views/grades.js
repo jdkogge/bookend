@@ -32,7 +32,7 @@ import { confirmAction } from "../ui/confirm.js";
 import { createPagesView } from "./parts/pages-view.js";
 import { CLOUD_EXAMPLES } from "../ui/cloud-tip.js";
 import { scanUsage, scanLimitBytes, estimateKeptSize } from "../data/storage-use.js";
-import { listFlags, flagColor } from "../data/flags.js";
+import { listFlags, markShape } from "../data/flags.js";
 import { flagMark, flagMarks, flagKeys } from "../ui/flag-mark.js";
 
 let view = null;
@@ -868,7 +868,7 @@ function createView(showDetail) {
       { id: "grades-flag-filter", class: "flag-filter", "aria-label": "Filter by flag" },
       h("option", { value: "" }, "Filter by flag…"),
       h("option", { value: "any", selected: flagFilter === "any" }, "Any flag"),
-      flags.map((f) => h("option", { value: f.id, selected: flagFilter === f.id }, `${flagColor(f).shape} ${f.name}`)),
+      flags.map((f) => h("option", { value: f.id, selected: flagFilter === f.id }, `${markShape(f)} ${f.name}`)),
     );
     select.addEventListener("change", () => setFlagFilter(select.value));
     return select;

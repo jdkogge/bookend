@@ -159,3 +159,18 @@ test("Setup → Color labels: nine labels get nine different colors (shapes may 
   expect(colors).toHaveLength(9);
   expect(new Set(colors).size).toBe(9);
 });
+
+test("Setup → Color labels: pick the color and the shape separately", async ({ page }) => {
+  await setup(page);
+  await page.goto("/#/settings/labels");
+  const row = page.locator("#labels li").filter({ has: page.getByLabel("Color label 1 name") });
+  await expect(row.locator(".flag-mark")).toHaveText("●");
+  await page.getByLabel("Color label 1 shape").selectOption({ label: "✚ Cross" });
+  await expect(row.locator(".flag-mark")).toHaveText("✚");
+  await page.getByLabel("Color label 1 color").selectOption({ label: "Teal" });
+  await expect(row.locator(".flag-mark")).toHaveText("✚");
+  await expect(row.locator(".flag-mark")).toHaveClass(/flag-teal/);
+  // Plans shows the new look too.
+  await page.goto("/#/classwork");
+  await expect(page.getByRole("complementary", { name: "Classwork" }).getByLabel("Label")).toContainText("✚ High rigor");
+});

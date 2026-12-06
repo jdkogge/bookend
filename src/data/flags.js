@@ -3,9 +3,10 @@
 // mean the same thing in every class (and add up across classes later).
 //
 // flag: { id, name, color, order }
-//   color: one of FLAG_COLORS. Each color comes with a shape too, so a flag
-//          is never told apart by color alone. There are nine colors (one per
-//          F number); the last three reuse shapes, but no two look the same.
+//   color: one of FLAG_COLORS (nine, one per F number).
+//   shape: one of FLAG_SHAPES, chosen separately from the color, so a flag
+//          is never told apart by color alone. Older flags have no shape
+//          saved and use their color's usual shape (markShape below).
 //   order: its place in the list; the first flag is F 1, the second F 2...
 //
 // A student's flags on one piece of work are kept in their submission:
@@ -29,7 +30,23 @@ export const FLAG_COLORS = [
   { id: "brown", label: "Brown", shape: "★" },
 ];
 
+// The shapes a flag or color label can have. A new one starts with its
+// color's usual shape; the teacher can pick any shape with any color.
+export const FLAG_SHAPES = [
+  { id: "circle", label: "Circle", shape: "●" },
+  { id: "triangle", label: "Triangle", shape: "▲" },
+  { id: "diamond", label: "Diamond", shape: "◆" },
+  { id: "square", label: "Square", shape: "■" },
+  { id: "star", label: "Star", shape: "★" },
+  { id: "cross", label: "Cross", shape: "✚" },
+];
+
 export const flagColor = (flag) => FLAG_COLORS.find((c) => c.id === flag?.color) ?? FLAG_COLORS[0];
+
+// The shape a flag or label shows: its own, or else its color's usual one.
+export const markShape = (record) => FLAG_SHAPES.find((s) => s.id === record?.shape)?.shape ?? flagColor(record).shape;
+// The id of that shape (for the Shape menu).
+export const markShapeId = (record) => FLAG_SHAPES.find((s) => s.shape === markShape(record)).id;
 
 // The flags a new workspace starts with (renamed or deleted in Settings).
 export const STARTER_FLAGS = [
@@ -47,7 +64,7 @@ export function saveFlag(flag, label = "Edit flag") {
   return write(["flags"], (tx) => tx.objectStore("flags").put({ ...flag, updatedAt: new Date().toISOString() }), { label });
 }
 
-// Change some of a flag's fields (name, color), reading the flag fresh, so
+// Change some of a flag's fields (name, color, shape), reading the flag fresh, so
 // quick changes one after another all stick.
 export function updateFlag(id, changes, label = "Edit flag") {
   return write(["flags"], async (tx) => {
@@ -62,7 +79,7 @@ export async function addFlag() {
   if (flags.length >= MAX_FLAGS) return null;
   // The first color not used yet.
   const color = FLAG_COLORS.find((c) => !flags.some((f) => f.color === c.id)) ?? FLAG_COLORS[flags.length % FLAG_COLORS.length];
-  const flag = { id: newId(), name: `Flag ${flags.length + 1}`, color: color.id, order: flags.length };
+  const flag = { id: newId(), name: `Flag ${flags.length + 1}`, color: color.id, shape: markShapeId({ color: color.id }), order: flags.length };
   await saveFlag(flag, "Add flag");
   return flag;
 }

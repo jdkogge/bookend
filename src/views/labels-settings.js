@@ -6,6 +6,7 @@
 import { h, fill, whileConnected } from "../ui/dom.js";
 import { confirmAction } from "../ui/confirm.js";
 import { listLabels, updateLabel, addLabel, moveLabel, deleteLabel, labelUseCount, LABEL_COLORS, MAX_LABELS } from "../data/labels.js";
+import { FLAG_SHAPES, markShapeId } from "../data/flags.js";
 import { labelMark, labelKeys } from "../ui/label-mark.js";
 
 export function labelsSection() {
@@ -20,7 +21,7 @@ export function labelsSection() {
       { class: "small" },
       "Optional marks for classwork, like level of rigor or content focus. They show on the Schedule and in Plans, so you can see the mix at a glance (say, too many quizzes in a row). In Plans, select classwork and press ",
       h("kbd", {}, "L"),
-      ", then the label’s number. Classwork can have several. Each color comes with a shape, so labels don’t depend on color alone.",
+      ", then the label’s number. Classwork can have several. Pick a color and a shape for each, so labels don’t depend on color alone.",
     ),
     list,
     h("div", { class: "button-row" }, addButton),
@@ -55,9 +56,16 @@ export function labelsSection() {
         const color = h(
           "select",
           { "aria-label": `Color label ${i + 1} color` },
-          LABEL_COLORS.map((c) => h("option", { value: c.id, selected: c.id === label.color }, `${c.shape} ${c.label}`)),
+          LABEL_COLORS.map((c) => h("option", { value: c.id, selected: c.id === label.color }, c.label)),
         );
-        color.addEventListener("change", () => updateLabel(label.id, { color: color.value }, "Change color label color"));
+        // A new color keeps the shape the label shows now.
+        color.addEventListener("change", () => updateLabel(label.id, { color: color.value, shape: markShapeId(label) }, "Change color label color"));
+        const shape = h(
+          "select",
+          { "aria-label": `Color label ${i + 1} shape` },
+          FLAG_SHAPES.map((s) => h("option", { value: s.id, selected: s.id === markShapeId(label) }, `${s.shape} ${s.label}`)),
+        );
+        shape.addEventListener("change", () => updateLabel(label.id, { shape: shape.value }, "Change color label shape"));
 
         return h(
           "li",
@@ -66,6 +74,7 @@ export function labelsSection() {
           labelMark(label),
           name,
           color,
+          shape,
           h("button", { type: "button", class: "small-button", "aria-label": `Move ${label.name} up`, disabled: i === 0, onclick: () => moveLabel(label.id, -1) }, "↑"),
           h("button", { type: "button", class: "small-button", "aria-label": `Move ${label.name} down`, disabled: i === labels.length - 1, onclick: () => moveLabel(label.id, 1) }, "↓"),
           h("button", { type: "button", class: "small-button", onclick: () => remove(label) }, "Delete…"),

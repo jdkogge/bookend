@@ -133,7 +133,14 @@ test("rename, recolor, reorder, and delete flags in Settings", async ({ page }) 
   const name = page.getByLabel("Flag 2 name");
   await name.fill("Mixed up colors");
   await name.press("Enter");
-  await page.getByLabel("Flag 2 color").selectOption({ label: "★ Blue" });
+  // Color and shape are picked separately: a new color keeps the shape.
+  const row = page.getByRole("listitem").filter({ has: page.getByLabel("Flag 2 name") });
+  await page.getByLabel("Flag 2 color").selectOption({ label: "Blue" });
+  await expect(row.locator(".flag-mark")).toHaveText("▲");
+  await expect(row.locator(".flag-mark")).toHaveClass(/flag-blue/);
+  await page.getByLabel("Flag 2 shape").selectOption({ label: "★ Star" });
+  await expect(row.locator(".flag-mark")).toHaveText("★");
+  await expect(row.locator(".flag-mark")).toHaveClass(/flag-blue/);
   await page.getByRole("button", { name: "Move Mixed up colors up" }).click();
   await expect(page.getByLabel("Flag 1 name")).toHaveValue("Mixed up colors");
   await expect.poll(() => savedFlags(page)).toEqual({ Ana: ["Mixed up colors"] });

@@ -4,7 +4,7 @@
 
 import { h, fill, whileConnected } from "../ui/dom.js";
 import { confirmAction } from "../ui/confirm.js";
-import { listFlags, updateFlag, addFlag, moveFlag, deleteFlag, flagUseCount, FLAG_COLORS, MAX_FLAGS } from "../data/flags.js";
+import { listFlags, updateFlag, addFlag, moveFlag, deleteFlag, flagUseCount, FLAG_COLORS, FLAG_SHAPES, MAX_FLAGS, markShapeId } from "../data/flags.js";
 import { flagMark, flagKeys } from "../ui/flag-mark.js";
 import { setSetting } from "../data/db.js";
 import { checkInFlagIds } from "../data/itinerary.js";
@@ -21,7 +21,7 @@ export function flagsSection() {
       { class: "small" },
       "Mark student work for yourself while grading: press ",
       h("kbd", {}, "F"),
-      ", then the flag’s number. Each color comes with a shape, so flags don’t depend on color alone. In Grades you can show only the students with a flag.",
+      ", then the flag’s number. Pick a color and a shape for each, so flags don’t depend on color alone. In Grades you can show only the students with a flag.",
     ),
     list,
     h("div", { class: "button-row" }, addButton),
@@ -62,9 +62,16 @@ export function flagsSection() {
         const color = h(
           "select",
           { "aria-label": `Flag ${i + 1} color` },
-          FLAG_COLORS.map((c) => h("option", { value: c.id, selected: c.id === flag.color }, `${c.shape} ${c.label}`)),
+          FLAG_COLORS.map((c) => h("option", { value: c.id, selected: c.id === flag.color }, c.label)),
         );
-        color.addEventListener("change", () => updateFlag(flag.id, { color: color.value }, "Change flag color"));
+        // A new color keeps the shape the flag shows now.
+        color.addEventListener("change", () => updateFlag(flag.id, { color: color.value, shape: markShapeId(flag) }, "Change flag color"));
+        const shape = h(
+          "select",
+          { "aria-label": `Flag ${i + 1} shape` },
+          FLAG_SHAPES.map((s) => h("option", { value: s.id, selected: s.id === markShapeId(flag) }, `${s.shape} ${s.label}`)),
+        );
+        shape.addEventListener("change", () => updateFlag(flag.id, { shape: shape.value }, "Change flag shape"));
         const box = h("input", { type: "checkbox", id: `flag-check-in-${flag.id}`, checked: checkIn.includes(flag.id) || null });
         box.addEventListener("change", async () => {
           const ids = (await checkInFlagIds()).filter((id) => id !== flag.id);
@@ -79,6 +86,7 @@ export function flagsSection() {
           flagMark({ ...flag }),
           name,
           color,
+          shape,
           checkLabel,
           h("button", { type: "button", class: "small-button", "aria-label": `Move ${flag.name} up`, disabled: i === 0, onclick: () => moveFlag(flag.id, -1) }, "↑"),
           h("button", { type: "button", class: "small-button", "aria-label": `Move ${flag.name} down`, disabled: i === flags.length - 1, onclick: () => moveFlag(flag.id, 1) }, "↓"),
