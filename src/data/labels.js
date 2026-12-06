@@ -4,8 +4,8 @@
 // One list for the whole app; optional (the list starts empty).
 //
 // label: { id, name, color, order }
-//   color: one of FLAG_COLORS (each color has its own shape, so a label is
-//          never told apart by color alone).
+//   color: one of FLAG_COLORS (each color comes with a shape, so a label
+//          is never told apart by color alone; nine colors, one per L number).
 //   order: its place in the list; the first label is L 1, the second L 2...
 //
 // A classwork item's labels are kept on the item:

@@ -3,8 +3,9 @@
 // mean the same thing in every class (and add up across classes later).
 //
 // flag: { id, name, color, order }
-//   color: one of FLAG_COLORS. Each color has its own shape too, so a flag
-//          is never told apart by color alone.
+//   color: one of FLAG_COLORS. Each color comes with a shape too, so a flag
+//          is never told apart by color alone. There are nine colors (one per
+//          F number); the last three reuse shapes, but no two look the same.
 //   order: its place in the list; the first flag is F 1, the second F 2...
 //
 // A student's flags on one piece of work are kept in their submission:
@@ -21,6 +22,11 @@ export const FLAG_COLORS = [
   { id: "green", label: "Green", shape: "■" },
   { id: "blue", label: "Blue", shape: "★" },
   { id: "purple", label: "Purple", shape: "✚" },
+  // Shapes repeat from here, each paired with a color far from the first
+  // one with that shape (teal vs orange, pink vs green, brown vs blue).
+  { id: "teal", label: "Teal", shape: "▲" },
+  { id: "pink", label: "Pink", shape: "■" },
+  { id: "brown", label: "Brown", shape: "★" },
 ];
 
 export const flagColor = (flag) => FLAG_COLORS.find((c) => c.id === flag?.color) ?? FLAG_COLORS[0];

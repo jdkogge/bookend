@@ -141,3 +141,21 @@ test("Plans filter and the Schedule show color labels", async ({ page }) => {
   await page.goto("/#/calendar");
   await expect(page.getByRole("button", { name: /^Glaze quiz, Quiz \/ test, .*High rigor$/ })).toBeVisible();
 });
+
+test("Setup → Color labels: nine labels get nine different colors (shapes may repeat)", async ({ page }) => {
+  await page.goto("/#/settings/labels");
+  const colors = await page.evaluate(async () => {
+    const l = await import("/src/data/labels.js");
+    for (let i = 0; i < 9; i++) await l.addLabel();
+    return (await l.listLabels()).map((label) => {
+      const mark = document.createElement("span");
+      mark.className = `flag-${l.labelColor(label).id}`;
+      document.body.append(mark);
+      const color = getComputedStyle(mark).color;
+      mark.remove();
+      return color;
+    });
+  });
+  expect(colors).toHaveLength(9);
+  expect(new Set(colors).size).toBe(9);
+});

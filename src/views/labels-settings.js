@@ -20,7 +20,7 @@ export function labelsSection() {
       { class: "small" },
       "Optional marks for classwork, like level of rigor or content focus. They show on the Schedule and in Plans, so you can see the mix at a glance (say, too many quizzes in a row). In Plans, select classwork and press ",
       h("kbd", {}, "L"),
-      ", then the label’s number. Classwork can have several. Each color has its own shape, so labels don’t depend on color alone.",
+      ", then the label’s number. Classwork can have several. Each color comes with a shape, so labels don’t depend on color alone.",
     ),
     list,
     h("div", { class: "button-row" }, addButton),

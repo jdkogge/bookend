@@ -2843,6 +2843,9 @@ body.grades-focus .loupe {
 .flag-green { color: var(--flag-green); }
 .flag-blue { color: var(--flag-blue); }
 .flag-purple { color: var(--flag-purple); }
+.flag-teal { color: var(--flag-teal); }
+.flag-pink { color: var(--flag-pink); }
+.flag-brown { color: var(--flag-brown); }
 
 .flag-marks {
   display: inline-flex;

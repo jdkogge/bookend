@@ -37,15 +37,19 @@
      so the UI color doesn't skew how artwork looks. */
   --color-surround: #808080;
 
-  /* Flags: the only real color in the app. Each also has its own shape
-     (● ▲ ◆ ■ ★ ✚), so none is told apart by color alone. 4.5:1 or
-     better on the page in both themes. */
+  /* Flags and color labels: the only real color in the app. Each also has
+     a shape (● ▲ ◆ ■ ★ ✚, then ▲ ■ ★ again for teal, pink, brown), so none
+     is told apart by color alone. 4.5:1 or better on every page background
+     in both themes. */
   --flag-red: #b3261e;
   --flag-orange: #a34c00;
   --flag-yellow: #7a6000;
   --flag-green: #2b6e2f;
   --flag-blue: #1d5bb8;
   --flag-purple: #7a3a9e;
+  --flag-teal: #00695f;
+  --flag-pink: #a8306c;
+  --flag-brown: #7a4a26;
 
   color-scheme: light;
 }
@@ -66,6 +70,9 @@
   --flag-green: #7ed387;
   --flag-blue: #8cb8ff;
   --flag-purple: #d0a4f5;
+  --flag-teal: #5ccfc0;
+  --flag-pink: #ff8fc8;
+  --flag-brown: #d4a373;
 
   color-scheme: dark;
 }

@@ -21,7 +21,7 @@ export function flagsSection() {
       { class: "small" },
       "Mark student work for yourself while grading: press ",
       h("kbd", {}, "F"),
-      ", then the flag’s number. Each color has its own shape, so flags don’t depend on color alone. In Grades you can show only the students with a flag.",
+      ", then the flag’s number. Each color comes with a shape, so flags don’t depend on color alone. In Grades you can show only the students with a flag.",
     ),
     list,
     h("div", { class: "button-row" }, addButton),
