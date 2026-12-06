@@ -297,6 +297,9 @@ test("drag a folder onto the middle to delete it; drag classwork there to take i
     const box = await page.locator(".builder").boundingBox();
     await page.mouse.move(box.x + 40, box.y + 40, { steps: 5 });
     await expect(page.locator(".center-drop")).toBeVisible();
+    // It fills the middle down to the bottom of the window, even when the middle is nearly empty.
+    const zone = await page.locator(".center-drop").boundingBox();
+    expect(Math.round(zone.y + zone.height)).toBe(page.viewportSize().height);
     await page.mouse.move(box.x + 60, box.y + 60, { steps: 3 });
     await page.mouse.up();
   };
