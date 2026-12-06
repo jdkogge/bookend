@@ -87,7 +87,7 @@ export function classDay(entry, date, extras, ctx) {
   if (jobData.jobs.length && klass) {
     const today = new Set([...running, ...work.map((w) => w.item.id)]);
     const period = jobData.rotate === "day" ? today : workIdsFor(entry.classId, periodDates(date, jobData.rotate), ctx);
-    jobs = jobsFor({ ...jobData, students }, entry.classId, date, period).rows.filter((r) => r.students.length && jobApplies(r.job, jobData, klass, today));
+    jobs = jobsFor({ ...jobData, students }, entry.classId, date, period).rows.filter((r) => (r.students.length || r.seat !== null) && jobApplies(r.job, jobData, klass, today));
   }
   return {
     classId: entry.classId,
@@ -99,6 +99,7 @@ export function classDay(entry, date, extras, ctx) {
     note: entry.note?.text ?? null,
     sub: entry.sub,
     jobs,
+    seats: jobData.seats,
     checkIns: checkInsFor(entry.classId, date, extras),
   };
 }

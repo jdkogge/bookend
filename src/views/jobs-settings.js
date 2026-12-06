@@ -10,6 +10,7 @@ import { h, fill, whileConnected } from "../ui/dom.js";
 import { confirmAction } from "../ui/confirm.js";
 import {
   listJobs, updateJob, addJob, moveJob, deleteJob, jobsAuto, setJobsAuto, jobsRotation, setJobsRotation, MAX_JOB_COUNT,
+  tableSeats, setTableSeats, seatInfo, MIN_SEATS, MAX_SEATS,
   folderOf, jobFolders, setJobsFolder, renameJobFolder, listFolderScopes, setFolderScope, liveScope, scopeInUse, cleanScope,
 } from "../data/jobs.js";
 import { openFormDialog } from "../ui/form-dialog.js";
@@ -45,6 +46,22 @@ export function jobsSection() {
     h("option", { value: "day" }, "every school day"),
   );
   rotate.addEventListener("change", () => setJobsRotation(rotate.value));
+  // Table seats: colors or numbers, and how many at a table.
+  const seatKind = h(
+    "select",
+    { "aria-label": "Seats are named by" },
+    h("option", { value: "colors" }, "colors"),
+    h("option", { value: "numbers" }, "numbers"),
+  );
+  const seatCount = h(
+    "select",
+    { "aria-label": "Seats at a table" },
+    Array.from({ length: MAX_SEATS - MIN_SEATS + 1 }, (_, i) => h("option", { value: String(i + MIN_SEATS) }, `${i + MIN_SEATS} seats`)),
+  );
+  const seatNames = h("span", { class: "muted small" });
+  const saveSeats = () => setTableSeats({ kind: seatKind.value, count: seatCount.value });
+  seatKind.addEventListener("change", saveSeats);
+  seatCount.addEventListener("change", saveSeats);
   const section = h(
     "section",
     { class: "panel", id: "jobs", "aria-labelledby": "jobs-heading" },
@@ -71,15 +88,27 @@ export function jobsSection() {
       rotate,
     ),
     h("p", { class: "muted small" }, "Jobs move on to the next students in the roster (alphabetical), so everyone gets a turn before anyone repeats. A class only rotates the jobs it needs that week or day. A week or day you change by hand stays as you set it."),
+    h("h3", { class: "label" }, "Table jobs"),
+    h(
+      "p",
+      { class: "small" },
+      "A job set to ",
+      h("strong", {}, "One per table"),
+      " is done by one seat at every table, like “Reds get clay”. Students learn which seat is theirs, so no seating chart is needed. The seat moves on each time jobs rotate.",
+    ),
+    h("p", {}, h("label", {}, "Seats are named by ", seatKind), " ", seatCount, " ", seatNames),
   );
 
   let jobs = [];
   let lists = { classes: [], bands: [], folders: {}, units: [], items: [], names: new Map(), workIds: new Set() };
   async function refresh() {
-    let classes, units, items, bands, folders;
-    [jobs, auto.checked, rotate.value, classes, units, items, bands, folders] = await Promise.all([
-      listJobs(), jobsAuto(), jobsRotation(), listClasses(), listUnits(), listAllItems(), listBands(), listFolderScopes(),
+    let classes, units, items, bands, folders, seats;
+    [jobs, auto.checked, rotate.value, classes, units, items, bands, folders, seats] = await Promise.all([
+      listJobs(), jobsAuto(), jobsRotation(), listClasses(), listUnits(), listAllItems(), listBands(), listFolderScopes(), tableSeats(),
     ]);
+    seatKind.value = seats.kind;
+    seatCount.value = String(seats.count);
+    fill(seatNames, Array.from({ length: seats.count }, (_, i) => seatInfo(i, seats)).map((x, i) => [i ? ", " : "", x.color ? h("span", { class: `flag-${x.color}`, "aria-hidden": "true" }, "● ") : null, x.name]));
     const names = new Map([...units.map((u) => [u.id, unitName(u)]), ...items.map((i) => [i.id, itemName(i)])]);
     lists = { classes, bands, folders, units, items, names, workIds: new Set(names.keys()) };
     if (list.contains(document.activeElement) && document.activeElement.tagName === "INPUT") return;
@@ -158,9 +187,12 @@ export function jobsSection() {
     const count = h(
       "select",
       { "aria-label": `${job.name}: students` },
-      Array.from({ length: MAX_JOB_COUNT }, (_, n) => h("option", { value: String(n + 1), selected: n + 1 === (job.count || 1) }, n ? `${n + 1} students` : "1 student")),
+      Array.from({ length: MAX_JOB_COUNT }, (_, n) => h("option", { value: String(n + 1), selected: !job.perTable && n + 1 === (job.count || 1) }, n ? `${n + 1} students` : "1 student")),
+      h("option", { value: "table", selected: Boolean(job.perTable) }, "One per table"),
     );
-    count.addEventListener("change", () => updateJob(job.id, { count: Number(count.value) }, "Change job"));
+    count.addEventListener("change", () =>
+      updateJob(job.id, count.value === "table" ? { perTable: true } : { perTable: false, count: Number(count.value) }, "Change job"),
+    );
     const NEW = "\u0000new";
     const folder = h(
       "select",

@@ -5,10 +5,22 @@
 
 import { h, fill } from "../../ui/dom.js";
 import { addDays, formatShort, todayIso } from "../../data/dates.js";
-import { loadJobData, jobsFor, saveJobWeek, clearJobWeek, jobOnlySomeDays, periodStart, periodDates, jobInUse } from "../../data/jobs.js";
+import { loadJobData, jobsFor, saveJobWeek, clearJobWeek, jobOnlySomeDays, periodStart, periodDates, jobInUse, seatInfo } from "../../data/jobs.js";
 import { loadCalendarContext, workIdsFor } from "../../data/calendar.js";
 import { isSchoolDay } from "../../data/schedule.js";
 import { announce, cantDo } from "../../ui/toolbar.js";
+
+// A table job's seat: a colored dot (for color seats) and its name, "● Reds".
+export function seatMark(index, seats) {
+  const seat = seatInfo(index, seats);
+  return h("span", { class: "seat-mark" }, seat.color ? h("span", { class: `flag-${seat.color}`, "aria-hidden": "true" }, "● ") : null, seat.group);
+}
+
+// Who does a job: the students' names, or a table job's seat ("— " if nobody).
+export function jobWho(row, seats) {
+  if (row.job.perTable) return row.seat === null ? null : [seatMark(row.seat, seats), h("span", { class: "muted small" }, " at each table")];
+  return row.students.length ? row.students.map((s) => s.name).join(", ") : null;
+}
 
 export function createJobsBox() {
   const body = h("div", {});
@@ -74,7 +86,7 @@ export function createJobsBox() {
           h(
             "dd",
             {},
-            r.students.length ? r.students.map((s) => s.name).join(", ") : h("span", { class: "muted" }, "—"),
+            jobWho(r, data.seats) ?? h("span", { class: "muted" }, "—"),
             !daily && jobOnlySomeDays(r.job, data, klass) ? h("span", { class: "muted small" }, " (only some days)") : null,
           ),
         ]),
@@ -109,12 +121,15 @@ export function createJobsBox() {
     }
     const sorted = [...students].sort((a, b) => a.name.localeCompare(b.name));
     const pickers = [];
-    const rows = result.rows.map(({ job, students: current }) =>
+    const seatPickers = [];
+    const { seats } = data;
+    const rows = result.rows.map(({ job, students: current, seat }) =>
       h(
         "fieldset",
         { class: "export-fieldset" },
         h("legend", { class: "label" }, job.name),
-        Array.from({ length: Math.max(1, job.count || 1) }, (_, i) => {
+        job.perTable ? seatPicker(job, seat) : null,
+        job.perTable ? null : Array.from({ length: Math.max(1, job.count || 1) }, (_, i) => {
           const select = h(
             "select",
             { "aria-label": `${job.name}${job.count > 1 ? ` ${i + 1}` : ""}` },
@@ -126,6 +141,17 @@ export function createJobsBox() {
         }),
       ),
     );
+    // A table job: which seat at each table does it.
+    function seatPicker(job, seat) {
+      const select = h(
+        "select",
+        { "aria-label": `${job.name}: seat` },
+        h("option", { value: "" }, "—"),
+        Array.from({ length: seats.count }, (_, i) => h("option", { value: String(i), selected: seat === i || null }, `${seatInfo(i, seats).group} at each table`)),
+      );
+      seatPickers.push({ jobId: job.id, select });
+      return select;
+    }
     const cancel = h("button", { type: "button" }, "Cancel");
     const save = h("button", { type: "button", class: "button-strong" }, "Save");
     const when = what === "day" ? formatShort(result.week) : `week of ${formatShort(result.week)}`;
@@ -142,13 +168,14 @@ export function createJobsBox() {
     save.addEventListener("click", async () => {
       const assign = Object.fromEntries(result.rows.map((r) => [r.job.id, []]));
       for (const { jobId, select } of pickers) if (select.value && !assign[jobId].includes(select.value)) assign[jobId].push(select.value);
-      await saveJobWeek(klass.id, result.week, assign);
+      const seatOf = Object.fromEntries(seatPickers.filter((p) => p.select.value !== "").map((p) => [p.jobId, Number(p.select.value)]));
+      await saveJobWeek(klass.id, result.week, assign, seatOf);
       dialog.close();
       announce(`Jobs saved for this ${what}.`);
     });
     document.body.append(dialog);
     dialog.showModal();
-    pickers[0]?.select.focus();
+    (pickers[0] ?? seatPickers[0])?.select.focus();
   }
 
   return { el, show, edit };

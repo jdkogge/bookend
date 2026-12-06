@@ -6,6 +6,7 @@ import { formatTime, formatLong } from "../../data/dates.js";
 import { classLabel } from "../../data/classes.js";
 import { itemName, unitName, typeLabel } from "../../data/classwork.js";
 import { labelMarks } from "../../ui/label-mark.js";
+import { seatMark } from "./class-jobs.js";
 
 const time = (p) => (p ? `${formatTime(p.start)}–${formatTime(p.end)}` : "");
 
@@ -52,7 +53,7 @@ export function classBlock(c, date, { onOpen = null, labels = [] } = {}) {
       ),
       c.materials.length ? row("Materials", c.materials.join("; ")) : null,
       c.note ? row("Note", c.note) : null,
-      c.jobs.length ? row("Jobs", c.jobs.map((r) => `${r.job.name}: ${r.students.map((s) => s.name).join(", ")}`).join(" · ")) : null,
+      c.jobs.length ? row("Jobs", c.jobs.map((r, i) => [i ? " · " : "", `${r.job.name}: `, r.job.perTable ? seatMark(r.seat, c.seats) : r.students.map((s) => s.name).join(", ")])) : null,
       c.checkIns.length
         ? row(
             "Check in",

@@ -317,3 +317,60 @@ test("a unit's editor in Plans picks the job folders and jobs it needs", async (
   await page.goto("/#/classes");
   await expect(box(page).locator("dt")).toHaveText(["Clay collector", "Slip mixer", "Table wiper"]);
 });
+
+test("a table job is done by one seat at each table and rotates through the seats", async ({ page }) => {
+  await twoClasses(page);
+  await page.evaluate(async () => {
+    const j = await import("/src/data/jobs.js");
+    for (const name of ["Clay getter", "Table wiper", "Materials"]) {
+      const job = await j.addJob(name);
+      await j.updateJob(job.id, { everyClass: true });
+    }
+  });
+  await page.reload();
+  const section = page.locator("#jobs");
+  await section.getByLabel("Clay getter: students").selectOption("One per table");
+  await section.getByLabel("Table wiper: students").selectOption("One per table");
+  await expect(section).toContainText("● Red, ● Blue, ● Green, ● Yellow");
+
+  await page.goto("/#/classes");
+  // Two table jobs, two different seats; Materials still goes to a student.
+  const seats = ["Reds", "Blues", "Greens", "Yellows"];
+  const seatOf = async (job) => {
+    const text = await box(page).locator("dt", { hasText: job }).locator("+ dd").textContent();
+    return seats.find((s) => text.includes(s));
+  };
+  await expect(box(page)).toContainText("at each table");
+  const clay = await seatOf("Clay getter");
+  const wiper = await seatOf("Table wiper");
+  expect(clay).toBeTruthy();
+  expect(wiper).toBeTruthy();
+  expect(wiper).not.toBe(clay);
+  await expect(box(page).locator("dt", { hasText: "Materials" }).locator("+ dd")).toHaveText(/Cy|Dee|Eli/);
+  // Next week the seat moves on.
+  await box(page).getByRole("button", { name: "Next week" }).click();
+  await expect(box(page)).toContainText("Week of Dec 7");
+  expect(seats.indexOf(await seatOf("Clay getter"))).toBe((seats.indexOf(clay) + 1) % 4);
+
+  // Set by hand: Greens get clay this week.
+  await box(page).getByRole("button", { name: "This week" }).click();
+  await box(page).getByRole("button", { name: "Change jobs…" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Clay getter: seat").selectOption("Greens at each table");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(box(page)).toContainText("set by hand");
+  expect(await seatOf("Clay getter")).toBe("Greens");
+
+  // Day view shows the seat too.
+  await page.evaluate(async () => (await import("/src/data/db.js")).setSetting("calendarView", "day"));
+  await page.goto("/#/calendar");
+  await expect(page.locator(".it-class").nth(1)).toContainText("Clay getter: ● Greens");
+
+  // Numbered seats instead of colors.
+  await page.goto("/#/settings/jobs");
+  await section.getByLabel("Seats are named by").selectOption("numbers");
+  await section.getByLabel("Seats at a table").selectOption("3");
+  await expect(section).toContainText("Seat 1, Seat 2, Seat 3");
+  await page.goto("/#/classes");
+  await expect(box(page).locator("dt", { hasText: "Clay getter" }).locator("+ dd")).toContainText("Seat 3 at each table");
+});

@@ -14,7 +14,9 @@
 //   takes no turns. (Before 2026-12-06 an unset job meant every class.)
 //
 // job:     { id, name, count (students it needs), order, folder: "Clay"
-//            ("" or missing = no folder), ...scope }
+//            ("" or missing = no folder), perTable: true (a table job:
+//            one student at each table does it, picked by seat, like
+//            "Reds get clay"; count is then ignored), ...scope }
 //          (Older jobs may carry duringTypes, by classwork type. No longer
 //           used: not every lesson needs the same jobs.)
 // folders: the data setting "jobFolders" = { folderName: scope }. Every job
@@ -22,7 +24,8 @@
 //          its own scope says.
 // jobWeek: { id: "classId|start", classId, week (start: the Monday when
 //            jobs rotate weekly, the day itself when they rotate daily),
-//            assign: { jobId: [studentId, ...] } }
+//            assign: { jobId: [studentId, ...] },
+//            seats: { jobId: seat index } (table jobs) }
 //          Who has which job in one class for one week (or day), when set
 //          by hand. The rest is filled in automatically (if that's on).
 //
@@ -31,11 +34,18 @@
 // anyone repeats. It's worked out from the date, not stored. (Adding or
 // removing students shifts who's next.) A class only rotates the jobs it
 // needs that week or day: clay jobs take no turns in a week with no clay.
+// Table jobs rotate through the seats instead (Reds this week, Blues
+// next), each table job on a different seat when there are enough.
+//
+// Seats: the data setting "tableSeats" = { kind: "colors" | "numbers",
+// count: seats at a table }. Students know which seat is theirs, so no
+// seating chart is needed.
 
-import { getAll, write, newId, getSetting, setSetting, SETTINGS_STORE } from "./db.js";
+import { getAll, write, newId, getSetting, setSetting, setDataSetting, SETTINGS_STORE } from "./db.js";
 import { addDays, mondayOf, toDate } from "./dates.js";
 import { listBands, bandGrades } from "./grade-bands.js";
 import { listClasses } from "./classes.js";
+import { FLAG_COLORS } from "./flags.js";
 
 export const MAX_JOB_COUNT = 6;
 
@@ -78,9 +88,10 @@ export function deleteJob(id) {
     await tx.objectStore("jobs").delete(id);
     const weeks = tx.objectStore("jobWeeks");
     for (const w of await weeks.getAll()) {
-      if (!(id in w.assign)) continue;
+      if (!(id in w.assign) && !(id in (w.seats ?? {}))) continue;
       const { [id]: _gone, ...assign } = w.assign;
-      await weeks.put({ ...w, assign });
+      const { [id]: _seat, ...seats } = w.seats ?? {};
+      await weeks.put({ ...w, assign, seats });
     }
   }, { label: "Delete job" });
 }
@@ -201,10 +212,40 @@ export const periodStart = (date, rotate) => (rotate === "day" ? date : mondayOf
 export const periodDates = (date, rotate) =>
   rotate === "day" ? [date] : Array.from({ length: 5 }, (_, i) => addDays(mondayOf(date), i));
 
+// ── Table seats ──
+export const MIN_SEATS = 2;
+export const MAX_SEATS = 8;
+// Seat colors, in the order seats get them (the flag colors, so both
+// themes stay readable). Each shows with its name, never color alone.
+const SEAT_ORDER = ["red", "blue", "green", "yellow", "orange", "purple", "teal", "pink"];
+export const SEAT_COLORS = SEAT_ORDER.map((id) => FLAG_COLORS.find((c) => c.id === id));
+
+export async function tableSeats() {
+  const v = (await getSetting("tableSeats", null)) ?? {};
+  const count = Math.min(MAX_SEATS, Math.max(MIN_SEATS, Number(v.count) || 4));
+  return { kind: v.kind === "numbers" ? "numbers" : "colors", count };
+}
+export const setTableSeats = (seats) => setDataSetting("tableSeats", { kind: seats.kind === "numbers" ? "numbers" : "colors", count: Number(seats.count) });
+
+// A seat's name and color: { name: "Red" | "Seat 1", group: "Reds" |
+// "Seat 1s", color: "red" | null }.
+export function seatInfo(index, seats) {
+  const i = ((index % seats.count) + seats.count) % seats.count;
+  if (seats.kind === "numbers") return { name: `Seat ${i + 1}`, group: `Seat ${i + 1}`, color: null };
+  const c = SEAT_COLORS[i];
+  return { name: c.label, group: `${c.label}s`, color: c.id };
+}
+
+// Which seat does each table job this week or day? Seats move on one
+// each time, and table jobs on the same day start on different seats.
+export function autoSeats(tableJobs, seats, n) {
+  return Object.fromEntries(tableJobs.map((j, k) => [j.id, (((n + k) % seats.count) + seats.count) % seats.count]));
+}
+
 export const listJobWeeks = () => getAll("jobWeeks");
 
-export function saveJobWeek(classId, week, assign) {
-  return write(["jobWeeks"], (tx) => tx.objectStore("jobWeeks").put({ id: `${classId}|${week}`, classId, week, assign }), { label: "Change jobs" });
+export function saveJobWeek(classId, week, assign, seats = {}) {
+  return write(["jobWeeks"], (tx) => tx.objectStore("jobWeeks").put({ id: `${classId}|${week}`, classId, week, assign, seats }), { label: "Change jobs" });
 }
 
 export function clearJobWeek(classId, week) {
@@ -222,8 +263,9 @@ export function periodNumber(date, rotate) {
 
 // The automatic jobs for one week or day: { jobId: [studentId...] }.
 // n: that week's or day's number (periodNumber).
+// Table jobs take no students (see autoSeats).
 export function autoAssign(jobs, students, n) {
-  const slots = jobs.flatMap((j) => Array.from({ length: Math.max(1, j.count || 1) }, () => j.id));
+  const slots = jobs.filter((j) => !j.perTable).flatMap((j) => Array.from({ length: Math.max(1, j.count || 1) }, () => j.id));
   const assign = Object.fromEntries(jobs.map((j) => [j.id, []]));
   const total = students.length;
   if (!total || !slots.length) return assign;
@@ -236,27 +278,35 @@ export function autoAssign(jobs, students, n) {
 // data: loadJobData() plus the class's students. workIds: the units and
 // classwork the class has that week (or day) — see periodDates — so jobs
 // for other work take no turn; null counts every job the class could have.
-//   -> { week (start), rotate, byHand, auto, rows: [{ job, students: [student...] }] }
+//   -> { week (start), rotate, byHand, auto,
+//        rows: [{ job, students: [student...], seat (table jobs: index or null) }] }
 export function jobsFor(data, classId, date, workIds = null) {
-  const { jobs, students, jobWeeks, auto, rotate, classes } = data;
+  const { jobs, students, jobWeeks, auto, rotate, classes, seats } = data;
   const week = periodStart(date, rotate);
   const klass = classes.find((c) => c.id === classId) ?? { id: classId, grade: "" };
   const saved = jobWeeks.find((w) => w.classId === classId && w.week === week);
   const sorted = [...students].sort((a, b) => a.name.localeCompare(b.name));
   const mine = jobs.filter((j) => jobApplies(j, data, klass, workIds));
-  const assign = saved?.assign ?? (auto ? autoAssign(mine, sorted, periodNumber(date, rotate)) : {});
+  const n = periodNumber(date, rotate);
+  const assign = saved?.assign ?? (auto ? autoAssign(mine, sorted, n) : {});
+  // A table job not in a week set by hand (added since) keeps rotating.
+  const seatOf = { ...(auto ? autoSeats(mine.filter((j) => j.perTable), seats, n) : {}), ...(saved ? saved.seats ?? {} : {}) };
   const byId = new Map(students.map((s) => [s.id, s]));
   return {
     week,
     rotate,
     byHand: Boolean(saved),
     auto,
-    rows: mine.map((job) => ({ job, students: (assign[job.id] ?? []).map((id) => byId.get(id)).filter(Boolean) })),
+    rows: mine.map((job) => ({
+      job,
+      students: job.perTable ? [] : (assign[job.id] ?? []).map((id) => byId.get(id)).filter(Boolean),
+      seat: job.perTable && Number.isInteger(seatOf[job.id]) ? seatOf[job.id] % seats.count : null,
+    })),
   };
 }
 
 export async function loadJobData() {
-  const [jobs, jobWeeks, auto, rotate, folders, bands, classes] = await Promise.all([
+  const [jobs, jobWeeks, auto, rotate, folders, bands, classes, seats] = await Promise.all([
     listJobs(),
     listJobWeeks(),
     jobsAuto(),
@@ -264,8 +314,9 @@ export async function loadJobData() {
     listFolderScopes(),
     listBands(),
     listClasses(),
+    tableSeats(),
   ]);
-  return { jobs, jobWeeks, auto, rotate, folders, bands, classes };
+  return { jobs, jobWeeks, auto, rotate, folders, bands, classes, seats };
 }
 
 // ── Jobs for a unit or classwork (picked in Plans) ──
