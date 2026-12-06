@@ -62,16 +62,23 @@ function openWelcome() {
     "dialog",
     { class: "welcome-dialog", "aria-labelledby": "welcome-title" },
     h("h2", { id: "welcome-title" }, "Welcome to Bookended"),
-    h("p", {}, "Plan units and classwork, grade scanned student work with the keyboard, and see how each class and student is doing."),
-    h("p", {}, "Everything stays on this computer: there’s no account, and nothing is sent anywhere. Back it up now and then (the app reminds you)."),
-    h("p", {}, "Setup takes about ten minutes: your school year, bell schedule, classes and rosters. A checklist walks you through it and ticks things off as you go."),
+    h(
+      "ul",
+      { class: "welcome-list" },
+      // "\uFE0E" asks for the plain text glyph, never a color emoji.
+      [
+        ["✎", "Plan classwork, quickly grade student work, and see insights on how each class and student is doing."],
+        ["▣", "Everything stays on this computer: there’s no account and nothing is sent anywhere. Make a back up now and then (the app reminds you)."],
+        ["⚙", "Setup takes about ten minutes: your school year, bell schedule, classes, and rosters. The checklist will walk you through."],
+      ].map(([glyph, text]) => h("li", {}, h("span", { class: "welcome-glyph", "aria-hidden": "true" }, glyph + "\uFE0E"), h("span", {}, text))),
+    ),
     h(
       "p",
       { class: "welcome-note" },
       h("a", { href: "#/about", onclick: () => choose(null) }, "About Bookended"),
       ": who made it, how your data is kept private, and the source code. It’s always in the header.",
     ),
-    DONATE_URL ? h("p", { class: "welcome-box" }, "If you find Bookended helpful, consider ", donateLink("buying me a coffee"), ". Thanks!") : null,
+    DONATE_URL ? h("p", { class: "welcome-box" }, "Bookended is 100% free and open-source. If you find it helpful, consider ", donateLink("buying me a coffee"), ". Thanks!") : null,
     h("p", { class: "muted small" }, keyed("Press {key:cheatsheet} any time to see the keyboard shortcuts.")),
     h(
       "div",

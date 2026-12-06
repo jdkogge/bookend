@@ -3442,6 +3442,23 @@ select.flag-filter {
 .welcome-dialog .dialog-actions {
   flex-wrap: wrap;
 }
+/* The welcome box's first three lines, each after a glyph */
+.welcome-list {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-3) 0;
+}
+.welcome-list li {
+  display: flex;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.welcome-glyph {
+  flex: none;
+  width: 1.4rem;
+  text-align: center;
+  color: var(--color-muted);
+}
 /* The welcome box's "buying me a coffee" line, in its own outlined box */
 .welcome-box {
   border: var(--border-width) solid var(--color-border);
