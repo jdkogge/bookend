@@ -50,13 +50,13 @@ export function jobsSection() {
     { class: "panel", id: "jobs", "aria-labelledby": "jobs-heading" },
     h("h2", { class: "label", id: "jobs-heading" }, "Jobs"),
     h("p", { class: "small" }, "Jobs for students, like Materials helper or Table wiper. Choose where each is used with Where used…: some classes or grade bands (Door holder for Primary), and/or days with certain units or classwork (Clay collector on clay days). Set it on a folder (Clay) and every job in it follows. A job used nowhere sleeps until you need it. See and change who has which job on the Classes tab."),
-    list,
     h(
       "div",
       { class: "button-row" },
-      h("button", { type: "button", class: "small-button", onclick: () => add() }, "+ Add job"),
-      h("button", { type: "button", class: "small-button", onclick: () => addFolder() }, "+ Add folder"),
+      h("button", { type: "button", onclick: () => add() }, "+ Add job"),
+      h("button", { type: "button", onclick: () => addFolder() }, "+ Add folder"),
     ),
+    list,
     h(
       "p",
       {},
