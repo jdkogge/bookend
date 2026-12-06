@@ -10,7 +10,7 @@
 // nothing else.
 
 import { getSetting, setDataSetting, newId } from "./db.js";
-import { GRADES, gradeOrder, gradesOf, gradeRangeLabel, gradeGroups } from "./grades.js";
+import { GRADES, gradeOrder, gradesOf, gradeRangeLabel } from "./grades.js";
 
 // Grades that can be in a band ("Mixed / other" has no place in the order).
 export const BAND_GRADES = GRADES.filter((g) => g.id !== "other");
@@ -49,33 +49,6 @@ export function gradeText(record, bands = []) {
   const range = gradeRangeLabel(record);
   return band?.name ? `${band.name} · ${range}` : range;
 }
-
-// Heading for a band in the Classes list: "Middle school · 6–8" (short, so
-// it fits the narrow panel), or "6th–8th grade" for a band with no name.
-const shortGrade = (id) => GRADES.find((g) => g.id === id)?.short ?? id;
-export function bandHeading(band) {
-  if (!band.name) return bandRangeText(band);
-  const grades = band.from === band.to ? shortGrade(band.from) : `${shortGrade(band.from)}–${shortGrade(band.to)}`;
-  return `${band.name} · ${grades}`;
-}
-
-// Classes grouped for the Classes list: grades in a band sit together
-// under the band ({ band, label, grades: [gradeGroup...] }); other grades
-// are a group of their own ({ band: null, label, grades: [gradeGroup] }).
-// Grade order is kept, so the list reads the same top to bottom.
-export function classGroups(classes, bands) {
-  const groups = [];
-  for (const grade of gradeGroups(classes)) {
-    const band = bandOf(grade.id, bands);
-    const last = groups[groups.length - 1];
-    if (band && last?.band === band) last.grades.push(grade);
-    else groups.push({ band, label: band ? bandHeading(band) : grade.label, grades: [grade] });
-  }
-  return groups;
-}
-
-// The band a grade is in, if any.
-export const bandOf = (gradeId, bands) => bands.find((b) => bandGrades(b).includes(gradeId)) ?? null;
 
 // Grades no band has yet (other than the one being edited).
 function takenBy(bands, exceptId) {

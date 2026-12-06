@@ -89,19 +89,3 @@ test("the new-unit guide offers grade bands too", async ({ page }) => {
   await wizard.getByLabel(/Grade level/).selectOption({ label: "Primary (K–2nd grade)" });
   await expect(wizard.getByLabel(/^To grade/)).toBeHidden();
 });
-
-test("the Classes list groups classes under their grade band; other grades stay on their own", async ({ page }) => {
-  await page.goto("/#/classes");
-  await page.evaluate(async () => {
-    const c = await import("/src/data/classes.js");
-    const b = await import("/src/data/grade-bands.js");
-    for (const [name, grade] of [["Room K", "K"], ["Room 6", "6"], ["Room 7", "7"], ["Room 9", "9"]]) await c.saveClass({ name, grade, room: "" });
-    const band = await b.addBand();
-    await b.updateBand(band.id, { name: "Middle school", from: "6", to: "8" });
-  });
-  await page.reload();
-  const left = page.getByRole("complementary", { name: "Classes" });
-  await expect(left.getByRole("heading", { level: 3 })).toHaveText(["Kindergarten", "Middle school · 6–8", "9th grade"]);
-  await expect(left.getByRole("heading", { level: 4 })).toHaveText(["6th grade", "7th grade"]);
-  await expect(left.locator(".list-item")).toHaveText(["Room K", "Room 6", "Room 7", "Room 9"]);
-});
