@@ -76,6 +76,39 @@ test("the Grade filter and rule include classwork whose range covers that grade"
   await expect(unitsList(page)).toHaveText([/Color wheel/]);
 });
 
+test("grade bands: a Band filter and a \"Grade band is\" rule; lists name the band", async ({ page }) => {
+  await someClasswork(page);
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classwork.js");
+    const b = await import("/src/data/grade-bands.js");
+    const band = await b.addBand();
+    await b.updateBand(band.id, { name: "Upper", from: "3", to: "5" });
+    const units = await c.listUnits();
+    const wheel = units.find((x) => x.title === "Color wheel");
+    await c.saveUnit({ ...wheel, gradeTo: "5" });
+    const masks = units.find((x) => x.title === "Masks");
+    await c.saveUnit({ ...masks, gradeTo: "6" }); // 5th–6th: not inside Upper
+  });
+  await page.reload();
+  await expect(left(page).getByText("Upper · 3rd–5th grade")).toBeVisible();
+
+  await left(page).getByRole("button", { name: "Filter" }).click();
+  await left(page).getByLabel("Band").selectOption({ label: "Upper" });
+  await expect(unitsList(page)).toHaveCount(2); // Coil pots (5th), Color wheel (3rd–5th)
+  await expect(standaloneList(page)).toHaveText([/Warm-up/]);
+  await left(page).getByRole("button", { name: "Clear filters" }).click();
+  await expect(unitsList(page)).toHaveCount(3);
+
+  await tree(page).getByRole("button", { name: "+ Smart" }).click();
+  const dialog = page.getByRole("dialog", { name: "New smart folder" });
+  await dialog.getByLabel("Name").fill("Upper grades");
+  await dialog.getByLabel("Rule 1 field").selectOption({ label: "Grade band is" });
+  await dialog.getByLabel("Rule 1 value").selectOption({ label: "Upper" });
+  await expect(dialog.getByRole("status")).toHaveText("3 match right now.");
+  await dialog.getByRole("button", { name: "Create smart folder" }).click();
+  await expect(unitsList(page)).toHaveText([/Coil pots|Color wheel/, /Coil pots|Color wheel/]);
+});
+
 test("folders: a unit can be in several; removing from a folder doesn't delete it", async ({ page }) => {
   await someClasswork(page);
   await tree(page).getByRole("button", { name: "+ Folder" }).click();

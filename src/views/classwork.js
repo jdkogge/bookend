@@ -58,6 +58,7 @@ import { openUnitGuide, openItemGuide, guidesOn } from "./parts/guides.js";
 import { listFolders, saveFolder, deleteFolder, addToFolder, removeFromFolder, moveFolder, sortFolders, ruleFields, matchesRules, contentsOf, LIBRARY } from "../data/folders.js";
 import { classLabel } from "../data/classes.js";
 import { listLabels, labelColor, toggleLabel } from "../data/labels.js";
+import { listBands, gradeText, bandRangeText } from "../data/grade-bands.js";
 import { labelMark, labelMarks, labelKeys, waitForDigit } from "../ui/label-mark.js";
 import { loadSchedule } from "../data/schedule.js";
 import { formatRange, formatWithWeekday } from "../data/dates.js";
@@ -136,6 +137,7 @@ function createView(showDetail) {
   let packs = [];
   let targets = [];
   let labels = []; // color labels (Setup → Color labels)
+  let bands = []; // grade bands (Setup → Grade bands)
   let classes = [];
   let schedule = null; // bell schedule, rotations, no-school days...
   let placements = []; // where units and classwork are scheduled
@@ -176,7 +178,7 @@ function createView(showDetail) {
   // An open folder stays open while you work in the middle, but isn't
   // selected then (not highlighted; ⌫ doesn't delete it).
   let folderActive = true;
-  const filters = { grade: "", type: "", labelId: "", classId: "" };
+  const filters = { grade: "", bandId: "", type: "", labelId: "", classId: "" };
   const collapsed = new Set(loadCollapsed());
 
   function loadCollapsed() {
@@ -271,7 +273,7 @@ function createView(showDetail) {
     renderLeft();
   });
 
-  const ruleCtx = () => ({ standards, targets, classes, placements, schedule, labels, today: todayIso() });
+  const ruleCtx = () => ({ standards, targets, classes, placements, schedule, labels, bands, today: todayIso() });
 
   // Every unit (with its classwork) and standalone item, using the open
   // one's unsaved edits.
@@ -343,11 +345,12 @@ function createView(showDetail) {
     fill(
       filterBox,
       make("filter-grade", "Grade", "Any grade", GRADES.map((g) => [g.id, g.label]), "grade"),
+      bands.length ? make("filter-band", "Band", "Any band", bands.map((b) => [b.id, b.name || bandRangeText(b)]), "bandId") : null,
       make("filter-type", "Type", "Any type", ITEM_TYPES.map((t) => [t.id, t.label]), "type"),
       labels.length ? make("filter-label", "Label", "Any label", labels.map((l) => [l.id, `${labelColor(l).shape} ${l.name}`]), "labelId") : null,
       make("filter-class", "Class", "Any class", classes.map((c) => [c.id, classLabel(c)]), "classId"),
       active
-        ? h("button", { type: "button", class: "small-button", onclick: () => { filters.grade = filters.type = filters.labelId = filters.classId = ""; renderLeft(); } }, "Clear filters")
+        ? h("button", { type: "button", class: "small-button", onclick: () => { filters.grade = filters.bandId = filters.type = filters.labelId = filters.classId = ""; renderLeft(); } }, "Clear filters")
         : null,
     );
   }
@@ -585,6 +588,7 @@ function createView(showDetail) {
     if (filters.grade) shown = shown.filter((t) => fields.grade.test(t, filters.grade));
     if (filters.type) shown = shown.filter((t) => fields.type.test(t, filters.type));
     if (filters.classId) shown = shown.filter((t) => fields.class.test(t, filters.classId));
+    if (filters.bandId) shown = fields.band ? shown.filter((t) => fields.band.test(t, filters.bandId)) : shown;
     if (filters.labelId) shown = fields.label ? shown.filter((t) => fields.label.test(t, filters.labelId)) : shown;
     if (words) shown = shown.filter((t) => name(t).toLowerCase().includes(words));
 
@@ -617,7 +621,7 @@ function createView(showDetail) {
             "button",
             { type: "button", class: `list-item${openParent(t.record.id) ? " open-parent" : ""}`, "data-id": t.record.id, "aria-pressed": pressed(t.record.id, t.record.id === unit?.id), onclick: selectOnClick(listSel, t.record.id) },
             h("span", {}, unitName(t.record)),
-            h("span", { class: "muted small list-detail" }, gradeRangeLabel(t.record)),
+            h("span", { class: "muted small list-detail" }, gradeText(t.record, bands)),
           ),
           t.record.id,
         ),
@@ -997,7 +1001,7 @@ function createView(showDetail) {
             "dl",
             { class: "summary" },
             h("dt", {}, "Grade"),
-            h("dd", {}, unit.grade ? gradeRangeLabel(unit) : "—"),
+            h("dd", {}, unit.grade ? gradeText(unit, bands) : "—"),
             h("dt", {}, "Length"),
             h("dd", { class: "num" }, `${unitLength(unitItems)} class ${unitLength(unitItems) === 1 ? "day" : "days"}`),
             h("dt", {}, "Classwork"),
@@ -1024,7 +1028,7 @@ function createView(showDetail) {
           "div",
           {},
           h("h3", { class: "summary-title" }, itemName(item)),
-          h("dl", { class: "summary" }, h("dt", {}, "Type"), h("dd", {}, typeLabel(item.type)), h("dt", {}, "Grade"), h("dd", {}, item.grade ? gradeRangeLabel(item) : "—")),
+          h("dl", { class: "summary" }, h("dt", {}, "Type"), h("dd", {}, typeLabel(item.type)), h("dt", {}, "Grade"), h("dd", {}, item.grade ? gradeText(item, bands) : "—")),
         ),
       );
       return;
@@ -1643,7 +1647,7 @@ function createView(showDetail) {
     rebuildNext = false;
     let freshTargets;
     let savedSource;
-    [units, standalone, standards, packs, freshTargets, classes, schedule, placements, folders, allItems, savedSource, labels] = await Promise.all([
+    [units, standalone, standards, packs, freshTargets, classes, schedule, placements, folders, allItems, savedSource, labels, bands] = await Promise.all([
       listUnits(),
       listItems(null),
       listStandards(),
@@ -1656,6 +1660,7 @@ function createView(showDetail) {
       listAllItems(),
       getSetting("classworkFolder"),
       listLabels(),
+      listBands(),
     ]);
     // The remembered view or folder, on first opening only (later loads
     // might read it before a new choice is saved). A deleted folder: none.

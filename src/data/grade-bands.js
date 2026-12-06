@@ -29,6 +29,27 @@ export const bandGrades = (band) => gradesOf({ grade: band.from, gradeTo: band.t
 // "6th–8th grade" for a band's grades.
 export const bandRangeText = (band) => gradeRangeLabel({ grade: band.from, gradeTo: band.to });
 
+// The band whose grades are exactly a unit's or classwork's, if any.
+export function matchingBand(record, bands) {
+  const mine = gradesOf(record).join(" ");
+  return mine ? bands.find((b) => bandGrades(b).join(" ") === mine) ?? null : null;
+}
+
+// Does a unit's or classwork's whole range fit inside the band?
+export function fitsBand(record, band) {
+  const mine = gradesOf(record);
+  const its = band ? bandGrades(band) : [];
+  return mine.length > 0 && mine.every((g) => its.includes(g));
+}
+
+// "Middle school · 6th–8th grade" when the grades are exactly a named
+// band's; otherwise "6th–8th grade", "7th grade" or "No grade set".
+export function gradeText(record, bands = []) {
+  const band = matchingBand(record, bands);
+  const range = gradeRangeLabel(record);
+  return band?.name ? `${band.name} · ${range}` : range;
+}
+
 // The band a grade is in, if any.
 export const bandOf = (gradeId, bands) => bands.find((b) => bandGrades(b).includes(gradeId)) ?? null;
 

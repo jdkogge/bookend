@@ -22,6 +22,7 @@ import { getAll, put, write } from "./db.js";
 import { addDays, mondayOf, todayIso } from "./dates.js";
 import { ITEM_TYPES } from "./classwork.js";
 import { GRADES, coversGrade } from "./grades.js";
+import { fitsBand, bandRangeText } from "./grade-bands.js";
 import { rotationOn } from "./schedule.js";
 import { unitDates, effectiveDate } from "./scheduling.js";
 
@@ -78,7 +79,7 @@ export async function removeFromFolder(folder, ids) {
 // ── Rules ──────────────────────────────────
 
 // Everything a rule might need to look at.
-//   ctx: { standards, targets, classes, placements, schedule, today }
+//   ctx: { standards, targets, classes, placements, schedule, labels, bands, today }
 
 const codesOf = (thing, ctx) => {
   const ids = new Set([...(thing.record.standardIds ?? []), ...(thing.items ?? []).flatMap((i) => i.standardIds ?? [])]);
@@ -146,11 +147,22 @@ export function ruleFields(ctx) {
           },
         }
       : {}),
+    // Matches work for that grade alone or for a range that includes it.
     grade: {
-      label: "Grade",
+      label: "Grade includes",
       options: GRADES.map((g) => [g.id, g.label]),
       test: (t, v) => coversGrade(t.record, v),
     },
+    // Work whose whole range fits inside the band (Setup → Grade bands).
+    ...(ctx.bands?.length
+      ? {
+          band: {
+            label: "Grade band is",
+            options: ctx.bands.map((b) => [b.id, b.name || bandRangeText(b)]),
+            test: (t, v) => fitsBand(t.record, ctx.bands.find((b) => b.id === v)),
+          },
+        }
+      : {}),
     standard: {
       label: "Uses a standard whose code contains",
       input: "text",

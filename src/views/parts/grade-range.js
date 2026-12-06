@@ -8,16 +8,10 @@
 // Picking a single grade brings the "to" box back.
 
 import { h, fill } from "../../ui/dom.js";
-import { GRADES, laterGrades, gradesOf } from "../../data/grades.js";
-import { listBands, bandGrades, bandRangeText } from "../../data/grade-bands.js";
+import { GRADES, laterGrades } from "../../data/grades.js";
+import { listBands, bandRangeText, matchingBand } from "../../data/grade-bands.js";
 
 const bandValue = (band) => `band:${band.id}`;
-
-// The band whose grades are exactly the record's, if any.
-function matchingBand(record, bands) {
-  const mine = gradesOf(record).join(" ");
-  return mine ? bands.find((b) => bandGrades(b).join(" ") === mine) ?? null : null;
-}
 
 // id goes on the first box (for its label); the second gets id + "-to".
 export function gradeRangeControl(id, record, onChange) {
