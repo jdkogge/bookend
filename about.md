@@ -1,6 +1,6 @@
 <!--
-  The About page. Edit this file to change what people see when they first
-  open Bookended (and on About in the header). Simple formatting:
+  The About page. Edit this file to change what people see on About (in
+  the header, and linked from the welcome box). Simple formatting:
 
     # Big heading        ## Section heading (each one is a box)
     ## ⌂ Heading         a symbol first becomes the box's icon

@@ -106,19 +106,33 @@ function findTarget(stop) {
 // A page's tour, the first time the page opens (if tours are on): only the
 // popups not seen yet whose targets are on the page. Waits a moment for
 // the page to draw, and never covers another box.
-export function maybePageTour(name) {
+export function maybePageTour(name, { keepFocus = false } = {}) {
   if (!toursOn() || !TOURS.has(name) || current) return;
   setTimeout(() => {
     if (current || document.querySelector("dialog[open]")) return; // e.g. the welcome box: next time
     if (!document.title.startsWith(`${name} ·`)) return; // moved on already
-    startTour(name, { onlyNew: true });
+    startTour(name, { onlyNew: true, keepFocus });
   }, 500);
 }
 
-export function startTour(name, { then = null, onlyNew = false } = {}) {
+// Adding something (a class, say) can put a popup's target on the page:
+// show the popups not seen yet right away, without leaving and coming
+// back. These don't take the cursor out of a box being typed in.
+// If the page's tour is open, the new popups join it (and it moves on to
+// them from its last popup, e.g. after "Try making a class now").
+document.addEventListener("datachange", () => {
+  const name = document.title.split(" ·")[0];
+  if (!current) maybePageTour(name, { keepFocus: true });
+  else if (current.name === name) setTimeout(() => current?.name === name && current.addNew?.(), 500);
+});
+
+const typing = () => document.activeElement?.matches?.("input, textarea, select, [contenteditable]");
+
+export function startTour(name, { then = null, onlyNew = false, keepFocus = false } = {}) {
   current?.close();
+  const all = TOURS.get(name) ?? [];
   const done = onlyNew ? seen() : [];
-  const stops = (TOURS.get(name) ?? []).filter((s) => findTarget(s) !== undefined && !done.includes(stopKey(name, s)));
+  const stops = all.filter((s) => findTarget(s) !== undefined && !done.includes(stopKey(name, s)));
   if (!stops.length) return;
   // All of them count as seen, even if the tour is skipped partway.
   markSeen(stops.map((s) => stopKey(name, s)));
@@ -159,7 +173,23 @@ export function startTour(name, { then = null, onlyNew = false } = {}) {
     const top = target?.getBoundingClientRect().top;
     if (target && (top < 0 || top > window.innerHeight - 60)) target.scrollIntoView({ block: "start" });
     place(box, target);
-    next.focus({ preventScroll: true });
+    if (keepFocus && typing()) keepFocus = false; // just this once
+    else next.focus({ preventScroll: true });
+  }
+
+  // A page tour: popups whose targets just appeared join in, in tour.md's order.
+  function addNew() {
+    const fresh = all.filter((s) => !stops.includes(s) && findTarget(s) !== undefined && !seen().includes(stopKey(name, s)));
+    if (!fresh.length) return;
+    markSeen(fresh.map((s) => stopKey(name, s)));
+    const wasLast = index === stops.length - 1;
+    const stop = stops[index];
+    stops.push(...fresh);
+    stops.sort((a, b) => all.indexOf(a) - all.indexOf(b));
+    index = stops.indexOf(stop);
+    keepFocus = true;
+    if (wasLast && index < stops.length - 1) index += 1;
+    show();
   }
 
   function close(finished = false) {
@@ -169,7 +199,7 @@ export function startTour(name, { then = null, onlyNew = false } = {}) {
     window.removeEventListener("resize", onResize);
     window.removeEventListener("hashchange", onLeave);
     if (current?.box === box) current = null;
-    document.getElementById("main")?.focus({ preventScroll: true });
+    if (box.contains(document.activeElement)) document.getElementById("main")?.focus({ preventScroll: true });
     if (finished) then?.();
   }
 
@@ -187,7 +217,7 @@ export function startTour(name, { then = null, onlyNew = false } = {}) {
 
   document.body.append(box);
   box.show(); // not modal: the page stays visible and clickable
-  current = { name, box, close };
+  current = { name, box, close, addNew: onlyNew ? addNew : null };
   show();
 }
 

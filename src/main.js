@@ -36,7 +36,7 @@ import { dataPage } from "./views/data.js";
 import { settingsPage } from "./views/settings.js";
 import { welcomePage, maybeWelcome } from "./views/welcome.js";
 import { maybePageTour } from "./ui/tour.js";
-import { aboutPage, aboutSeen, showPhonePage } from "./views/about.js";
+import { aboutPage, isPhone, showPhonePage } from "./views/about.js";
 import { licensesPage } from "./views/licenses.js";
 import { setCheatSheetLayout, setEverywhereLayout } from "./ui/cheatsheet.js";
 
@@ -178,8 +178,9 @@ initKeyboard();
 initDropdowns();
 showPage();
 
-// The first visit on a computer starts at About (then the welcome box);
-// after that, a brand-new teacher (an empty app) gets the welcome box.
-if (!aboutSeen()) goTo("about");
-else maybeWelcome().catch(() => {}); // storage problems are explained elsewhere
+// A brand-new teacher (an empty app) gets the welcome box, over Schedule.
+// Not over About (someone sent its link wants to read it): its Open
+// Bookended button brings the welcome box. On a phone, it waits for the
+// phone page's Continue anyway.
+if (currentPath !== "about" && !isPhone()) maybeWelcome().catch(() => {}); // storage problems are explained elsewhere
 showPhonePage();

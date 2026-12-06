@@ -1,27 +1,28 @@
 import { test, expect } from "@playwright/test";
 
-// A first visit: no "aboutSeen" and no "welcomeSeen".
+// A first visit: no "welcomeSeen".
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     if (!sessionStorage.getItem("started")) {
-      localStorage.removeItem("aboutSeen");
       localStorage.removeItem("welcomeSeen");
       sessionStorage.setItem("started", "1");
     }
   });
 });
 
-test("a first visit opens About (from about.md); Open Bookended leads to the welcome box", async ({ page }) => {
+test("a first visit opens Schedule with the welcome box, which links to About", async ({ page }) => {
   await page.goto("/");
+  await expect(page).toHaveTitle(/^Schedule/);
+  const welcome = page.getByRole("dialog", { name: "Welcome to Bookended" });
+  await expect(welcome).toBeVisible();
+  await welcome.getByRole("link", { name: "About Bookended" }).click();
+  await expect(welcome).toHaveCount(0);
   await expect(page.getByText("Your data stays with you")).toBeVisible();
   await expect(page.getByText(/Notes like this|-->/)).toHaveCount(0); // notes in the file aren’t shown
   await page.getByRole("button", { name: "Open Bookended" }).click();
-  await expect(page.getByRole("dialog", { name: "Welcome to Bookended" })).toBeVisible();
-  await page.getByRole("button", { name: "Look around first" }).click();
+  await expect(page).toHaveTitle(/^Schedule/);
   await page.reload();
-  await expect(page.locator(".about-page")).toHaveCount(0);
-  await page.getByRole("link", { name: "About" }).click();
-  await expect(page.locator(".about-page")).toBeVisible();
+  await expect(page.locator("dialog[open]")).toHaveCount(0); // the welcome box shows once
 });
 
 test.describe("on a phone", () => {

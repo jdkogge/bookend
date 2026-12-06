@@ -14,7 +14,8 @@ How to edit:
   (src/views/*.js and src/main.js).
 - The "@ ..." line says what the popup points at (leave it as it is
   unless you know CSS). With no "@" line, the popup sits in the middle.
-  If what it points at isn't on the page yet, that popup is skipped.
+  If what it points at isn't on the page yet, that popup is skipped,
+  and shows once it's there (say, after a class is added).
 - To change the order, move the "##" blocks. To remove one, delete it.
 -->
 
@@ -110,6 +111,8 @@ Every student’s scores, insights, and how the class is doing on each learning 
 ## Your classes
 @ .side-panel-left
 Grouped by grade. {key:classes-new} adds a class; {key:Backspace} deletes the open one (it asks first).
+
+**Try using {key:classes-new} to make a new class now.**
 
 ## Add students
 @ .add-students

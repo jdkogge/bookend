@@ -19,10 +19,6 @@
         {
           "name": "welcomeSeen",
           "value": "1"
-        },
-        {
-          "name": "aboutSeen",
-          "value": "1"
         }
       ]
     }

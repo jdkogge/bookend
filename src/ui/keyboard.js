@@ -135,9 +135,14 @@ export function initKeyboard() {
       if (event.key === "Escape" && !event.target.closest("dialog")) event.target.blur();
       return;
     }
-    if (document.querySelector("dialog[open]")) return;
+    // The tour's popup (dialog.tour-box) doesn't count: it sits beside the
+    // page, so the shortcuts it mentions work while it's open. Its own keys
+    // (→ ← Esc, and Enter or Space on its buttons) stay with it.
+    if (document.querySelector("dialog[open]:not(.tour-box)")) return;
     // A key pressed inside a dialog belongs to it, even if the dialog just closed.
-    if (event.target instanceof Element && event.target.closest("dialog")) return;
+    if (event.target instanceof Element && event.target.closest("dialog:not(.tour-box)")) return;
+    if (event.defaultPrevented) return;
+    if (event.target instanceof Element && event.target.closest(".tour-box") && ["Enter", " "].includes(event.key)) return;
     if (event.repeat) return;
 
     const name = keyName(event);

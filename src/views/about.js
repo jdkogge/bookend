@@ -1,6 +1,5 @@
-// About: the landing page, from about.md in the project folder (edit that
-// file to change it). Shown first on a computer's first visit, then the
-// welcome box. Also reached from About in the header.
+// About: from about.md in the project folder (edit that file to change
+// it). Reached from About in the header and from the welcome box.
 //
 // On a phone, a phone page shows the same text and asks to switch to a
 // laptop or desktop (with "Continue anyway").
@@ -12,23 +11,6 @@ import { goTo } from "../ui/navigate.js";
 import { maybeWelcome } from "./welcome.js";
 import { COPYRIGHT } from "./licenses.js";
 import { donateButton } from "../ui/donate.js";
-
-const remember = (key) => {
-  try {
-    localStorage.setItem(key, "1");
-  } catch {
-    // fine
-  }
-};
-const remembered = (key) => {
-  try {
-    return Boolean(localStorage.getItem(key));
-  } catch {
-    return true;
-  }
-};
-
-export const aboutSeen = () => remembered("aboutSeen");
 
 // about.md laid out: the opening paragraphs across the top, then each
 // "## section" in its own box, alternating left and right (stacked on
@@ -49,7 +31,6 @@ function aboutArticle() {
 }
 
 function openApp() {
-  remember("aboutSeen");
   goTo("calendar");
   maybeWelcome().catch(() => {});
 }
@@ -121,6 +102,7 @@ export function showPhonePage() {
           class: "link-button",
           onclick: () => {
             page.remove();
+            if (!location.hash.startsWith("#/about")) maybeWelcome().catch(() => {}); // held back until now
           },
         },
         "Continue anyway",

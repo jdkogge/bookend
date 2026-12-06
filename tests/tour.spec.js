@@ -99,23 +99,23 @@ test("every {key:...} in tour.md is a real shortcut or key, and shows as keys", 
   expect(keys).toContain("B");
 });
 
-test("popups skipped because their target wasn't there come back once it is", async ({ page }) => {
-  // No classes yet: only "Your classes" can show.
+test("popups skipped because their target wasn't there show as soon as it is", async ({ page }) => {
+  // No classes yet: only "Your classes" can show, and it suggests making one.
   await page.goto("/#/classes");
   await expect(tour(page).getByRole("heading")).toHaveText("Your classes");
   await expect(tour(page).locator(".tour-count")).toHaveText("1 / 1");
-  await page.keyboard.press("Escape");
+  await expect(tour(page).locator("strong")).toContainText("to make a new class now");
+  await expect(tour(page).locator("strong kbd")).toHaveText("N");
 
-  await page.evaluate(async () => {
-    const c = await import("/src/data/classes.js");
-    const k = await c.saveClass({ name: "3A", grade: "3" });
-    await c.addStudents(k.id, ["Ana"]);
-    await c.setCurrentClassId(k.id);
-  });
-  // Next time: the rest, not the one already seen.
-  await page.reload();
+  // Making a class (with the tour still open) brings the rest, on this page.
+  await page.keyboard.press("n");
+  const dialog = page.getByRole("dialog", { name: "New class" });
+  await dialog.getByLabel("Name").fill("3A");
+  await dialog.getByLabel("Grade level").selectOption({ label: "3rd grade" });
+  await dialog.getByLabel("Name").press("Enter");
   await expect(tour(page).getByRole("heading")).toHaveText("Add students");
-  await expect(tour(page).locator(".tour-count")).toHaveText("1 / 3");
+  await expect(tour(page).locator(".tour-count")).toHaveText("2 / 4");
+  await expect(page.locator("#add-students")).toBeFocused(); // still ready to type names
   await tour(page).getByRole("button", { name: "Skip tour" }).click();
 
   // Then nothing (skipping counts as seen).

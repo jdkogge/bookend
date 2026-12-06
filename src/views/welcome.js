@@ -28,7 +28,7 @@ function item(done, title, detail, action) {
 const link = (href, text) => h("a", { href }, text);
 
 // The welcome box: opens once on a computer where the app is empty (the
-// first visit, or after Start over). Remembered in localStorage
+// first visit, over Schedule, or after Start over). Remembered in localStorage
 // "welcomeSeen", which Start over removes.
 export async function maybeWelcome() {
   try {
@@ -66,6 +66,12 @@ function openWelcome() {
     h("p", {}, "Everything stays on this computer: there’s no account, and nothing is sent anywhere. Back it up now and then (the app reminds you)."),
     h("p", {}, "Setup takes about ten minutes: your school year, bell schedule, classes and rosters. A checklist walks you through it and ticks things off as you go."),
     DONATE_URL ? h("p", { class: "welcome-donate" }, "If you find Bookended helpful, consider ", donateLink("buying me a coffee"), ". Thanks!") : null,
+    h(
+      "p",
+      { class: "welcome-about" },
+      h("a", { href: "#/about", onclick: () => choose(null) }, "About Bookended"),
+      ": who made it, how your data is kept private, and the source code. It’s always in the header.",
+    ),
     h("p", { class: "muted small" }, keyed("Press {key:cheatsheet} any time to see the keyboard shortcuts.")),
     h(
       "div",
