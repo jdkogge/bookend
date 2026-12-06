@@ -541,7 +541,8 @@ function createView(showDetail) {
       ),
       heading,
       open ? h("ul", { class: "plain-list folder-list" }, sortFolders(folders).map((f) => [row(f), withContents(f)])) : null,
-      open && !folders.length ? h("p", { class: "muted small" }, "+ Folder makes one you fill by dragging units or timeline classwork onto it (a unit can be in several). + Smart makes one that fills itself, like “5th grade, not scheduled”.") : null,
+      open && !folders.length ? h("p", { class: "muted small" }, h("strong", {}, "Folder"), " filled by dragging units or classwork onto it from the timeline (items can exist in several folders at once)") : null,
+      open && !folders.length ? h("p", { class: "muted small" }, h("strong", {}, "Smart"), " folder fills itself based on rules you set ahead of time (ex. grade level, standard, graded/ungraded)") : null,
     );
   }
 
