@@ -49,7 +49,13 @@ export function jobsSection() {
     "section",
     { class: "panel", id: "jobs", "aria-labelledby": "jobs-heading" },
     h("h2", { class: "label", id: "jobs-heading" }, "Jobs"),
-    h("p", { class: "small" }, "Jobs for students, like Materials helper or Table wiper. Choose where each is used with Where used…: some classes or grade bands (Door holder for Primary), and/or days with certain units or classwork (Clay collector on clay days). Set it on a folder (Clay) and every job in it follows. A job used nowhere sleeps until you need it. See and change who has which job on the Classes tab."),
+    h(
+      "p",
+      { class: "small" },
+      "Jobs for students, like Materials helper. Use ",
+      h("strong", {}, "Where used…"),
+      " to pick the classes or days for a job (Clay collector on clay days), or for a whole folder. Jobs used nowhere are dimmed and skipped. See who has which job on the Classes tab.",
+    ),
     h(
       "div",
       { class: "button-row" },
@@ -130,7 +136,7 @@ export function jobsSection() {
             h("button", { type: "button", class: "small-button", "aria-label": `Rename folder ${folder}`, onclick: () => renameFolder(folder) }, "Rename…"),
             h("button", { type: "button", class: "small-button", "aria-label": `Remove folder ${folder}`, onclick: () => removeFolder(folder) }, "Remove folder…"),
           ),
-          h("p", { class: "muted small job-folder-scope" }, scopeText(lists.folders[folder], lists) || "Not in use: choose Where used… to put these jobs to work."),
+          h("p", { class: "muted small job-folder-scope" }, scopeText(lists.folders[folder], lists) || ["Not in use yet. Choose ", h("strong", {}, "Where used…"), " to put these jobs to work."]),
           open ? h("ol", { class: "plain-list job-list job-folder-list", "aria-label": `Jobs in ${folder}` }, inside.map((job, i) => jobRow(job, i, inside.length))) : null,
         );
       }),

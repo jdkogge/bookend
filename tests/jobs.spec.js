@@ -217,7 +217,7 @@ test("a folder's Where used covers all its jobs: a Clay folder on clay days, a P
   });
   await page.reload();
   const section = page.locator("#jobs");
-  await expect(section).toContainText("Not in use: choose Where used…");
+  await expect(section).toContainText("Not in use yet. Choose Where used…");
 
   // Clay folder: on days with the Clay unit.
   await section.getByRole("button", { name: "Where Clay is used" }).click();
