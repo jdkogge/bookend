@@ -60,6 +60,22 @@ test("Library views and the filter bar narrow the list", async ({ page }) => {
   await expect(unitsList(page)).toHaveCount(3);
 });
 
+test("the Grade filter and rule include classwork whose range covers that grade", async ({ page }) => {
+  await someClasswork(page);
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classwork.js");
+    const u = (await c.listUnits()).find((x) => x.title === "Color wheel");
+    await c.saveUnit({ ...u, gradeTo: "5" });
+  });
+  await page.reload();
+  await expect(left(page).getByText("3rd–5th grade")).toBeVisible();
+  await left(page).getByRole("button", { name: "Filter" }).click();
+  await left(page).getByLabel("Grade").selectOption({ label: "5th grade" });
+  await expect(unitsList(page)).toHaveCount(3);
+  await left(page).getByLabel("Grade").selectOption({ label: "4th grade" });
+  await expect(unitsList(page)).toHaveText([/Color wheel/]);
+});
+
 test("folders: a unit can be in several; removing from a folder doesn't delete it", async ({ page }) => {
   await someClasswork(page);
   await tree(page).getByRole("button", { name: "+ Folder" }).click();

@@ -4,7 +4,8 @@
 
 import { h, fill } from "../../ui/dom.js";
 import { openWizard, openAllSteps } from "../../ui/wizard.js";
-import { GRADES, gradeLabel } from "../../data/grades.js";
+import { gradeRangeLabel } from "../../data/grades.js";
+import { gradeRangeControl } from "./grade-range.js";
 import { listStandards, listPacks } from "../../data/standards.js";
 import { listClasses } from "../../data/classes.js";
 import { loadSchedule } from "../../data/schedule.js";
@@ -77,9 +78,6 @@ function announceEdited() {
 const row = (id, label, control, hint) =>
   h("div", { class: "form-row" }, h("label", { for: id }, label, hint ? h("span", { class: "muted small" }, ` (${hint})`) : null), control);
 
-function gradeSelect(id, value) {
-  return h("select", { id }, h("option", { value: "" }, "Choose a grade level"), GRADES.map((g) => h("option", { value: g.id, selected: g.id === value }, g.label)));
-}
 
 // A scoring chooser + "Edit rubric…" for one item, used by several steps.
 function scoringRow(item, targetOptions, onChange) {
@@ -161,10 +159,9 @@ export async function openUnitGuide(unitId) {
       hint: "What’s the unit called, who is it for, and what will students learn across it?",
       render(box) {
         const title = h("input", { type: "text", id: "g-title", class: "wide-input", value: unit.title, autocomplete: "off", placeholder: "e.g. Coil pots" });
-        const grade = gradeSelect("g-grade", unit.grade);
+        const grade = gradeRangeControl("g-grade", unit, () => {});
         const objective = h("textarea", { id: "g-objective", rows: 3, placeholder: "Students will…" }, unit.objective ?? "");
         title.addEventListener("input", () => (unit.title = title.value));
-        grade.addEventListener("change", () => (unit.grade = grade.value));
         objective.addEventListener("input", () => (unit.objective = objective.value));
         box.append(row("g-title", "Title", title), row("g-grade", "Grade level", grade, "filters the standards"), row("g-objective", "Big objective", objective));
       },
@@ -362,7 +359,7 @@ export async function openUnitGuide(unitId) {
       render(box) {
         const n = rows.filter((r) => r.id).length;
         box.append(
-          h("p", {}, h("strong", {}, unitName(unit)), unit.grade ? ` · ${gradeLabel(unit.grade)}` : ""),
+          h("p", {}, h("strong", {}, unitName(unit)), unit.grade ? ` · ${gradeRangeLabel(unit)}` : ""),
           h("p", { class: "small" }, `${unit.standardIds.length} standards · ${unit.targetIds.length} learning targets · ${n} pieces of classwork over ${unitLength(rows)} class days.`),
           h("p", { class: "muted small" }, "Everything is saved. You can change any of it in the Plans tab."),
         );
@@ -406,8 +403,7 @@ export async function openItemGuide(itemId, { allAtOnce = false } = {}) {
           days.addEventListener("input", () => (item.days = Math.max(1, Number(days.value) || 1)));
           box.append(h("div", { class: "field-pair" }, row("gi-start", "Starts on day", start), row("gi-days", "Lasts", days, "class days")));
         } else {
-          const grade = gradeSelect("gi-grade", item.grade);
-          grade.addEventListener("change", () => (item.grade = grade.value));
+          const grade = gradeRangeControl("gi-grade", item, () => {});
           box.append(row("gi-grade", "Grade level", grade));
         }
       },

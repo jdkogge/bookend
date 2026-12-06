@@ -21,7 +21,7 @@ import { getSetting, setSetting } from "../data/db.js";
 import { addDays, mondayOf, todayIso, formatShort, formatWithWeekday, toDate, isWeekend } from "../data/dates.js";
 import { loadSchedule, rotationOn, scheduleWords } from "../data/schedule.js";
 import { listClasses, classLabel } from "../data/classes.js";
-import { gradeGroups } from "../data/grades.js";
+import { gradeGroups, coversGrade } from "../data/grades.js";
 import { listUnits, listAllItems, unitName, itemName, typeLabel, isQuick, createItem, saveItem } from "../data/classwork.js";
 import { listPlacements, savePlacement, scheduleUnit, scheduleItem, shiftItem, meetingDays } from "../data/scheduling.js";
 import { dayEntries, listDayNotes, setDayNote } from "../data/calendar.js";
@@ -462,7 +462,7 @@ function createView(showDetail) {
     const picked = await openPickDialog({
       title: `Start a unit for ${className(classId)} on ${formatWithWeekday(date)}`,
       intro: "Choose the unit to start here (day 1).",
-      items: options.map((u) => ({ id: u.id, label: unitName(u), detail: u.grade === grade ? "this grade" : "", group: u.grade === grade ? "This grade" : "Other units" })),
+      items: options.map((u) => ({ id: u.id, label: unitName(u), detail: coversGrade(u, grade) ? "this grade" : "", group: coversGrade(u, grade) ? "This grade" : "Other units" })),
     });
     if (!picked?.length) return;
     await scheduleUnit(picked[0], [{ classId, date }]);

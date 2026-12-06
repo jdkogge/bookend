@@ -17,7 +17,8 @@ import { announce, cantDo } from "../ui/toolbar.js";
 import { confirmAction } from "../ui/confirm.js";
 import { createAutosave, bindText } from "../ui/autosave.js";
 import { createSelection, attachListKeys, restoreFocus, selectOnClick } from "../ui/selection.js";
-import { GRADES, gradeLabel } from "../data/grades.js";
+import { GRADES, gradeRangeLabel, coversGrade } from "../data/grades.js";
+import { gradeRangeControl } from "./parts/grade-range.js";
 import { getSetting, setSetting } from "../data/db.js";
 import { listClasses, currentClass } from "../data/classes.js";
 import { listStandards, listPacks } from "../data/standards.js";
@@ -108,15 +109,6 @@ const field = (id, label, control, hint) =>
 
 const section = (id, title, ...content) =>
   h("section", { class: "panel builder-step", "aria-labelledby": id }, h("h2", { class: "label", id }, title), ...content);
-
-function gradeSelect(id, value) {
-  return h(
-    "select",
-    { id },
-    h("option", { value: "" }, "Choose a grade level"),
-    GRADES.map((g) => h("option", { value: g.id, selected: g.id === value }, g.label)),
-  );
-}
 
 // Checkboxes for picking some of the unit's standards or targets.
 function subsetChecklist(idPrefix, options, chosenIds, onToggle) {
@@ -625,7 +617,7 @@ function createView(showDetail) {
             "button",
             { type: "button", class: `list-item${openParent(t.record.id) ? " open-parent" : ""}`, "data-id": t.record.id, "aria-pressed": pressed(t.record.id, t.record.id === unit?.id), onclick: selectOnClick(listSel, t.record.id) },
             h("span", {}, unitName(t.record)),
-            h("span", { class: "muted small list-detail" }, t.record.grade ? gradeLabel(t.record.grade) : "No grade set"),
+            h("span", { class: "muted small list-detail" }, gradeRangeLabel(t.record)),
           ),
           t.record.id,
         ),
@@ -849,6 +841,17 @@ function createView(showDetail) {
     return note ? `${base} · ${note.split(";")[0]}` : base;
   }
 
+  // " Note: …" when a chosen class's grade is outside the work's grades
+  // (it's still scheduled; teachers sometimes reuse work across grades).
+  function gradeNote(record, entries) {
+    if (!record.grade || record.grade === "other") return "";
+    const outside = [...new Set(entries.map((e) => e.classId))]
+      .map((id) => classes.find((c) => c.id === id))
+      .filter((c) => c?.grade && c.grade !== "other" && !coversGrade(record, c.grade));
+    if (!outside.length) return "";
+    return ` Note: ${outside.map((c) => classText(c.id)).join(", ")} ${outside.length === 1 ? "isn’t" : "aren’t"} in ${gradeRangeLabel(record)}.`;
+  }
+
   async function scheduleUnitFlow() {
     if (!unit) return;
     await unitSave?.flush();
@@ -868,7 +871,7 @@ function createView(showDetail) {
     });
     if (!entries) return;
     await scheduleUnit(unit.id, entries);
-    announce(`Scheduled ${unitName(unit)} for ${entries.length} ${entries.length === 1 ? "class" : "classes"}.`);
+    announce(`Scheduled ${unitName(unit)} for ${entries.length} ${entries.length === 1 ? "class" : "classes"}.${gradeNote(unit, entries)}`);
   }
 
   async function scheduleStandaloneFlow() {
@@ -886,7 +889,7 @@ function createView(showDetail) {
     });
     if (!entries) return;
     await scheduleItem(item.id, entries);
-    announce(`Scheduled for ${entries.length} ${entries.length === 1 ? "class" : "classes"}.`);
+    announce(`Scheduled for ${entries.length} ${entries.length === 1 ? "class" : "classes"}.${gradeNote(item, entries)}`);
   }
 
   async function changeDate(p, label) {
@@ -994,7 +997,7 @@ function createView(showDetail) {
             "dl",
             { class: "summary" },
             h("dt", {}, "Grade"),
-            h("dd", {}, unit.grade ? gradeLabel(unit.grade) : "—"),
+            h("dd", {}, unit.grade ? gradeRangeLabel(unit) : "—"),
             h("dt", {}, "Length"),
             h("dd", { class: "num" }, `${unitLength(unitItems)} class ${unitLength(unitItems) === 1 ? "day" : "days"}`),
             h("dt", {}, "Classwork"),
@@ -1021,7 +1024,7 @@ function createView(showDetail) {
           "div",
           {},
           h("h3", { class: "summary-title" }, itemName(item)),
-          h("dl", { class: "summary" }, h("dt", {}, "Type"), h("dd", {}, typeLabel(item.type)), h("dt", {}, "Grade"), h("dd", {}, item.grade ? gradeLabel(item.grade) : "—")),
+          h("dl", { class: "summary" }, h("dt", {}, "Type"), h("dd", {}, typeLabel(item.type)), h("dt", {}, "Grade"), h("dd", {}, item.grade ? gradeRangeLabel(item) : "—")),
         ),
       );
       return;
@@ -1272,9 +1275,7 @@ function createView(showDetail) {
     parts.push(datesBox);
 
     if (standaloneMode) {
-      const grade = gradeSelect("i-grade", item.grade);
-      grade.addEventListener("change", () => {
-        item.grade = grade.value;
+      const grade = gradeRangeControl("i-grade", item, () => {
         autosave.save();
         renderRight();
       });
@@ -1347,9 +1348,7 @@ function createView(showDetail) {
       }
       if (!item) renderRight();
     };
-    const grade = gradeSelect("u-grade", unit.grade);
-    grade.addEventListener("change", () => {
-      unit.grade = grade.value;
+    const grade = gradeRangeControl("u-grade", unit, () => {
       autosave.save();
       if (!item) renderRight();
       renderLeft();

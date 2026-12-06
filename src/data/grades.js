@@ -44,3 +44,36 @@ export function gradeGroups(classes) {
     .map((id) => ({ id, label: gradeLabel(id), classes: classes.filter((c) => c.grade === id) }))
     .filter((group) => group.classes.length);
 }
+
+// Grade ranges on units and classwork: record.grade is the first grade
+// and the optional record.gradeTo the last (e.g. 6th to 8th). With no
+// gradeTo (or "Mixed / other", which has no order) it is one grade.
+const ORDERED = GRADES.filter((g) => g.id !== "other").map((g) => g.id);
+
+// The grade ids a unit or classwork covers, e.g. ["6", "7", "8"].
+export function gradesOf(record) {
+  const from = ORDERED.indexOf(record?.grade);
+  const to = ORDERED.indexOf(record?.gradeTo);
+  if (from !== -1 && to > from) return ORDERED.slice(from, to + 1);
+  return record?.grade ? [record.grade] : [];
+}
+
+export const coversGrade = (record, id) => gradesOf(record).includes(id);
+
+// Is there a range (more than one grade)?
+export const isRange = (record) => gradesOf(record).length > 1;
+
+// "6th–8th grade", "K–2nd grade", "Pre-K–K", "7th grade", or "No grade set".
+export function gradeRangeLabel(record) {
+  const grades = gradesOf(record);
+  if (grades.length < 2) return gradeLabel(record?.grade);
+  const name = (id) => (id === "K" ? "K" : gradeLabel(id).replace(/ grade$/, ""));
+  const last = grades[grades.length - 1];
+  return `${name(grades[0])}–${name(last)}${last === "K" ? "" : " grade"}`;
+}
+
+// The "to" grades that can follow a first grade (none for "Mixed / other").
+export function laterGrades(from) {
+  const at = ORDERED.indexOf(from);
+  return at === -1 ? [] : GRADES.filter((g) => ORDERED.indexOf(g.id) > at);
+}

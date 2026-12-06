@@ -118,6 +118,27 @@ test("unit standards and targets; items pick from the unit's", async ({ page }) 
   await expect(details(page).getByLabel(/T:2\.3/)).not.toBeChecked();
 });
 
+test("a unit can cover a range of grades; the standards picker starts on the range", async ({ page }) => {
+  await loadStandards(page);
+  await newUnit(page, "Lines");
+  await page.getByLabel("Grade level").selectOption({ label: "Kindergarten" });
+  await page.getByLabel(/^To grade/).selectOption({ label: "3rd grade" });
+  await page.getByRole("region", { name: "Standards" }).getByRole("button", { name: "Choose standards…" }).click();
+  const picker = page.getByRole("dialog", { name: "Choose standards" });
+  await expect(picker.getByLabel("Grade")).toHaveValue("range");
+  await expect(picker.getByLabel("Grade").locator("option:checked")).toHaveText("K–3rd grade");
+  await expect(picker.locator(".pick-item")).toHaveCount(3);
+  await picker.getByRole("button", { name: "Cancel" }).click();
+
+  // A first grade after the last one clears the last one.
+  await page.getByLabel("Grade level").selectOption({ label: "5th grade" });
+  await expect(page.getByLabel(/^To grade/)).toHaveValue("");
+  await page.getByLabel(/^To grade/).selectOption({ label: "8th grade" });
+  await page.reload();
+  await expect(page.getByLabel(/^To grade/)).toHaveValue("8");
+  await expect(page.getByRole("complementary", { name: "Classwork" }).getByText("5th–8th grade")).toBeVisible();
+});
+
 test("standalone classwork with its own grade, standards, and question", async ({ page }) => {
   await loadStandards(page);
   await page.goto("/#/classwork");

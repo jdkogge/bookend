@@ -21,7 +21,7 @@
 import { getAll, put, write } from "./db.js";
 import { addDays, mondayOf, todayIso } from "./dates.js";
 import { ITEM_TYPES } from "./classwork.js";
-import { GRADES } from "./grades.js";
+import { GRADES, coversGrade } from "./grades.js";
 import { rotationOn } from "./schedule.js";
 import { unitDates, effectiveDate } from "./scheduling.js";
 
@@ -149,7 +149,7 @@ export function ruleFields(ctx) {
     grade: {
       label: "Grade",
       options: GRADES.map((g) => [g.id, g.label]),
-      test: (t, v) => t.record.grade === v,
+      test: (t, v) => coversGrade(t.record, v),
     },
     standard: {
       label: "Uses a standard whose code contains",

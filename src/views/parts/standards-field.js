@@ -5,7 +5,7 @@ import { h, fill } from "../../ui/dom.js";
 import { openPickDialog } from "../../ui/pick-dialog.js";
 import { confirmAction } from "../../ui/confirm.js";
 import { goTo } from "../../ui/navigate.js";
-import { GRADES, gradeLabel } from "../../data/grades.js";
+import { GRADES, gradeLabel, gradesOf, isRange, gradeRangeLabel } from "../../data/grades.js";
 import { chipList } from "./chip-list.js";
 
 // box: element to draw into. record: has standardIds and grade.
@@ -37,6 +37,7 @@ async function chooseStandards({ record, standards, packs, onChange }) {
     return;
   }
   const ids = GRADES.map((g) => g.id);
+  const range = gradesOf(record);
   const at = ids.indexOf(record.grade);
   const neighbors = at === -1 ? [] : ids.slice(Math.max(0, at - 1), at + 2);
   const packName = (id) => packs.find((p) => p.id === id)?.name ?? "";
@@ -47,17 +48,21 @@ async function chooseStandards({ record, standards, packs, onChange }) {
       .map((s) => ({ id: s.id, label: s.code, detail: s.text, group: packName(s.packId), grades: s.grades ?? [], searchText: `${s.code} ${s.text}` })),
     selected: record.standardIds,
     searchPlaceholder: "Code or words",
-    // Starts on the record's grade; any grade can be chosen.
+    // Starts on the record's grade (or its whole range); any grade can be chosen.
     filter: {
       label: "Grade",
-      value: record.grade || "all",
+      value: isRange(record) ? "range" : record.grade || "all",
       options: [
         { value: "all", label: "All grades" },
-        ...(record.grade ? [{ value: "near", label: `${gradeLabel(record.grade)} and neighboring grades` }] : []),
+        ...(isRange(record) ? [{ value: "range", label: gradeRangeLabel(record) }] : []),
+        ...(record.grade && !isRange(record) ? [{ value: "near", label: `${gradeLabel(record.grade)} and neighboring grades` }] : []),
         ...GRADES.map((g) => ({ value: g.id, label: g.label })),
       ],
       test: (item, value) =>
-        value === "all" || (value === "near" ? item.grades.some((g) => neighbors.includes(g)) : item.grades.includes(value)),
+        value === "all" ||
+        (value === "range" ? item.grades.some((g) => range.includes(g))
+          : value === "near" ? item.grades.some((g) => neighbors.includes(g))
+          : item.grades.includes(value)),
     },
   });
   if (!picked) return;
