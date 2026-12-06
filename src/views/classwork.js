@@ -11,6 +11,7 @@
 //   ↑/↓ previous/next item · ←/→ move item a day · Shift+←/→ shorter/longer
 //   Delete remove the selected item
 
+import { workJobsField } from "./parts/work-jobs.js";
 import { h, keyCaps, keyed, whileConnected, fill } from "../ui/dom.js";
 import { keyFor } from "../ui/keyboard.js";
 import { announce, cantDo } from "../ui/toolbar.js";
@@ -1128,6 +1129,7 @@ function createView(showDetail) {
 
     parts.push(field("i-notes", "Lesson notes", bindText(h("textarea", { id: "i-notes", rows: 4 }), item, "notes", { onEdit, autosave }), "what happens, for every class"));
     parts.push(field("i-materials", "Materials and prep", bindText(h("textarea", { id: "i-materials", rows: 2 }), item, "materials", { onEdit, autosave }), "for this classwork; shows on the Day view"));
+    parts.push(workJobsField(item.id, "classwork"));
 
     // ── Scoring: not graded, a quick scale, or a rubric ──
     const scoringBox = h("div", { class: "scoring-box" });
@@ -1392,6 +1394,7 @@ function createView(showDetail) {
         field("u-materials-field", "Materials and prep", bindText(h("textarea", { id: "u-materials-field", rows: 3 }), unit, "materials", { onEdit, autosave })),
         field("u-links", "Links", bindText(h("textarea", { id: "u-links", rows: 3 }), unit, "links", { onEdit, autosave }), "slides, videos; one per line"),
       ),
+      section("u-jobs", "Jobs", workJobsField(unit.id, "unit")),
       h(
         "div",
         { class: "button-row" },

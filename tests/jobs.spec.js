@@ -273,3 +273,35 @@ test("jobs can rotate every school day", async ({ page }) => {
   await box(page).getByRole("button", { name: "Next day" }).click();
   await expect(box(page)).toContainText("Dec 7");
 });
+
+test("a unit's editor in Plans picks the job folders and jobs it needs", async ({ page }) => {
+  const ids = await twoClasses(page);
+  await page.evaluate(async (unitId) => {
+    const j = await import("/src/data/jobs.js");
+    const db = await import("/src/data/db.js");
+    const a = await j.addJob("Clay collector");
+    const b = await j.addJob("Slip mixer");
+    await j.addJob("Table wiper");
+    await j.setJobsFolder([a.id, b.id], "Clay");
+    await db.setSetting("classworkSelection", { unitId, itemId: null });
+  }, ids.unit);
+  await page.goto("/#/classwork");
+  const jobs = page.getByRole("region", { name: "Jobs" });
+  await expect(jobs).toContainText("None");
+  await jobs.getByRole("button", { name: /Choose jobs/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Jobs needed" });
+  await dialog.getByRole("checkbox", { name: /Clay \(folder, 2 jobs\)/ }).check();
+  await dialog.getByRole("checkbox", { name: /Table wiper/ }).check();
+  await dialog.getByRole("button", { name: /Done|Save|OK/ }).click();
+  await expect(jobs).toContainText("Clay (2 jobs), Table wiper");
+
+  // Setup → Jobs shows the same.
+  await page.goto("/#/settings/jobs");
+  const section = page.locator("#jobs");
+  await expect(section.locator(".job-folder-scope")).toHaveText("Any class · only days with Clay");
+  await expect(section.locator(".job-asleep")).toHaveCount(0);
+
+  // And 3rd grade (which has the Clay unit this week) rotates all three.
+  await page.goto("/#/classes");
+  await expect(box(page).locator("dt")).toHaveText(["Clay collector", "Slip mixer", "Table wiper"]);
+});

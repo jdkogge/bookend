@@ -267,3 +267,35 @@ export async function loadJobData() {
   ]);
   return { jobs, jobWeeks, auto, rotate, folders, bands, classes };
 }
+
+// ── Jobs for a unit or classwork (picked in Plans) ──
+// Which folders and jobs list this unit or classwork under Where used → Days.
+export function jobsForWork(workId, data) {
+  return {
+    folders: Object.entries(data.folders ?? {}).filter(([, s]) => s.duringWork?.includes(workId)).map(([name]) => name),
+    jobIds: data.jobs.filter((j) => j.duringWork?.includes(workId)).map((j) => j.id),
+  };
+}
+
+// Make exactly these folders and jobs used on days with this unit or
+// classwork (adding or taking it out of each one's Days), in one Undo step.
+export async function setJobsForWork(workId, { folders, jobIds }) {
+  const toggle = (list = [], on) => (on ? [...new Set([...list, workId])] : list.filter((id) => id !== workId));
+  const scopes = await listFolderScopes();
+  const names = new Set([...Object.keys(scopes), ...folders]);
+  const nextScopes = Object.fromEntries(
+    [...names].map((name) => {
+      const s = cleanScope(scopes[name]);
+      return [name, { ...s, duringWork: toggle(s.duringWork, folders.includes(name)) }];
+    }),
+  );
+  await write(["jobs"], async (tx) => {
+    const store = tx.objectStore("jobs");
+    for (const job of await store.getAll()) {
+      const has = job.duringWork?.includes(workId) ?? false;
+      if (has !== jobIds.includes(job.id)) await store.put({ ...job, duringWork: toggle(job.duringWork, !has) });
+    }
+    await tx.objectStore(SETTINGS_STORE).put(nextScopes, "jobFolders");
+  }, { label: "Change jobs" });
+  document.dispatchEvent(new CustomEvent("settingschange", { detail: { name: "jobFolders" } }));
+}
