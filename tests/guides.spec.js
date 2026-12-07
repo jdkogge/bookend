@@ -160,6 +160,10 @@ test("adding classwork to a unit opens a shorter guide", async ({ page }) => {
   await wizard(page).getByLabel(/Lasts/).fill("4");
   await wizard(page).getByRole("button", { name: "Skip the guide" }).click();
   await expect(page.getByRole("region", { name: "Timeline" }).getByRole("button", { name: "Build the pot, Project work, days 1 to 4" })).toBeVisible();
+
+  // ⌫ right after the guide deletes the new (highlighted) classwork, not the unit.
+  await page.keyboard.press("Backspace");
+  await expect(page.getByRole("dialog", { name: "Delete Build the pot?" })).toBeVisible();
 });
 
 test("classwork in a unit: the guide lists the unit's targets as checkboxes", async ({ page }) => {

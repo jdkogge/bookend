@@ -1936,15 +1936,17 @@ function createView(showDetail) {
     addItem,
     stepItem,
     nudge,
-    // ⌫ outside the lists (which handle it themselves): in the right panel,
-    // the classwork shown there; anywhere else, the open unit (or the open
-    // standalone classwork). Each asks first.
+    // ⌫ outside the lists (which handle it themselves): the highlighted
+    // classwork on the timeline, wherever the focus is (after a guide
+    // closes, the new classwork is highlighted but the focus isn't on it);
+    // with none highlighted, the open unit (or the open standalone
+    // classwork). Each asks first.
     removeSelected: () => {
       const inRightPanel = Boolean(document.activeElement?.closest("#right-panel-body"));
+      if (unit && itemSel.size) return removeItems(itemSel.list());
       // A folder is selected (and nothing in its list): delete the folder.
       // It asks first; the units and classwork in it stay.
       if (isUserFolder(currentSource()) && folderActive && !inRightPanel && !lists.contains(document.activeElement)) return removeFolder(currentSource());
-      if (unit && inRightPanel && itemSel.size) return removeItems(itemSel.list());
       if (unit) return removeUnit();
       if (item) return removeItems([item.id]);
       return cantDo("Select a unit or classwork first.");
@@ -1978,7 +1980,7 @@ export const classworkPage = {
         { ids: ["classwork-schedule"], text: "Schedule it for classes" },
         { ids: ["classwork-add-to-folder"], text: "Add it to folders" },
         { ids: ["classwork-label"], text: "Color label: L, then the label’s number (several selected: all of them)" },
-        { ids: ["classwork-delete-item"], text: "Delete it (outside the timeline: the whole unit; with a folder selected: the folder)" },
+        { ids: ["classwork-delete-item"], text: "Delete it (the highlighted classwork; with none highlighted, the selected folder or the whole unit)" },
       ],
     },
     {
