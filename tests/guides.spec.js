@@ -67,6 +67,14 @@ test("the new-unit guide walks through every step and saves it all", async ({ pa
   await sched.getByRole("button", { name: "Test Class 06" }).click();
   await sched.getByRole("button", { name: "Schedule" }).click();
   await expect(wizard(page)).toContainText("Test Class 06 · Dec 1 – Dec 7");
+  // A class scheduled by mistake can come off again, right in the guide.
+  await wizard(page).getByRole("button", { name: "Unschedule for Test Class 06" }).click();
+  await page.getByRole("dialog", { name: "Unschedule for Test Class 06?" }).getByRole("button", { name: "Remove from calendar" }).click();
+  await expect(wizard(page)).toContainText("Not scheduled yet.");
+  await wizard(page).getByRole("button", { name: "Choose classes…" }).click();
+  await sched.getByRole("button", { name: "Test Class 06" }).click();
+  await sched.getByRole("button", { name: "Schedule" }).click();
+  await expect(wizard(page)).toContainText("Test Class 06 · Dec 1 – Dec 7");
   await nextKey(page);
 
   // 6 · Done

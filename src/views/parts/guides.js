@@ -26,7 +26,8 @@ import {
   unitLength,
 } from "../../data/classwork.js";
 import { QUICK_PRESETS, OLD_QUICK_PRESETS, RANGE_LIMIT, quickScoring, rangeScoring, rubricScoring, scoringFor, describeScoring } from "../../data/rubrics.js";
-import { listPlacements, scheduleUnit, scheduleItem, unitDates, defaultStart } from "../../data/scheduling.js";
+import { listPlacements, scheduleUnit, scheduleItem, unitDates, defaultStart, removePlacement } from "../../data/scheduling.js";
+import { confirmAction } from "../../ui/confirm.js";
 import { renderStandardsField } from "./standards-field.js";
 import { renderTargetsField } from "./targets-field.js";
 import { renderTimeline } from "./timeline.js";
@@ -34,6 +35,32 @@ import { openRubricEditor } from "./rubric-editor.js";
 import { openScheduleDialog } from "./schedule-dialog.js";
 
 // Guides on/off is a preference for this computer (like the theme).
+// A small "Unschedule…" button for a class in a guide's Schedule step, so a
+// class chosen by mistake can come off again (asks first; the plan stays).
+function unscheduleButton(p, c, what, redraw) {
+  const name = c ? (c.room ? `${c.name} (${c.room})` : c.name) : "this class";
+  return h(
+    "button",
+    {
+      type: "button",
+      class: "small-button",
+      "aria-label": `Unschedule for ${name}`,
+      onclick: async () => {
+        const ok = await confirmAction({
+          title: `Unschedule for ${name}?`,
+          message: [`${what} comes off ${name}’s calendar. The plan itself stays.`],
+          confirmLabel: "Remove from calendar",
+        });
+        if (ok) {
+          await removePlacement(p.id);
+          redraw();
+        }
+      },
+    },
+    "Unschedule…",
+  );
+}
+
 export function guidesOn() {
   try {
     return localStorage.getItem("guidesOff") !== "1";
@@ -318,7 +345,7 @@ export async function openUnitGuide(unitId) {
                   placements.map((p) => {
                     const d = unitDates(p, items, fresh);
                     const c = classes.find((x) => x.id === p.classId);
-                    return h("li", { class: "small" }, h("strong", {}, c ? (c.room ? `${c.name} (${c.room})` : c.name) : "?"), " · ", d.start ? formatRange(d.start, d.end) : "no dates");
+                    return h("li", { class: "small" }, h("strong", {}, c ? (c.room ? `${c.name} (${c.room})` : c.name) : "?"), " · ", d.start ? formatRange(d.start, d.end) : "no dates", " ", unscheduleButton(p, c, unitName(unit), draw));
                   }),
                 )
               : h("p", { class: "muted small" }, "Not scheduled yet."),
@@ -487,7 +514,10 @@ export async function openItemGuide(itemId, { allAtOnce = false } = {}) {
                 fill(
                   list,
                   placements.length
-                    ? h("ul", { class: "plain-list" }, placements.map((p) => h("li", { class: "small" }, classes.find((c) => c.id === p.classId)?.name ?? "?", " · ", p.date)))
+                    ? h("ul", { class: "plain-list" }, placements.map((p) => {
+                        const c = classes.find((x) => x.id === p.classId);
+                        return h("li", { class: "small" }, c?.name ?? "?", " · ", p.date, " ", unscheduleButton(p, c, itemName(item), draw));
+                      }))
                     : h("p", { class: "muted small" }, "Not scheduled yet."),
                   h(
                     "button",
