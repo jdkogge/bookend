@@ -61,20 +61,24 @@ export function updateJob(id, changes, label = "Edit job") {
   }, { label });
 }
 
-export async function addJob(name = "") {
+// perTable: a table job (listed in Setup → Table jobs).
+export async function addJob(name = "", { perTable = false } = {}) {
   const jobs = await listJobs();
-  const job = { id: newId(), name: name || `Job ${jobs.length + 1}`, count: 1, order: jobs.length };
-  await write(["jobs"], (tx) => tx.objectStore("jobs").put(job), { label: "Add job" });
+  const n = jobs.filter((j) => Boolean(j.perTable) === perTable).length + 1;
+  const job = { id: newId(), name: name || (perTable ? `Table job ${n}` : `Job ${n}`), count: 1, order: jobs.length, ...(perTable ? { perTable: true } : {}) };
+  await write(["jobs"], (tx) => tx.objectStore("jobs").put(job), { label: perTable ? "Add table job" : "Add job" });
   return job;
 }
 
-// Up or down among the jobs in the same folder (or among those in none).
+// Up or down among the jobs of the same kind (table jobs or not) in the
+// same folder (or among those in none).
 export async function moveJob(id, by) {
   const jobs = await listJobs();
   const i = jobs.findIndex((j) => j.id === id);
   if (i < 0) return;
   let k = i + by;
-  while (k >= 0 && k < jobs.length && folderOf(jobs[k]) !== folderOf(jobs[i])) k += by;
+  const sameList = (j) => folderOf(j) === folderOf(jobs[i]) && Boolean(j.perTable) === Boolean(jobs[i].perTable);
+  while (k >= 0 && k < jobs.length && !sameList(jobs[k])) k += by;
   if (k < 0 || k >= jobs.length) return;
   [jobs[i], jobs[k]] = [jobs[k], jobs[i]];
   await write(["jobs"], async (tx) => {

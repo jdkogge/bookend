@@ -4094,3 +4094,6 @@ dialog.tour-box {
   width: 4em;
   font-variant-numeric: tabular-nums;
 }
+.seating-class {
+  min-width: 10em;
+}

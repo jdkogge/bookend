@@ -1,4 +1,6 @@
-// Setup section: jobs. One list; each job needs one or more students.
+// Setup sections: Jobs (each needs one or more students) and Table jobs
+// (one seat at every table does it, like "Reds get clay"). Both are built
+// here from one list of jobs, split by job.perTable, and share folders.
 // "Where used" can be set on a folder (Clay: on days with the clay units;
 // Primary: K–2nd) or on one job, by classes, grade bands, and units or
 // classwork. A job with nothing set sleeps: it stays here but shows
@@ -35,8 +37,13 @@ function scopeText(scope, lists) {
   return `${who} · ${work.length ? `only days with ${work.join(" or ")}` : "every day"}`;
 }
 
-export function jobsSection() {
-  const list = h("ol", { class: "plain-list job-list", "aria-label": "Jobs" });
+export const jobsSection = () => jobListSection({ table: false });
+export const tableJobsSection = () => jobListSection({ table: true });
+
+function jobListSection({ table }) {
+  const list = h("ol", { class: "plain-list job-list", "aria-label": table ? "Table jobs" : "Jobs" });
+  const noun = table ? "table job" : "job";
+  // Jobs: how often they rotate. Table jobs: how seats are named.
   const auto = h("input", { type: "checkbox", id: "jobs-auto" });
   auto.addEventListener("change", () => setJobsAuto(auto.checked));
   const rotate = h(
@@ -46,7 +53,6 @@ export function jobsSection() {
     h("option", { value: "day" }, "every school day"),
   );
   rotate.addEventListener("change", () => setJobsRotation(rotate.value));
-  // Table seats: colors or numbers, and how many at a table.
   const seatKind = h(
     "select",
     { "aria-label": "Seats are named by" },
@@ -62,50 +68,40 @@ export function jobsSection() {
   const saveSeats = () => setTableSeats({ kind: seatKind.value, count: seatCount.value });
   seatKind.addEventListener("change", saveSeats);
   seatCount.addEventListener("change", saveSeats);
+  const id = table ? "table-jobs" : "jobs";
   const section = h(
     "section",
-    { class: "panel", id: "jobs", "aria-labelledby": "jobs-heading" },
-    h("h2", { class: "label", id: "jobs-heading" }, "Jobs"),
-    h(
-      "p",
-      { class: "small" },
-      "Jobs for students, like Materials helper. Use ",
-      h("strong", {}, "Where used…"),
-      " to pick the classes or days for a job (Clay collector on clay days), or for a whole folder. Jobs used nowhere are dimmed and skipped. See who has which job on the Classes tab.",
-    ),
+    { class: "panel", id, "aria-labelledby": `${id}-heading` },
+    h("h2", { class: "label", id: `${id}-heading` }, table ? "Table jobs" : "Jobs"),
+    table
+      ? h("p", { class: "small" }, "Jobs done by one seat at every table, like “Reds get clay”. Students learn which seat is theirs, so no seating chart is needed. The seat moves on each time jobs rotate.")
+      : h("p", { class: "small" }, "Jobs for students, like Materials helper. See who has which job on the Classes tab."),
+    h("p", { class: "small" }, "Use ", h("strong", {}, "Where used…"), ` to pick the classes or days for a job (${table ? "Clay getter" : "Clay collector"} on clay days), or for a whole folder. Jobs used nowhere are dimmed and skipped.`),
+    table ? h("p", {}, h("label", {}, "Seats are named by ", seatKind), " ", seatCount, " ", seatNames) : null,
     h(
       "div",
       { class: "button-row" },
-      h("button", { type: "button", onclick: () => add() }, "+ Add job"),
+      h("button", { type: "button", onclick: () => add() }, table ? "+ Add table job" : "+ Add job"),
       h("button", { type: "button", onclick: () => addFolder() }, "+ Add folder"),
     ),
     list,
-    h(
-      "p",
-      {},
-      h("label", { class: "check-label", for: "jobs-auto" }, auto, " Rotate automatically"),
-      " ",
-      rotate,
-    ),
-    h("p", { class: "muted small" }, "Jobs move on to the next students in the roster (alphabetical), so everyone gets a turn before anyone repeats. A class only rotates the jobs it needs that week or day. A week or day you change by hand stays as you set it."),
-    h("h3", { class: "label" }, "Table jobs"),
-    h(
-      "p",
-      { class: "small" },
-      "A job set to ",
-      h("strong", {}, "One per table"),
-      " is done by one seat at every table, like “Reds get clay”. Students learn which seat is theirs, so no seating chart is needed. The seat moves on each time jobs rotate.",
-    ),
-    h("p", {}, h("label", {}, "Seats are named by ", seatKind), " ", seatCount, " ", seatNames),
+    table
+      ? h("p", { class: "muted small" }, "Table jobs rotate along with the other jobs (Setup → Jobs). Folders are shared with Jobs.")
+      : [
+          h("p", {}, h("label", { class: "check-label", for: "jobs-auto" }, auto, " Rotate automatically"), " ", rotate),
+          h("p", { class: "muted small" }, "Jobs move on to the next students in the roster (alphabetical), so everyone gets a turn before anyone repeats. A class only rotates the jobs it needs that week or day. A week or day you change by hand stays as you set it."),
+        ],
   );
 
-  let jobs = [];
+  let jobs = []; // this section's kind only
+  let allJobs = [];
   let lists = { classes: [], bands: [], folders: {}, units: [], items: [], names: new Map(), workIds: new Set() };
   async function refresh() {
     let classes, units, items, bands, folders, seats;
-    [jobs, auto.checked, rotate.value, classes, units, items, bands, folders, seats] = await Promise.all([
+    [allJobs, auto.checked, rotate.value, classes, units, items, bands, folders, seats] = await Promise.all([
       listJobs(), jobsAuto(), jobsRotation(), listClasses(), listUnits(), listAllItems(), listBands(), listFolderScopes(), tableSeats(),
     ]);
+    jobs = allJobs.filter((j) => Boolean(j.perTable) === table);
     seatKind.value = seats.kind;
     seatCount.value = String(seats.count);
     fill(seatNames, Array.from({ length: seats.count }, (_, i) => seatInfo(i, seats)).map((x, i) => [i ? ", " : "", x.color ? h("span", { class: `flag-${x.color}`, "aria-hidden": "true" }, "● ") : null, x.name]));
@@ -143,7 +139,7 @@ export function jobsSection() {
     const closed = closedFolders();
     fill(
       list,
-      !jobs.length ? h("li", { class: "muted small" }, "No jobs yet.") : null,
+      !jobs.length ? h("li", { class: "muted small" }, `No ${noun}s yet.`) : null,
       loose.map((job, i) => jobRow(job, i, loose.length)),
       jobFolders(jobs).map((folder) => {
         const inside = jobs.filter((j) => folderOf(j) === folder);
@@ -174,7 +170,7 @@ export function jobsSection() {
 
   // One job: name, how many students, folder, ↑/↓, delete, classes and days.
   function jobRow(job, i, siblings) {
-    const name = h("input", { type: "text", id: `job-name-${job.id}`, value: job.name, "aria-label": `Job ${i + 1} name`, class: "flag-name-input" });
+    const name = h("input", { type: "text", id: `job-name-${job.id}`, value: job.name, "aria-label": `${table ? "Table job" : "Job"} ${i + 1} name`, class: "flag-name-input" });
     name.addEventListener("change", () => {
       const text = name.value.trim();
       if (!text) name.value = job.name;
@@ -184,21 +180,20 @@ export function jobsSection() {
       if (event.key === "Enter") name.blur();
     });
     name.addEventListener("blur", () => setTimeout(() => list.contains(document.activeElement) || refresh()));
-    const count = h(
-      "select",
-      { "aria-label": `${job.name}: students` },
-      Array.from({ length: MAX_JOB_COUNT }, (_, n) => h("option", { value: String(n + 1), selected: !job.perTable && n + 1 === (job.count || 1) }, n ? `${n + 1} students` : "1 student")),
-      h("option", { value: "table", selected: Boolean(job.perTable) }, "One per table"),
-    );
-    count.addEventListener("change", () =>
-      updateJob(job.id, count.value === "table" ? { perTable: true } : { perTable: false, count: Number(count.value) }, "Change job"),
-    );
+    const count = table
+      ? null
+      : h(
+          "select",
+          { "aria-label": `${job.name}: students` },
+          Array.from({ length: MAX_JOB_COUNT }, (_, n) => h("option", { value: String(n + 1), selected: n + 1 === (job.count || 1) }, n ? `${n + 1} students` : "1 student")),
+        );
+    count?.addEventListener("change", () => updateJob(job.id, { count: Number(count.value) }, "Change job"));
     const NEW = "\u0000new";
     const folder = h(
       "select",
       { "aria-label": `${job.name}: folder` },
       h("option", { value: "", selected: !folderOf(job) }, "No folder"),
-      jobFolders(jobs).map((f) => h("option", { value: f, selected: f === folderOf(job) }, f)),
+      jobFolders(allJobs).map((f) => h("option", { value: f, selected: f === folderOf(job) }, f)),
       h("option", { value: NEW }, "New folder…"),
     );
     folder.addEventListener("change", async () => {
@@ -243,12 +238,12 @@ export function jobsSection() {
 
   // A new folder, and which jobs go in it.
   async function addFolder() {
-    if (!jobs.length) return cantDo("No jobs yet. Add a job first, then put it in a folder.");
+    if (!jobs.length) return cantDo(`No ${noun}s yet. Add a ${noun} first, then put it in a folder.`);
     const folder = await askFolderName("New folder", "");
     if (!folder) return;
     const ids = await openPickDialog({
       title: `Jobs in ${folder}`,
-      intro: "Tick the jobs to put in this folder.",
+      intro: `Tick the ${noun}s to put in this folder.`,
       items: jobs.map((j) => ({ id: j.id, label: j.name, detail: folderOf(j) ? `now in ${folderOf(j)}` : "" })),
       selected: jobs.filter((j) => folderOf(j) === folder).map((j) => j.id),
     });
@@ -270,7 +265,7 @@ export function jobsSection() {
   }
 
   async function add() {
-    const job = await addJob();
+    const job = await addJob("", { perTable: table });
     await refresh();
     const box = list.querySelector(`#job-name-${CSS.escape(job.id)}`);
     box?.focus();
@@ -371,7 +366,7 @@ export function jobsSection() {
 
   async function remove(job) {
     const ok = await confirmAction({
-      title: `Delete the job “${job.name}”?`,
+      title: `Delete the ${noun} “${job.name}”?`,
       message: "It comes off every class. Undo brings it back.",
       confirmLabel: "Delete job",
     });

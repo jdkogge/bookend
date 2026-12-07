@@ -322,16 +322,29 @@ test("a table job is done by one seat at each table and rotates through the seat
   await twoClasses(page);
   await page.evaluate(async () => {
     const j = await import("/src/data/jobs.js");
-    for (const name of ["Clay getter", "Table wiper", "Materials"]) {
-      const job = await j.addJob(name);
-      await j.updateJob(job.id, { everyClass: true });
-    }
+    const job = await j.addJob("Materials");
+    await j.updateJob(job.id, { everyClass: true });
   });
-  await page.reload();
-  const section = page.locator("#jobs");
-  await section.getByLabel("Clay getter: students").selectOption("One per table");
-  await section.getByLabel("Table wiper: students").selectOption("One per table");
+  // Table jobs have their own section in Setup.
+  await page.goto("/#/settings/table-jobs");
+  const section = page.locator("#table-jobs");
   await expect(section).toContainText("● Red, ● Blue, ● Green, ● Yellow");
+  for (const [i, name] of ["Clay getter", "Table wiper"].entries()) {
+    await section.getByRole("button", { name: "+ Add table job" }).click();
+    await expect(section.getByLabel(`Table job ${i + 1} name`)).toBeFocused();
+    await page.keyboard.type(name);
+    await page.keyboard.press("Enter");
+  }
+  await expect(section.locator(".job-asleep")).toHaveCount(2);
+  await page.evaluate(async () => {
+    const j = await import("/src/data/jobs.js");
+    for (const job of await j.listJobs()) if (job.perTable) await j.updateJob(job.id, { everyClass: true });
+  });
+  await expect(section.locator(".job-asleep")).toHaveCount(0);
+  // They aren't listed with the other jobs.
+  await page.goto("/#/settings/jobs");
+  await expect(page.locator("#jobs")).toContainText("Materials");
+  await expect(page.locator("#jobs .job-list")).not.toContainText("Clay getter");
 
   await page.goto("/#/classes");
   // Two table jobs, two different seats; Materials still goes to a student.
@@ -367,7 +380,7 @@ test("a table job is done by one seat at each table and rotates through the seat
   await expect(page.locator(".it-class").nth(1)).toContainText("Clay getter: ● Greens");
 
   // Numbered seats instead of colors.
-  await page.goto("/#/settings/jobs");
+  await page.goto("/#/settings/table-jobs");
   await section.getByLabel("Seats are named by").selectOption("numbers");
   await section.getByLabel("Seats at a table").selectOption("3");
   await expect(section).toContainText("Seat 1, Seat 2, Seat 3");
@@ -391,7 +404,11 @@ test("a class with assigned seats names who does a table job at each table", asy
   await dialog.getByLabel("Clay getter: seat").selectOption("Reds at each table");
   await dialog.getByRole("button", { name: "Save" }).click();
 
-  await box(page).getByRole("button", { name: "Seating chart…" }).click();
+  // Setup → Seating charts.
+  await page.goto("/#/settings/seating");
+  const seating = page.locator("#seating");
+  await expect(seating).toContainText("Students choose their seats");
+  await seating.getByRole("button", { name: "Seating chart for Test 3" }).click();
   dialog = page.getByRole("dialog", { name: "Seating chart · Test 3" });
   await expect(dialog.getByLabel("Cy: table")).toBeHidden();
   await dialog.getByLabel("This class has assigned seats").check();
@@ -405,15 +422,20 @@ test("a class with assigned seats names who does a table job at each table", asy
   await dialog.getByLabel("Eli: seat").selectOption("Blue");
   await expect(dialog).not.toContainText("Same seat");
   await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(seating).toContainText("Assigned seats · 3 of 3 placed");
+  await page.goto("/#/classes");
   await expect(box(page).locator(".seat-who")).toHaveText(": Table 1 Dee, Table 2 Cy");
 
   // Turning assigned seats off keeps the chart but stops naming students.
-  await box(page).getByRole("button", { name: "Seating chart…" }).click();
+  await page.goto("/#/settings/seating");
+  await seating.getByRole("button", { name: "Seating chart for Test 3" }).click();
   dialog = page.getByRole("dialog", { name: "Seating chart · Test 3" });
   await dialog.getByLabel("This class has assigned seats").uncheck();
   await dialog.getByRole("button", { name: "Save" }).click();
+  await page.goto("/#/classes");
   await expect(box(page).locator(".seat-who")).toHaveCount(0);
-  await box(page).getByRole("button", { name: "Seating chart…" }).click();
+  await page.goto("/#/settings/seating");
+  await seating.getByRole("button", { name: "Seating chart for Test 3" }).click();
   dialog = page.getByRole("dialog", { name: "Seating chart · Test 3" });
   await dialog.getByLabel("This class has assigned seats").check();
   await expect(dialog.getByLabel("Cy: table")).toHaveValue("2");
