@@ -65,9 +65,12 @@ function jobListSection({ table }) {
     Array.from({ length: MAX_SEATS - MIN_SEATS + 1 }, (_, i) => h("option", { value: String(i + MIN_SEATS) }, `${i + MIN_SEATS} seats`)),
   );
   const seatNames = h("span", { class: "muted small" });
-  const saveSeats = () => setTableSeats({ kind: seatKind.value, count: seatCount.value });
-  seatKind.addEventListener("change", saveSeats);
-  seatCount.addEventListener("change", saveSeats);
+  // Each menu saves only its own choice, on top of what's stored, one
+  // save after another, so quick changes to both menus both stick.
+  let saving = Promise.resolve();
+  const saveSeat = (change) => (saving = saving.then(async () => setTableSeats({ ...(await tableSeats()), ...change })).catch(() => {}));
+  seatKind.addEventListener("change", () => saveSeat({ kind: seatKind.value }));
+  seatCount.addEventListener("change", () => saveSeat({ count: seatCount.value }));
   const id = table ? "table-jobs" : "jobs";
   const section = h(
     "section",
