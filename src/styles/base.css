@@ -4148,6 +4148,15 @@ dialog.tour-box {
   outline-offset: 2px;
   background: var(--color-drop);
 }
+/* Where a timeline row dragged up or down will land. */
+.timeline-label.drop-before {
+  border-top-color: var(--color-accent);
+}
+
+.timeline-label.drop-after {
+  border-bottom-color: var(--color-accent);
+}
+
 .timeline-day.drop-day {
   background: var(--color-drop-over);
   color: var(--color-text);

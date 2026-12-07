@@ -91,6 +91,33 @@ test("keyboard: select items, move them, change their length", async ({ page }) 
   await expect(timeline(page).locator(".timeline-label")).toHaveCount(1);
 });
 
+test("classwork starting the same day: do-now first, exit ticket last; Alt+↑/↓ changes the order", async ({ page }) => {
+  await newUnit(page, "Order");
+  await addItem(page, "Ticket", { type: "Exit ticket" });
+  await addItem(page, "Warm-up", { type: "Do-now / warm-up", start: 1 });
+  await addItem(page, "Later", { start: 2 });
+  await page.reload();
+  const names = () => timeline(page).locator(".timeline-name");
+  await expect(names()).toHaveText(["Warm-up", "Ticket", "Later"]);
+
+  // Move the ticket up: it stays there after a reload.
+  await timeline(page).getByRole("button", { name: /^Ticket,/ }).click();
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect(names()).toHaveText(["Ticket", "Warm-up", "Later"]);
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect(page.getByText("Already first of the classwork starting on day 1.")).toBeVisible();
+  // The new order is saved.
+  await expect.poll(() => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listAllItems()).filter((i) => i.row !== undefined && i.row !== null).length)).toBe(2);
+  await page.reload();
+  await expect(names()).toHaveText(["Ticket", "Warm-up", "Later"]);
+
+  // Only classwork starting the same day changes places.
+  await timeline(page).getByRole("button", { name: /^Later,/ }).click();
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect(page.getByText(/Nothing else starts on day 2/)).toBeVisible();
+  await expect(names()).toHaveText(["Ticket", "Warm-up", "Later"]);
+});
+
 test("unit standards and targets; items pick from the unit's", async ({ page }) => {
   await loadStandards(page);
   await newUnit(page, "Fractions");

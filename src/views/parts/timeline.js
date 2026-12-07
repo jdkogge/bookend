@@ -14,10 +14,13 @@ import { labelMarks } from "../../ui/label-mark.js";
 // to edit the item in a bigger view.
 // dragIds(id): the ids to drag when a row is dragged (onto a folder or
 // another unit); onDragStart(ids) / onDragEnd() say a drag began and ended.
+// reorder: { canDrop(id), drop(id, after) } lets a row dragged within the
+// timeline be dropped above (after false) or below (after true) row id;
+// a line shows where it will go.
 // Returns { dayAt(x), markDay(day) } for dropping classwork onto it:
 // which class day is under the pointer (over the names column, or an
 // empty timeline: after the last day), and highlighting that day's heading.
-export function renderTimeline(box, { items, length, isSelected, onClick, onOpen, dragIds, onDragStart, onDragEnd, labels = [] }) {
+export function renderTimeline(box, { items, length, isSelected, onClick, onOpen, dragIds, onDragStart, onDragEnd, reorder, labels = [] }) {
   if (!items.length) {
     fill(box, h("p", { class: "muted timeline-empty" }, "No classwork yet. Add the first item, or drag classwork here from the left panel."));
     return { dayAt: () => 1, markDay: () => {} };
@@ -34,12 +37,43 @@ export function renderTimeline(box, { items, length, isSelected, onClick, onOpen
     grid.append(h("div", { class: "timeline-day num", "aria-hidden": "true", style: `grid-column: ${d + 1};` }, `D${d}`));
   }
 
+  // Dragging a row over another: a line above or below it (by which half
+  // the pointer is in), and dropping puts it there.
+  const clearLine = () => grid.querySelectorAll(".drop-before, .drop-after").forEach((el) => el.classList.remove("drop-before", "drop-after"));
+  const below = (label, event) => {
+    const r = label.getBoundingClientRect();
+    return event.clientY > r.top + r.height / 2;
+  };
+  const rowDrops = (el, item, label) => {
+    if (!reorder) return;
+    for (const type of ["dragenter", "dragover"]) {
+      el.addEventListener(type, (event) => {
+        if (!reorder.canDrop(item.id)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        const after = below(label(), event);
+        clearLine();
+        label().classList.add(after ? "drop-after" : "drop-before");
+      });
+    }
+    el.addEventListener("dragleave", (event) => {
+      if (!el.contains(event.relatedTarget)) clearLine();
+    });
+    el.addEventListener("drop", (event) => {
+      if (!reorder.canDrop(item.id)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      clearLine();
+      reorder.drop(item.id, below(label(), event));
+    });
+  };
+
   items.forEach((item, i) => {
     const row = i + 2;
     const last = item.startDay + item.days - 1;
     const when = item.days > 1 ? `days ${item.startDay} to ${last}` : `day ${item.startDay}`;
     const selected = isSelected(item.id);
-    grid.append(
+    const parts = [
       h(
         "button",
         {
@@ -58,10 +92,13 @@ export function renderTimeline(box, { items, length, isSelected, onClick, onOpen
           ondragstart: (event) => {
             const ids = dragIds(item.id);
             event.dataTransfer.setData("application/x-classwork", JSON.stringify(ids));
-            event.dataTransfer.effectAllowed = "copy";
+            event.dataTransfer.effectAllowed = "copyMove"; // copy onto folders and units, move within the timeline
             onDragStart?.(ids);
           },
-          ondragend: () => onDragEnd?.(),
+          ondragend: () => {
+            clearLine();
+            onDragEnd?.();
+          },
         },
         h("span", { class: "timeline-name" }, itemName(item), labelMarks(item, labels)),
         h("span", { class: "timeline-type" }, typeLabel(item.type).split(" /")[0]),
@@ -77,7 +114,9 @@ export function renderTimeline(box, { items, length, isSelected, onClick, onOpen
         },
         isQuick(item.type) && item.days === 1 ? "◆" : "",
       ),
-    );
+    ];
+    for (const el of parts) rowDrops(el, item, () => parts[0]);
+    grid.append(...parts);
   });
 
   const lastDay = Math.max(0, ...items.map((i) => i.startDay + i.days - 1));

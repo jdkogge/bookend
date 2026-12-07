@@ -19,7 +19,7 @@ import { loadGradeData } from "./insights.js";
 import { loadJobData, jobsFor, jobApplies, periodDates } from "./jobs.js";
 import { workIdsFor } from "./calendar.js";
 import { openCheckIns } from "./student-notes.js";
-import { itemName, withObjectives } from "./classwork.js";
+import { itemName, withObjectives, classOrder } from "./classwork.js";
 
 export const DEFAULT_CHECK_IN_FLAGS = ["starter-flag-1"]; // Needs conversation
 export const FLAG_WINDOW_DAYS = 28;
@@ -69,12 +69,6 @@ export function checkInsFor(classId, date, { grades, notes, flagIds }) {
   return students.filter((s) => reasons.get(s.id).length).map((student) => ({ student, reasons: reasons.get(student.id) }));
 }
 
-// The order things happen in a class period: warm-up first, exit ticket last.
-const CLASS_ORDER = ["do-now", "lesson", "reading-response", "project-work", "critique", "quiz", "other", "exit-ticket"];
-const classOrder = (type) => {
-  const i = CLASS_ORDER.indexOf(type);
-  return i === -1 ? CLASS_ORDER.indexOf("other") : i;
-};
 
 export function classDay(entry, date, extras, ctx) {
   const { classes } = ctx;

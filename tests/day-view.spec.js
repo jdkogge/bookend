@@ -143,7 +143,7 @@ test("print: slides for each class, saved as PNGs", async ({ page }) => {
   const dialog = page.getByRole("dialog", { name: "Print the day" });
   await dialog.getByRole("radio", { name: /Slides/ }).check();
   await expect(dialog.getByRole("radio", { name: /Full page/ })).toBeHidden();
-  for (const name of ["Jobs", "Standards", "Objectives", "Learning targets", "The week ahead"]) await expect(dialog.getByRole("checkbox", { name })).toBeChecked();
+  for (const name of ["Do-now", "Jobs", "Standards", "Objectives", "Learning targets", "The week ahead", "Exit ticket"]) await expect(dialog.getByRole("checkbox", { name })).toBeChecked();
   await dialog.getByRole("checkbox", { name: "Standards" }).uncheck();
   await dialog.getByRole("checkbox", { name: "Objectives" }).uncheck();
   await dialog.getByRole("button", { name: "Make slides…" }).click();
@@ -153,6 +153,8 @@ test("print: slides for each class, saved as PNGs", async ({ page }) => {
   await expect(pic.getByRole("region", { name: "Jobs" }).locator("img")).toHaveAttribute("alt", /Jobs for 3A, .*Materials: .*Clay: \w+s at each table/);
   await expect(pic.getByRole("region", { name: "Learning targets" }).locator("img")).toHaveAttribute("alt", /I can join coils with slip/);
   await expect(pic.getByRole("region", { name: "The week ahead" }).locator("img")).toHaveAttribute("alt", /Thu, Dec 3: Exit ticket: Ticket 2\. Fri, Dec 4: —/);
+  await expect(pic.getByRole("region", { name: "Exit ticket" }).locator("img")).toHaveAttribute("alt", /Exit ticket for 3A, .*What is slip\?/);
+  await expect(pic.getByRole("region", { name: "Do-now" })).toContainText("No do-now");
   await expect(pic.getByRole("region", { name: "Standards" })).toHaveCount(0);
   const download = page.waitForEvent("download");
   await pic.getByRole("region", { name: "Jobs" }).getByRole("button", { name: "Save" }).click();

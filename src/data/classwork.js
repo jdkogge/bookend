@@ -39,6 +39,19 @@ export const ITEM_TYPES = [
 export const typeLabel = (id) => ITEM_TYPES.find((t) => t.id === id)?.label ?? "Other";
 export const isQuick = (type) => Boolean(ITEM_TYPES.find((t) => t.id === type)?.quick);
 
+// The order things happen in a class period: warm-up first, exit ticket last.
+const CLASS_ORDER = ["do-now", "lesson", "reading-response", "project-work", "critique", "quiz", "other", "exit-ticket"];
+export const classOrder = (type) => {
+  const i = CLASS_ORDER.indexOf(type);
+  return i === -1 ? CLASS_ORDER.indexOf("other") : i;
+};
+
+// Timeline order: by start day; classwork starting the same day goes in
+// the order the teacher dragged it (item.row), or else class order
+// (do-now first, exit ticket last), then oldest first.
+export const timelineOrder = (a, b) =>
+  (a.startDay ?? 1) - (b.startDay ?? 1) || (a.row ?? classOrder(a.type)) - (b.row ?? classOrder(b.type)) || (a.createdAt ?? "").localeCompare(b.createdAt ?? "");
+
 const newest = (a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
 
 // ── Units ──────────────────────────────────
@@ -146,7 +159,7 @@ export async function listItems(unitId = null) {
   const all = await getAll("assignments");
   const mine = all.filter((i) => (i.unitId ?? null) === unitId);
   return unitId
-    ? mine.sort((a, b) => a.startDay - b.startDay || (a.createdAt ?? "").localeCompare(b.createdAt ?? ""))
+    ? mine.sort(timelineOrder)
     : mine.sort(newest);
 }
 

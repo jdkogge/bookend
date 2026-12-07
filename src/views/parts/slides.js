@@ -1,7 +1,7 @@
 // Schedule → Day → Print… → Slides: plain 16:9 pictures (1920×1080 PNG)
 // of one class's day, to copy or save and put in a slide deck. Which
-// slides is up to the teacher: Jobs (drawn in jobs-image.js), Standards,
-// Objectives, Learning targets, and The week ahead. Always light, like
+// slides is up to the teacher: Do-now, Jobs (drawn in jobs-image.js),
+// Standards, Objectives, Learning targets, The week ahead, and Exit ticket. Always light, like
 // printing, with the same heading on every slide. Nothing private (check-
 // ins, notes) is ever on a slide.
 
@@ -14,11 +14,13 @@ import { W, H, PAD, INK, MUTED, fontFamily, wrap, startSlide, drawJobsImage, job
 
 // The slides, in the order they're made.
 export const SLIDES = [
+  { id: "do-now", label: "Do-now" },
   { id: "jobs", label: "Jobs" },
   { id: "standards", label: "Standards" },
   { id: "objectives", label: "Objectives" },
   { id: "targets", label: "Learning targets" },
   { id: "week", label: "The week ahead" },
+  { id: "exit-ticket", label: "Exit ticket" },
 ];
 
 const RULE = "#c8c5bd"; // a light gray between rows
@@ -107,6 +109,15 @@ function rowsFor(kind, c, extras, week) {
     const several = new Set(content.objectives.map((o) => o.unit.id)).size > 1;
     return content.objectives.map((o) => ({ lead: several ? unitName(o.unit) : null, text: o.text }));
   }
+  if (kind === "do-now" || kind === "exit-ticket") {
+    // The question, as big as fits; with several, each one's title in front.
+    const work = c.work.filter((w) => w.item.type === kind);
+    return work.map((w, i) => {
+      const title = w.item.title?.trim();
+      const question = w.item.prompt?.trim();
+      return { lead: work.length > 1 ? title || String(i + 1) : null, text: question || title || "(No question written yet)" };
+    });
+  }
   if (kind === "week")
     return week.map(({ date, day }) => {
       const lines = [...(day.sub ? ["Sub day"] : []), ...day.work.map(workLine)];
@@ -116,6 +127,8 @@ function rowsFor(kind, c, extras, week) {
 }
 
 const EMPTY = {
+  "do-now": "No do-now for this class on this day.",
+  "exit-ticket": "No exit ticket for this class on this day.",
   jobs: "No jobs for this class on this day.",
   standards: "No standards on this day’s classwork or unit.",
   objectives: "No unit objectives. Write them in the unit on Plans.",

@@ -47,6 +47,7 @@ import {
   listTargets,
   saveTarget,
   newObjective,
+  timelineOrder,
 } from "../data/classwork.js";
 import { renderStandardsField } from "./parts/standards-field.js";
 import { renderTargetsField } from "./parts/targets-field.js";
@@ -1479,6 +1480,11 @@ function createView(showDetail) {
       dragIds: (id) => (itemSel.has(id) && itemSel.size > 1 ? itemSel.list() : [id]),
       onDragStart: (ids) => startDrag({ ids, from: "timeline", unitId: unit?.id }),
       onDragEnd: () => endDrag(),
+      reorder: {
+        // One row of this unit's timeline, dropped on another of its rows.
+        canDrop: (id) => dragging?.from === "timeline" && dragging.unitId === unit?.id && dragging.ids.length === 1 && dragging.ids[0] !== id,
+        drop: (id, after) => placeRow(dragging.ids[0], id, after),
+      },
       labels,
     });
     if (hadFocus) restoreFocus(timelineBox, itemSel);
@@ -1921,6 +1927,7 @@ function createView(showDetail) {
     if (start < 0 && records.some((r) => r.startDay + start < 1)) return cantDo("Already on day 1.");
     if (length < 0 && records.every((r) => r.days <= 1)) return cantDo("Already one day long.");
     for (const r of records) {
+      if (start) delete r.row; // its place among the new day's classwork goes back to class order
       r.startDay += start;
       r.days = Math.max(1, r.days + length);
     }
@@ -1935,6 +1942,47 @@ function createView(showDetail) {
     }
     refreshTimeline();
     restoreFocus(timelineBox, itemSel);
+  }
+
+  // Change the order of classwork that starts on the same day, by dragging
+  // a row up or down or with Alt+↑/↓. The day's whole order is saved
+  // (item.row on each), in one Undo step.
+  const currentOf = (id) => (item?.id === id ? item : unitItems.find((i) => i.id === id));
+  const sameDayRows = (day) => unitItems.map((i) => currentOf(i.id)).filter((i) => (i.startDay ?? 1) === day).sort(timelineOrder);
+  function setRowOrder(rows) {
+    rows.forEach((r, i) => (r.row = i));
+    unitItems = unitItems.map((i) => currentOf(i.id)).sort(timelineOrder);
+    saveItems(rows.map((r) => ({ ...r })));
+    refreshTimeline();
+    restoreFocus(timelineBox, itemSel);
+  }
+  function placeRow(id, targetId, after) {
+    const moving = currentOf(id);
+    const target = currentOf(targetId);
+    if (!moving || !target || moving === target) return;
+    const day = moving.startDay ?? 1;
+    if ((target.startDay ?? 1) !== day) {
+      return cantDo(`Dragging up or down changes the order of classwork that starts on the same day. “${itemName(moving)}” starts on day ${day}; {key:classwork-earlier} and {key:classwork-later} move it to another day.`);
+    }
+    const rows = sameDayRows(day).filter((r) => r !== moving);
+    rows.splice(rows.indexOf(target) + (after ? 1 : 0), 0, moving);
+    setRowOrder(rows);
+  }
+  function moveRow(direction) {
+    if (!unit) return cantDo(NO_UNIT);
+    const ids = itemSel.list();
+    if (!ids.length) return cantDo("Select classwork on the timeline first ({key:classwork-prev-item} {key:classwork-next-item}).");
+    if (ids.length > 1) return cantDo("Select just one piece of classwork to move it up or down.");
+    const moving = currentOf(ids[0]);
+    const day = moving.startDay ?? 1;
+    const rows = sameDayRows(day);
+    const from = rows.indexOf(moving);
+    const to = from + direction;
+    if (rows.length === 1) return cantDo(`Nothing else starts on day ${day}. Up and down change the order of classwork that starts on the same day.`);
+    if (to < 0 || to >= rows.length) return cantDo(`Already ${direction < 0 ? "first" : "last"} of the classwork starting on day ${day}.`);
+    rows.splice(from, 1);
+    rows.splice(to, 0, moving);
+    setRowOrder(rows);
   }
 
   // ── Loading ────────────────────────────
@@ -2081,6 +2129,7 @@ function createView(showDetail) {
     },
     stepItem,
     nudge,
+    moveRow,
     // ⌫ outside the lists (which handle it themselves): the highlighted
     // classwork on the timeline, wherever the focus is (after a guide
     // closes, the new classwork is highlighted but the focus isn't on it);
@@ -2155,6 +2204,8 @@ export const classworkPage = {
     { id: "classwork-edit-scoring", key: "e", label: "Edit rubric", description: "Edit the selected classwork’s rubric or scale", run: () => view?.editScoring() },
     { id: "classwork-next-item", key: "ArrowDown", description: "Next item on the timeline", run: () => view?.stepItem(1), toolbar: false },
     { id: "classwork-prev-item", key: "ArrowUp", description: "Previous item on the timeline", run: () => view?.stepItem(-1), toolbar: false },
+    { id: "classwork-row-up", key: "Alt+ArrowUp", description: "Move the item up among classwork starting the same day", run: () => view?.moveRow(-1), toolbar: false },
+    { id: "classwork-row-down", key: "Alt+ArrowDown", description: "Move the item down among classwork starting the same day", run: () => view?.moveRow(1), toolbar: false },
     { id: "classwork-later", key: "ArrowRight", description: "Move the item a day later", run: () => view?.nudge({ start: 1 }), toolbar: false },
     { id: "classwork-earlier", key: "ArrowLeft", description: "Move the item a day earlier", run: () => view?.nudge({ start: -1 }), toolbar: false },
     { id: "classwork-longer", key: "Shift+ArrowRight", description: "Make the item a day longer", run: () => view?.nudge({ length: 1 }), toolbar: false },
