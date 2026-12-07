@@ -1,8 +1,13 @@
 // Units and classwork.
 //
-// unit: { id, title, grade, objective, standardIds, targetIds,
+// unit: { id, title, grade, objectives, standardIds, targetIds,
 //         materials, links, createdAt }
 //   A unit of work, e.g. "Coil pots", planned once and used by any class.
+//   objectives: [{ id, text, standardIds, targetIds }]
+//     What students will learn. An objective's standards are some of the
+//     unit's standards; its targets are some of the unit's targets, and a
+//     target is tied to one objective at most. (Units from before 2026-12-07
+//     had one `objective` text; withObjectives turns it into a list.)
 //
 // item: { id, unitId, title, type, startDay, days, prompt, notes,
 //         standardIds, targetIds, grade, createdAt }
@@ -39,17 +44,45 @@ const newest = (a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
 // ── Units ──────────────────────────────────
 
 export async function listUnits() {
-  return (await getAll("units")).sort(newest);
+  return (await getAll("units")).map(withObjectives).sort(newest);
 }
 
-export const getUnit = (id) => get("units", id);
-export const saveUnit = (u, options) => put("units", u, options);
+export const getUnit = async (id) => {
+  const u = await get("units", id);
+  return u && withObjectives(u);
+};
+export const saveUnit = (u, options) => put("units", tidyObjectives(withObjectives(u)), options);
+
+export const newObjective = (text = "") => ({ id: newId(), text, standardIds: [], targetIds: [] });
+
+// A unit with an objectives list (older units, backups included, had one
+// `objective` text instead).
+export function withObjectives(u) {
+  if (Array.isArray(u.objectives)) return u;
+  const { objective, ...rest } = u;
+  return { ...rest, objectives: objective?.trim() ? [{ ...newObjective(objective), id: `${u.id}-objective` }] : [] };
+}
+
+// Objectives only point at standards and targets the unit still has, and
+// each target is tied to one objective at most (the first one keeps it).
+function tidyObjectives(u) {
+  const taken = new Set();
+  const objectives = u.objectives.map((o) => {
+    const targetIds = (o.targetIds ?? []).filter((id) => u.targetIds.includes(id) && !taken.has(id));
+    targetIds.forEach((id) => taken.add(id));
+    return { ...o, standardIds: (o.standardIds ?? []).filter((id) => u.standardIds.includes(id)), targetIds };
+  });
+  return { ...u, objectives };
+}
+
+// The objective a unit's target is tied to, if any.
+export const objectiveOf = (u, targetId) => u.objectives?.find((o) => o.targetIds.includes(targetId)) ?? null;
 
 export function createUnit({ grade = "" } = {}) {
   return saveUnit({
     title: "",
     grade,
-    objective: "",
+    objectives: [],
     standardIds: [],
     targetIds: [],
     materials: "",

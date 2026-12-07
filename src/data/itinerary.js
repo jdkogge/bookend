@@ -19,7 +19,7 @@ import { loadGradeData } from "./insights.js";
 import { loadJobData, jobsFor, jobApplies, periodDates } from "./jobs.js";
 import { workIdsFor } from "./calendar.js";
 import { openCheckIns } from "./student-notes.js";
-import { itemName } from "./classwork.js";
+import { itemName, withObjectives } from "./classwork.js";
 
 export const DEFAULT_CHECK_IN_FLAGS = ["starter-flag-1"]; // Needs conversation
 export const FLAG_WINDOW_DAYS = 28;
@@ -117,7 +117,7 @@ export const byPeriod = (a, b) => (a.period?.start ?? "99") .localeCompare(b.per
 // What a class's slides show for the day (views/parts/slides.js):
 //   standards  [{ code, text }]   the day's classwork's standards
 //   targets    [text]             the day's classwork's learning targets
-//   objectives [{ unit, text }]   the big objective of each running unit
+//   objectives [{ unit, text }]   the objectives of each running unit
 // Standards and targets come from the day's classwork; if it has none,
 // from the units running that day.
 export function slideContent(c, { standards = [], targets = [] }) {
@@ -136,6 +136,8 @@ export function slideContent(c, { standards = [], targets = [] }) {
     targets: idsOf("targetIds")
       .map((id) => targetById.get(id)?.text?.trim())
       .filter(Boolean),
-    objectives: running.filter((u) => u.objective?.trim()).map((u) => ({ unit: u, text: u.objective.trim() })),
+    objectives: running.flatMap((u) =>
+      withObjectives(u).objectives.filter((o) => o.text?.trim()).map((o) => ({ unit: u, text: o.text.trim() })),
+    ),
   };
 }

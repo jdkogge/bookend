@@ -91,7 +91,7 @@ const targetTexts = (thing, ctx) => {
   return ctx.targets.filter((t) => ids.has(t.id)).map((t) => t.text.toLowerCase());
 };
 const allText = (thing) =>
-  [thing.record.title, thing.record.objective, thing.record.notes, thing.record.materials, thing.record.prompt, ...(thing.items ?? []).flatMap((i) => [i.title, i.notes, i.prompt])]
+  [thing.record.title, ...(thing.record.objectives ?? []).map((o) => o.text), thing.record.objective, thing.record.notes, thing.record.materials, thing.record.prompt, ...(thing.items ?? []).flatMap((i) => [i.title, i.notes, i.prompt])]
     .filter(Boolean)
     .join(" ")
     .toLowerCase();

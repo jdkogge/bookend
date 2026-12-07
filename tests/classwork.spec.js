@@ -118,6 +118,61 @@ test("unit standards and targets; items pick from the unit's", async ({ page }) 
   await expect(details(page).getByLabel(/T:2\.3/)).not.toBeChecked();
 });
 
+test("a unit has several objectives, each with some of its standards and targets", async ({ page }) => {
+  await loadStandards(page);
+  await newUnit(page, "Fractions");
+  await page.getByLabel("Grade level").selectOption({ label: "3rd grade" });
+  await page.getByRole("region", { name: "Standards" }).getByRole("button", { name: "Choose standards…" }).click();
+  const picker = page.getByRole("dialog", { name: "Choose standards" });
+  await picker.getByLabel(/T:1\.3/).check();
+  await picker.getByLabel(/T:2\.3/).check();
+  await picker.getByRole("button", { name: "Done" }).click();
+  const targets = page.getByRole("region", { name: "Learning targets" });
+  await targets.getByLabel(/Write a new target/).fill("I can name a fraction.");
+  await page.keyboard.press("Enter");
+  await expect(targets.locator(".chip")).toHaveCount(1);
+  await page.getByLabel(/Write a new target/).first().blur();
+
+  // O adds an objective and puts the cursor in it.
+  const objectives = page.getByRole("region", { name: "Objectives" });
+  await page.keyboard.press("o");
+  await expect(objectives.getByLabel("Objective 1")).toBeFocused();
+  await page.keyboard.type("Compare fractions.");
+  await objectives.locator(".objective").first().getByLabel(/T:1\.3/).check();
+  await expect(objectives.getByText("Not tied to an objective")).toBeVisible();
+  await objectives.locator(".objective").first().getByLabel("I can name a fraction.").check();
+  await expect(objectives.getByText("Not tied to an objective")).toBeHidden();
+
+  // A second objective; a target written under it is tied to it only.
+  await objectives.getByRole("button", { name: /Add objective/ }).click();
+  await page.keyboard.type("Add fractions.");
+  const second = objectives.locator(".objective").nth(1);
+  await expect(second.getByLabel("I can name a fraction.")).toHaveCount(0); // tied to objective 1
+  await second.getByLabel(/Write a new target for it/).fill("I can add fractions.");
+  await page.keyboard.press("Enter");
+  await expect(second.getByLabel("I can add fractions.")).toBeChecked();
+  await expect(objectives.locator(".objective").first().getByLabel("I can add fractions.")).toHaveCount(0);
+  await expect(targets.locator(".chip")).toHaveCount(2); // the unit has it too
+  await second.getByLabel(/Write a new target for it/).blur();
+  await saved(page);
+
+  await page.reload();
+  const first = objectives.locator(".objective").first();
+  await expect(objectives.getByLabel("Objective 1")).toHaveValue("Compare fractions.");
+  await expect(objectives.getByLabel("Objective 2")).toHaveValue("Add fractions.");
+  await expect(first.getByLabel(/T:1\.3/)).toBeChecked();
+  await expect(first.getByLabel(/T:2\.3/)).not.toBeChecked();
+  await expect(first.getByLabel("I can name a fraction.")).toBeChecked();
+
+  // Removing an objective (it has words, so it asks first) unties its targets.
+  await first.getByRole("button", { name: "Remove objective…" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
+  await expect(objectives.locator(".objective")).toHaveCount(1);
+  await expect(objectives.getByLabel("Objective 1")).toHaveValue("Add fractions.");
+  await expect(objectives.getByText("Not tied to an objective")).toBeVisible();
+  await expect(objectives.locator(".objective").getByLabel("I can name a fraction.")).not.toBeChecked();
+});
+
 test("a unit can cover a range of grades; the standards picker starts on the range", async ({ page }) => {
   await loadStandards(page);
   await newUnit(page, "Lines");
@@ -221,7 +276,7 @@ test("assignments from before units are converted, nothing lost", async ({ conte
   await expect(left.locator(".units-list")).toContainText("Coil pots");
   await expect(left.locator(".classwork-list")).toContainText("Warm-up");
   await expect(heading(page)).toHaveText("Coil pots");
-  await expect(page.getByLabel(/Objective/)).toHaveValue("Build a pot.");
+  await expect(page.getByLabel("Objective 1")).toHaveValue("Build a pot.");
   await left.getByRole("button", { name: /Warm-up/ }).click();
   await expect(page.getByLabel(/Question/)).toHaveValue("What is clay?");
 });

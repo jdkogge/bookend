@@ -32,7 +32,7 @@ test("the new-unit guide walks through every step and saves it all", async ({ pa
   // 1 · Name and grade
   await wizard(page).getByLabel("Title").fill("Fractions");
   await wizard(page).getByLabel(/Grade level/).selectOption({ label: "3rd grade" });
-  await wizard(page).getByLabel("Big objective").fill("Compare fractions.");
+  await wizard(page).getByLabel(/^Objective/).fill("Compare fractions.");
   await nextKey(page);
 
   // 2 · Standards and targets
@@ -85,6 +85,7 @@ test("the new-unit guide walks through every step and saves it all", async ({ pa
   // The editor shows it all.
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fractions");
   await expect(page.getByRole("region", { name: "Timeline" }).locator(".timeline-label")).toHaveCount(3);
+  await expect(page.getByLabel("Objective 1")).toHaveValue("Compare fractions.");
   await expect(page.getByRole("complementary", { name: "Details" })).toContainText("Test Class 06");
 });
 

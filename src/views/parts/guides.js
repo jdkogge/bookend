@@ -15,6 +15,7 @@ import {
   isQuick,
   getUnit,
   saveUnit,
+  newObjective,
   getItem,
   saveItem,
   createItem,
@@ -187,13 +188,20 @@ export async function openUnitGuide(unitId) {
       render(box) {
         const title = h("input", { type: "text", id: "g-title", class: "wide-input", value: unit.title, autocomplete: "off", placeholder: "e.g. Coil pots" });
         const grade = gradeRangeControl("g-grade", unit, () => {});
-        const objective = h("textarea", { id: "g-objective", rows: 3, placeholder: "Students will…" }, unit.objective ?? "");
+        // The unit's first objective; more can be added on the unit page.
+        const objective = h("textarea", { id: "g-objective", rows: 3, placeholder: "Students will…" }, unit.objectives[0]?.text ?? "");
         title.addEventListener("input", () => (unit.title = title.value));
-        objective.addEventListener("input", () => (unit.objective = objective.value));
-        box.append(row("g-title", "Title", title), row("g-grade", "Grade level", grade, "filters the standards"), row("g-objective", "Big objective", objective));
+        objective.addEventListener("input", () => {
+          if (!unit.objectives.length) unit.objectives.push(newObjective());
+          unit.objectives[0].text = objective.value;
+        });
+        box.append(row("g-title", "Title", title), row("g-grade", "Grade level", grade, "filters the standards"), row("g-objective", "Objective", objective, "add more on the unit page"));
       },
       async leave({ check }) {
         if (check && !unit.title.trim()) return "Give the unit a title.";
+        // A box typed in and then emptied leaves no blank objective behind.
+        const first = unit.objectives[0];
+        if (first && !first.text.trim() && !first.standardIds.length && !first.targetIds.length) unit.objectives.shift();
         await saveUnitNow();
       },
     },

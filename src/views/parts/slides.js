@@ -103,7 +103,10 @@ function rowsFor(kind, c, extras, week) {
   const content = slideContent(c, extras);
   if (kind === "standards") return content.standards.map((s) => ({ lead: s.code, text: s.text }));
   if (kind === "targets") return content.targets.map((t) => ({ text: t }));
-  if (kind === "objectives") return content.objectives.map((o) => ({ lead: content.objectives.length > 1 ? unitName(o.unit) : null, text: o.text }));
+  if (kind === "objectives") {
+    const several = new Set(content.objectives.map((o) => o.unit.id)).size > 1;
+    return content.objectives.map((o) => ({ lead: several ? unitName(o.unit) : null, text: o.text }));
+  }
   if (kind === "week")
     return week.map(({ date, day }) => {
       const lines = [...(day.sub ? ["Sub day"] : []), ...day.work.map(workLine)];
@@ -115,7 +118,7 @@ function rowsFor(kind, c, extras, week) {
 const EMPTY = {
   jobs: "No jobs for this class on this day.",
   standards: "No standards on this day’s classwork or unit.",
-  objectives: "No unit objective. Write one in the unit on Plans.",
+  objectives: "No unit objectives. Write them in the unit on Plans.",
   targets: "No learning targets on this day’s classwork or unit.",
   week: "This class doesn’t meet in the week ahead.",
 };

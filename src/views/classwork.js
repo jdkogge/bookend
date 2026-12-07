@@ -45,6 +45,8 @@ import {
   copyItems,
   itemName,
   listTargets,
+  saveTarget,
+  newObjective,
 } from "../data/classwork.js";
 import { renderStandardsField } from "./parts/standards-field.js";
 import { renderTargetsField } from "./parts/targets-field.js";
@@ -1475,7 +1477,127 @@ function createView(showDetail) {
     if (hadFocus) restoreFocus(timelineBox, itemSel);
   }
 
-  let redrawUnitFields = null; // redraws the unit's standards and targets
+  let redrawUnitFields = null; // redraws the unit's standards, objectives, and targets
+  let addObjective = null; // adds an objective to the open unit
+
+  // The unit's objectives, each with some of the unit's standards and
+  // targets ticked, and a box to write a new target for it. Each
+  // objective's parts are made once and kept, so typing in one is never
+  // lost to a redraw.
+  function objectivesField(u, { onEdit, autosave, redraw }) {
+    const list = h("div", { class: "objective-list" });
+    const untied = h("div", {});
+    const element = h(
+      "div",
+      {},
+      h("p", { class: "muted small" }, "What students will learn across the unit. Tick the standards and learning targets each one covers; a target goes with one objective."),
+      list,
+      untied,
+      h("div", { class: "button-row" }, h("button", { type: "button", onclick: () => add() }, "+ Add objective ", keyCaps(keyFor("classwork-add-objective")))),
+    );
+    const parts = new Map(); // objective id → its parts
+
+    const changed = () => {
+      redraw();
+      autosave.save();
+    };
+
+    function build(o) {
+      const label = h("label", { for: `u-obj-${o.id}` });
+      const text = bindText(h("textarea", { id: `u-obj-${o.id}`, rows: 2, placeholder: "Students will…" }), o, "text", { onEdit, autosave });
+      const std = h("div", {});
+      const tgt = h("div", {});
+      const input = h("input", { type: "text", id: `u-obj-${o.id}-new`, class: "wide-input", placeholder: "I can…", autocomplete: "off" });
+      input.addEventListener("keydown", async (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        const words = input.value.trim();
+        if (!words) return;
+        input.value = "";
+        // Linked to the objective's standards (or the unit's, if it has none).
+        const saved = await saveTarget({ text: words, standardIds: [...(o.standardIds.length ? o.standardIds : u.standardIds)] });
+        if (!targets.some((t) => t.id === saved.id)) targets.push(saved);
+        if (!u.targetIds.includes(saved.id)) u.targetIds = [...u.targetIds, saved.id];
+        for (const other of u.objectives) other.targetIds = other.targetIds.filter((id) => id !== saved.id);
+        o.targetIds = [...o.targetIds, saved.id];
+        changed();
+      });
+      const el = h(
+        "div",
+        { class: "objective" },
+        h("div", { class: "form-row" }, label, text),
+        h("h4", {}, "Standards"),
+        std,
+        h("h4", {}, "Learning targets"),
+        tgt,
+        h(
+          "div",
+          { class: "form-row" },
+          h("label", { for: input.id }, "Write a new target for it", h("span", { class: "muted small" }, keyed(" (press {key:Enter}; saved to your library)"))),
+          input,
+        ),
+        h("div", { class: "button-row" }, h("button", { type: "button", onclick: () => remove(o) }, "Remove objective…")),
+      );
+      return { el, label, std, tgt };
+    }
+
+    function render() {
+      // Keep focus on the checkbox just ticked (the lists are rebuilt).
+      const focusedId = element.contains(document.activeElement) ? document.activeElement.id : null;
+      const unitStandards = u.standardIds.map((id) => standards.find((x) => x.id === id)).filter(Boolean);
+      const unitTargets = u.targetIds.map((id) => targets.find((t) => t.id === id)).filter(Boolean);
+      for (const id of parts.keys()) if (!u.objectives.some((o) => o.id === id)) parts.delete(id);
+      u.objectives.forEach((o, i) => {
+        // A standard or target taken out of the unit leaves its objective too.
+        o.standardIds = o.standardIds.filter((id) => u.standardIds.includes(id));
+        o.targetIds = o.targetIds.filter((id) => u.targetIds.includes(id));
+        if (!parts.has(o.id)) parts.set(o.id, build(o));
+        const p = parts.get(o.id);
+        p.label.textContent = `Objective ${i + 1}`;
+        const toggle = (key) => (id, on) => {
+          if (on && key === "targetIds") for (const other of u.objectives) other.targetIds = other.targetIds.filter((x) => x !== id);
+          o[key] = on ? [...o[key], id] : o[key].filter((x) => x !== id);
+          changed();
+        };
+        fill(p.std, subsetChecklist(`u-obj-${o.id}-std`, unitStandards.map((x) => ({ id: x.id, label: `${x.code} ${x.text}` })), o.standardIds, toggle("standardIds")));
+        // Targets tied to another objective aren't offered here.
+        const free = unitTargets.filter((t) => o.targetIds.includes(t.id) || !u.objectives.some((other) => other.targetIds.includes(t.id)));
+        fill(p.tgt, subsetChecklist(`u-obj-${o.id}-tgt`, free.map((t) => ({ id: t.id, label: t.text })), o.targetIds, toggle("targetIds")));
+      });
+      // Only re-place the objectives when the list changed, so a box being
+      // typed in keeps the cursor.
+      const wanted = u.objectives.map((o) => parts.get(o.id).el);
+      if (wanted.length !== list.children.length || wanted.some((el, i) => list.children[i] !== el)) {
+        fill(list, wanted.length ? wanted : h("p", { class: "muted" }, "No objectives yet."));
+      }
+      const loose = u.objectives.length ? unitTargets.filter((t) => !u.objectives.some((o) => o.targetIds.includes(t.id))) : [];
+      fill(untied, loose.length ? [h("h4", {}, "Not tied to an objective"), h("ul", { class: "plain-list small" }, loose.map((t) => h("li", {}, t.text)))] : null);
+      if (focusedId && document.activeElement?.id !== focusedId) document.getElementById(focusedId)?.focus();
+    }
+
+    function add() {
+      const o = newObjective();
+      u.objectives.push(o);
+      changed();
+      document.getElementById(`u-obj-${o.id}`)?.focus();
+    }
+
+    async function remove(o) {
+      const filled = o.text.trim() || o.standardIds.length || o.targetIds.length;
+      if (filled) {
+        const ok = await confirmAction({
+          title: "Remove this objective?",
+          message: "Its targets stay in the unit, just not tied to an objective. ({key:undo} brings it back.)",
+          confirmLabel: "Remove",
+        });
+        if (!ok) return;
+      }
+      u.objectives = u.objectives.filter((x) => x !== o);
+      changed();
+    }
+
+    return { element, render, add };
+  }
 
   function buildUnitEditor() {
     const record = unit; // save this unit specifically
@@ -1506,12 +1628,15 @@ function createView(showDetail) {
     timelineDrops(timelineSection);
     const stdBox = h("div", {});
     const tgtBox = h("div", {});
+    const objectives = objectivesField(unit, { onEdit, autosave, redraw: () => redraw() });
     const redraw = () => {
       renderStandardsField(stdBox, { record: unit, standards, packs, onChange: () => { redraw(); autosave.save(); if (!item) renderRight(); } });
       renderTargetsField(tgtBox, { record: unit, targets, standards, inputId: "u-new-target", onChange: () => { redraw(); autosave.save(); } });
+      objectives.render();
     };
     redraw();
     redrawUnitFields = redraw;
+    addObjective = objectives.add;
 
     fill(main,
       h("div", { class: "page-heading" }, h("div", {}, heading, autosave.status)),
@@ -1522,8 +1647,8 @@ function createView(showDetail) {
         field("u-grade", "Grade level", grade, "for the standards list"),
       ),
       timelineSection,
-      section("u-objective", "Big objective", field("u-objective-field", "Objective", bindText(h("textarea", { id: "u-objective-field", rows: 3 }), unit, "objective", { onEdit, autosave }), "what students will learn across the unit")),
       section("u-standards", "Standards", stdBox),
+      section("u-objectives", "Objectives", objectives.element),
       section("u-targets", "Learning targets", tgtBox),
       section(
         "u-materials",
@@ -1548,6 +1673,7 @@ function createView(showDetail) {
     timelineBox = null;
     unitSave = null;
     redrawUnitFields = null;
+    addObjective = null;
     // The old item's editor goes with the old main view (otherwise it would
     // try to redraw its dates for an item that's no longer open).
     itemEditor = null;
@@ -1937,6 +2063,10 @@ function createView(showDetail) {
       await startNewStandalone();
     },
     addItem,
+    addObjective: () => {
+      if (addObjective) return addObjective();
+      return cantDo(item ? "Objectives belong to units; this classwork isn’t in one. Open a unit first." : "Open a unit first, or press {key:classwork-new-unit} to make one.");
+    },
     stepItem,
     nudge,
     // ⌫ outside the lists (which handle it themselves): the highlighted
@@ -1972,6 +2102,7 @@ export const classworkPage = {
       rows: [
         { ids: ["classwork-new-unit"], text: "New unit" },
         { ids: ["classwork-add-item"], text: "Add classwork to the open unit" },
+        { ids: ["classwork-add-objective"], text: "Add an objective to the open unit" },
         { ids: ["classwork-new-standalone"], text: "New classwork, not in a unit" },
       ],
     },
@@ -2003,6 +2134,7 @@ export const classworkPage = {
   actions: [
     { id: "classwork-new-unit", key: "n", label: "+ New unit", description: "New unit", run: () => view?.newUnit() },
     { id: "classwork-add-item", key: "i", label: "+ Add classwork", description: "Add classwork to the open unit", run: () => view?.addItem() },
+    { id: "classwork-add-objective", key: "o", label: "+ Add objective", description: "Add an objective to the open unit", run: () => view?.addObjective(), toolbar: false },
     { id: "classwork-new-standalone", key: "Shift+N", label: "+ Classwork", description: "New classwork, not in a unit", run: () => view?.newStandalone() },
     { id: "classwork-add-to-folder", key: "f", label: "Add to folder…", description: "Add the selected (or open) unit or classwork to folders", run: () => view?.addToFolder() },
     { id: "classwork-schedule", key: "Shift+S", label: "Schedule…", description: "Schedule the open unit (or classwork) for classes", run: () => view?.schedule() },
