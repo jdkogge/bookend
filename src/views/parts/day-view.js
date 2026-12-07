@@ -106,7 +106,8 @@ export function printItinerary(days, { layout = "full", labels = [] } = {}) {
   setTimeout(done, 1000);
 }
 
-// Ask how to print: "full" or "half" (or null if cancelled).
+// Ask how to print: "full", "half", "receipt", or "slides" (the jobs
+// picture, views/parts/jobs-image.js); null if cancelled.
 export function choosePrint({ intro, nextLabel, current = "full" }) {
   return new Promise((resolve) => {
     let answer = null;
@@ -132,9 +133,14 @@ export function choosePrint({ intro, nextLabel, current = "full" }) {
         radio("full", "Full page", "this day on one letter page"),
         radio("half", "Two days, half a page each", `this day and ${nextLabel} on one page`),
         radio("receipt", "Receipt paper (80 mm)", "this day in one narrow column, headings above their text"),
+        radio("slides", "Jobs picture for slides", "a wide picture of each class’s jobs to copy or save, not printed"),
       ),
       h("div", { class: "dialog-actions" }, cancel, print),
     );
+    // The jobs picture isn't printed, so the button says what happens next.
+    const label = () => (print.textContent = dialog.querySelector('input[name="it-print"]:checked')?.value === "slides" ? "Make picture…" : "Print");
+    dialog.addEventListener("change", label);
+    label();
     cancel.addEventListener("click", () => dialog.close());
     print.addEventListener("click", () => {
       answer = dialog.querySelector('input[name="it-print"]:checked')?.value ?? "full";

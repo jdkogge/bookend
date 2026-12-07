@@ -28,6 +28,7 @@ import { dayEntries, listDayNotes, setDayNote } from "../data/calendar.js";
 import { startNewUnit } from "./classwork.js";
 import { editSubDay } from "./parts/sub-days.js";
 import { dayItinerary, printItinerary, choosePrint } from "./parts/day-view.js";
+import { openJobsImage } from "./parts/jobs-image.js";
 import { listLabels, labelsOf } from "../data/labels.js";
 import { labelMarks } from "../ui/label-mark.js";
 import { loadItineraryExtras, classDay, byPeriod } from "../data/itinerary.js";
@@ -628,6 +629,11 @@ function createView(showDetail) {
     if (!choice) return;
     setSetting("itineraryPrint", choice);
     if (!extras) extras = await loadItineraryExtras();
+    if (choice === "slides") {
+      const withJobs = classDaysOn(first).filter((c) => c.jobs.length);
+      if (!withJobs.length) return cantDo(`No jobs on ${formatWithWeekday(first)}. Choose where each job is used in Setup → Jobs.`);
+      return openJobsImage(first, withJobs);
+    }
     const dates = choice === "half" ? [first, schoolDay(addDays(first, 1), 1)] : [first];
     printItinerary(dates.map((d) => [d, classDaysOn(d), schedule.closed.get(d) ?? null]), { layout: choice, labels });
   }

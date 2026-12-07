@@ -123,3 +123,28 @@ test("classwork is listed in class order (warm-up first, exit ticket last); rece
   expect(html).not.toContain("Friday");
   expect(await page.evaluate(() => window.pageRule)).toBe(true);
 });
+
+test("print: a jobs picture for slides, saved as a PNG", async ({ page }) => {
+  await setup(page);
+  // A table job, which every class gets (it takes no students).
+  await page.evaluate(async () => {
+    const j = await import("/src/data/jobs.js");
+    const clay = await j.addJob("Clay", { perTable: true });
+    await j.updateJob(clay.id, { everyClass: true });
+  });
+  await page.reload();
+  await expect(page.locator(".it-class")).toHaveCount(2);
+  await page.keyboard.press("Shift+P");
+  const dialog = page.getByRole("dialog", { name: "Print the day" });
+  await dialog.getByRole("radio", { name: /Jobs picture/ }).check();
+  await dialog.getByRole("button", { name: "Make picture…" }).click();
+  const pic = page.getByRole("dialog", { name: "Jobs picture for slides" });
+  // Both classes have the Clay table job, so there's a class menu.
+  await expect(pic.getByRole("combobox", { name: "Class" })).toBeVisible();
+  await expect(pic.locator("img")).toHaveAttribute("alt", /Jobs for 3A, .*Materials: .*Clay: \w+s at each table/);
+  const download = page.waitForEvent("download");
+  await pic.getByRole("button", { name: "Save image" }).click();
+  expect((await download).suggestedFilename()).toBe("Jobs 3A 2026-12-03.png");
+  await pic.getByRole("combobox", { name: "Class" }).selectOption({ label: "4B" });
+  await expect(pic.locator("img")).toHaveAttribute("alt", /Jobs for 4B/);
+});

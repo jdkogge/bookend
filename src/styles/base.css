@@ -4101,3 +4101,13 @@ dialog.tour-box {
 .seating-class {
   min-width: 10em;
 }
+
+/* Schedule → Day → Print… → Jobs picture for slides (views/parts/jobs-image.js) */
+.jobs-image-dialog { max-width: min(46rem, 94vw); }
+.jobs-image-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: var(--border-width) solid var(--color-border);
+  margin-block: var(--space-3) var(--space-2);
+}
