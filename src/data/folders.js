@@ -129,7 +129,7 @@ export function ruleFields(ctx) {
   return {
     kind: {
       label: "Kind",
-      options: [["unit", "Unit"], ["item", "Standalone classwork"]],
+      options: [["unit", "Unit"], ["item", "Library classwork (not in a unit)"]],
       test: (t, v) => t.kind === v,
     },
     type: {
@@ -227,7 +227,7 @@ export function matchesRules(thing, rules, fields) {
 export const LIBRARY = [
   { id: "lib:all", name: "All classwork", test: () => true },
   { id: "lib:units", name: "Units", test: (t) => t.kind === "unit" },
-  { id: "lib:standalone", name: "Standalone", test: (t) => t.kind === "item" },
+  { id: "lib:standalone", name: "Library", test: (t) => t.kind === "item" },
   { id: "lib:unscheduled", name: "Not scheduled", rules: { match: "all", conditions: [{ field: "scheduled", value: "no" }] } },
   { id: "lib:this-week", name: "Scheduled this week", rules: { match: "all", conditions: [{ field: "when", value: "this-week" }] } },
 ];

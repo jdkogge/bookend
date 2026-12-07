@@ -237,7 +237,7 @@ function createView(showDetail) {
   const search = h("input", { type: "search", id: "classwork-search", placeholder: "Search", "aria-label": "Search classwork" });
   const filterToggle = h("button", { type: "button", class: "small-button", "aria-expanded": "false", "aria-controls": "classwork-filters" }, "Filter");
   const filterBox = h("div", { class: "filter-box", id: "classwork-filters", hidden: true });
-  const tree = h("nav", { class: "folder-tree", "aria-label": "Library and folders" });
+  const tree = h("nav", { class: "folder-tree", "aria-label": "Views and folders" });
   const sourceBar = h("div", { class: "source-bar" });
   const lists = h("div", {});
   search.addEventListener("input", renderLeft);
@@ -666,7 +666,7 @@ function createView(showDetail) {
     shownUnitItems.forEach((t) => kindOf.set(t.record.id, "unit-item"));
     listSel.prune();
     const filtered = words || Object.values(filters).some(Boolean);
-    // A section shows only when it has something (no empty "Standalone"
+    // A section shows only when it has something (no empty "Library"
     // under the Units folder); if both are empty, one line says so.
     const section = (key, title, cls, list, button) =>
       list.length
@@ -679,7 +679,7 @@ function createView(showDetail) {
       lists,
       section("sec:units", "Units", "units-list", shownUnits, unitButton),
       section("sec:unit-items", "From units", "unit-items-list", shownUnitItems, unitItemButton),
-      section("sec:standalone", "Standalone", "standalone-list", shownItems, itemButton),
+      section("sec:standalone", "Library", "standalone-list", shownItems, itemButton),
       shownUnits.length || shownItems.length || shownUnitItems.length ? null : h("p", { class: "muted small" }, filtered ? "Nothing matches." : isUserFolder(currentSource()) && currentSource().kind === "folder" ? keyed("This folder is empty. Drag units onto it, or select them and press {key:classwork-add-to-folder}.") : "Nothing here yet."),
     );
     if (hadFocus) restoreFocus(lists, listSel);
@@ -809,7 +809,7 @@ function createView(showDetail) {
     const itemIds = ids.filter((id) => kindOf.get(id) === "item");
     const parts = [];
     if (unitIds.length) parts.push(`${unitIds.length} ${unitIds.length === 1 ? "unit" : "units"}`);
-    if (itemIds.length) parts.push(`${itemIds.length} standalone`);
+    if (itemIds.length) parts.push(`${itemIds.length} library classwork`);
     const ok = await confirmAction({
       title: `Delete ${parts.join(" and ")}?`,
       message: [unitIds.length ? "A unit’s classwork is deleted with it. Learning targets stay in your library." : "This can’t be undone, except by importing a backup."],
@@ -1285,7 +1285,7 @@ function createView(showDetail) {
       const grade = gradeRangeControl("i-grade", item, () => {
         autosave.save();
         renderRight();
-      });
+      }, { blank: "Any grade" });
       const stdBox = h("div", {});
       const tgtBox = h("div", {});
       const redraw = () => {
@@ -1425,12 +1425,12 @@ function createView(showDetail) {
     } else {
       fill(main,
         h("h1", { class: "visually-hidden" }, "Plans"), // the tab already says it
-        h("p", {}, "Plan a unit once (its classwork laid out over class days), then schedule it for any class. Use standalone classwork for one-offs."),
+        h("p", {}, "Plan a unit once (its classwork laid out over class days), then schedule it for any class. Classwork in the library can go into any unit, or straight onto a class’s day."),
         h(
           "div",
           { class: "button-row" },
           h("button", { type: "button", onclick: () => view.newUnit() }, "+ New unit ", keyCaps(keyFor("classwork-new-unit"))),
-          h("button", { type: "button", onclick: () => view.newStandalone() }, "+ New standalone classwork ", keyCaps(keyFor("classwork-new-standalone"))),
+          h("button", { type: "button", onclick: () => view.newStandalone() }, "+ New library classwork ", keyCaps(keyFor("classwork-new-standalone"))),
         ),
       );
     }
@@ -1780,7 +1780,7 @@ function createView(showDetail) {
   };
 }
 
-const NO_UNIT = "Open a unit first (or {key:classwork-new-standalone} for standalone classwork).";
+const NO_UNIT = "Open a unit first (or {key:classwork-new-standalone} for new classwork in the library).";
 
 export const classworkPage = {
   path: "classwork",
@@ -1790,7 +1790,7 @@ export const classworkPage = {
       rows: [
         { ids: ["classwork-new-unit"], text: "New unit" },
         { ids: ["classwork-add-item"], text: "Add classwork to the open unit" },
-        { ids: ["classwork-new-standalone"], text: "New standalone classwork" },
+        { ids: ["classwork-new-standalone"], text: "New classwork in the library (not in a unit)" },
       ],
     },
     {
@@ -1821,9 +1821,9 @@ export const classworkPage = {
   actions: [
     { id: "classwork-new-unit", key: "n", label: "+ New unit", description: "New unit", run: () => view?.newUnit() },
     { id: "classwork-add-item", key: "i", label: "+ Add classwork", description: "Add classwork to the open unit", run: () => view?.addItem() },
-    { id: "classwork-new-standalone", key: "Shift+N", label: "+ Standalone", description: "New standalone classwork", run: () => view?.newStandalone() },
+    { id: "classwork-new-standalone", key: "Shift+N", label: "+ Library classwork", description: "New classwork in the library (not in a unit)", run: () => view?.newStandalone() },
     { id: "classwork-add-to-folder", key: "f", label: "Add to folder…", description: "Add the selected (or open) unit or classwork to folders", run: () => view?.addToFolder() },
-    { id: "classwork-schedule", key: "Shift+S", label: "Schedule…", description: "Schedule the open unit (or standalone classwork) for classes", run: () => view?.schedule() },
+    { id: "classwork-schedule", key: "Shift+S", label: "Schedule…", description: "Schedule the open unit (or library classwork) for classes", run: () => view?.schedule() },
     { id: "classwork-label", key: "l", label: "Color label", description: "Color label: L, then the label’s number", run: () => view?.armLabel(), toolbar: false },
     { id: "classwork-edit-large", key: "Shift+E", label: "Edit all…", description: "Edit the open classwork with every field at once", run: () => view?.editLarge(), toolbar: false },
     { id: "classwork-edit-scoring", key: "e", label: "Edit rubric", description: "Edit the selected classwork’s rubric or scale", run: () => view?.editScoring() },

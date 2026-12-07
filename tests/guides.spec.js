@@ -24,7 +24,7 @@ test("the new-unit guide walks through every step and saves it all", async ({ pa
   await importFile(page, SETUP);
   await importFile(page, STANDARDS);
   await page.goto("/#/classwork");
-  await expect(page.getByRole("navigation", { name: "Library and folders" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Views and folders" })).toBeVisible();
   await page.keyboard.press("n");
   await expect(wizard(page)).toBeVisible();
   await expect(stepTitle(page)).toHaveText("Step 1 of 6 · Name and grade");
@@ -90,7 +90,7 @@ test("the new-unit guide walks through every step and saves it all", async ({ pa
 
 test("Skip the guide keeps what was entered; a title is required to go on", async ({ page }) => {
   await page.goto("/#/classwork");
-  await expect(page.getByRole("navigation", { name: "Library and folders" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Views and folders" })).toBeVisible();
   await page.keyboard.press("n");
   await expect(wizard(page).getByLabel("Title")).toBeFocused();
   await nextKey(page);
@@ -103,7 +103,7 @@ test("Skip the guide keeps what was entered; a title is required to go on", asyn
 
 test("guides can be turned off from a guide and back on in Settings", async ({ page }) => {
   await page.goto("/#/classwork");
-  await expect(page.getByRole("navigation", { name: "Library and folders" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Views and folders" })).toBeVisible();
   await page.keyboard.press("n");
   await wizard(page).getByRole("button", { name: "Don’t show guides" }).click();
   await expect(wizard(page)).toBeHidden();
@@ -115,7 +115,7 @@ test("guides can be turned off from a guide and back on in Settings", async ({ p
   await page.goto("/#/settings/guides");
   await page.getByLabel(/Show a step-by-step guide/).check();
   await page.goto("/#/classwork");
-  await expect(page.getByRole("navigation", { name: "Library and folders" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Views and folders" })).toBeVisible();
   await page.keyboard.press("n");
   await expect(wizard(page)).toBeVisible();
 });
@@ -124,7 +124,7 @@ test("the standalone classwork guide: question, scoring, schedule", async ({ pag
   await page.clock.install({ time: new Date("2026-12-01T09:00:00") });
   await importFile(page, SETUP);
   await page.goto("/#/classwork");
-  await expect(page.getByRole("navigation", { name: "Library and folders" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Views and folders" })).toBeVisible();
   await page.keyboard.press("Shift+N");
   await expect(wizard(page).getByRole("heading", { name: "New classwork" })).toBeVisible();
   await wizard(page).getByLabel("Title").fill("Friday warm-up");
@@ -186,7 +186,7 @@ test("classwork in a unit: the guide lists the unit's targets as checkboxes", as
 
 test("going to the standards library from a guide closes the guide, keeping what was typed", async ({ page }) => {
   await page.goto("/#/classwork");
-  await expect(page.getByRole("navigation", { name: "Library and folders" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Views and folders" })).toBeVisible();
   await page.keyboard.press("n");
   await wizard(page).getByLabel("Title").fill("Coil pots");
   await nextKey(page);

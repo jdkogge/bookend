@@ -325,7 +325,7 @@ function jobListSection({ table }) {
             h("div", { class: "job-scope-items" }, inUnit(u).map((i) => box("work", i.id, work.has(i.id), itemName(i)))),
           ),
         ),
-        standalone.length ? [sub("Standalone classwork"), h("div", { class: "job-scope-items" }, standalone.map((i) => box("work", i.id, work.has(i.id), itemName(i))))] : null,
+        standalone.length ? [sub("Library classwork"), h("div", { class: "job-scope-items" }, standalone.map((i) => box("work", i.id, work.has(i.id), itemName(i))))] : null,
         !units.length && !standalone.length ? h("p", { class: "muted small" }, "No classwork yet. Add some in Plans.") : null,
       ),
       h("p", { class: "muted small" }, "Nothing ticked: not in use. It stays here, asleep, until you need it."),

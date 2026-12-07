@@ -14,9 +14,10 @@ import { listBands, bandRangeText, matchingBand } from "../../data/grade-bands.j
 const bandValue = (band) => `band:${band.id}`;
 
 // id goes on the first box (for its label); the second gets id + "-to".
-export function gradeRangeControl(id, record, onChange) {
+// blank: what no grade means (library classwork: "Any grade").
+export function gradeRangeControl(id, record, onChange, { blank = "Choose a grade level" } = {}) {
   const gradeOptions = () => GRADES.map((g) => h("option", { value: g.id }, g.label));
-  const from = h("select", { id }, h("option", { value: "" }, "Choose a grade level"), gradeOptions());
+  const from = h("select", { id }, h("option", { value: "" }, blank), gradeOptions());
   const to = h("select", { id: `${id}-to`, "aria-label": "To grade (optional, for work that fits several grades)" });
   const toPart = h("span", { class: "grade-range-to" }, h("span", { class: "muted" }, "to "), to);
   let bands = [];
@@ -45,7 +46,7 @@ export function gradeRangeControl(id, record, onChange) {
     bands = found;
     if (!bands.length) return;
     fill(from,
-      h("option", { value: "" }, "Choose a grade level"),
+      h("option", { value: "" }, blank),
       h("optgroup", { label: "Grade bands" },
         bands.map((b) => h("option", { value: bandValue(b) }, b.name ? `${b.name} (${bandRangeText(b)})` : bandRangeText(b)))),
       h("optgroup", { label: "Grades" }, gradeOptions()),

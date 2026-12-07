@@ -430,7 +430,7 @@ export async function openItemGuide(itemId, { allAtOnce = false } = {}) {
           days.addEventListener("input", () => (item.days = Math.max(1, Number(days.value) || 1)));
           box.append(h("div", { class: "field-pair" }, row("gi-start", "Starts on day", start), row("gi-days", "Lasts", days, "class days")));
         } else {
-          const grade = gradeRangeControl("gi-grade", item, () => {});
+          const grade = gradeRangeControl("gi-grade", item, () => {}, { blank: "Any grade" });
           box.append(row("gi-grade", "Grade level", grade));
         }
       },

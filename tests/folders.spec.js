@@ -3,7 +3,7 @@ import path from "node:path";
 
 const SETUP = path.join(import.meta.dirname, "fixtures", "sample-setup.json");
 const left = (page) => page.getByRole("complementary", { name: "Classwork" });
-const tree = (page) => page.getByRole("navigation", { name: "Library and folders" });
+const tree = (page) => page.getByRole("navigation", { name: "Views and folders" });
 const unitsList = (page) => left(page).locator(".units-list").getByRole("button");
 const standaloneList = (page) => left(page).locator(".standalone-list").getByRole("button");
 const source = (page, name) => tree(page).getByRole("button", { name: new RegExp(`^(Smart folder: )?${name}`) });
@@ -41,7 +41,7 @@ async function someClasswork(page) {
 test("Library views and the filter bar narrow the list", async ({ page }) => {
   await someClasswork(page);
   await expect(source(page, "All classwork")).toContainText("4");
-  await source(page, "Standalone").click();
+  await source(page, "Library").click();
   await expect(standaloneList(page)).toHaveText([/Warm-up/]);
   await expect(unitsList(page)).toHaveCount(0);
   await source(page, "Scheduled this week").click();
@@ -363,10 +363,10 @@ test("drag a folder onto the middle to delete it; drag classwork there to take i
 
 test("clicking the selected view again deselects it; everything shows", async ({ page }) => {
   await someClasswork(page);
-  await source(page, "Standalone").click();
-  await expect(source(page, "Standalone")).toHaveAttribute("aria-pressed", "true");
+  await source(page, "Library").click();
+  await expect(source(page, "Library")).toHaveAttribute("aria-pressed", "true");
   await expect(unitsList(page)).toHaveCount(0);
-  await source(page, "Standalone").click();
+  await source(page, "Library").click();
   await expect(tree(page).locator('.folder-row[aria-pressed="true"]')).toHaveCount(0);
   await expect(unitsList(page)).toHaveCount(3);
   await expect(standaloneList(page)).toHaveCount(1);

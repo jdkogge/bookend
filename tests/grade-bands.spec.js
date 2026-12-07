@@ -83,7 +83,7 @@ test("the new-unit guide offers grade bands too", async ({ page }) => {
     await b.updateBand(band.id, { name: "Primary", from: "K", to: "2" });
   });
   await page.reload();
-  await expect(page.getByRole("navigation", { name: "Library and folders" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Views and folders" })).toBeVisible();
   await page.keyboard.press("n");
   const wizard = page.locator("dialog.wizard");
   await wizard.getByLabel(/Grade level/).selectOption({ label: "Primary (K–2nd grade)" });

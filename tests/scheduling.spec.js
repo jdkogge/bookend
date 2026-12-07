@@ -129,7 +129,7 @@ test("schedule a unit for classes, shift one item for one class, change a start,
 test("standalone classwork is scheduled on a date; deleting it removes the schedule", async ({ page }) => {
   await withSchedule(page);
   await page.goto("/#/classwork");
-  await expect(page.getByRole("navigation", { name: "Library and folders" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Views and folders" })).toBeVisible();
   await page.keyboard.press("Shift+N");
   await expect(page.getByLabel("Title")).toBeFocused();
   await page.keyboard.type("Friday warm-up");
