@@ -154,13 +154,13 @@ test("jobs can go in folders that open and close", async ({ page }) => {
   await expect(clay.getByRole("textbox")).toHaveCount(2);
 
   // Close the folder: its jobs are hidden, and it stays closed after a reload.
-  const toggle = section.getByRole("button", { name: /Clay 2 jobs/ });
+  const toggle = section.getByRole("button", { name: /Clay · 2 jobs/ });
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await expect(section.getByLabel("Table wiper: folder")).toHaveCount(0);
   await page.reload();
-  await expect(section.getByRole("button", { name: /Clay 2 jobs/ })).toHaveAttribute("aria-expanded", "false");
-  await section.getByRole("button", { name: /Clay 2 jobs/ }).click();
+  await expect(section.getByRole("button", { name: /Clay · 2 jobs/ })).toHaveAttribute("aria-expanded", "false");
+  await section.getByRole("button", { name: /Clay · 2 jobs/ }).click();
 
   // Rename, then remove the folder: the jobs stay.
   await section.getByRole("button", { name: "Rename folder Clay" }).click();

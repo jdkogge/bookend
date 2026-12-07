@@ -2953,6 +2953,10 @@ select.flag-filter {
   border-color: transparent;
   padding: var(--space-1) 0;
 }
+/* The folder's name stands out from its count: "▾ Clay day · 2 jobs". */
+.job-folder-name {
+  font-size: 1rem;
+}
 .job-folder-list {
   padding-left: var(--space-4);
 }
