@@ -1,5 +1,5 @@
 // The chosen learning targets for a unit or standalone classwork: a list
-// with remove buttons, a field to write a new one (saved to the library,
+// with remove buttons (double-click or Enter edits a target's wording), a field to write a new one (saved to the library,
 // linked to the record's standards), and "Choose from your library…".
 //
 // The "write a new target" box is created once and kept when the field
@@ -22,6 +22,16 @@ export function renderTargetsField(box, ctx) {
       ? chipList(box, "Chosen targets", {
           chips: chosen.map((t) => ({ id: t.id, text: t.text })),
           removeLabel: (c) => `Remove target: ${c.text}`,
+          editLabel: "Edit target",
+          // Targets live in the library, so the new wording shows
+          // everywhere this target is used.
+          onEdit: async (id, text) => {
+            const target = targets.find((t) => t.id === id);
+            if (!target) return;
+            target.text = text;
+            // The chip already shows the new text; no redraw, so focus stays.
+            Object.assign(target, await saveTarget(target));
+          },
           onRemove: (ids) => {
             record.targetIds = record.targetIds.filter((id) => !ids.includes(id));
             ctx.onChange();

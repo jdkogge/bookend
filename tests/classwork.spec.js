@@ -261,3 +261,37 @@ test("the highlight is on the selected classwork, not its unit", async ({ page }
   await expect(unitButton).not.toHaveClass(/open-parent/);
   await expect(details(page).getByRole("button", { name: "‹ Back to unit summary" })).toHaveCount(0);
 });
+
+test("double-click or Enter edits a chosen target's wording", async ({ page }) => {
+  await newUnit(page, "Wording");
+  const targets = page.getByRole("region", { name: "Learning targets" });
+  await targets.getByLabel(/Write a new target/).fill("I can draw a lnie.");
+  await page.keyboard.press("Enter");
+  await targets.locator(".chip-main").dblclick();
+  const edit = targets.getByLabel(/^Edit target/);
+  await expect(edit).toBeFocused();
+  await edit.fill("I can draw a line.");
+  // A background save mid-edit keeps the box and what's typed in it.
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classwork.js");
+    const [u] = await c.listUnits();
+    await c.saveUnit({ ...u, materials: "Paper" });
+  });
+  await expect(edit).toHaveValue("I can draw a line.");
+  await expect(edit).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(targets.locator(".chip")).toHaveText([/I can draw a line\./]);
+  await expect(targets.locator(".chip-main")).toBeFocused();
+  // Enter on a selected target edits it too; Esc keeps the old wording.
+  await page.keyboard.press("Enter");
+  await targets.getByLabel(/^Edit target/).fill("Something else");
+  await page.keyboard.press("Escape");
+  await expect(targets.locator(".chip")).toHaveText([/I can draw a line\./]);
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Learning targets" }).locator(".chip")).toHaveText([/I can draw a line\./]);
+  // Clicking somewhere else lets go of the highlight.
+  await page.getByRole("region", { name: "Learning targets" }).locator(".chip-main").click();
+  await expect(page.locator(".chip.selected")).toHaveCount(1);
+  await page.locator("h2, h3").first().click();
+  await expect(page.locator(".chip.selected")).toHaveCount(0);
+});
