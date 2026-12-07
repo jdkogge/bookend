@@ -17,7 +17,7 @@
 //
 // (Items are kept in the "assignments" store, their name before units.)
 
-import { getAll, get, put, remove, write } from "./db.js";
+import { getAll, get, put, remove, write, newId } from "./db.js";
 import { removeScansWhere } from "./scans.js";
 
 export const ITEM_TYPES = [
@@ -193,4 +193,51 @@ export async function saveItems(items) {
   await write(["assignments"], async (tx) => {
     for (const item of items) await tx.objectStore("assignments").put({ ...item, updatedAt: now });
   }, { label: "Move classwork" });
+}
+
+// ── Reusing classwork ──────────────────────
+// Copies classwork into a unit's timeline (unitId) or into the library
+// (unitId null), in one Undo step. Copies are separate: editing one leaves
+// the others alone, and each keeps its own grades.
+//   startDay: where the first copy starts in the unit (the others keep
+//     their distance from it); without it, copies keep their own days.
+// Into a unit, standards and targets a copy covers that the unit doesn't
+// have yet are added to the unit, so its checkboxes show them.
+// Returns { copies, addedStandards, addedTargets } (counts for the last two).
+export async function copyItems(ids, unitId, { startDay = null } = {}) {
+  const now = new Date().toISOString();
+  return write(["assignments", "units"], async (tx) => {
+    const store = tx.objectStore("assignments");
+    const sources = [];
+    for (const id of ids) {
+      const found = await store.get(id);
+      if (found) sources.push(found);
+    }
+    const first = Math.min(...sources.map((i) => i.startDay ?? 1));
+    const copies = sources.map((src) => {
+      const { id, updatedAt, ...rest } = src;
+      const day = startDay ? startDay + (src.startDay ?? 1) - first : src.startDay ?? 1;
+      return { ...rest, id: newId(), unitId, startDay: Math.max(1, day), days: src.days ?? 1, standardIds: [...(src.standardIds ?? [])], targetIds: [...(src.targetIds ?? [])], createdAt: now, updatedAt: now };
+    });
+    for (const copy of copies) await store.put(copy);
+    let addedStandards = 0;
+    let addedTargets = 0;
+    if (unitId) {
+      const units = tx.objectStore("units");
+      const unit = await units.get(unitId);
+      if (unit) {
+        const std = new Set(unit.standardIds ?? []);
+        const tgt = new Set(unit.targetIds ?? []);
+        const before = [std.size, tgt.size];
+        for (const c of copies) {
+          c.standardIds.forEach((x) => std.add(x));
+          c.targetIds.forEach((x) => tgt.add(x));
+        }
+        addedStandards = std.size - before[0];
+        addedTargets = tgt.size - before[1];
+        if (addedStandards || addedTargets) await units.put({ ...unit, standardIds: [...std], targetIds: [...tgt], updatedAt: now });
+      }
+    }
+    return { copies, addedStandards, addedTargets };
+  }, { label: ids.length === 1 ? "Copy classwork" : `Copy ${ids.length} classwork items` });
 }

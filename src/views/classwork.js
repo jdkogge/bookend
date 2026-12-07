@@ -42,6 +42,7 @@ import {
   deleteUnits,
   saveItems,
   duplicateItem,
+  copyItems,
   itemName,
   listTargets,
 } from "../data/classwork.js";
@@ -399,16 +400,18 @@ function createView(showDetail) {
   // middle into a drop zone: drop a folder to delete it, or classwork to
   // take it out of the folder. Undo brings either back.
   let centerDrop = null;
-  function showCenterDrop(what) {
+  // strip: only a band along the bottom of the middle, leaving the open
+  // unit's timeline free to drop classwork onto (to copy it there).
+  function showCenterDrop(what, { strip = false } = {}) {
     hideCenterDrop();
     const r = main.getBoundingClientRect();
     // Always down to the bottom of the window, so the zone fills the
     // middle even when it's nearly empty (no unit open yet).
-    const top = Math.max(r.top, 0);
     const bottom = window.innerHeight;
+    const top = strip ? Math.max(r.top, bottom - 96) : Math.max(r.top, 0);
     const zone = h(
       "div",
-      { class: "center-drop", style: `left: ${r.left}px; top: ${top}px; width: ${r.width}px; height: ${Math.max(0, bottom - top)}px;` },
+      { class: `center-drop${strip ? " is-strip" : ""}`, style: `left: ${r.left}px; top: ${top}px; width: ${r.width}px; height: ${Math.max(0, bottom - top)}px;` },
       h("p", {}, what.title, h("span", { class: "muted" }, what.detail)),
     );
     for (const type of ["dragenter", "dragover"]) {
@@ -432,6 +435,66 @@ function createView(showDetail) {
   }
   // However the drag ends (even if the list redrew under it), the zone goes.
   whileConnected(main, "dragend", hideCenterDrop);
+
+  // ── Copying classwork by dragging ──
+  // What's being dragged (dataTransfer can't be read during dragover):
+  // { ids, from: "list" | "timeline", unitId (the timeline's unit) }.
+  let dragging = null;
+  whileConnected(main, "dragend", () => (dragging = null));
+  const classworkIds = (ids) => ids.filter((id) => allItems.some((i) => i.id === id));
+  // Onto the open unit's timeline: classwork from the left panel.
+  const canDropOnTimeline = () => dragging?.from === "list" && classworkIds(dragging.ids).length > 0;
+  // Onto a unit in the left list: classwork from anywhere but that unit's own timeline.
+  const canDropOnUnit = (unitId) => Boolean(dragging) && classworkIds(dragging.ids).length > 0 && !(dragging.from === "timeline" && dragging.unitId === unitId);
+  // Onto the Library heading: classwork that's in a unit.
+  const canDropOnLibrary = () => Boolean(dragging) && classworkIds(dragging.ids).some((id) => allItems.find((i) => i.id === id)?.unitId);
+
+  const copiedWords = (ids) => {
+    const first = allItems.find((i) => i.id === ids[0]);
+    return ids.length === 1 && first ? `“${itemName(first)}”` : `${ids.length} classwork items`;
+  };
+  const addedWords = ({ addedStandards: s, addedTargets: t }) => {
+    const parts = [s ? `${s} ${s === 1 ? "standard" : "standards"}` : "", t ? `${t} learning ${t === 1 ? "target" : "targets"}` : ""].filter(Boolean);
+    return parts.length ? ` The unit now also lists ${parts.join(" and ")} the copy covers.` : "";
+  };
+  // The open unit is edited in place: give it what copyItems added, so its
+  // next save doesn't drop them.
+  function patchOpenUnit(unitId, copies) {
+    if (!unit || unit.id !== unitId) return;
+    unit.standardIds = [...new Set([...unit.standardIds, ...copies.flatMap((c) => c.standardIds)])];
+    unit.targetIds = [...new Set([...unit.targetIds, ...copies.flatMap((c) => c.targetIds)])];
+  }
+
+  async function copyOntoTimeline(ids, day) {
+    ids = classworkIds(ids);
+    if (!unit || !ids.length) return;
+    await flushAll();
+    const result = await copyItems(ids, unit.id, { startDay: day });
+    patchOpenUnit(unit.id, result.copies);
+    selectAfterLoad = result.copies[0]?.id ?? null;
+    announce(`Copied ${copiedWords(ids)} onto day ${day}. The copy is separate: changing it leaves the original alone.${addedWords(result)}`);
+  }
+
+  async function copyIntoUnit(target, drag) {
+    const ids = classworkIds(drag.ids);
+    if (!ids.length) return;
+    await flushAll();
+    // From a timeline: the same days. From the left panel: after the unit's last day.
+    const theirs = allItems.filter((i) => i.unitId === target.id);
+    const startDay = drag.from === "timeline" ? null : unitLength(theirs) + (theirs.length ? 1 : 0);
+    const result = await copyItems(ids, target.id, { startDay });
+    patchOpenUnit(target.id, result.copies);
+    const days = result.copies.map((c) => c.startDay);
+    announce(`Copied ${copiedWords(ids)} into ${unitName(target)} (from day ${Math.min(...days)}).${addedWords(result)}`);
+  }
+
+  async function copyToLibrary(drag) {
+    const ids = classworkIds(drag.ids).filter((id) => allItems.find((i) => i.id === id)?.unitId);
+    if (!ids.length) return;
+    await flushAll();
+    await copyItems(ids, null);
+    announce(`Saved a copy of ${copiedWords(ids)} in the library, ready to reuse in any unit.`);
+  }
   whileConnected(main, "drop", () => queueMicrotask(hideCenterDrop));
 
   async function dropFolderToDelete(x) {
@@ -605,29 +668,38 @@ function createView(showDetail) {
         const ids = listSel.has(id) && listSel.size > 1 ? listSel.list() : [id];
         e.dataTransfer.setData("application/x-classwork", JSON.stringify(ids));
         e.dataTransfer.effectAllowed = "copyMove";
-        // In a hand-made folder, the middle offers to take it out.
+        dragging = { ids, from: "list" };
+        // In a hand-made folder, the middle offers to take it out. With a
+        // unit open and classwork in hand, that's a strip along the bottom,
+        // so the timeline above can take a copy.
         const x = currentSource();
         if (x.kind === "folder") {
-          showCenterDrop({ title: `Remove from “${x.name}”`, detail: `${ids.length === 1 ? "It stays" : `All ${ids.length} stay`} in Plans.`, drop: () => dropOutOfFolder(ids) });
+          showCenterDrop(
+            { title: `Remove from “${x.name}”`, detail: `${ids.length === 1 ? "It stays" : `All ${ids.length} stay`} in Plans.`, drop: () => dropOutOfFolder(ids) },
+            { strip: Boolean(unit) && classworkIds(ids).length > 0 },
+          );
         }
       });
-      button.addEventListener("dragend", hideCenterDrop);
+      button.addEventListener("dragend", () => {
+        hideCenterDrop();
+        dragging = null;
+      });
       return button;
     };
-    const unitButton = (t) =>
-      h(
-        "li",
-        {},
-        draggable(
-          h(
-            "button",
-            { type: "button", class: `list-item${openParent(t.record.id) ? " open-parent" : ""}`, "data-id": t.record.id, "aria-pressed": pressed(t.record.id, t.record.id === unit?.id), onclick: selectOnClick(listSel, t.record.id) },
-            h("span", {}, unitName(t.record)),
-            h("span", { class: "muted small list-detail" }, gradeText(t.record, bands)),
-          ),
-          t.record.id,
+    const unitButton = (t) => {
+      const button = draggable(
+        h(
+          "button",
+          { type: "button", class: `list-item${openParent(t.record.id) ? " open-parent" : ""}`, "data-id": t.record.id, "aria-pressed": pressed(t.record.id, t.record.id === unit?.id), onclick: selectOnClick(listSel, t.record.id) },
+          h("span", {}, unitName(t.record)),
+          h("span", { class: "muted small list-detail" }, gradeText(t.record, bands)),
         ),
+        t.record.id,
       );
+      // Drop classwork on a unit to copy it into that unit's timeline.
+      dropZone(button, { accept: (kind) => kind === "classwork" && canDropOnUnit(t.record.id), drop: () => copyIntoUnit(t.record, dragging) });
+      return h("li", {}, button);
+    };
     const itemButton = (t) =>
       h(
         "li",
@@ -675,12 +747,22 @@ function createView(showDetail) {
             isOpen(key) ? h("ul", { class: `plain-list assignment-list ${cls}` }, list.map(button)) : null,
           ]
         : null;
+    // The library shows even when empty (in All classwork and the Library
+    // view), so timeline classwork can be dropped on it to save a copy.
+    const showEmptyLibrary = !filtered && [null, "lib:all", "lib:standalone"].includes(sourceId) && !shownItems.length;
+    const librarySection = () => {
+      const parts = section("sec:standalone", "Library", "standalone-list", shownItems, itemButton) ?? (showEmptyLibrary ? [sectionHead("sec:standalone", "Library (0)"), isOpen("sec:standalone") ? h("p", { class: "muted small library-empty" }, "Nothing in the library yet. Drag classwork here from a unit’s timeline to save a copy for reuse.") : null] : null);
+      if (!parts) return null;
+      const box = h("div", { class: "library-drop" }, parts);
+      dropZone(box, { accept: (kind) => kind === "classwork" && canDropOnLibrary(), drop: () => copyToLibrary(dragging) });
+      return box;
+    };
     fill(
       lists,
       section("sec:units", "Units", "units-list", shownUnits, unitButton),
       section("sec:unit-items", "From units", "unit-items-list", shownUnitItems, unitItemButton),
-      section("sec:standalone", "Library", "standalone-list", shownItems, itemButton),
-      shownUnits.length || shownItems.length || shownUnitItems.length ? null : h("p", { class: "muted small" }, filtered ? "Nothing matches." : isUserFolder(currentSource()) && currentSource().kind === "folder" ? keyed("This folder is empty. Drag units onto it, or select them and press {key:classwork-add-to-folder}.") : "Nothing here yet."),
+      librarySection(),
+      shownUnits.length || shownItems.length || shownUnitItems.length || showEmptyLibrary ? null : h("p", { class: "muted small" }, filtered ? "Nothing matches." : isUserFolder(currentSource()) && currentSource().kind === "folder" ? keyed("This folder is empty. Drag units onto it, or select them and press {key:classwork-add-to-folder}.") : "Nothing here yet."),
     );
     if (hadFocus) restoreFocus(lists, listSel);
   }
@@ -1337,7 +1419,19 @@ function createView(showDetail) {
     if (!timelineBox) return;
     const hadFocus = timelineBox.contains(document.activeElement);
     const items = unitItems.map((i) => (i.id === item?.id ? item : i));
-    renderTimeline(timelineBox, { items, length: unitLength(items), isSelected: (id) => itemSel.has(id), onClick: (id, event) => itemSel.click(id, event), onOpen: (id) => editLarge(id), dragIds: (id) => (itemSel.has(id) && itemSel.size > 1 ? itemSel.list() : [id]), labels });
+    renderTimeline(timelineBox, {
+      items,
+      length: unitLength(items),
+      isSelected: (id) => itemSel.has(id),
+      onClick: (id, event) => itemSel.click(id, event),
+      onOpen: (id) => editLarge(id),
+      dragIds: (id) => (itemSel.has(id) && itemSel.size > 1 ? itemSel.list() : [id]),
+      onDragStart: (ids) => (dragging = { ids, from: "timeline", unitId: unit?.id }),
+      onDragEnd: () => (dragging = null),
+      canDrop: canDropOnTimeline,
+      onDropDay: (day) => copyOntoTimeline(dragging?.ids ?? [], day),
+      labels,
+    });
     if (hadFocus) restoreFocus(timelineBox, itemSel);
   }
 

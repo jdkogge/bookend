@@ -12,10 +12,16 @@ import { labelMarks } from "../../ui/label-mark.js";
 // (the event carries Shift/⌘ for multi-select). labels: the color labels
 // list, so each row shows its item's labels. onOpen(id): a double-click,
 // to edit the item in a bigger view.
-// dragIds(id): the ids to drag when a row is dragged (onto a folder).
-export function renderTimeline(box, { items, length, isSelected, onClick, onOpen, dragIds, labels = [] }) {
+// dragIds(id): the ids to drag when a row is dragged (onto a folder or
+// another unit); onDragStart(ids) / onDragEnd() say a drag began and ended.
+// canDrop(): whether what's being dragged could be dropped here (classwork
+// from the left panel); onDropDay(day): it was dropped on that class day
+// (over the names column: after the last day).
+export function renderTimeline(box, { items, length, isSelected, onClick, onOpen, dragIds, onDragStart, onDragEnd, canDrop, onDropDay, labels = [] }) {
   if (!items.length) {
-    fill(box, h("p", { class: "muted" }, "No classwork yet. Add the first item to start the timeline."));
+    const empty = h("p", { class: "muted timeline-empty" }, "No classwork yet. Add the first item to start the timeline", canDrop ? ", or drag classwork here from the left panel." : ".");
+    if (canDrop) dropDays(empty, () => 1);
+    fill(box, empty);
     return;
   }
   const columns = Math.max(length, 5);
@@ -52,9 +58,12 @@ export function renderTimeline(box, { items, length, isSelected, onClick, onOpen
           ondblclick: () => onOpen?.(item.id),
           draggable: dragIds ? "true" : null,
           ondragstart: (event) => {
-            event.dataTransfer.setData("application/x-classwork", JSON.stringify(dragIds(item.id)));
+            const ids = dragIds(item.id);
+            event.dataTransfer.setData("application/x-classwork", JSON.stringify(ids));
             event.dataTransfer.effectAllowed = "copy";
+            onDragStart?.(ids);
           },
+          ondragend: () => onDragEnd?.(),
         },
         h("span", { class: "timeline-name" }, itemName(item), labelMarks(item, labels)),
         h("span", { class: "timeline-type" }, typeLabel(item.type).split(" /")[0]),
@@ -73,5 +82,43 @@ export function renderTimeline(box, { items, length, isSelected, onClick, onOpen
     );
   });
 
+  const lastDay = Math.max(0, ...items.map((i) => i.startDay + i.days - 1));
+  // Which day the pointer is over: the day heading straight above it.
+  const dayAt = (x) => {
+    const heads = [...grid.querySelectorAll(".timeline-day")];
+    const hit = heads.find((el) => {
+      const r = el.getBoundingClientRect();
+      return x >= r.left && x < r.right;
+    });
+    return hit ? heads.indexOf(hit) + 1 : x > (heads.at(-1)?.getBoundingClientRect().right ?? 0) ? columns : lastDay + 1;
+  };
+  if (canDrop) dropDays(grid, dayAt);
   fill(box, h("div", { class: "timeline-wrap" }, grid));
+
+  // Make el accept dropped classwork, marking the day it would land on.
+  function dropDays(el, dayFor) {
+    const mark = (day) => {
+      el.classList.toggle("drop-target", day !== null);
+      grid.querySelectorAll(".timeline-day").forEach((head, i) => head.classList.toggle("drop-day", i + 1 === day));
+      el.dataset.dropDay = day ?? "";
+      el.title = day ? `Drop to copy it onto day ${day}` : "";
+    };
+    const ours = (e) => e.dataTransfer.types.includes("application/x-classwork") && canDrop();
+    el.addEventListener("dragover", (e) => {
+      if (!ours(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      mark(dayFor(e.clientX));
+    });
+    el.addEventListener("dragleave", (e) => {
+      if (!el.contains(e.relatedTarget)) mark(null);
+    });
+    el.addEventListener("drop", (e) => {
+      if (!ours(e)) return;
+      e.preventDefault();
+      const day = dayFor(e.clientX);
+      mark(null);
+      onDropDay(day);
+    });
+  }
 }
