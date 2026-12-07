@@ -170,7 +170,9 @@ function scoringRow(item, targetOptions, onChange) {
 
 // ── New unit ───────────────────────────────
 
-export async function openUnitGuide(unitId) {
+// allAtOnce: every step but the last on one page, to edit an existing
+// unit in a big window (double-click it in the Plans list).
+export async function openUnitGuide(unitId, { allAtOnce = false } = {}) {
   const unit = await getUnit(unitId);
   if (!unit) return;
   const [standards, packs, targets, classes, schedule] = await Promise.all([listStandards(), listPacks(), listTargets(), listClasses(), loadSchedule()]);
@@ -402,7 +404,8 @@ export async function openUnitGuide(unitId) {
     },
   ];
 
-  await openWizard({ title: "New unit", steps, finishLabel: "Finish" });
+  if (allAtOnce) await openAllSteps({ title: `Edit: ${unitName(unit)}`, steps: steps.filter((s) => s.title !== "Done") });
+  else await openWizard({ title: "New unit", steps, finishLabel: "Finish" });
   announceEdited();
 }
 

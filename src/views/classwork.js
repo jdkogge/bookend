@@ -704,11 +704,18 @@ function createView(showDetail) {
       });
       return button;
     };
+    // A click selects; a double-click opens it in the big Edit window, like
+    // double-clicking classwork on the timeline. The list is redrawn on
+    // every click, so the double-click is the second click (detail 2).
+    const clickOrOpen = (id, open) => (event) => {
+      if (event.detail === 2 && !event.shiftKey && !event.metaKey && !event.ctrlKey) open(id);
+      else selectOnClick(listSel, id)(event);
+    };
     const unitButton = (t) => {
       const button = draggable(
         h(
           "button",
-          { type: "button", class: `list-item${openParent(t.record.id) ? " open-parent" : ""}`, "data-id": t.record.id, "aria-pressed": pressed(t.record.id, t.record.id === unit?.id), onclick: selectOnClick(listSel, t.record.id) },
+          { type: "button", class: `list-item${openParent(t.record.id) ? " open-parent" : ""}`, "data-id": t.record.id, "aria-pressed": pressed(t.record.id, t.record.id === unit?.id), onclick: clickOrOpen(t.record.id, editUnitLarge) },
           h("span", {}, unitName(t.record)),
           h("span", { class: "muted small list-detail" }, gradeText(t.record, bands)),
         ),
@@ -725,7 +732,7 @@ function createView(showDetail) {
         draggable(
           h(
             "button",
-            { type: "button", class: "list-item", "data-id": t.record.id, "aria-pressed": pressed(t.record.id, !unit && t.record.id === item?.id), onclick: selectOnClick(listSel, t.record.id) },
+            { type: "button", class: "list-item", "data-id": t.record.id, "aria-pressed": pressed(t.record.id, !unit && t.record.id === item?.id), onclick: clickOrOpen(t.record.id, editLarge) },
             h("span", {}, itemName(t.record), labelMarks(t.record, labels)),
             h("span", { class: "muted small list-detail" }, `${typeLabel(t.record.type).split(" /")[0]} · no unit`),
           ),
@@ -740,7 +747,7 @@ function createView(showDetail) {
         draggable(
           h(
             "button",
-            { type: "button", class: "list-item", "data-id": t.record.id, "aria-pressed": pressed(t.record.id, unit?.id === t.record.unitId && item?.id === t.record.id), onclick: selectOnClick(listSel, t.record.id) },
+            { type: "button", class: "list-item", "data-id": t.record.id, "aria-pressed": pressed(t.record.id, unit?.id === t.record.unitId && item?.id === t.record.id), onclick: clickOrOpen(t.record.id, editLarge) },
             h("span", {}, itemName(t.record), labelMarks(t.record, labels)),
             h("span", { class: "muted small list-detail" }, `${typeLabel(t.record.type).split(" /")[0]} · in ${unitOf(t.record.unitId) ? unitName(unitOf(t.record.unitId)) : "a unit"}`),
           ),
@@ -2046,6 +2053,11 @@ function createView(showDetail) {
     await openItemGuide(id, { allAtOnce: true });
   }
 
+  async function editUnitLarge(id) {
+    await flushAll();
+    await openUnitGuide(id, { allAtOnce: true });
+  }
+
   const onPageHide = () => (main.isConnected ? flushAll() : window.removeEventListener("pagehide", onPageHide));
   window.addEventListener("pagehide", onPageHide);
 
@@ -2084,7 +2096,7 @@ function createView(showDetail) {
       if (item) return removeItems([item.id]);
       return cantDo("Select a unit or classwork first.");
     },
-    editLarge: () => (item ? editLarge(item.id) : cantDo("Open a classwork item first (click it on the timeline or in the list).")),
+    editLarge: () => (item ? editLarge(item.id) : unit ? editUnitLarge(unit.id) : cantDo("Open a unit or classwork first (click it in the list or on the timeline).")),
     editScoring: () => (itemEditor ? itemEditor.editScoring() : cantDo("Open a classwork item first (click it on the timeline or in the list).")),
     schedule: () => (unit ? scheduleUnitFlow() : item ? scheduleStandaloneFlow() : cantDo("Open a unit or classwork first.")),
     addToFolder: () => addToFolderFlow(),
@@ -2139,7 +2151,7 @@ export const classworkPage = {
     { id: "classwork-add-to-folder", key: "f", label: "Add to folder…", description: "Add the selected (or open) unit or classwork to folders", run: () => view?.addToFolder() },
     { id: "classwork-schedule", key: "Shift+S", label: "Schedule…", description: "Schedule the open unit (or classwork) for classes", run: () => view?.schedule() },
     { id: "classwork-label", key: "l", label: "Color label", description: "Color label: L, then the label’s number", run: () => view?.armLabel(), toolbar: false },
-    { id: "classwork-edit-large", key: "Shift+E", label: "Edit all…", description: "Edit the open classwork with every field at once", run: () => view?.editLarge(), toolbar: false },
+    { id: "classwork-edit-large", key: "Shift+E", label: "Edit all…", description: "Edit the open classwork (or unit) with every field at once", run: () => view?.editLarge(), toolbar: false },
     { id: "classwork-edit-scoring", key: "e", label: "Edit rubric", description: "Edit the selected classwork’s rubric or scale", run: () => view?.editScoring() },
     { id: "classwork-next-item", key: "ArrowDown", description: "Next item on the timeline", run: () => view?.stepItem(1), toolbar: false },
     { id: "classwork-prev-item", key: "ArrowUp", description: "Previous item on the timeline", run: () => view?.stepItem(-1), toolbar: false },

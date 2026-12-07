@@ -142,3 +142,24 @@ test("double-click on the timeline: every field at once, saved on Done", async (
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
 });
+
+test("double-click in the left list: classwork and units open every field at once", async ({ page }) => {
+  await unitWithItem(page, "do-now");
+  await page.locator(".list-item", { hasText: "Build the pot" }).dblclick();
+  const work = page.getByRole("dialog", { name: "Edit: Build the pot" });
+  await expect(work.getByRole("heading", { name: "Scoring" })).toBeVisible();
+  await work.getByLabel("Title").fill("Roll the coils");
+  await work.getByRole("button", { name: /Done/ }).click();
+  await expect(work).toBeHidden();
+  await expect(page.locator(".list-item", { hasText: "Roll the coils" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Coil pots 5th grade" }).dblclick();
+  const unit = page.getByRole("dialog", { name: "Edit: Coil pots" });
+  await expect(unit.getByRole("heading", { name: "Standards and targets" })).toBeVisible();
+  await expect(unit.getByRole("heading", { name: "Timeline" })).toBeVisible();
+  await expect(unit.getByRole("heading", { name: "Done" })).toHaveCount(0);
+  await unit.getByLabel("Title", { exact: true }).fill("Coil vessels");
+  await page.keyboard.press("Escape");
+  await expect(unit).toBeHidden();
+  await expect(page.getByRole("button", { name: "Coil vessels 5th grade" })).toBeVisible();
+});

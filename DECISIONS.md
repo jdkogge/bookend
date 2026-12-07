@@ -168,3 +168,4 @@ decisions here (dated) as they're made.
 5. Assignment report PDFs and translation toggle for text.
 6. Later: compare view, assessment blueprint, criterion-across-class grid.
 7. Sharing: README for teachers, open-source license, public hosting.
+- Plans list double-click (2026-12-07): double-clicking classwork in the left panel opens the same big Edit window as double-clicking it on the timeline. Units aren't on the timeline, so double-clicking a unit opens the unit guide's steps on one page (Name and grade, Standards and targets, Timeline, Rubrics, Schedule; no Done step), saved on Done/Esc. Shift+E does the same for the open unit when no classwork is selected. The list redraws on every click, so the double-click is read as the second click (event.detail 2), as in chip lists.
