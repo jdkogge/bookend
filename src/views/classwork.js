@@ -2197,6 +2197,7 @@ export const classworkPage = {
         { ids: ["classwork-prev-item", "classwork-next-item"], text: "Previous / next item" },
         { ids: ["classwork-extend-up", "classwork-extend-down"], text: "Select the previous / next item too" },
         { ids: ["classwork-earlier", "classwork-later"], text: "Move a day earlier / later" },
+        { ids: ["classwork-row-up", "classwork-row-down"], text: "Move up / down among classwork starting the same day" },
         { ids: ["classwork-shorter", "classwork-longer"], text: "A day shorter / longer" },
       ],
     },
