@@ -27,8 +27,15 @@ export const FLAG_WINDOW_DAYS = 28;
 export const checkInFlagIds = async () => (await getSetting("checkInFlags")) ?? DEFAULT_CHECK_IN_FLAGS;
 
 export async function loadItineraryExtras() {
-  const [grades, notes, jobData, flagIds] = await Promise.all([loadGradeData(), getAll("studentNotes"), loadJobData(), checkInFlagIds()]);
-  return { grades, notes, jobData, flagIds };
+  const [grades, notes, jobData, flagIds, standards, targets] = await Promise.all([
+    loadGradeData(),
+    getAll("studentNotes"),
+    loadJobData(),
+    checkInFlagIds(),
+    getAll("standards"),
+    getAll("targets"),
+  ]);
+  return { grades, notes, jobData, flagIds, standards, targets };
 }
 
 const short = (text, n = 60) => (text.length > n ? `${text.slice(0, n - 1).trim()}…` : text);
@@ -106,3 +113,29 @@ export function classDay(entry, date, extras, ctx) {
 
 // Classes in bell order; classes with no period last.
 export const byPeriod = (a, b) => (a.period?.start ?? "99") .localeCompare(b.period?.start ?? "99");
+
+// What a class's slides show for the day (views/parts/slides.js):
+//   standards  [{ code, text }]   the day's classwork's standards
+//   targets    [text]             the day's classwork's learning targets
+//   objectives [{ unit, text }]   the big objective of each running unit
+// Standards and targets come from the day's classwork; if it has none,
+// from the units running that day.
+export function slideContent(c, { standards = [], targets = [] }) {
+  const running = c.units.filter((u) => !u.paused).map((u) => u.unit);
+  const idsOf = (key) => {
+    const fromWork = [...new Set(c.work.flatMap((w) => w.item[key] ?? []))];
+    return fromWork.length ? fromWork : [...new Set(running.flatMap((u) => u[key] ?? []))];
+  };
+  const standardById = new Map(standards.map((s) => [s.id, s]));
+  const targetById = new Map(targets.map((t) => [t.id, t]));
+  return {
+    standards: idsOf("standardIds")
+      .map((id) => standardById.get(id))
+      .filter(Boolean)
+      .map((s) => ({ code: s.code, text: s.text })),
+    targets: idsOf("targetIds")
+      .map((id) => targetById.get(id)?.text?.trim())
+      .filter(Boolean),
+    objectives: running.filter((u) => u.objective?.trim()).map((u) => ({ unit: u, text: u.objective.trim() })),
+  };
+}

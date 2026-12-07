@@ -1,22 +1,22 @@
-// Schedule → Day → Print… → "Jobs picture for slides": draws one class's
-// jobs for the day as a big, plain 16:9 picture (1920×1080 PNG) to copy
-// or save and put on a slide. Drawn on a canvas, in the app's font, always
-// light (like printing), with thin black boxes and the seat colors.
+// Schedule → Day → Print… → Slides → Jobs: draws one class's jobs for the
+// day as a big, plain 16:9 picture (1920×1080 PNG) to copy or save and put
+// on a slide. Drawn on a canvas, in the app's font, always light (like
+// printing), with thin black boxes and the seat colors. The other slides
+// (views/parts/slides.js) share the heading and helpers here.
 
-import { h, fill } from "../../ui/dom.js";
 import { formatWithWeekday } from "../../data/dates.js";
 import { classLabel } from "../../data/classes.js";
 import { seatInfo } from "../../data/jobs.js";
 
-const W = 1920;
-const H = 1080;
-const PAD = 90;
+export const W = 1920;
+export const H = 1080;
+export const PAD = 90;
 
 // The light theme's colors (theme.css :root). The picture is always light,
 // even in dark mode, so these are copied here rather than read from the page.
-const INK = "#1a1a1a";
-const MUTED = "#595752";
-const PAPER = "#f7f5f0";
+export const INK = "#1a1a1a";
+export const MUTED = "#595752";
+export const PAPER = "#f7f5f0";
 const SEAT_INK = {
   red: "#b3261e",
   orange: "#a34c00",
@@ -28,13 +28,13 @@ const SEAT_INK = {
   pink: "#a8306c",
 };
 
-const fontFamily = () => getComputedStyle(document.documentElement).getPropertyValue("--font-body").trim() || "Georgia, serif";
+export const fontFamily = () => getComputedStyle(document.documentElement).getPropertyValue("--font-body").trim() || "Georgia, serif";
 
 // How many columns for n jobs, so the boxes stay wide and readable.
 const columnsFor = (n) => (n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : n <= 8 ? 4 : n === 9 ? 3 : n <= 12 ? 4 : 5);
 
 // Break text into lines no wider than width.
-function wrap(ctx, text, width) {
+export function wrap(ctx, text, width) {
   const lines = [];
   let line = "";
   for (const word of text.split(/\s+/).filter(Boolean)) {
@@ -50,7 +50,7 @@ function wrap(ctx, text, width) {
 
 // The biggest font size (from max down to min) at which the lines fit.
 // lines(size) returns the lines to draw at that size.
-function fit(ctx, { max, min, weight = "", width, height, lines, lineHeight = 1.15 }) {
+export function fit(ctx, { max, min, weight = "", width, height, lines, lineHeight = 1.15 }) {
   const family = fontFamily();
   for (let size = max; size > min; size -= 2) {
     ctx.font = `${weight} ${size}px ${family}`;
@@ -183,8 +183,10 @@ function drawNobody(ctx, x, y, room) {
 // Student jobs first, then the table jobs together, each in its usual order.
 const inOrder = (c) => [...c.jobs.filter((r) => !r.job.perTable), ...c.jobs.filter((r) => r.job.perTable)];
 
-// Draw the picture for one class day (from data/itinerary.js classDay).
-export function drawJobsImage(c, date) {
+// A blank slide with the heading: the title big on the left, the class
+// and the day on the right, and a rule. Returns { canvas, ctx, top }, top
+// being where the slide's content starts.
+export function startSlide(title, c, date) {
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -193,12 +195,12 @@ export function drawJobsImage(c, date) {
   ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, W, H);
 
-  // Heading: "Jobs" big on the left; the class and the day on the right.
   ctx.fillStyle = INK;
   ctx.textBaseline = "alphabetic";
-  ctx.font = `bold 120px ${family}`;
-  ctx.fillText("Jobs", PAD, PAD + 100);
-  const titleEnd = PAD + ctx.measureText("Jobs").width + 60;
+  const big = fit(ctx, { max: 120, min: 64, weight: "bold", width: W * 0.58, height: 140, lines: () => [title] });
+  ctx.font = `bold ${big.size}px ${family}`;
+  ctx.fillText(title, PAD, PAD + 100);
+  const titleEnd = PAD + ctx.measureText(title).width + 60;
   ctx.textAlign = "right";
   const name = c.klass ? classLabel(c.klass) : "";
   const side = fit(ctx, { max: 60, min: 28, weight: "bold", width: W - PAD - titleEnd, height: 70, lines: () => [name] });
@@ -210,9 +212,14 @@ export function drawJobsImage(c, date) {
   ctx.textAlign = "left";
   ctx.fillStyle = INK;
   ctx.fillRect(PAD, PAD + 136, W - PAD * 2, 4);
+  return { canvas, ctx, top: PAD + 190 };
+}
+
+// Draw the picture for one class day (from data/itinerary.js classDay).
+export function drawJobsImage(c, date) {
+  const { canvas, ctx, top } = startSlide("Jobs", c, date);
 
   // The jobs, in a grid of boxes.
-  const top = PAD + 190;
   const gap = 36;
   const jobs = inOrder(c);
   const n = jobs.length;
@@ -237,86 +244,4 @@ export function jobsImageText(c, date) {
     return `${r.job.name}: ${who}`;
   });
   return `Jobs for ${name}, ${formatWithWeekday(date)}. ${jobs.join(". ")}.`;
-}
-
-const toBlob = (canvas) => new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
-const fileName = (c, date) => `Jobs ${c.klass ? classLabel(c.klass) : "class"} ${date}`.replace(/[\\/:*?"<>|]+/g, "-").trim() + ".png";
-
-// The dialog: pick a class, see the picture, Copy image or Save image.
-// classDays: the day's classes that have jobs (at least one).
-export function openJobsImage(date, classDays) {
-  let current = classDays[0];
-  let canvas = null;
-  let blob = null;
-  const preview = h("div", { class: "jobs-image-preview" });
-  const status = h("p", { class: "muted small", role: "status" });
-  const canCopy = typeof ClipboardItem !== "undefined" && navigator.clipboard?.write;
-
-  async function draw() {
-    canvas = drawJobsImage(current, date);
-    blob = null;
-    const img = h("img", { src: canvas.toDataURL("image/png"), alt: jobsImageText(current, date), width: 640, height: 360 });
-    fill(preview, img);
-    status.textContent = "";
-    blob = await toBlob(canvas);
-  }
-
-  const menu =
-    classDays.length > 1
-      ? h(
-          "label",
-          { class: "field" },
-          h("span", { class: "label" }, "Class"),
-          h(
-            "select",
-            {
-              onchange: (e) => {
-                current = classDays[Number(e.target.value)];
-                draw();
-              },
-            },
-            classDays.map((c, i) => h("option", { value: String(i) }, c.klass ? classLabel(c.klass) : "A deleted class")),
-          ),
-        )
-      : null;
-
-  const close = h("button", { type: "button" }, "Close");
-  const copy = canCopy ? h("button", { type: "button" }, "Copy image") : null;
-  const save = h("button", { type: "button", class: "button-strong" }, "Save image");
-  const dialog = h(
-    "dialog",
-    { class: "jobs-image-dialog", "aria-labelledby": "jobs-image-title" },
-    h("h2", { id: "jobs-image-title" }, "Jobs picture for slides"),
-    h("p", {}, "A wide picture (16:9) of the class’s jobs for the day. Copy it and paste it into a slide, or save it as a PNG file."),
-    menu,
-    preview,
-    status,
-    h("div", { class: "dialog-actions" }, close, copy, save),
-  );
-
-  close.addEventListener("click", () => dialog.close());
-  copy?.addEventListener("click", async () => {
-    try {
-      // Safari wants the write to start right away, with the picture still coming.
-      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob ? Promise.resolve(blob) : toBlob(canvas) })]);
-      status.textContent = "Copied. Paste it into your slide.";
-    } catch {
-      status.textContent = "This browser didn’t allow copying the picture. Use Save image instead.";
-    }
-  });
-  save.addEventListener("click", async () => {
-    const file = blob ?? (await toBlob(canvas));
-    const url = URL.createObjectURL(file);
-    const a = h("a", { href: url, download: fileName(current, date) });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    status.textContent = `Saved ${fileName(current, date)} to your downloads.`;
-  });
-  dialog.addEventListener("close", () => dialog.remove());
-  document.body.append(dialog);
-  draw();
-  dialog.showModal();
-  (copy ?? save).focus();
 }

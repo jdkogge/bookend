@@ -4102,12 +4102,23 @@ dialog.tour-box {
   min-width: 10em;
 }
 
-/* Schedule → Day → Print… → Jobs picture for slides (views/parts/jobs-image.js) */
-.jobs-image-dialog { max-width: min(46rem, 94vw); }
-.jobs-image-preview img {
+/* Schedule → Day → Print… → Slides (views/parts/slides.js) */
+.slides-dialog { width: min(52rem, 94vw); max-width: min(52rem, 94vw); }
+.slides-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: var(--space-3);
+  margin-block: var(--space-3) var(--space-2);
+}
+.slide-card h3 { margin: 0 0 var(--space-1); }
+.slide-card img {
   display: block;
   width: 100%;
   height: auto;
   border: var(--border-width) solid var(--color-border);
-  margin-block: var(--space-3) var(--space-2);
+}
+.slide-actions {
+  display: flex;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
 }

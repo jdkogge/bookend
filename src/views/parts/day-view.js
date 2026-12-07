@@ -1,5 +1,6 @@
 // Schedule → Day: one school day as an itinerary, class by class in bell
-// order. Also printed: a full letter page, or two days as half pages.
+// order. Also printed (the Roadmap): a full letter page, two days as half
+// pages, or receipt paper.
 
 import { h } from "../../ui/dom.js";
 import { formatTime, formatLong } from "../../data/dates.js";
@@ -7,6 +8,8 @@ import { classLabel } from "../../data/classes.js";
 import { itemName, unitName, typeLabel } from "../../data/classwork.js";
 import { labelMarks } from "../../ui/label-mark.js";
 import { seatMark } from "./class-jobs.js";
+import { SLIDES } from "./slides.js";
+import { cantDo } from "../../ui/toolbar.js";
 
 const time = (p) => (p ? `${formatTime(p.start)}–${formatTime(p.end)}` : "");
 
@@ -106,21 +109,37 @@ export function printItinerary(days, { layout = "full", labels = [] } = {}) {
   setTimeout(done, 1000);
 }
 
-// Ask how to print: "full", "half", "receipt", or "slides" (the jobs
-// picture, views/parts/jobs-image.js); null if cancelled.
-export function choosePrint({ intro, nextLabel, current = "full" }) {
+// Ask what to make of the day: a printed Roadmap (layout "full", "half"
+// or "receipt") or Slides (pictures, views/parts/slides.js).
+// Resolves { kind: "roadmap", layout } or { kind: "slides", slides: [ids] },
+// or null if cancelled.
+export function choosePrint({ intro, nextLabel, kind = "roadmap", layout = "full", slides = SLIDES.map((s) => s.id) }) {
   return new Promise((resolve) => {
     let answer = null;
-    const radio = (value, label, detail) =>
+    const radio = (name, value, label, detail, checked) =>
       h(
         "label",
         { class: "check-label" },
-        h("input", { type: "radio", name: "it-print", value, checked: value === current || null }),
+        h("input", { type: "radio", name, value, checked: checked || null }),
         ` ${label}`,
-        h("span", { class: "muted small" }, ` · ${detail}`),
+        detail ? h("span", { class: "muted small" }, ` · ${detail}`) : null,
       );
+    const roadmap = h(
+      "fieldset",
+      { class: "export-fieldset", id: "it-roadmap" },
+      h("legend", { class: "label" }, "Roadmap layout"),
+      radio("it-print", "full", "Full page", "this day on one letter page", layout === "full"),
+      radio("it-print", "half", "Two days, half a page each", `this day and ${nextLabel} on one page`, layout === "half"),
+      radio("it-print", "receipt", "Receipt paper (80 mm)", "this day in one narrow column, headings above their text", layout === "receipt"),
+    );
+    const slideBox = h(
+      "fieldset",
+      { class: "export-fieldset", id: "it-slides" },
+      h("legend", { class: "label" }, "Slides for each class"),
+      SLIDES.map((s) => h("label", { class: "check-label" }, h("input", { type: "checkbox", name: "it-slide", value: s.id, checked: slides.includes(s.id) || null }), ` ${s.label}`)),
+    );
     const cancel = h("button", { type: "button" }, "Cancel");
-    const print = h("button", { type: "button", class: "button-strong" }, "Print");
+    const go = h("button", { type: "button", class: "button-strong" }, "Print");
     const dialog = h(
       "dialog",
       { "aria-labelledby": "it-print-title" },
@@ -129,21 +148,31 @@ export function choosePrint({ intro, nextLabel, current = "full" }) {
       h(
         "fieldset",
         { class: "export-fieldset" },
-        h("legend", { class: "label" }, "Layout"),
-        radio("full", "Full page", "this day on one letter page"),
-        radio("half", "Two days, half a page each", `this day and ${nextLabel} on one page`),
-        radio("receipt", "Receipt paper (80 mm)", "this day in one narrow column, headings above their text"),
-        radio("slides", "Jobs picture for slides", "a wide picture of each class’s jobs to copy or save, not printed"),
+        h("legend", { class: "label" }, "Make"),
+        radio("it-kind", "roadmap", "Roadmap", "the day class by class, printed for you", kind === "roadmap"),
+        radio("it-kind", "slides", "Slides", "wide pictures to copy or save for the class, not printed", kind === "slides"),
       ),
-      h("div", { class: "dialog-actions" }, cancel, print),
+      roadmap,
+      slideBox,
+      h("div", { class: "dialog-actions" }, cancel, go),
     );
-    // The jobs picture isn't printed, so the button says what happens next.
-    const label = () => (print.textContent = dialog.querySelector('input[name="it-print"]:checked')?.value === "slides" ? "Make picture…" : "Print");
-    dialog.addEventListener("change", label);
-    label();
+    const chosen = (name) => dialog.querySelector(`input[name="${name}"]:checked`)?.value;
+    // Show only the chosen kind's options; the button says what happens next.
+    const update = () => {
+      const isSlides = chosen("it-kind") === "slides";
+      roadmap.hidden = isSlides;
+      slideBox.hidden = !isSlides;
+      go.textContent = isSlides ? "Make slides…" : "Print";
+    };
+    dialog.addEventListener("change", update);
+    update();
     cancel.addEventListener("click", () => dialog.close());
-    print.addEventListener("click", () => {
-      answer = dialog.querySelector('input[name="it-print"]:checked')?.value ?? "full";
+    go.addEventListener("click", () => {
+      if (chosen("it-kind") === "slides") {
+        const picked = [...dialog.querySelectorAll('input[name="it-slide"]:checked')].map((i) => i.value);
+        if (!picked.length) return cantDo("Choose at least one slide to make.");
+        answer = { kind: "slides", slides: picked };
+      } else answer = { kind: "roadmap", layout: chosen("it-print") ?? "full" };
       resolve(answer);
       dialog.close();
     });
@@ -153,6 +182,6 @@ export function choosePrint({ intro, nextLabel, current = "full" }) {
     });
     document.body.append(dialog);
     dialog.showModal();
-    print.focus();
+    go.focus();
   });
 }

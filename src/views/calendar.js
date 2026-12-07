@@ -28,7 +28,7 @@ import { dayEntries, listDayNotes, setDayNote } from "../data/calendar.js";
 import { startNewUnit } from "./classwork.js";
 import { editSubDay } from "./parts/sub-days.js";
 import { dayItinerary, printItinerary, choosePrint } from "./parts/day-view.js";
-import { openJobsImage } from "./parts/jobs-image.js";
+import { openSlides } from "./parts/slides.js";
 import { listLabels, labelsOf } from "../data/labels.js";
 import { labelMarks } from "../ui/label-mark.js";
 import { loadItineraryExtras, classDay, byPeriod } from "../data/itinerary.js";
@@ -617,25 +617,45 @@ function createView(showDetail) {
   }
 
   // Print the shown day (or the selected / today's day in Week and Month):
-  // a full page, or two school days as half pages on one sheet.
+  // the Roadmap (a full page, two school days as half pages, or receipt
+  // paper), or Slides for each class (pictures to copy or save).
   async function printDays() {
     const first = mode === "day" ? anchor : selected?.date ?? schoolDay(todayIso(), 1);
-    const remembered = (await getSetting("itineraryPrint")) ?? "full";
+    const saved = (await getSetting("itineraryPrint")) ?? "full";
     const choice = await choosePrint({
-      intro: `${formatWithWeekday(first)}: each class’s time, classwork, materials, notes, jobs, and who to check in with.`,
+      intro: `${formatWithWeekday(first)}: a roadmap of each class (time, classwork, materials, notes, jobs, who to check in with), or slides to show the class.`,
       nextLabel: formatWithWeekday(schoolDay(addDays(first, 1), 1)),
-      current: remembered,
+      // "slides" was once the jobs picture's layout; it now means Slides.
+      kind: saved === "slides" ? "slides" : "roadmap",
+      layout: saved === "slides" ? (await getSetting("itineraryLayout")) ?? "full" : saved,
+      slides: (await getSetting("itinerarySlides")) ?? undefined,
     });
     if (!choice) return;
-    setSetting("itineraryPrint", choice);
     if (!extras) extras = await loadItineraryExtras();
-    if (choice === "slides") {
-      const withJobs = classDaysOn(first).filter((c) => c.jobs.length);
-      if (!withJobs.length) return cantDo(`No jobs on ${formatWithWeekday(first)}. Choose where each job is used in Setup → Jobs.`);
-      return openJobsImage(first, withJobs);
+    if (choice.kind === "slides") {
+      setSetting("itineraryPrint", "slides");
+      setSetting("itinerarySlides", choice.slides);
+      const list = classDaysOn(first);
+      if (!list.length) return cantDo(`No classes meet on ${formatWithWeekday(first)}.`);
+      return openSlides(first, list, choice.slides, { extras, weekFor: (c) => weekAhead(c.classId, first) });
     }
-    const dates = choice === "half" ? [first, schoolDay(addDays(first, 1), 1)] : [first];
-    printItinerary(dates.map((d) => [d, classDaysOn(d), schedule.closed.get(d) ?? null]), { layout: choice, labels });
+    setSetting("itineraryPrint", choice.layout);
+    setSetting("itineraryLayout", choice.layout);
+    const dates = choice.layout === "half" ? [first, schoolDay(addDays(first, 1), 1)] : [first];
+    printItinerary(dates.map((d) => [d, classDaysOn(d), schedule.closed.get(d) ?? null]), { layout: choice.layout, labels });
+  }
+
+  // A class's meetings in the week ahead: the school days from date
+  // through the next six days on which the class meets.
+  function weekAhead(classId, date) {
+    const week = [];
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(date, i);
+      if (!isSchoolDay(d, schedule.closed)) continue;
+      const day = classDaysOn(d).find((c) => c.classId === classId);
+      if (day) week.push({ date: d, day });
+    }
+    return week;
   }
 
   let loading = null;

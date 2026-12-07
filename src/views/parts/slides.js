@@ -1,0 +1,257 @@
+// Schedule → Day → Print… → Slides: plain 16:9 pictures (1920×1080 PNG)
+// of one class's day, to copy or save and put in a slide deck. Which
+// slides is up to the teacher: Jobs (drawn in jobs-image.js), Standards,
+// Objectives, Learning targets, and The week ahead. Always light, like
+// printing, with the same heading on every slide. Nothing private (check-
+// ins, notes) is ever on a slide.
+
+import { h, fill } from "../../ui/dom.js";
+import { formatWithWeekday } from "../../data/dates.js";
+import { classLabel } from "../../data/classes.js";
+import { typeLabel, unitName } from "../../data/classwork.js";
+import { slideContent } from "../../data/itinerary.js";
+import { W, H, PAD, INK, MUTED, fontFamily, wrap, startSlide, drawJobsImage, jobsImageText } from "./jobs-image.js";
+
+// The slides, in the order they're made.
+export const SLIDES = [
+  { id: "jobs", label: "Jobs" },
+  { id: "standards", label: "Standards" },
+  { id: "objectives", label: "Objectives" },
+  { id: "targets", label: "Learning targets" },
+  { id: "week", label: "The week ahead" },
+];
+
+const RULE = "#c8c5bd"; // a light gray between rows
+const LINE = 1.25;
+
+// Lines for a row's text: a string wraps; a list puts each piece on its
+// own line (wrapping long ones).
+const textLines = (ctx, text, width) => (Array.isArray(text) ? text.flatMap((t) => wrap(ctx, t, width)) : wrap(ctx, text, width));
+
+// Lay out rows of { lead, text } at a size: the leads (bold) in a column
+// on the left, the text beside them. null if they don't fit the height.
+function layout(ctx, rows, width, height, size, family) {
+  const hasLead = rows.some((r) => r.lead);
+  ctx.font = `bold ${size}px ${family}`;
+  const leadW = hasLead ? Math.min(width * 0.38, Math.max(...rows.map((r) => ctx.measureText(r.lead ?? "").width)) + size * 1.2) : 0;
+  const textW = width - leadW;
+  const gap = size * 0.9;
+  let total = 0;
+  const placed = rows.map((r) => {
+    ctx.font = `bold ${size}px ${family}`;
+    const lead = r.lead ? wrap(ctx, r.lead, leadW - size * 0.8) : [];
+    ctx.font = `${size}px ${family}`;
+    const text = textLines(ctx, r.text, textW);
+    const lines = Math.max(lead.length, text.length, 1);
+    total += lines * size * LINE;
+    return { lead, text, lines };
+  });
+  total += gap * (rows.length - 1);
+  return { placed, leadW, gap, total, fits: total <= height };
+}
+
+// A slide of rows: the biggest type (72 down to 24px) at which they all
+// fit; at the smallest, whatever doesn't fit is left off with "…".
+function drawRows(title, c, date, rows) {
+  const { canvas, ctx, top } = startSlide(title, c, date);
+  const family = fontFamily();
+  const width = W - PAD * 2;
+  const height = H - PAD - top;
+  let size = 72;
+  let lay = layout(ctx, rows, width, height, size, family);
+  while (!lay.fits && size > 24) {
+    size -= 2;
+    lay = layout(ctx, rows, width, height, size, family);
+  }
+  ctx.textBaseline = "top";
+  let y = top;
+  lay.placed.forEach((p, i) => {
+    const rowH = p.lines * size * LINE;
+    if (y + rowH > top + height + 1) {
+      if (y + size * LINE <= top + height) {
+        ctx.fillStyle = MUTED;
+        ctx.font = `${size}px ${family}`;
+        ctx.fillText("…", PAD, y);
+      }
+      y = Infinity;
+      return;
+    }
+    if (i) {
+      ctx.fillStyle = RULE;
+      ctx.fillRect(PAD, y - lay.gap / 2 - 1, width, 2);
+    }
+    ctx.fillStyle = INK;
+    ctx.font = `bold ${size}px ${family}`;
+    p.lead.forEach((l, k) => ctx.fillText(l, PAD, y + k * size * LINE));
+    ctx.font = `${size}px ${family}`;
+    p.text.forEach((l, k) => ctx.fillText(l, PAD + lay.leadW, y + k * size * LINE));
+    y += rowH + lay.gap;
+  });
+  return canvas;
+}
+
+// How a piece of classwork reads on the week ahead: "Exit ticket: What is slip?"
+function workLine(w) {
+  const name = w.item.title?.trim() || w.item.prompt?.trim();
+  return name ? `${typeLabel(w.item.type)}: ${name}` : typeLabel(w.item.type);
+}
+
+// The rows for each kind of slide, or [] when there's nothing to show.
+// week: [{ date, day }] the class's meetings in the week ahead (day from
+// data/itinerary.js classDay).
+function rowsFor(kind, c, extras, week) {
+  const content = slideContent(c, extras);
+  if (kind === "standards") return content.standards.map((s) => ({ lead: s.code, text: s.text }));
+  if (kind === "targets") return content.targets.map((t) => ({ text: t }));
+  if (kind === "objectives") return content.objectives.map((o) => ({ lead: content.objectives.length > 1 ? unitName(o.unit) : null, text: o.text }));
+  if (kind === "week")
+    return week.map(({ date, day }) => {
+      const lines = [...(day.sub ? ["Sub day"] : []), ...day.work.map(workLine)];
+      return { lead: formatWithWeekday(date), text: lines.length ? lines : "—" };
+    });
+  return [];
+}
+
+const EMPTY = {
+  jobs: "No jobs for this class on this day.",
+  standards: "No standards on this day’s classwork or unit.",
+  objectives: "No unit objective. Write one in the unit on Plans.",
+  targets: "No learning targets on this day’s classwork or unit.",
+  week: "This class doesn’t meet in the week ahead.",
+};
+
+// One slide for one class: { kind, title, canvas, alt } or { kind, title, empty }.
+export function makeSlide(kind, c, date, { extras, week = [] }) {
+  const title = SLIDES.find((s) => s.id === kind).label;
+  const name = c.klass ? classLabel(c.klass) : "A deleted class";
+  if (kind === "jobs") return c.jobs.length ? { kind, title, canvas: drawJobsImage(c, date), alt: jobsImageText(c, date) } : { kind, title, empty: EMPTY.jobs };
+  const rows = rowsFor(kind, c, extras, week);
+  if (!rows.length) return { kind, title, empty: EMPTY[kind] };
+  const words = rows.map((r) => [r.lead, Array.isArray(r.text) ? r.text.join("; ") : r.text].filter(Boolean).join(": "));
+  return { kind, title, canvas: drawRows(title, c, date, rows), alt: `${title} for ${name}, ${formatWithWeekday(date)}. ${words.join(". ")}.` };
+}
+
+const toBlob = (canvas) => new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+const fileName = (title, c, date) => `${title} ${c.klass ? classLabel(c.klass) : "class"} ${date}`.replace(/[\\/:*?"<>|]+/g, "-").trim() + ".png";
+
+function download(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = h("a", { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// The dialog: pick a class, see its slides, copy or save each (or Save all).
+// classDays: the day's classes (at least one). kinds: slide ids, in order.
+// weekFor(c): the class's week ahead, [{ date, day }].
+export function openSlides(date, classDays, kinds, { extras, weekFor }) {
+  let current = classDays[0];
+  let slides = [];
+  const list = h("div", { class: "slides-list" });
+  const status = h("p", { class: "muted small", role: "status" });
+  const canCopy = typeof ClipboardItem !== "undefined" && navigator.clipboard?.write;
+  const ordered = SLIDES.map((s) => s.id).filter((id) => kinds.includes(id));
+
+  function draw() {
+    slides = ordered.map((kind) => makeSlide(kind, current, date, { extras, week: weekFor(current) }));
+    status.textContent = "";
+    fill(
+      list,
+      slides.map((s) => {
+        if (s.empty) return h("section", { class: "slide-card", "aria-label": s.title }, h("h3", { class: "label" }, s.title), h("p", { class: "muted small" }, s.empty));
+        s.blob = toBlob(s.canvas);
+        const copy = canCopy
+          ? h(
+              "button",
+              {
+                type: "button",
+                class: "small-button",
+                onclick: async () => {
+                  try {
+                    // Safari wants the write to start right away, with the picture still coming.
+                    await navigator.clipboard.write([new ClipboardItem({ "image/png": s.blob })]);
+                    status.textContent = `Copied the ${s.title.toLowerCase()} slide. Paste it into your deck.`;
+                  } catch {
+                    status.textContent = "This browser didn’t allow copying the picture. Use Save instead.";
+                  }
+                },
+              },
+              "Copy",
+            )
+          : null;
+        const save = h(
+          "button",
+          {
+            type: "button",
+            class: "small-button",
+            onclick: async () => {
+              download(await s.blob, fileName(s.title, current, date));
+              status.textContent = `Saved ${fileName(s.title, current, date)} to your downloads.`;
+            },
+          },
+          "Save",
+        );
+        return h(
+          "section",
+          { class: "slide-card", "aria-label": s.title },
+          h("h3", { class: "label" }, s.title),
+          h("img", { src: s.canvas.toDataURL("image/png"), alt: s.alt, width: 640, height: 360 }),
+          h("div", { class: "slide-actions" }, copy, save),
+        );
+      }),
+    );
+  }
+
+  const menu =
+    classDays.length > 1
+      ? h(
+          "label",
+          { class: "field" },
+          h("span", { class: "label" }, "Class"),
+          h(
+            "select",
+            {
+              onchange: (e) => {
+                current = classDays[Number(e.target.value)];
+                draw();
+              },
+            },
+            classDays.map((c, i) => h("option", { value: String(i) }, c.klass ? classLabel(c.klass) : "A deleted class")),
+          ),
+        )
+      : null;
+
+  const close = h("button", { type: "button" }, "Close");
+  const saveAll = h("button", { type: "button", class: "button-strong" }, "Save all");
+  const dialog = h(
+    "dialog",
+    { class: "slides-dialog", "aria-labelledby": "slides-title" },
+    h("h2", { id: "slides-title" }, "Slides"),
+    h("p", {}, "Wide pictures (16:9) of the class’s day. Copy one and paste it into a slide, or save them as PNG files."),
+    menu,
+    list,
+    status,
+    h("div", { class: "dialog-actions" }, close, saveAll),
+  );
+
+  close.addEventListener("click", () => dialog.close());
+  saveAll.addEventListener("click", async () => {
+    const made = slides.filter((s) => s.canvas);
+    if (!made.length) {
+      status.textContent = "This class has nothing to put on these slides.";
+      return;
+    }
+    for (const s of made) {
+      download(await s.blob, fileName(s.title, current, date));
+      await new Promise((r) => setTimeout(r, 300)); // browsers drop downloads that come too close together
+    }
+    status.textContent = `Saved ${made.length} ${made.length === 1 ? "slide" : "slides"} to your downloads.`;
+  });
+  dialog.addEventListener("close", () => dialog.remove());
+  document.body.append(dialog);
+  draw();
+  dialog.showModal();
+  (list.querySelector("button") ?? saveAll).focus();
+}
