@@ -57,7 +57,7 @@ import { openPickDialog } from "../ui/pick-dialog.js";
 import { openSmartFolderDialog } from "./parts/smart-folder-dialog.js";
 import { todayIso } from "../data/dates.js";
 import { openUnitGuide, openItemGuide, guidesOn } from "./parts/guides.js";
-import { listFolders, saveFolder, deleteFolder, addToFolder, removeFromFolder, moveFolder, sortFolders, ruleFields, matchesRules, contentsOf, LIBRARY } from "../data/folders.js";
+import { listFolders, saveFolder, deleteFolder, addToFolder, removeFromFolder, moveFolder, sortFolders, ruleFields, matchesRules, contentsOf, LIBRARY, EVERYTHING } from "../data/folders.js";
 import { classLabel } from "../data/classes.js";
 import { listLabels, toggleLabel } from "../data/labels.js";
 import { markShape } from "../data/flags.js";
@@ -293,7 +293,7 @@ function createView(showDetail) {
   }
 
   const sources = () => [...LIBRARY, ...folders];
-  const currentSource = () => sources().find((x) => x.id === sourceId) ?? LIBRARY[0];
+  const currentSource = () => sources().find((x) => x.id === sourceId) ?? EVERYTHING;
   const isUserFolder = (x) => Boolean(x?.kind);
 
   function selectSource(id) {
@@ -358,7 +358,7 @@ function createView(showDetail) {
     );
   }
 
-  // Built-in views (All classwork, Units...) aren't folders: no mark.
+  // Built-in views (Units, Classwork...) aren't folders: no mark.
   const isBuiltIn = (x) => String(x.id).startsWith("lib:");
   function sourceMark(x) {
     if (isBuiltIn(x)) return null;
@@ -518,7 +518,7 @@ function createView(showDetail) {
     announce(`Moved “${moving.name}”.`);
   }
 
-  // What a view or folder lists. All classwork and the Classwork view
+  // What a view or folder lists. Everything (no view selected) and the Classwork view
   // list every piece of classwork, in a unit or not, so any of it can be
   // dragged into a unit. (The counts in the left panel use this too.)
   function listed(source, all, fields) {
@@ -544,7 +544,7 @@ function createView(showDetail) {
           class: `folder-row${x.kind === "folder" ? " droppable" : ""}${x.id === sourceId && !folderActive && isUserFolder(x) ? " is-open-quiet" : ""}`,
           "data-source": x.id,
           "aria-pressed": String(x.id === sourceId && (folderActive || !isUserFolder(x))),
-          // Clicking the open folder again closes it (back to All classwork);
+          // Clicking the open folder again closes it (back to everything);
           // if it's open but not selected (after working in the middle), the
           // click selects it again.
           onclick: () => {
@@ -604,7 +604,7 @@ function createView(showDetail) {
     const heading = sectionHead("sec:folders", "Folders");
     dropZone(heading, { accept: (kind) => kind === "folder" && Boolean(draggingFolder), drop: () => dropFolderOn(null) });
 
-    // The built-in views (All classwork, Units, Not scheduled...) sit right
+    // The built-in views (Units, Classwork, Not scheduled...) sit right
     // under the panel's Classwork heading. They aren't folders, so they
     // have no mark and can't be edited. Below them: the buttons to make
     // folders, then the teacher's own folders, then smart folders.

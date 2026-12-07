@@ -8,6 +8,11 @@ const unitsList = (page) => left(page).locator(".units-list").getByRole("button"
 // Classwork not in a unit (the Classwork list also shows unit classwork, "in …").
 const standaloneList = (page) => left(page).locator(".classwork-list").getByRole("button").filter({ hasText: "no unit" });
 const source = (page, name) => tree(page).getByRole("button", { name: new RegExp(`^(Smart folder: )?${name}`) });
+// Show everything: click the selected view or open folder again (it deselects).
+async function showAll(page) {
+  const on = tree(page).locator('.folder-row[aria-pressed="true"], .folder-row.is-open-quiet');
+  for (let i = 0; i < 2 && (await on.count()); i++) await on.first().click();
+}
 
 // Three units (two 5th grade, one 3rd) and a standalone do-now.
 async function someClasswork(page) {
@@ -41,8 +46,9 @@ async function someClasswork(page) {
 
 test("Library views and the filter bar narrow the list", async ({ page }) => {
   await someClasswork(page);
-  // Counts match the lists: 3 units + 4 classwork (1 not in a unit, 3 in units).
-  await expect(source(page, "All classwork")).toContainText("7");
+  // There's no All classwork row. The Classwork count matches its list:
+  // 1 not in a unit + 3 in units.
+  await expect(source(page, "All classwork")).toHaveCount(0);
   await expect(source(page, "Classwork")).toContainText("4");
   await source(page, "Classwork").click();
   await expect(standaloneList(page)).toHaveText([/Warm-up/]);
@@ -52,7 +58,7 @@ test("Library views and the filter bar narrow the list", async ({ page }) => {
   await source(page, "Not scheduled").click();
   await expect(unitsList(page)).toHaveCount(2);
 
-  await source(page, "All classwork").click();
+  await showAll(page);
   await left(page).getByRole("button", { name: "Filter" }).click();
   await left(page).getByLabel("Grade").selectOption({ label: "5th grade" });
   await expect(unitsList(page)).toHaveText([/Coil pots|Masks/, /Coil pots|Masks/]);
@@ -122,8 +128,8 @@ test("folders: a unit can be in several; removing from a folder doesn't delete i
   await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "false");
   await expect(unitsList(page)).toHaveCount(3);
 
-  // Select two units in All classwork, then F to add them to Clay.
-  await source(page, "All classwork").click();
+  // Select two units with everything showing, then F to add them to Clay.
+  await showAll(page);
   await unitsList(page).filter({ hasText: "Coil pots" }).click();
   await unitsList(page).filter({ hasText: "Masks" }).click({ modifiers: ["ControlOrMeta"] });
   await page.keyboard.press("f");
@@ -139,7 +145,7 @@ test("folders: a unit can be in several; removing from a folder doesn't delete i
   dialog = page.getByRole("dialog", { name: "New folder" });
   await dialog.getByLabel("Name").fill("Favorites");
   await dialog.getByRole("button", { name: "Create folder" }).click();
-  await source(page, "All classwork").click();
+  await showAll(page);
   await unitsList(page).filter({ hasText: "Coil pots" }).click();
   await page.keyboard.press("f");
   await page.getByRole("dialog").getByLabel("Favorites").check();
@@ -153,7 +159,7 @@ test("folders: a unit can be in several; removing from a folder doesn't delete i
   await page.keyboard.press("Backspace");
   await page.getByRole("dialog", { name: "Remove it from Clay?" }).getByRole("button", { name: "Remove from folder" }).click();
   await expect(unitsList(page)).toHaveText([/Coil pots/]);
-  await source(page, "All classwork").click();
+  await showAll(page);
   await expect(unitsList(page)).toHaveCount(3);
 });
 
@@ -286,7 +292,7 @@ test("timeline classwork: F adds it to a folder, where it's listed from its unit
   await source(page, "Clay").click();
   const fromUnits = left(page).locator(".classwork-list").getByRole("button").filter({ hasText: "· in " });
   await expect(fromUnits).toHaveText([/Masks work.*in Masks/]);
-  await source(page, "All classwork").click();
+  await showAll(page);
   await unitsList(page).filter({ hasText: "Coil pots" }).click();
   await source(page, "Clay").click();
   await fromUnits.click();

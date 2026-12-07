@@ -224,9 +224,13 @@ export function matchesRules(thing, rules, fields) {
   return rules.match === "any" ? conditions.some(check) : conditions.every(check);
 }
 
+// What shows when no view or folder is selected: everything. It has no
+// row of its own in the left panel (Jesse took it out, 2026-12-06);
+// clicking the selected view again comes back to it.
+export const EVERYTHING = { id: "lib:all", name: "All classwork", test: () => true };
+
 // Built-in views at the top of the list (not editable).
 export const LIBRARY = [
-  { id: "lib:all", name: "All classwork", test: () => true },
   { id: "lib:units", name: "Units", test: (t) => t.kind === "unit" },
   { id: "lib:standalone", name: "Classwork", test: (t) => t.kind === "item" }, // (unit classwork is added in Plans)
   { id: "lib:unscheduled", name: "Not scheduled", rules: { match: "all", conditions: [{ field: "scheduled", value: "no" }] } },
