@@ -165,6 +165,8 @@ test("a unit has several objectives, each with some of its standards and targets
   await page.keyboard.press("o");
   await expect(objectives.getByLabel("Objective 1")).toBeFocused();
   await page.keyboard.type("Compare fractions.");
+  await objectives.getByLabel("Objective 1").blur(); // saved before ticking (it redraws)
+  await saved(page);
   await objectives.locator(".objective").first().getByLabel(/T:1\.3/).check();
   await expect(objectives.getByText("Not tied to an objective")).toBeVisible();
   await objectives.locator(".objective").first().getByLabel("I can name a fraction.").check();
@@ -376,4 +378,26 @@ test("double-click or Enter edits a chosen target's wording", async ({ page }) =
   await expect(page.locator(".chip.selected")).toHaveCount(1);
   await page.locator("h2, h3").first().click();
   await expect(page.locator(".chip.selected")).toHaveCount(0);
+});
+
+test("Shift+P prints the selected do-now or exit ticket as two slips on a sheet", async ({ page }) => {
+  await newUnit(page, "Coil pots");
+  await addItem(page, "Intro");
+  await page.keyboard.press("Shift+P"); // a lesson: says why not
+  await expect(page.locator(".toolbar-status")).toContainText("Slips are for do-nows and exit tickets");
+  await addItem(page, "Ticket", { type: "Exit ticket" });
+  await details(page).getByLabel("Question").fill("What is slip?");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => {
+    window.print = () => {
+      window.printed = [...document.querySelectorAll(".slips-print")].pop().outerHTML;
+    };
+  });
+  // On the toolbar too.
+  await expect(page.locator('[data-action="classwork-print-slips"]')).toBeVisible();
+  await page.keyboard.press("Shift+P");
+  await expect.poll(() => page.evaluate(() => window.printed ?? "")).toContain("What is slip?");
+  const html = await page.evaluate(() => window.printed);
+  expect((html.match(/class="slip-page"/g) ?? []).length).toBe(1);
+  expect((html.match(/class="slip"/g) ?? []).length).toBe(2);
 });

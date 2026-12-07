@@ -4175,3 +4175,87 @@ dialog.tour-box {
   font-size: var(--font-size-base, 1rem);
   padding: var(--space-2);
 }
+
+/* Do-now and exit ticket slips (views/parts/slips.js): two half-page
+   slips per letter sheet, cut along the dashed line. A sheet is a little
+   shorter than the page's 10.2in (after the 0.4in margins), so it never
+   spills onto an extra blank page. */
+@media print {
+  .slips-print .slip-page {
+    height: 10in;
+    display: flex;
+    flex-direction: column;
+    break-after: page;
+    break-inside: avoid;
+    overflow: hidden;
+  }
+  .slips-print .slip-page:last-child {
+    break-after: auto;
+  }
+  .slips-print .slip {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0.15in 0.1in 0.2in;
+    font-size: 11pt;
+    box-sizing: border-box;
+  }
+  .slips-print .slip + .slip {
+    border-top: 1px dashed #777;
+    padding-top: 0.3in;
+  }
+  .slips-print .slip-blanks {
+    display: flex;
+    gap: 0.25in;
+    align-items: baseline;
+  }
+  .slips-print .slip-blank {
+    display: flex;
+    align-items: baseline;
+    gap: 0.06in;
+  }
+  .slips-print .slip-blank.is-name {
+    flex: 3;
+  }
+  .slips-print .slip-blank.is-date,
+  .slips-print .slip-blank.is-class {
+    flex: 1.2;
+  }
+  .slips-print .slip-blank-line {
+    flex: 1;
+    border-bottom: 1px solid #000;
+    height: 1em;
+  }
+  .slips-print .slip-type {
+    margin: 0.2in 0 0.04in;
+    font-size: 8pt;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #444;
+  }
+  .slips-print .slip-question {
+    margin: 0;
+    font-size: 13pt;
+    font-weight: bold;
+    line-height: 1.3;
+  }
+  .slips-print .slip-target {
+    margin: 0.05in 0 0;
+    font-size: 8pt;
+    font-style: italic;
+    color: #444;
+  }
+  .slips-print .slip-lines {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow: hidden;
+    margin-top: 0.1in;
+  }
+  .slips-print .slip-line {
+    height: 0.33in;
+    border-bottom: 1px solid #999;
+  }
+}

@@ -57,6 +57,7 @@ import { openScheduleDialog } from "./parts/schedule-dialog.js";
 import { openFormDialog } from "../ui/form-dialog.js";
 import { beforeUndo } from "../data/undo.js";
 import { openPickDialog } from "../ui/pick-dialog.js";
+import { SLIP_TYPES, slipFor, printSlips } from "./parts/slips.js";
 import { openSmartFolderDialog } from "./parts/smart-folder-dialog.js";
 import { todayIso } from "../data/dates.js";
 import { openUnitGuide, openItemGuide, guidesOn } from "./parts/guides.js";
@@ -2148,6 +2149,17 @@ function createView(showDetail) {
     editLarge: () => (item ? editLarge(item.id) : unit ? editUnitLarge(unit.id) : cantDo("Open a unit or classwork first (click it in the list or on the timeline).")),
     editScoring: () => (itemEditor ? itemEditor.editScoring() : cantDo("Open a classwork item first (click it on the timeline or in the list).")),
     schedule: () => (unit ? scheduleUnitFlow() : item ? scheduleStandaloneFlow() : cantDo("Open a unit or classwork first.")),
+    // Shift+P: one sheet (two slips) of each selected do-now or exit ticket.
+    printSlips: async () => {
+      await flushAll(); // print what was just typed
+      // The open classwork's editor holds the newest copy of it.
+      const latest = (id) => (item?.id === id ? item : unitItems.find((i) => i.id === id));
+      const picked = unit && itemSel.size ? itemSel.list().map(latest).filter(Boolean) : item ? [item] : [];
+      const slips = picked.filter((i) => SLIP_TYPES.includes(i.type));
+      if (!slips.length)
+        return cantDo(picked.length ? "Slips are for do-nows and exit tickets. Select one on the timeline first." : "Select a do-now or exit ticket first (click it on the timeline or in the list).");
+      printSlips(slips.map((i) => slipFor(i, targets)));
+    },
     addToFolder: () => addToFolderFlow(),
     armLabel,
   };
@@ -2173,6 +2185,7 @@ export const classworkPage = {
         { ids: ["classwork-edit-large"], text: "Edit everything at once, in a big window (or double-click it on the timeline)" },
         { ids: ["classwork-edit-scoring"], text: "Edit its rubric or scale" },
         { ids: ["classwork-schedule"], text: "Schedule it for classes" },
+        { ids: ["classwork-print-slips"], text: "Print a do-now or exit ticket as slips (two half pages on a sheet)" },
         { ids: ["classwork-add-to-folder"], text: "Add it to folders" },
         { ids: ["classwork-label"], text: "Color label: L, then the label’s number (several selected: all of them)" },
         { ids: ["classwork-delete-item"], text: "Delete it (the highlighted classwork; with none highlighted, the selected folder or the whole unit)" },
@@ -2199,6 +2212,7 @@ export const classworkPage = {
     { id: "classwork-new-standalone", key: "Shift+N", label: "+ Classwork", description: "New classwork, not in a unit", run: () => view?.newStandalone() },
     { id: "classwork-add-to-folder", key: "f", label: "Add to folder…", description: "Add the selected (or open) unit or classwork to folders", run: () => view?.addToFolder() },
     { id: "classwork-schedule", key: "Shift+S", label: "Schedule…", description: "Schedule the open unit (or classwork) for classes", run: () => view?.schedule() },
+    { id: "classwork-print-slips", key: "Shift+P", label: "Print slips…", description: "Print the selected do-now or exit ticket as half-page slips", run: () => view?.printSlips() },
     { id: "classwork-label", key: "l", label: "Color label", description: "Color label: L, then the label’s number", run: () => view?.armLabel(), toolbar: false },
     { id: "classwork-edit-large", key: "Shift+E", label: "Edit all…", description: "Edit the open classwork (or unit) with every field at once", run: () => view?.editLarge(), toolbar: false },
     { id: "classwork-edit-scoring", key: "e", label: "Edit rubric", description: "Edit the selected classwork’s rubric or scale", run: () => view?.editScoring() },

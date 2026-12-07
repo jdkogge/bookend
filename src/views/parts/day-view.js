@@ -110,10 +110,11 @@ export function printItinerary(days, { layout = "full", labels = [] } = {}) {
 }
 
 // Ask what to make of the day: a printed Roadmap (layout "full", "half"
-// or "receipt") or Slides (pictures, views/parts/slides.js).
-// Resolves { kind: "roadmap", layout } or { kind: "slides", slides: [ids] },
-// or null if cancelled.
-export function choosePrint({ intro, nextLabel, kind = "roadmap", layout = "full", slides = SLIDES.map((s) => s.id) }) {
+// or "receipt"), Slides (pictures, views/parts/slides.js), or Slips
+// (printed do-nows and exit tickets, views/parts/slips.js).
+// Resolves { kind: "roadmap", layout }, { kind: "slides", slides: [ids] }
+// or { kind: "slips", copies: "one" | "class" }, or null if cancelled.
+export function choosePrint({ intro, nextLabel, kind = "roadmap", layout = "full", slides = SLIDES.map((s) => s.id), copies = "one" }) {
   return new Promise((resolve) => {
     let answer = null;
     const radio = (name, value, label, detail, checked) =>
@@ -138,6 +139,13 @@ export function choosePrint({ intro, nextLabel, kind = "roadmap", layout = "full
       h("legend", { class: "label" }, "Slides for each class"),
       SLIDES.map((s) => h("label", { class: "check-label" }, h("input", { type: "checkbox", name: "it-slide", value: s.id, checked: slides.includes(s.id) || null }), ` ${s.label}`)),
     );
+    const slipBox = h(
+      "fieldset",
+      { class: "export-fieldset", id: "it-slips" },
+      h("legend", { class: "label" }, "Slips: two half-page slips on each sheet"),
+      radio("it-copies", "one", "One sheet of each", "copy as many as you need", copies === "one"),
+      radio("it-copies", "class", "Enough for every student", "one slip per student on each class’s roster", copies === "class"),
+    );
     const cancel = h("button", { type: "button" }, "Cancel");
     const go = h("button", { type: "button", class: "button-strong" }, "Print");
     const dialog = h(
@@ -151,18 +159,21 @@ export function choosePrint({ intro, nextLabel, kind = "roadmap", layout = "full
         h("legend", { class: "label" }, "Make"),
         radio("it-kind", "roadmap", "Roadmap", "the day class by class, printed for you", kind === "roadmap"),
         radio("it-kind", "slides", "Slides", "wide pictures to copy or save for the class, not printed", kind === "slides"),
+        radio("it-kind", "slips", "Slips", "the day’s do-nows and exit tickets, lined, with blanks for name, date and class", kind === "slips"),
       ),
       roadmap,
       slideBox,
+      slipBox,
       h("div", { class: "dialog-actions" }, cancel, go),
     );
     const chosen = (name) => dialog.querySelector(`input[name="${name}"]:checked`)?.value;
     // Show only the chosen kind's options; the button says what happens next.
     const update = () => {
-      const isSlides = chosen("it-kind") === "slides";
-      roadmap.hidden = isSlides;
-      slideBox.hidden = !isSlides;
-      go.textContent = isSlides ? "Make slides…" : "Print";
+      const k = chosen("it-kind");
+      roadmap.hidden = k !== "roadmap";
+      slideBox.hidden = k !== "slides";
+      slipBox.hidden = k !== "slips";
+      go.textContent = k === "slides" ? "Make slides…" : k === "slips" ? "Print slips" : "Print";
     };
     dialog.addEventListener("change", update);
     update();
@@ -172,7 +183,8 @@ export function choosePrint({ intro, nextLabel, kind = "roadmap", layout = "full
         const picked = [...dialog.querySelectorAll('input[name="it-slide"]:checked')].map((i) => i.value);
         if (!picked.length) return cantDo("Choose at least one slide to make.");
         answer = { kind: "slides", slides: picked };
-      } else answer = { kind: "roadmap", layout: chosen("it-print") ?? "full" };
+      } else if (chosen("it-kind") === "slips") answer = { kind: "slips", copies: chosen("it-copies") ?? "one" };
+      else answer = { kind: "roadmap", layout: chosen("it-print") ?? "full" };
       resolve(answer);
       dialog.close();
     });

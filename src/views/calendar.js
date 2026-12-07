@@ -28,6 +28,7 @@ import { dayEntries, listDayNotes, setDayNote } from "../data/calendar.js";
 import { startNewUnit } from "./classwork.js";
 import { editSubDay } from "./parts/sub-days.js";
 import { dayItinerary, printItinerary, choosePrint } from "./parts/day-view.js";
+import { slipsForDay, printSlips } from "./parts/slips.js";
 import { openSlides } from "./parts/slides.js";
 import { listLabels, labelsOf } from "../data/labels.js";
 import { labelMarks } from "../ui/label-mark.js";
@@ -622,16 +623,26 @@ function createView(showDetail) {
   async function printDays() {
     const first = mode === "day" ? anchor : selected?.date ?? schoolDay(todayIso(), 1);
     const saved = (await getSetting("itineraryPrint")) ?? "full";
+    // itineraryPrint is a roadmap layout, "slides" or "slips". ("slides"
+    // was once the jobs picture's layout; it now means Slides.)
+    const other = saved === "slides" || saved === "slips";
     const choice = await choosePrint({
-      intro: `${formatWithWeekday(first)}: a roadmap of each class (time, classwork, materials, notes, jobs, who to check in with), or slides to show the class.`,
+      intro: `${formatWithWeekday(first)}: a roadmap of each class (time, classwork, materials, notes, jobs, who to check in with), slides to show the class, or slips for the do-nows and exit tickets.`,
       nextLabel: formatWithWeekday(schoolDay(addDays(first, 1), 1)),
-      // "slides" was once the jobs picture's layout; it now means Slides.
-      kind: saved === "slides" ? "slides" : "roadmap",
-      layout: saved === "slides" ? (await getSetting("itineraryLayout")) ?? "full" : saved,
+      kind: other ? saved : "roadmap",
+      layout: other ? (await getSetting("itineraryLayout")) ?? "full" : saved,
       slides: (await getSetting("itinerarySlides")) ?? undefined,
+      copies: (await getSetting("itinerarySlipCopies")) ?? "one",
     });
     if (!choice) return;
     if (!extras) extras = await loadItineraryExtras();
+    if (choice.kind === "slips") {
+      setSetting("itineraryPrint", "slips");
+      setSetting("itinerarySlipCopies", choice.copies);
+      const slips = slipsForDay(classDaysOn(first), { students: extras.grades.students, targets: extras.targets });
+      if (!slips.length) return cantDo(`No do-nows or exit tickets on ${formatWithWeekday(first)}. Add one to a class’s day, then print again.`);
+      return printSlips(slips, { copies: choice.copies });
+    }
     if (choice.kind === "slides") {
       setSetting("itineraryPrint", "slides");
       setSetting("itinerarySlides", choice.slides);
@@ -728,7 +739,7 @@ export const calendarPage = {
         { ids: ["calendar-prev", "calendar-next"], text: "Previous / next week, month, or day" },
         { ids: ["calendar-today"], text: "Go to today" },
         { ids: ["calendar-toggle"], text: "Week, month, or day view" },
-        { ids: ["calendar-print"], text: "Print the day (full or half page)" },
+        { ids: ["calendar-print"], text: "Print the day (full or half page), make slides, or print do-now and exit ticket slips" },
         { ids: ["calendar-clear"], text: "Clear the selection" },
       ],
     },

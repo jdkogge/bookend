@@ -169,3 +169,69 @@ test("print: slides for each class, saved as PNGs", async ({ page }) => {
   await expect(dialog.getByRole("button", { name: "Make slides…" })).toBeVisible();
   await expect(dialog.getByRole("checkbox", { name: "Standards" })).not.toBeChecked();
 });
+
+test("print: do-now and exit ticket slips, two on a sheet, no blank page at the end", async ({ page, browserName }) => {
+  await setup(page);
+  // A do-now for both classes with a learning target; 4B has no students.
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classes.js");
+    const w = await import("/src/data/classwork.js");
+    const s = await import("/src/data/scheduling.js");
+    const classes = await c.listClasses();
+    const ca = classes.find((k) => k.name === "3A");
+    const cb = classes.find((k) => k.name === "4B");
+    await w.saveTarget({ id: "t-slip", text: "I can join coils with slip." });
+    const d = await w.createItem({ type: "do-now", grade: "3" });
+    await w.saveItem({ ...d, title: "Warm-up", prompt: "Draw a pot", targetIds: ["t-slip"] });
+    await s.scheduleItem(d.id, [{ classId: ca.id, date: "2026-12-03" }, { classId: cb.id, date: "2026-12-03" }]);
+  });
+  await page.reload();
+  await page.evaluate(() => {
+    window.print = () => {
+      // The newest sheet (an earlier one stays until its cleanup).
+      window.printed = [...document.querySelectorAll(".slips-print")].pop().outerHTML;
+    };
+  });
+  await page.keyboard.press("Shift+P");
+  const dialog = page.getByRole("dialog", { name: "Print the day" });
+  await dialog.getByRole("radio", { name: /Slips/ }).check();
+  await expect(dialog.getByRole("radio", { name: /One sheet of each/ })).toBeChecked();
+  await dialog.getByRole("button", { name: "Print slips" }).click();
+  let html = await page.evaluate(() => window.printed);
+  // The do-now first, then the exit ticket: one sheet each, two slips on it.
+  expect((html.match(/class="slip-page"/g) ?? []).length).toBe(2);
+  expect((html.match(/class="slip"/g) ?? []).length).toBe(4);
+  expect(html.indexOf("Draw a pot")).toBeLessThan(html.indexOf("What is slip?"));
+  expect(html).toContain("Learning target: I can join coils with slip.");
+  for (const blank of ["Name", "Date", "Class"]) expect(html).toContain(`>${blank}<`);
+
+  // Enough for every student: 3A has 3 students (2 sheets each), 4B none.
+  await page.keyboard.press("Shift+P");
+  await expect(dialog.getByRole("radio", { name: /Slips/ })).toBeChecked(); // remembered
+  await dialog.getByRole("radio", { name: /Enough for every student/ }).check();
+  await page.evaluate(() => (window.printed = ""));
+  await dialog.getByRole("button", { name: "Print slips" }).click();
+  await expect.poll(() => page.evaluate(() => (window.printed.match(/class="slip-page"/g) ?? []).length)).toBe(4);
+  html = await page.evaluate(() => window.printed);
+
+  // As a PDF (Chromium only): exactly one page per sheet, none blank.
+  if (browserName !== "chromium") return;
+  // Wait for the printed sheets to be cleaned up, then lay this one out to print.
+  await expect(page.locator(".slips-print")).toHaveCount(0);
+  await page.evaluate((h) => {
+    document.body.insertAdjacentHTML("beforeend", h);
+    document.body.classList.add("printing");
+  }, html);
+  const pdf = (await page.pdf({ format: "Letter", preferCSSPageSize: true })).toString("latin1");
+  expect((pdf.match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(4);
+});
+
+test("print: no slips on a day without do-nows or exit tickets", async ({ page }) => {
+  await setup(page);
+  await page.keyboard.press("ArrowRight"); // a day with nothing planned
+  await page.keyboard.press("Shift+P");
+  const dialog = page.getByRole("dialog", { name: "Print the day" });
+  await dialog.getByRole("radio", { name: /Slips/ }).check();
+  await dialog.getByRole("button", { name: "Print slips" }).click();
+  await expect(page.locator(".toolbar-status")).toContainText("No do-nows or exit tickets on");
+});
