@@ -1580,8 +1580,49 @@ function createView(showDetail) {
   }
 
   // ── Actions ────────────────────────────
+  // + Add classwork (I): make new, or copy classwork that already exists
+  // (in the library or another unit). With nothing to copy, straight to new.
   async function addItem() {
     if (!unit) return cantDo(NO_UNIT);
+    const others = allItems.filter((i) => i.unitId !== unit.id);
+    if (!others.length) return makeNewItem();
+    const choice = await openFormDialog({
+      title: `Add classwork to ${unitName(unit)}`,
+      intro: "Make new classwork, or add a copy of classwork you already have (from the library or another unit).",
+      fields: [],
+      submitLabel: "Make new…",
+      extraButton: { id: "existing", label: "Add existing…" },
+      focusSubmit: true,
+    });
+    if (!choice) return;
+    if (choice.action === "existing") return addExisting(others);
+    return makeNewItem();
+  }
+
+  async function addExisting(others) {
+    const unitTitle = (id) => unitName(units.find((u) => u.id === id) ?? {});
+    const typeOptions = [{ value: "", label: "Any type" }, ...ITEM_TYPES.map((t) => ({ value: t.id, label: t.label }))];
+    const sorted = [...others].sort((a, b) => (a.unitId ? 1 : 0) - (b.unitId ? 1 : 0) || unitTitle(a.unitId).localeCompare(unitTitle(b.unitId)) || (a.startDay ?? 1) - (b.startDay ?? 1));
+    const picked = await openPickDialog({
+      title: "Add existing classwork",
+      intro: "Each one you tick is copied onto the timeline after the last day. Copies are separate: changing one leaves the original alone.",
+      items: sorted.map((i) => ({
+        id: i.id,
+        label: itemName(i),
+        detail: i.unitId ? `${typeLabel(i.type)} · day ${i.startDay}` : typeLabel(i.type),
+        group: i.unitId ? unitTitle(i.unitId) : "Library",
+        searchText: `${itemName(i)} ${typeLabel(i.type)} ${i.unitId ? unitTitle(i.unitId) : "library"}`,
+        type: i.type,
+      })),
+      filter: { label: "Type", options: typeOptions, value: "", test: (it, value) => !value || it.type === value },
+      searchPlaceholder: "Search classwork",
+    });
+    if (!picked?.length) return;
+    const last = unitItems.reduce((max, i) => Math.max(max, i.startDay + i.days - 1), 0);
+    await copyOntoTimeline(picked, last + 1);
+  }
+
+  async function makeNewItem() {
     const last = unitItems.reduce((max, i) => Math.max(max, i.startDay + i.days - 1), 0);
     await itemSave?.flush();
     const created = await createItem({ unitId: unit.id, startDay: last + 1 || 1 });

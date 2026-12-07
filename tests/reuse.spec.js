@@ -145,3 +145,27 @@ test("dragging folder classwork with a unit open: a strip at the bottom takes it
   await page.mouse.up();
   await expect(source(page, "Warm-ups")).toContainText("0");
 });
+
+test("+ Add classwork asks: make new, or add a copy of existing classwork", async ({ page }) => {
+  await someClasswork(page);
+  await page.getByRole("heading", { name: "Coil pots", level: 1 }).click();
+  await page.keyboard.press("i");
+  const choose = page.getByRole("dialog", { name: "Add classwork to Coil pots" });
+  await expect(choose.getByRole("button", { name: "Make new…" })).toBeFocused();
+  await choose.getByRole("button", { name: "Add existing…" }).click();
+  const pick = page.getByRole("dialog", { name: "Add existing classwork" });
+  // Grouped by where it lives; the open unit's own classwork isn't offered.
+  await expect(pick).toContainText("Library");
+  await expect(pick).not.toContainText("Rolling coils");
+  await pick.getByLabel(/Warm-up/).check();
+  await pick.getByRole("button", { name: "Done" }).click();
+  // After the last day (Rolling coils runs days 1–3).
+  await expect(page.getByRole("button", { name: /^Warm-up, Do-now \/ warm-up, day 4/ })).toBeVisible();
+  await expect(libraryList(page)).toHaveCount(1);
+  // Make new still opens a new item, as before.
+  await page.keyboard.press("Escape");
+  await page.getByRole("heading", { name: "Coil pots", level: 1 }).click();
+  await page.keyboard.press("i");
+  await choose.getByRole("button", { name: "Make new…" }).click();
+  await expect(labels(page)).toHaveCount(3);
+});

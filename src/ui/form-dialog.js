@@ -13,6 +13,8 @@
 // Field types: "text" (default), "textarea", "select", "date", "time", "number".
 // `validate(values)` can return a message to show instead of closing,
 // e.g. "The end date is before the start date."
+// focusSubmit: start on the submit button (for a box with no fields that
+// offers a choice, e.g. "Make new" or "Add existing").
 
 import { h } from "./dom.js";
 
@@ -41,7 +43,7 @@ function fieldRow(field, id) {
   );
 }
 
-export function openFormDialog({ title, fields, submitLabel = "Save", extraButton = null, intro = null, validate = null }) {
+export function openFormDialog({ title, fields, submitLabel = "Save", extraButton = null, intro = null, validate = null, focusSubmit = false }) {
   return new Promise((resolve) => {
     const n = ++dialogCount;
     const form = h("form", { method: "dialog" });
@@ -98,6 +100,6 @@ export function openFormDialog({ title, fields, submitLabel = "Save", extraButto
 
     document.body.append(dialog);
     dialog.showModal();
-    form.querySelector("input, select")?.focus();
+    (focusSubmit ? submit : form.querySelector("input, select"))?.focus();
   });
 }
