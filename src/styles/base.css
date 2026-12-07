@@ -2162,6 +2162,13 @@ body.is-typing .toolbar-empty {
   padding: var(--space-2) 0;
 }
 
+/* A section label partway down a guide step (e.g. "Learning targets" under
+   the "Choose standards…" button) gets room above it. */
+.wizard-body .label:not(:first-child),
+.all-steps-body .label:not(:first-child) {
+  margin-top: var(--space-3);
+}
+
 .guide-table {
   display: grid;
   gap: var(--space-1);
