@@ -5,7 +5,8 @@ const SETUP = path.join(import.meta.dirname, "fixtures", "sample-setup.json");
 const left = (page) => page.getByRole("complementary", { name: "Classwork" });
 const tree = (page) => page.getByRole("navigation", { name: "Views and folders" });
 const unitsList = (page) => left(page).locator(".units-list").getByRole("button");
-const standaloneList = (page) => left(page).locator(".standalone-list").getByRole("button");
+// Classwork not in a unit (the Classwork list also shows unit classwork, "in …").
+const standaloneList = (page) => left(page).locator(".classwork-list").getByRole("button").filter({ hasText: "no unit" });
 const source = (page, name) => tree(page).getByRole("button", { name: new RegExp(`^(Smart folder: )?${name}`) });
 
 // Three units (two 5th grade, one 3rd) and a standalone do-now.
@@ -41,7 +42,7 @@ async function someClasswork(page) {
 test("Library views and the filter bar narrow the list", async ({ page }) => {
   await someClasswork(page);
   await expect(source(page, "All classwork")).toContainText("4");
-  await source(page, "Library").click();
+  await source(page, "Classwork").click();
   await expect(standaloneList(page)).toHaveText([/Warm-up/]);
   await expect(unitsList(page)).toHaveCount(0);
   await source(page, "Scheduled this week").click();
@@ -281,7 +282,7 @@ test("timeline classwork: F adds it to a folder, where it's listed from its unit
   await expect(source(page, "Paint")).toContainText("1");
   // In the folder, it's listed "in Masks"; clicking it opens the unit with it selected.
   await source(page, "Clay").click();
-  const fromUnits = left(page).locator(".unit-items-list").getByRole("button");
+  const fromUnits = left(page).locator(".classwork-list").getByRole("button").filter({ hasText: "· in " });
   await expect(fromUnits).toHaveText([/Masks work.*in Masks/]);
   await source(page, "All classwork").click();
   await unitsList(page).filter({ hasText: "Coil pots" }).click();
@@ -363,10 +364,10 @@ test("drag a folder onto the middle to delete it; drag classwork there to take i
 
 test("clicking the selected view again deselects it; everything shows", async ({ page }) => {
   await someClasswork(page);
-  await source(page, "Library").click();
-  await expect(source(page, "Library")).toHaveAttribute("aria-pressed", "true");
+  await source(page, "Classwork").click();
+  await expect(source(page, "Classwork")).toHaveAttribute("aria-pressed", "true");
   await expect(unitsList(page)).toHaveCount(0);
-  await source(page, "Library").click();
+  await source(page, "Classwork").click();
   await expect(tree(page).locator('.folder-row[aria-pressed="true"]')).toHaveCount(0);
   await expect(unitsList(page)).toHaveCount(3);
   await expect(standaloneList(page)).toHaveCount(1);

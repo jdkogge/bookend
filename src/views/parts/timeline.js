@@ -14,15 +14,13 @@ import { labelMarks } from "../../ui/label-mark.js";
 // to edit the item in a bigger view.
 // dragIds(id): the ids to drag when a row is dragged (onto a folder or
 // another unit); onDragStart(ids) / onDragEnd() say a drag began and ended.
-// canDrop(): whether what's being dragged could be dropped here (classwork
-// from the left panel); onDropDay(day): it was dropped on that class day
-// (over the names column: after the last day).
-export function renderTimeline(box, { items, length, isSelected, onClick, onOpen, dragIds, onDragStart, onDragEnd, canDrop, onDropDay, labels = [] }) {
+// Returns { dayAt(x), markDay(day) } for dropping classwork onto it:
+// which class day is under the pointer (over the names column, or an
+// empty timeline: after the last day), and highlighting that day's heading.
+export function renderTimeline(box, { items, length, isSelected, onClick, onOpen, dragIds, onDragStart, onDragEnd, labels = [] }) {
   if (!items.length) {
-    const empty = h("p", { class: "muted timeline-empty" }, "No classwork yet. Add the first item to start the timeline", canDrop ? ", or drag classwork here from the left panel." : ".");
-    if (canDrop) dropDays(empty, () => 1);
-    fill(box, empty);
-    return;
+    fill(box, h("p", { class: "muted timeline-empty" }, "No classwork yet. Add the first item, or drag classwork here from the left panel."));
+    return { dayAt: () => 1, markDay: () => {} };
   }
   const columns = Math.max(length, 5);
   const grid = h("div", {
@@ -92,33 +90,7 @@ export function renderTimeline(box, { items, length, isSelected, onClick, onOpen
     });
     return hit ? heads.indexOf(hit) + 1 : x > (heads.at(-1)?.getBoundingClientRect().right ?? 0) ? columns : lastDay + 1;
   };
-  if (canDrop) dropDays(grid, dayAt);
   fill(box, h("div", { class: "timeline-wrap" }, grid));
-
-  // Make el accept dropped classwork, marking the day it would land on.
-  function dropDays(el, dayFor) {
-    const mark = (day) => {
-      el.classList.toggle("drop-target", day !== null);
-      grid.querySelectorAll(".timeline-day").forEach((head, i) => head.classList.toggle("drop-day", i + 1 === day));
-      el.dataset.dropDay = day ?? "";
-      el.title = day ? `Drop to copy it onto day ${day}` : "";
-    };
-    const ours = (e) => e.dataTransfer.types.includes("application/x-classwork") && canDrop();
-    el.addEventListener("dragover", (e) => {
-      if (!ours(e)) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "copy";
-      mark(dayFor(e.clientX));
-    });
-    el.addEventListener("dragleave", (e) => {
-      if (!el.contains(e.relatedTarget)) mark(null);
-    });
-    el.addEventListener("drop", (e) => {
-      if (!ours(e)) return;
-      e.preventDefault();
-      const day = dayFor(e.clientX);
-      mark(null);
-      onDropDay(day);
-    });
-  }
+  const markDay = (day) => grid.querySelectorAll(".timeline-day").forEach((head, i) => head.classList.toggle("drop-day", i + 1 === day));
+  return { dayAt, markDay };
 }

@@ -219,7 +219,7 @@ test("assignments from before units are converted, nothing lost", async ({ conte
   await page.goto("/#/classwork");
   const left = page.getByRole("complementary", { name: "Classwork" });
   await expect(left.locator(".units-list")).toContainText("Coil pots");
-  await expect(left.locator(".standalone-list")).toContainText("Warm-up");
+  await expect(left.locator(".classwork-list")).toContainText("Warm-up");
   await expect(heading(page)).toHaveText("Coil pots");
   await expect(page.getByLabel(/Objective/)).toHaveValue("Build a pot.");
   await left.getByRole("button", { name: /Warm-up/ }).click();
@@ -245,7 +245,7 @@ test("text being typed in a new target survives a background save", async ({ pag
 
 test("the highlight is on the selected classwork, not its unit", async ({ page }) => {
   await newUnit(page, "Coil pots");
-  const unitButton = page.locator('.list-item[aria-pressed="true"]');
+  const unitButton = page.locator('.units-list .list-item[aria-pressed="true"]');
   await expect(unitButton).toContainText("Coil pots");
   await expect(unitButton).not.toHaveClass(/open-parent/); // nothing inside selected: the unit is highlighted
   await addItem(page, "Intro");

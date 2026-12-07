@@ -167,7 +167,7 @@ function createView(showDetail) {
   const remember = () => setSetting(SELECTION, { unitId: unit?.id ?? null, itemId: item?.id ?? null });
 
   // ── Left panel: search and filters, Folders, then the lists ──
-  // Like Lightroom: pick a source on the left (a built-in Library view, a
+  // Like Lightroom: pick a source on the left (a built-in view, a
   // folder, or a smart folder), narrow it with the filter
   // bar, and the units and classwork it holds are listed below.
   let folders = [];
@@ -288,7 +288,7 @@ function createView(showDetail) {
       ...units.map((u) => ({ kind: "unit", record: u.id === unit?.id ? unit : u, items: u.id === unit?.id ? itemsNow() : byUnit.get(u.id) ?? [] })),
       ...standalone.map((i) => ({ kind: "item", record: !unit && item?.id === i.id ? item : i })),
       // Classwork inside a unit that was added to a folder (from the timeline).
-      ...allItems.filter((i) => i.unitId && inFolders.has(i.id)).map((i) => ({ kind: "unit-item", record: i })),
+      ...allItems.filter((i) => i.unitId && inFolders.has(i.id)).map((i) => ({ kind: "unit-item", record: i, unit: units.find((u) => u.id === i.unitId) })),
     ];
   }
 
@@ -379,12 +379,15 @@ function createView(showDetail) {
   // Make an element a drop target. accept(kind, event) says whether this
   // drop would do something; drop(kind, event) does it.
   function dropZone(el, { accept, drop }) {
-    el.addEventListener("dragover", (e) => {
-      const kind = dragKind(e);
-      if (!kind || !accept(kind)) return;
-      e.preventDefault();
-      el.classList.add("drop-target");
-    });
+    // Both dragenter and dragover must say yes, or some browsers (Safari) won't drop.
+    for (const type of ["dragenter", "dragover"]) {
+      el.addEventListener(type, (e) => {
+        const kind = dragKind(e);
+        if (!kind || !accept(kind)) return;
+        e.preventDefault();
+        el.classList.add("drop-target");
+      });
+    }
     el.addEventListener("dragleave", () => el.classList.remove("drop-target"));
     el.addEventListener("drop", (e) => {
       const kind = dragKind(e);
@@ -440,14 +443,18 @@ function createView(showDetail) {
   // What's being dragged (dataTransfer can't be read during dragover):
   // { ids, from: "list" | "timeline", unitId (the timeline's unit) }.
   let dragging = null;
-  whileConnected(main, "dragend", () => (dragging = null));
+  whileConnected(main, "dragend", () => endDrag());
+  function startDrag(drag) {
+    dragging = drag;
+  }
+  function endDrag() {
+    dragging = null;
+  }
   const classworkIds = (ids) => ids.filter((id) => allItems.some((i) => i.id === id));
   // Onto the open unit's timeline: classwork from the left panel.
   const canDropOnTimeline = () => dragging?.from === "list" && classworkIds(dragging.ids).length > 0;
   // Onto a unit in the left list: classwork from anywhere but that unit's own timeline.
   const canDropOnUnit = (unitId) => Boolean(dragging) && classworkIds(dragging.ids).length > 0 && !(dragging.from === "timeline" && dragging.unitId === unitId);
-  // Onto the Library heading: classwork that's in a unit.
-  const canDropOnLibrary = () => Boolean(dragging) && classworkIds(dragging.ids).some((id) => allItems.find((i) => i.id === id)?.unitId);
 
   const copiedWords = (ids) => {
     const first = allItems.find((i) => i.id === ids[0]);
@@ -488,13 +495,6 @@ function createView(showDetail) {
     announce(`Copied ${copiedWords(ids)} into ${unitName(target)} (from day ${Math.min(...days)}).${addedWords(result)}`);
   }
 
-  async function copyToLibrary(drag) {
-    const ids = classworkIds(drag.ids).filter((id) => allItems.find((i) => i.id === id)?.unitId);
-    if (!ids.length) return;
-    await flushAll();
-    await copyItems(ids, null);
-    announce(`Saved a copy of ${copiedWords(ids)} in the library, ready to reuse in any unit.`);
-  }
   whileConnected(main, "drop", () => queueMicrotask(hideCenterDrop));
 
   async function dropFolderToDelete(x) {
@@ -650,6 +650,18 @@ function createView(showDetail) {
     const words = search.value.trim().toLowerCase();
     const name = (t) => (t.kind === "unit" ? unitName(t.record) : itemName(t.record));
     let shown = contentsOf(currentSource(), all, fields);
+    // All classwork and the Classwork view list every piece of classwork,
+    // in a unit or not, so any of it can be dragged into a unit.
+    if ([null, "lib:all", "lib:standalone"].includes(sourceId)) {
+      const have = new Set(shown.map((t) => t.record.id));
+      const now = itemsNow();
+      shown = [
+        ...shown,
+        ...allItems
+          .filter((i) => i.unitId && !have.has(i.id) && units.some((u) => u.id === i.unitId))
+          .map((i) => ({ kind: "unit-item", record: now.find((x) => x.id === i.id) ?? i, unit: i.unitId === unit?.id ? unit : units.find((u) => u.id === i.unitId) })),
+      ];
+    }
     if (filters.grade) shown = shown.filter((t) => fields.grade.test(t, filters.grade));
     if (filters.type) shown = shown.filter((t) => fields.type.test(t, filters.type));
     if (filters.classId) shown = shown.filter((t) => fields.class.test(t, filters.classId));
@@ -668,7 +680,7 @@ function createView(showDetail) {
         const ids = listSel.has(id) && listSel.size > 1 ? listSel.list() : [id];
         e.dataTransfer.setData("application/x-classwork", JSON.stringify(ids));
         e.dataTransfer.effectAllowed = "copyMove";
-        dragging = { ids, from: "list" };
+        startDrag({ ids, from: "list" });
         // In a hand-made folder, the middle offers to take it out. With a
         // unit open and classwork in hand, that's a strip along the bottom,
         // so the timeline above can take a copy.
@@ -682,7 +694,7 @@ function createView(showDetail) {
       });
       button.addEventListener("dragend", () => {
         hideCenterDrop();
-        dragging = null;
+        endDrag();
       });
       return button;
     };
@@ -709,7 +721,7 @@ function createView(showDetail) {
             "button",
             { type: "button", class: "list-item", "data-id": t.record.id, "aria-pressed": pressed(t.record.id, !unit && t.record.id === item?.id), onclick: selectOnClick(listSel, t.record.id) },
             h("span", {}, itemName(t.record), labelMarks(t.record, labels)),
-            h("span", { class: "muted small list-detail" }, typeLabel(t.record.type)),
+            h("span", { class: "muted small list-detail" }, `${typeLabel(t.record.type).split(" /")[0]} · no unit`),
           ),
           t.record.id,
         ),
@@ -724,22 +736,28 @@ function createView(showDetail) {
             "button",
             { type: "button", class: "list-item", "data-id": t.record.id, "aria-pressed": pressed(t.record.id, unit?.id === t.record.unitId && item?.id === t.record.id), onclick: selectOnClick(listSel, t.record.id) },
             h("span", {}, itemName(t.record), labelMarks(t.record, labels)),
-            h("span", { class: "muted small list-detail" }, `in ${unitOf(t.record.unitId) ? unitName(unitOf(t.record.unitId)) : "a unit"}`),
+            h("span", { class: "muted small list-detail" }, `${typeLabel(t.record.type).split(" /")[0]} · in ${unitOf(t.record.unitId) ? unitName(unitOf(t.record.unitId)) : "a unit"}`),
           ),
           t.record.id,
         ),
       );
     const shownUnits = shown.filter((t) => t.kind === "unit");
-    const shownItems = shown.filter((t) => t.kind === "item");
-    const shownUnitItems = shown.filter((t) => t.kind === "unit-item");
-    leftOrder = [...shownUnits, ...shownUnitItems, ...shownItems].map((t) => t.record.id);
+    // Classwork: not in a unit first (newest first), then each unit's in
+    // the order of the Units list and its timeline.
+    const unitRank = new Map(units.map((u, i) => [u.id, i]));
+    const shownWork = [
+      ...shown.filter((t) => t.kind === "item"),
+      ...shown
+        .filter((t) => t.kind === "unit-item")
+        .sort((a, b) => (unitRank.get(a.record.unitId) ?? 0) - (unitRank.get(b.record.unitId) ?? 0) || (a.record.startDay ?? 1) - (b.record.startDay ?? 1)),
+    ];
+    leftOrder = [...shownUnits, ...shownWork].map((t) => t.record.id);
     shownUnits.forEach((t) => kindOf.set(t.record.id, "unit"));
-    shownItems.forEach((t) => kindOf.set(t.record.id, "item"));
-    shownUnitItems.forEach((t) => kindOf.set(t.record.id, "unit-item"));
+    shownWork.forEach((t) => kindOf.set(t.record.id, t.kind));
     listSel.prune();
     const filtered = words || Object.values(filters).some(Boolean);
-    // A section shows only when it has something (no empty "Library"
-    // under the Units folder); if both are empty, one line says so.
+    // A section shows only when it has something; if both are empty, one
+    // line says so.
     const section = (key, title, cls, list, button) =>
       list.length
         ? [
@@ -747,22 +765,11 @@ function createView(showDetail) {
             isOpen(key) ? h("ul", { class: `plain-list assignment-list ${cls}` }, list.map(button)) : null,
           ]
         : null;
-    // The library shows even when empty (in All classwork and the Library
-    // view), so timeline classwork can be dropped on it to save a copy.
-    const showEmptyLibrary = !filtered && [null, "lib:all", "lib:standalone"].includes(sourceId) && !shownItems.length;
-    const librarySection = () => {
-      const parts = section("sec:standalone", "Library", "standalone-list", shownItems, itemButton) ?? (showEmptyLibrary ? [sectionHead("sec:standalone", "Library (0)"), isOpen("sec:standalone") ? h("p", { class: "muted small library-empty" }, "Nothing in the library yet. Drag classwork here from a unit’s timeline to save a copy for reuse.") : null] : null);
-      if (!parts) return null;
-      const box = h("div", { class: "library-drop" }, parts);
-      dropZone(box, { accept: (kind) => kind === "classwork" && canDropOnLibrary(), drop: () => copyToLibrary(dragging) });
-      return box;
-    };
     fill(
       lists,
       section("sec:units", "Units", "units-list", shownUnits, unitButton),
-      section("sec:unit-items", "From units", "unit-items-list", shownUnitItems, unitItemButton),
-      librarySection(),
-      shownUnits.length || shownItems.length || shownUnitItems.length || showEmptyLibrary ? null : h("p", { class: "muted small" }, filtered ? "Nothing matches." : isUserFolder(currentSource()) && currentSource().kind === "folder" ? keyed("This folder is empty. Drag units onto it, or select them and press {key:classwork-add-to-folder}.") : "Nothing here yet."),
+      section("sec:standalone", "Classwork", "classwork-list", shownWork, (t) => (t.kind === "item" ? itemButton(t) : unitItemButton(t))),
+      shownUnits.length || shownWork.length ? null : h("p", { class: "muted small" }, filtered ? "Nothing matches." : isUserFolder(currentSource()) && currentSource().kind === "folder" ? keyed("This folder is empty. Drag units onto it, or select them and press {key:classwork-add-to-folder}.") : "Nothing here yet."),
     );
     if (hadFocus) restoreFocus(lists, listSel);
   }
@@ -891,7 +898,7 @@ function createView(showDetail) {
     const itemIds = ids.filter((id) => kindOf.get(id) === "item");
     const parts = [];
     if (unitIds.length) parts.push(`${unitIds.length} ${unitIds.length === 1 ? "unit" : "units"}`);
-    if (itemIds.length) parts.push(`${itemIds.length} library classwork`);
+    if (itemIds.length) parts.push(`${itemIds.length} classwork`);
     const ok = await confirmAction({
       title: `Delete ${parts.join(" and ")}?`,
       message: [unitIds.length ? "A unit’s classwork is deleted with it. Learning targets stay in your library." : "This can’t be undone, except by importing a backup."],
@@ -1415,21 +1422,50 @@ function createView(showDetail) {
   }
 
   // ── Unit editor ────────────────────────
+  // The whole Timeline section takes classwork dragged from the left
+  // panel (not just the grid, which is tiny or missing in a new unit): it
+  // lands on the day under the pointer, or after the last day.
+  let timelineDays = null; // { dayAt, markDay } from the latest drawing
+  function timelineDrops(el) {
+    const ours = (e) => e.dataTransfer.types.includes(CLASSWORK_TYPE) && canDropOnTimeline();
+    const mark = (day) => {
+      el.classList.toggle("drop-target", day !== null);
+      timelineDays?.markDay(day);
+    };
+    // Both dragenter and dragover must say yes, or some browsers (Safari) won't drop.
+    for (const type of ["dragenter", "dragover"]) {
+      el.addEventListener(type, (e) => {
+        if (!ours(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+        mark(timelineDays?.dayAt(e.clientX) ?? 1);
+      });
+    }
+    el.addEventListener("dragleave", (e) => {
+      if (!el.contains(e.relatedTarget)) mark(null);
+    });
+    el.addEventListener("drop", (e) => {
+      if (!ours(e)) return;
+      e.preventDefault();
+      const day = timelineDays?.dayAt(e.clientX) ?? 1;
+      mark(null);
+      copyOntoTimeline(dragging?.ids ?? [], day);
+    });
+  }
+
   function refreshTimeline() {
     if (!timelineBox) return;
     const hadFocus = timelineBox.contains(document.activeElement);
     const items = unitItems.map((i) => (i.id === item?.id ? item : i));
-    renderTimeline(timelineBox, {
+    timelineDays = renderTimeline(timelineBox, {
       items,
       length: unitLength(items),
       isSelected: (id) => itemSel.has(id),
       onClick: (id, event) => itemSel.click(id, event),
       onOpen: (id) => editLarge(id),
       dragIds: (id) => (itemSel.has(id) && itemSel.size > 1 ? itemSel.list() : [id]),
-      onDragStart: (ids) => (dragging = { ids, from: "timeline", unitId: unit?.id }),
-      onDragEnd: () => (dragging = null),
-      canDrop: canDropOnTimeline,
-      onDropDay: (day) => copyOntoTimeline(dragging?.ids ?? [], day),
+      onDragStart: (ids) => startDrag({ ids, from: "timeline", unitId: unit?.id }),
+      onDragEnd: () => endDrag(),
       labels,
     });
     if (hadFocus) restoreFocus(timelineBox, itemSel);
@@ -1456,6 +1492,14 @@ function createView(showDetail) {
     });
     timelineBox = h("div", {});
     attachListKeys(timelineBox, itemSel, { onDelete: (ids) => removeItems(ids) });
+    const timelineSection = section(
+      "u-timeline",
+      "Timeline",
+      h("p", { class: "muted small" }, "Plan in class days. When you schedule the unit for a class, day 1 becomes its start date and the rest follow that class’s meeting days."),
+      timelineBox,
+      h("div", { class: "button-row" }, h("button", { type: "button", onclick: () => addItem() }, "+ Add classwork ", keyCaps(keyFor("classwork-add-item")))),
+    );
+    timelineDrops(timelineSection);
     const stdBox = h("div", {});
     const tgtBox = h("div", {});
     const redraw = () => {
@@ -1473,13 +1517,7 @@ function createView(showDetail) {
         field("u-title", "Title", bindText(h("input", { type: "text", id: "u-title", class: "wide-input", autocomplete: "off" }), unit, "title", { onEdit, autosave })),
         field("u-grade", "Grade level", grade, "for the standards list"),
       ),
-      section(
-        "u-timeline",
-        "Timeline",
-        h("p", { class: "muted small" }, "Plan in class days. When you schedule the unit for a class, day 1 becomes its start date and the rest follow that class’s meeting days."),
-        timelineBox,
-        h("div", { class: "button-row" }, h("button", { type: "button", onclick: () => addItem() }, "+ Add classwork ", keyCaps(keyFor("classwork-add-item")))),
-      ),
+      timelineSection,
       section("u-objective", "Big objective", field("u-objective-field", "Objective", bindText(h("textarea", { id: "u-objective-field", rows: 3 }), unit, "objective", { onEdit, autosave }), "what students will learn across the unit")),
       section("u-standards", "Standards", stdBox),
       section("u-targets", "Learning targets", tgtBox),
@@ -1519,12 +1557,12 @@ function createView(showDetail) {
     } else {
       fill(main,
         h("h1", { class: "visually-hidden" }, "Plans"), // the tab already says it
-        h("p", {}, "Plan a unit once (its classwork laid out over class days), then schedule it for any class. Classwork in the library can go into any unit, or straight onto a class’s day."),
+        h("p", {}, "Plan a unit once (its classwork laid out over class days), then schedule it for any class. Any classwork can be dragged into a unit (as a copy), or go straight onto a class’s day."),
         h(
           "div",
           { class: "button-row" },
           h("button", { type: "button", onclick: () => view.newUnit() }, "+ New unit ", keyCaps(keyFor("classwork-new-unit"))),
-          h("button", { type: "button", onclick: () => view.newStandalone() }, "+ New library classwork ", keyCaps(keyFor("classwork-new-standalone"))),
+          h("button", { type: "button", onclick: () => view.newStandalone() }, "+ New classwork ", keyCaps(keyFor("classwork-new-standalone"))),
         ),
       );
     }
@@ -1581,14 +1619,14 @@ function createView(showDetail) {
 
   // ── Actions ────────────────────────────
   // + Add classwork (I): make new, or copy classwork that already exists
-  // (in the library or another unit). With nothing to copy, straight to new.
+  // (not in a unit, or in another unit). With nothing to copy, straight to new.
   async function addItem() {
     if (!unit) return cantDo(NO_UNIT);
     const others = allItems.filter((i) => i.unitId !== unit.id);
     if (!others.length) return makeNewItem();
     const choice = await openFormDialog({
       title: `Add classwork to ${unitName(unit)}`,
-      intro: "Make new classwork, or add a copy of classwork you already have (from the library or another unit).",
+      intro: "Make new classwork, or add a copy of classwork you already have (not in a unit, or in another unit).",
       fields: [],
       submitLabel: "Make new…",
       extraButton: { id: "existing", label: "Add existing…" },
@@ -1610,8 +1648,8 @@ function createView(showDetail) {
         id: i.id,
         label: itemName(i),
         detail: i.unitId ? `${typeLabel(i.type)} · day ${i.startDay}` : typeLabel(i.type),
-        group: i.unitId ? unitTitle(i.unitId) : "Library",
-        searchText: `${itemName(i)} ${typeLabel(i.type)} ${i.unitId ? unitTitle(i.unitId) : "library"}`,
+        group: i.unitId ? unitTitle(i.unitId) : "Not in a unit",
+        searchText: `${itemName(i)} ${typeLabel(i.type)} ${i.unitId ? unitTitle(i.unitId) : "no unit"}`,
         type: i.type,
       })),
       filter: { label: "Type", options: typeOptions, value: "", test: (it, value) => !value || it.type === value },
@@ -1915,7 +1953,7 @@ function createView(showDetail) {
   };
 }
 
-const NO_UNIT = "Open a unit first (or {key:classwork-new-standalone} for new classwork in the library).";
+const NO_UNIT = "Open a unit first (or {key:classwork-new-standalone} for classwork not in a unit).";
 
 export const classworkPage = {
   path: "classwork",
@@ -1925,7 +1963,7 @@ export const classworkPage = {
       rows: [
         { ids: ["classwork-new-unit"], text: "New unit" },
         { ids: ["classwork-add-item"], text: "Add classwork to the open unit" },
-        { ids: ["classwork-new-standalone"], text: "New classwork in the library (not in a unit)" },
+        { ids: ["classwork-new-standalone"], text: "New classwork, not in a unit" },
       ],
     },
     {
@@ -1956,9 +1994,9 @@ export const classworkPage = {
   actions: [
     { id: "classwork-new-unit", key: "n", label: "+ New unit", description: "New unit", run: () => view?.newUnit() },
     { id: "classwork-add-item", key: "i", label: "+ Add classwork", description: "Add classwork to the open unit", run: () => view?.addItem() },
-    { id: "classwork-new-standalone", key: "Shift+N", label: "+ Library classwork", description: "New classwork in the library (not in a unit)", run: () => view?.newStandalone() },
+    { id: "classwork-new-standalone", key: "Shift+N", label: "+ Classwork", description: "New classwork, not in a unit", run: () => view?.newStandalone() },
     { id: "classwork-add-to-folder", key: "f", label: "Add to folder…", description: "Add the selected (or open) unit or classwork to folders", run: () => view?.addToFolder() },
-    { id: "classwork-schedule", key: "Shift+S", label: "Schedule…", description: "Schedule the open unit (or library classwork) for classes", run: () => view?.schedule() },
+    { id: "classwork-schedule", key: "Shift+S", label: "Schedule…", description: "Schedule the open unit (or classwork) for classes", run: () => view?.schedule() },
     { id: "classwork-label", key: "l", label: "Color label", description: "Color label: L, then the label’s number", run: () => view?.armLabel(), toolbar: false },
     { id: "classwork-edit-large", key: "Shift+E", label: "Edit all…", description: "Edit the open classwork with every field at once", run: () => view?.editLarge(), toolbar: false },
     { id: "classwork-edit-scoring", key: "e", label: "Edit rubric", description: "Edit the selected classwork’s rubric or scale", run: () => view?.editScoring() },

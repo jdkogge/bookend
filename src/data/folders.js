@@ -15,8 +15,9 @@
 //
 // A "thing" in Classwork: { kind: "unit", record, items },
 //                         { kind: "item", record } (standalone), or
-//                         { kind: "unit-item", record } (in a unit; added
-//                         to a folder from the timeline).
+//                         { kind: "unit-item", record, unit } (in a unit;
+//                         listed under Classwork, and in folders it was
+//                         added to from the timeline).
 
 import { getAll, put, write } from "./db.js";
 import { addDays, mondayOf, todayIso } from "./dates.js";
@@ -129,13 +130,13 @@ export function ruleFields(ctx) {
   return {
     kind: {
       label: "Kind",
-      options: [["unit", "Unit"], ["item", "Library classwork (not in a unit)"]],
+      options: [["unit", "Unit"], ["item", "Classwork not in a unit"]],
       test: (t, v) => t.kind === v,
     },
     type: {
       label: "Has classwork of type",
       options: ITEM_TYPES.map((x) => [x.id, x.label]),
-      test: (t, v) => (t.kind === "item" ? t.record.type === v : (t.items ?? []).some((i) => i.type === v)),
+      test: (t, v) => (t.kind !== "unit" ? t.record.type === v : (t.items ?? []).some((i) => i.type === v)),
     },
     // Color labels (only once there are some).
     ...(ctx.labels?.length
@@ -143,7 +144,7 @@ export function ruleFields(ctx) {
           label: {
             label: "Has classwork with the color label",
             options: ctx.labels.map((l) => [l.id, l.name]),
-            test: (t, v) => (t.kind === "item" ? [t.record] : t.items ?? []).some((i) => i.labels?.includes(v)),
+            test: (t, v) => (t.kind !== "unit" ? [t.record] : t.items ?? []).some((i) => i.labels?.includes(v)),
           },
         }
       : {}),
@@ -151,7 +152,7 @@ export function ruleFields(ctx) {
     grade: {
       label: "Grade includes",
       options: GRADES.map((g) => [g.id, g.label]),
-      test: (t, v) => coversGrade(t.record, v),
+      test: (t, v) => coversGrade(t.unit ?? t.record, v), // classwork in a unit: the unit's grades
     },
     // Work whose whole range fits inside the band (Setup → Grade bands).
     ...(ctx.bands?.length
@@ -159,7 +160,7 @@ export function ruleFields(ctx) {
           band: {
             label: "Grade band is",
             options: ctx.bands.map((b) => [b.id, b.name || bandRangeText(b)]),
-            test: (t, v) => fitsBand(t.record, ctx.bands.find((b) => b.id === v)),
+            test: (t, v) => fitsBand(t.unit ?? t.record, ctx.bands.find((b) => b.id === v)),
           },
         }
       : {}),
@@ -227,7 +228,7 @@ export function matchesRules(thing, rules, fields) {
 export const LIBRARY = [
   { id: "lib:all", name: "All classwork", test: () => true },
   { id: "lib:units", name: "Units", test: (t) => t.kind === "unit" },
-  { id: "lib:standalone", name: "Library", test: (t) => t.kind === "item" },
+  { id: "lib:standalone", name: "Classwork", test: (t) => t.kind === "item" }, // (unit classwork is added in Plans)
   { id: "lib:unscheduled", name: "Not scheduled", rules: { match: "all", conditions: [{ field: "scheduled", value: "no" }] } },
   { id: "lib:this-week", name: "Scheduled this week", rules: { match: "all", conditions: [{ field: "when", value: "this-week" }] } },
 ];

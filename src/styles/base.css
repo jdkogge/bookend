@@ -4123,10 +4123,9 @@ dialog.tour-box {
   margin-top: var(--space-1);
 }
 
-/* Dragging classwork from the left panel onto a unit's timeline: the
-   timeline is outlined and the day it would land on is highlighted. */
-.timeline-grid.drop-target,
-.timeline-empty.drop-target {
+/* Dragging classwork from the left panel onto a unit's Timeline section:
+   the section is outlined and the day it would land on is highlighted. */
+.builder-step.drop-target {
   outline: 2px dashed var(--color-accent);
   outline-offset: 2px;
   background: var(--color-drop);
@@ -4142,10 +4141,6 @@ dialog.tour-box {
 
 /* A unit in the left list, with timeline classwork dragged over it. */
 .list-item.drop-target {
-  outline: 1px dashed var(--color-accent);
-  background: var(--color-drop);
-}
-.library-drop.drop-target {
   outline: 1px dashed var(--color-accent);
   background: var(--color-drop);
 }
