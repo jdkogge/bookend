@@ -1586,6 +1586,9 @@ function createView(showDetail) {
   // Open a unit with one of its classwork selected (from a folder).
   async function openUnitAt(unitId, itemId) {
     await flushAll();
+    // Classwork in the unit that's already open: select it on the timeline
+    // right away (reloading the same unit keeps its current selection).
+    if (unit?.id === unitId && unitItems.some((i) => i.id === itemId)) return itemSel.only(itemId);
     await setSetting(SELECTION, { unitId, itemId });
   }
 

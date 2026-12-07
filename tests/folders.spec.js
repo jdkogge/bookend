@@ -398,3 +398,23 @@ test("closing a folder or deselecting a view hands over to the timeline: its top
   await expect(top).toHaveAttribute("aria-pressed", "true");
   await expect(top).toBeFocused();
 });
+
+test("clicking classwork in the open unit selects it there", async ({ page }) => {
+  await someClasswork(page);
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classwork.js");
+    const u = (await c.listUnits()).find((x) => x.title === "Masks");
+    const i = await c.createItem({ unitId: u.id, type: "lesson", days: 1 });
+    await c.saveItem({ ...i, title: "Glaze test", startDay: 4 });
+  });
+  const work = left(page).locator(".classwork-list").getByRole("button");
+  await work.filter({ hasText: "Glaze test" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Masks");
+  await expect(work.filter({ hasText: "Glaze test" })).toHaveAttribute("aria-pressed", "true");
+  // Another piece of classwork in the same (now open) unit.
+  await work.filter({ hasText: "Masks work" }).click();
+  await expect(work.filter({ hasText: "Masks work" })).toHaveAttribute("aria-pressed", "true");
+  await expect(work.filter({ hasText: "Glaze test" })).toHaveAttribute("aria-pressed", "false");
+  await work.filter({ hasText: "Glaze test" }).click();
+  await expect(work.filter({ hasText: "Glaze test" })).toHaveAttribute("aria-pressed", "true");
+});
