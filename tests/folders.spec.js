@@ -41,7 +41,9 @@ async function someClasswork(page) {
 
 test("Library views and the filter bar narrow the list", async ({ page }) => {
   await someClasswork(page);
-  await expect(source(page, "All classwork")).toContainText("4");
+  // Counts match the lists: 3 units + 4 classwork (1 not in a unit, 3 in units).
+  await expect(source(page, "All classwork")).toContainText("7");
+  await expect(source(page, "Classwork")).toContainText("4");
   await source(page, "Classwork").click();
   await expect(standaloneList(page)).toHaveText([/Warm-up/]);
   await expect(unitsList(page)).toHaveCount(0);

@@ -518,8 +518,24 @@ function createView(showDetail) {
     announce(`Moved “${moving.name}”.`);
   }
 
+  // What a view or folder lists. All classwork and the Classwork view
+  // list every piece of classwork, in a unit or not, so any of it can be
+  // dragged into a unit. (The counts in the left panel use this too.)
+  function listed(source, all, fields) {
+    const shown = contentsOf(source, all, fields);
+    if (![undefined, "lib:all", "lib:standalone"].includes(source?.id)) return shown;
+    const have = new Set(shown.map((t) => t.record.id));
+    const now = itemsNow();
+    return [
+      ...shown,
+      ...allItems
+        .filter((i) => i.unitId && !have.has(i.id) && units.some((u) => u.id === i.unitId))
+        .map((i) => ({ kind: "unit-item", record: now.find((x) => x.id === i.id) ?? i, unit: i.unitId === unit?.id ? unit : units.find((u) => u.id === i.unitId) })),
+    ];
+  }
+
   function renderTree(all, fields) {
-    const count = (x) => contentsOf(x, all, fields).length;
+    const count = (x) => listed(x, all, fields).length;
     const row = (x) => {
       const button = h(
         "button",
@@ -649,19 +665,7 @@ function createView(showDetail) {
 
     const words = search.value.trim().toLowerCase();
     const name = (t) => (t.kind === "unit" ? unitName(t.record) : itemName(t.record));
-    let shown = contentsOf(currentSource(), all, fields);
-    // All classwork and the Classwork view list every piece of classwork,
-    // in a unit or not, so any of it can be dragged into a unit.
-    if ([null, "lib:all", "lib:standalone"].includes(sourceId)) {
-      const have = new Set(shown.map((t) => t.record.id));
-      const now = itemsNow();
-      shown = [
-        ...shown,
-        ...allItems
-          .filter((i) => i.unitId && !have.has(i.id) && units.some((u) => u.id === i.unitId))
-          .map((i) => ({ kind: "unit-item", record: now.find((x) => x.id === i.id) ?? i, unit: i.unitId === unit?.id ? unit : units.find((u) => u.id === i.unitId) })),
-      ];
-    }
+    let shown = listed(currentSource(), all, fields);
     if (filters.grade) shown = shown.filter((t) => fields.grade.test(t, filters.grade));
     if (filters.type) shown = shown.filter((t) => fields.type.test(t, filters.type));
     if (filters.classId) shown = shown.filter((t) => fields.class.test(t, filters.classId));
