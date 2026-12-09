@@ -128,7 +128,7 @@ input[type="checkbox"]:checked::before { content: "✓"; font-size: 1rem; font-w
 .shelf .fbody { padding: var(--space-2) var(--space-3); min-height: 6.5rem; display: flex; flex-direction: column; gap: 2px; }
 .shelf .folder:hover .fbody, .shelf .folder:hover > .tab, .shelf .folder:focus-visible .fbody, .shelf .folder:focus-visible > .tab { border-color: var(--color-accent); }
 .shelf .folder:focus-visible { outline: none; }
-.shelf .foot { margin-top: auto; display: flex; justify-content: space-between; }
+.shelf .foot { margin-top: auto; display: flex; flex-direction: column; }
 .shelf .loose { border: 1px dashed var(--color-border-strong); padding: var(--space-2) var(--space-3); margin-top: 1.5rem; }
 
 /* Cover, with a stack of classwork peeking out on the right */
@@ -179,9 +179,26 @@ input[type="checkbox"]:checked::before { content: "✓"; font-size: 1rem; font-w
 .tl-days, .tl-track { display: grid; }
 .tl-days { border-bottom: 1px solid var(--color-border); }
 .tl-days span { font-size: var(--font-size-label); color: var(--color-muted); text-align: center; border-left: 1px solid var(--color-border); line-height: 1.6; }
-.tl-days span:first-child { border-left: 0; }
+.tl-days span:first-child { border-left: 0; text-align: left; }
 .tl-days span.extra { border-left-style: dashed; }
 .tl-track { grid-auto-rows: 1.4rem; row-gap: 3px; padding: 3px 0; }
+/* A narrow first column names each row; a light line marks each week. */
+.tl-name { font-size: var(--font-size-label); color: var(--color-muted); padding: 0 var(--space-1); align-self: center; white-space: nowrap; }
+.tl-weeks { display: grid; border-bottom: 1px solid var(--color-border); }
+.tl-weeks span { font-size: var(--font-size-label); color: var(--color-muted); padding-left: var(--space-1); border-left: 1px solid var(--color-border-strong); line-height: 1.6; }
+.tl-days span.wk, .tl-quick .day.wk { border-left-color: var(--color-border-strong); }
+/* Quick checks: one thin row, a small lettered square per check (D do-now, E exit ticket). */
+.tl-quick { display: grid; border-top: 1px solid var(--color-border); padding: 3px 0; }
+.tl-quick .day { display: flex; flex-direction: column; align-items: center; gap: 2px; border-left: 1px solid transparent; }
+.qbox {
+  all: unset; box-sizing: border-box; width: 0.95rem; height: 0.95rem; border: 1px solid var(--color-border-strong);
+  font-size: 0.65rem; line-height: calc(0.95rem - 2px); text-align: center; color: var(--color-muted); cursor: pointer;
+}
+.qbox:hover { background: var(--color-hover); }
+.qbox:focus-visible { outline: 2px solid var(--color-accent); }
+.qbox.sel { border-color: var(--color-accent); color: var(--color-accent); }
+.sheets-head { display: flex; align-items: baseline; gap: var(--space-3); margin-bottom: var(--space-1); }
+.sheets-head .pick-item { padding: 0; }
 .tbar {
   position: relative; border: 1px solid var(--color-border-strong); background: var(--color-bg); font-size: var(--font-size-label);
   padding: 0 10px 0 var(--space-1); margin: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grab; line-height: calc(1.4rem - 2px);
@@ -266,6 +283,7 @@ input[type="checkbox"]:checked::before { content: "✓"; font-size: 1rem; font-w
       <li>The timeline is live: drag to move, drag the right edge to change length, and bars stack into extra rows when they overlap. The extra column on the end lets you drag past the last day.</li>
       <li>Materials use the app's own checkboxes, the same ones used for standards. Ticked items are crossed out.</li>
       <li>The words are now <b>folder</b>, <b>classwork</b> and <b>shelf</b>.</li>
+      <li><b>Big folders</b> (try <b>Printmaking</b>: a month, 10 classwork plus a do-now and exit ticket every day, 50 in all). Quick checks get their own thin row on the timeline: a small square per check, <b>D</b> for a do-now and <b>E</b> for an exit ticket. Click one to see it on the right. The sheets show main classwork only, and "Show quick checks" adds the rest. The cover's stack shows main classwork only and gets thicker as the folder grows, up to 8 sheets. Counts read "10 classwork · 40 quick checks". Week lines and labels mark every 5 class days.</li>
       <li><b>For 16:9 screens:</b> the path and buttons share one row. The left list shows only on the shelf, because inside a folder the path line does that job. The right panel shows only in an open folder. The cover is two columns, and the classwork sheets are smaller with materials beside them, not below. Hide either side panel with <kbd>[</kbd> or <kbd>]</kbd>, as today.</li>
     </ul>
   </section>
@@ -336,10 +354,35 @@ for (const c of fiber.copies) {
     pages: structuredClone(fiber.pages.slice(0, c.grade === "3" ? 4 : 3)).map((p, i) => ({ ...p, id: c.id + p.id, start: 1 + i * 2, days: 2 })),
   });
 }
+// A one-month folder: 10 main pieces plus a do-now and an exit ticket every
+// class day (40 quick checks), 50 classwork in all.
+{
+  const main = [
+    ["What is a print?", "Lesson / work day", 1, 1], ["Relief printing demo", "Lesson / work day", 2, 1],
+    ["Carve a practice block", "Project work", 3, 3], ["Inking and pulling", "Lesson / work day", 6, 1],
+    ["Edition of three", "Project work", 7, 4], ["Printmaking vocabulary quiz", "Quiz / test", 11, 1],
+    ["Monoprints", "Project work", 12, 3], ["Collagraph plates", "Project work", 15, 3],
+    ["Mat and title", "Lesson / work day", 18, 2], ["Print critique", "Critique", 20, 1],
+  ].map(([title, type, start, days], i) => ({ id: "pm" + i, title, type, start, days, cov: 1 + (i % 2) }));
+  const quick = [];
+  for (let d = 1; d <= 20; d++) {
+    quick.push({ id: "pd" + d, title: `Do-now, day ${d}`, type: "Do-now", quick: true, start: d, days: 1, cov: 1 });
+    quick.push({ id: "pe" + d, title: `Exit ticket, day ${d}`, type: "Exit ticket", quick: true, start: d, days: 1, cov: 1 });
+  }
+  folders.splice(1, 0, {
+    id: "print", title: "Printmaking", grade: "8", idea: "Relief, mono and collagraph prints", days: 20, note: "a month",
+    objectives: ["Students carve, ink and pull a relief print.", "Students compare three print processes."],
+    standards: [STD("VA:Cr1.2.8", "Collaboratively shape an artistic investigation."), STD("VA:Cr2.1.8", "Demonstrate willingness to experiment and take risks."), STD("VA:Pr5.1.8", "Collaboratively prepare and present artwork.")],
+    targets: ["I can carve a block safely.", "I can pull an even print.", "I can explain what an edition is."],
+    scheduled: "Period 7 (8th grade) · starts Mon Feb 1",
+    materials: [["Linoleum blocks (35)", true], ["Carving tools", true], ["Brayers and ink", false], ["Printing paper", false]],
+    links: ["Printmaking slides"], copies: [], pages: [...main, ...quick],
+  });
+}
 const loose = ["Sketchbook check", "Clay safety quiz"];
 
 // ── State ────────────────────────────────────────────────────
-const S = { view: "shelf", folder: null, sel: null, leftHidden: false, rightHidden: false };
+const S = { view: "shelf", folder: null, sel: null, leftHidden: false, rightHidden: false, showQuick: false };
 const app = document.getElementById("app");
 const F = () => folders.find((f) => f.id === S.folder);
 const P = () => F()?.pages.find((p) => p.id === S.sel);
@@ -360,6 +403,12 @@ const key = (k) => el("kbd", {}, k);
 const daysText = (p) => (p.days === 1 ? `Day ${p.start}` : `Days ${p.start}–${p.start + p.days - 1}`);
 const folderLabel = (f) => (f.copyOf ? `${f.title} · gr ${f.grade}` : f.title);
 const order = (f) => [...f.pages].sort((a, b) => a.start - b.start || (a.quick ? 1 : 0) - (b.quick ? 1 : 0));
+const mainOf = (f) => order(f).filter((p) => !p.quick);
+const quickOf = (f) => order(f).filter((p) => p.quick);
+const countText = (f) => {
+  const m = mainOf(f).length, q = quickOf(f).length;
+  return q ? `${m} classwork · ${q} quick check${q === 1 ? "" : "s"}` : `${m} classwork`;
+};
 const length = (f) => Math.max(f.days, ...f.pages.map((p) => p.start + p.days - 1));
 
 function go(view, folderId = S.folder, direction = "in") {
@@ -412,7 +461,7 @@ function render(direction) {
 function leftPanel() {
   const list = el("ul", { class: "shelf-list" });
   for (const f of folders.filter((x) => !x.copyOf)) {
-    list.append(el("li", {}, el("button", { onclick: () => go("cover", f.id) }, el("span", {}, f.title), el("span", { class: "muted num" }, f.pages.length))));
+    list.append(el("li", {}, el("button", { onclick: () => go("cover", f.id) }, el("span", {}, f.title), el("span", { class: "muted num" }, mainOf(f).length))));
     for (const c of folders.filter((x) => x.basedOn === f.id))
       list.append(el("li", { class: "copy" }, el("button", { onclick: () => go("cover", c.id) }, el("span", {}, `└ grade ${c.grade} copy`), el("span", { class: "num" }, c.pages.length))));
   }
@@ -433,18 +482,19 @@ function shelfView() {
       el("div", { class: "fbody" },
         el("span", { class: "small muted num" }, `Grade ${f.grade} · ${length(f)} class days`),
         el("span", { class: "small" }, f.idea),
-        el("div", { class: "foot small muted" }, el("span", { class: "num" }, `${f.pages.length} classwork`), el("span", {}, f.note || (copies ? `${copies} copies` : ""))))));
+        el("div", { class: "foot small muted" }, el("span", { class: "num" }, countText(f)), f.note || copies ? el("span", {}, f.note || `${copies} copies`) : null))));
   }
   grid.append(el("div", { class: "loose" }, el("p", { class: "label" }, "Not in a folder"), el("p", { class: "small muted" }, `${loose.length} classwork`)));
   return grid;
 }
 
 function coverView(f) {
-  const n = Math.min(f.pages.length, 6);
+  const main = mainOf(f).length ? mainOf(f) : order(f);
+  const n = Math.min(main.length, 8);
   const stack = el("button", { class: "stack", "aria-label": `Open ${f.title} (${f.pages.length} classwork)`, onclick: () => go("open", f.id) });
   const STEP = 20; // how far each sheet sticks out past the one in front of it
   stack.style.right = `-${n * STEP + 4}px`;
-  const pages = order(f);
+  const pages = main;
   for (let i = n - 1; i >= 0; i--) {
     const out = (n - 1 - i) * STEP;
     const sheet = el("span", { class: "sheet", style: `top:${10 + i * 9}px; bottom:${28 + (n - i) * 7}px; right:${out}px; width:calc(100% - ${out}px)` },
@@ -452,7 +502,7 @@ function coverView(f) {
     stack.append(sheet);
   }
   // Enter still opens the folder from the keyboard; it just isn't printed here.
-  stack.append(el("span", { class: "stack-hint num" }, `${f.pages.length} classwork`));
+  stack.append(el("span", { class: "stack-hint num" }, countText(f)));
   stack.addEventListener("mouseenter", () => fan(stack, true));
   stack.addEventListener("mouseleave", () => fan(stack, false));
   stack.addEventListener("focus", () => fan(stack, true));
@@ -470,7 +520,7 @@ function coverView(f) {
       el("div", { class: "written" },
         el("dl", {},
           el("dt", { class: "label" }, "Grade"), el("dd", edit, f.grade),
-          el("dt", { class: "label" }, "Length"), el("dd", { class: "num" }, `${length(f)} class days · ${f.pages.length} classwork`),
+          el("dt", { class: "label" }, "Length"), el("dd", { class: "num" }, `${length(f)} class days · ${countText(f)}`),
           el("dt", { class: "label" }, "Big idea"), el("dd", edit, f.idea),
           el("dt", { class: "label" }, "Scheduled"), el("dd", {}, f.scheduled)),
         el("dl", {},
@@ -478,7 +528,7 @@ function coverView(f) {
           el("dt", { class: "label" }, "Standards"), el("dd", {}, list(f.standards.map((s) => `${s.code} ${s.text}`))),
           el("dt", { class: "label" }, "Targets"), el("dd", edit, list(f.targets))))));
   const min = el("button", { class: "minimize", onclick: () => go("shelf", null, "out"), title: "Back to the shelf" }, "− Shelf ", key("M"));
-  return el("div", { class: "cover-wrap" }, stack, cover, min);
+  return el("div", { class: "cover-wrap", style: `margin-right:${n * STEP + 60}px` }, stack, cover, min);
 }
 
 // Classwork sheets fan out at an angle when you reach for them.
@@ -490,27 +540,40 @@ function fan(stack, open) {
 function openView(f) {
   const pages = order(f);
   const len = length(f);
-  const cols = `repeat(${len + 1}, 1fr)`;
+  const cols = `5.5rem repeat(${len + 1}, 1fr)`;
+  const wk = (day) => day > 1 && (day - 1) % 5 === 0; // first day of week 2, 3, …
 
-  // Timeline: bars packed into rows so overlapping classwork stacks.
+  // Main classwork: bars packed into rows so overlapping work stacks.
   const lanes = [];
-  const track = el("div", { class: "tl-track", style: `grid-template-columns:${cols}` });
-  for (const p of pages) {
+  const track = el("div", { class: "tl-track", style: `grid-template-columns:${cols}` }, el("span", { class: "tl-name", style: "grid-row: 1" }, "Classwork"));
+  for (const p of pages.filter((x) => !x.quick)) {
     let lane = lanes.findIndex((end) => end < p.start);
     if (lane === -1) { lane = lanes.length; lanes.push(0); }
     lanes[lane] = p.start + p.days - 1;
-    const bar = el("div", { class: "tbar" + (p.quick ? " quick" : "") + (p.id === S.sel ? " sel" : ""), style: `grid-column:${p.start} / span ${p.days}; grid-row:${lane + 1}`, title: `${p.title}, ${daysText(p)}. Drag to move; drag the right edge to change length.` },
+    const bar = el("div", { class: "tbar" + (p.id === S.sel ? " sel" : ""), style: `grid-column:${p.start + 1} / span ${p.days}; grid-row:${lane + 1}`, title: `${p.title}, ${daysText(p)}. Drag to move; drag the right edge to change length.` },
       p.title, el("span", { class: "grip", "aria-hidden": "true" }));
-    bar.addEventListener("pointerdown", (e) => startDrag(e, p, bar, track, len + 1, e.target.classList.contains("grip")));
+    bar.addEventListener("pointerdown", (e) => startDrag(e, p, bar, timeline, e.target.classList.contains("grip")));
     track.append(bar);
   }
+
+  // Quick checks: one thin row, a lettered square per check.
+  const quick = pages.filter((x) => x.quick);
+  const quickRow = el("div", { class: "tl-quick", style: `grid-template-columns:${cols}` }, el("span", { class: "tl-name" }, "Quick checks"));
+  for (let d = 1; d <= len + 1; d++)
+    quickRow.append(el("div", { class: "day" + (wk(d) ? " wk" : "") },
+      quick.filter((q) => q.start === d).map((q) => el("button", { class: "qbox" + (q.id === S.sel ? " sel" : ""), title: `${q.title}, ${daysText(q)}`, "aria-label": `${q.title}, ${daysText(q)}`, onclick: () => { S.sel = q.id; render(); } }, q.type === "Do-now" ? "D" : "E"))));
+
+  const weeks = Math.ceil(len / 5);
   const timeline = el("div", { class: "timeline", "aria-label": "Timeline" },
-    el("div", { class: "tl-days num", style: `grid-template-columns:${cols}` },
-      Array.from({ length: len + 1 }, (_, i) => el("span", { class: i === len ? "extra" : "" }, i === len ? "+" : i + 1))),
-    track);
+    len > 5 ? el("div", { class: "tl-weeks", style: `grid-template-columns:${cols}` }, el("span", { style: "border-left: 0" }),
+      Array.from({ length: weeks }, (_, w) => el("span", { style: `grid-column: ${w * 5 + 2} / span ${Math.min(5, len - w * 5)}` }, `Week ${w + 1}`))) : null,
+    el("div", { class: "tl-days num", style: `grid-template-columns:${cols}` }, el("span", { class: "tl-name" }, "Day"),
+      Array.from({ length: len + 1 }, (_, i) => el("span", { class: (i === len ? "extra" : "") + (wk(i + 1) ? " wk" : "") }, i === len ? "+" : i + 1))),
+    track,
+    quick.length ? quickRow : null);
 
   const sheets = el("div", { class: "pages" });
-  for (const p of pages)
+  for (const p of pages.filter((x) => S.showQuick || !x.quick))
     sheets.append(el("div", { class: "page" + (p.id === S.sel ? " sel" : ""), tabindex: 0, onclick: () => { S.sel = p.id; render(); } },
       el("span", { class: "when num" }, `${daysText(p)} · ${p.type}`),
       el("h4", {}, p.title),
@@ -534,9 +597,15 @@ function openView(f) {
     f.links.length ? el("div", { class: "group" }, el("span", { class: "label" }, "Links"), el("ul", {}, f.links.map((l) => el("li", {}, el("a", { href: "#" }, l))))) : null);
 
   const body = el("div", { class: "fbody" },
-    el("div", { class: "open-head" }, el("h3", {}, f.title), el("span", { class: "small muted num" }, `Grade ${f.grade} · ${len} class days · ${f.pages.length} classwork`)),
+    el("div", { class: "open-head" }, el("h3", {}, f.title), el("span", { class: "small muted num" }, `Grade ${f.grade} · ${len} class days · ${countText(f)}`)),
     f.pages.length ? timeline : null,
-    el("div", { class: "inside" }, sheets, materials),
+    el("div", { class: "inside" },
+      el("div", {},
+        quick.length ? el("div", { class: "sheets-head" }, el("div", { class: "pick-item" },
+          el("input", { type: "checkbox", id: "show-quick", checked: S.showQuick, onchange: (e) => { S.showQuick = e.target.checked; render(); } }),
+          el("label", { for: "show-quick" }, `Show quick checks (${quick.length})`))) : null,
+        sheets),
+      materials),
     el("button", { class: "close-strip", onclick: () => go("cover", f.id, "out") }, "Close folder ", key("Esc")));
   const min = el("button", { class: "minimize", onclick: () => go("shelf", null, "out"), title: "Back to the shelf" }, "− Shelf ", key("M"));
   return el("div", { class: "folder open" }, el("div", { class: "tab" }, folderLabel(f), el("span", { class: "muted", style: "margin-left: 0.5em" }, "· open")), body, min);
@@ -548,7 +617,7 @@ function rightPanel(f) {
     const uncovered = f.standards.length > 1 ? `${f.standards[0].code} isn't covered by any classwork yet.` : "Every standard is covered.";
     return el("aside", { class: "right" },
       el("p", { class: "label" }, "This folder"), el("h3", {}, f.title),
-      el("div", { class: "rp small" }, el("p", { class: "num" }, `${length(f)} class days · ${f.pages.length} classwork`), el("p", { class: "muted" }, f.scheduled)),
+      el("div", { class: "rp small" }, el("p", { class: "num" }, `${length(f)} class days · ${countText(f)}`), el("p", { class: "muted" }, f.scheduled)),
       el("div", { class: "rp small" }, el("span", { class: "label" }, "Standards"), el("p", {}, uncovered)),
       el("p", { class: "small muted" }, "Click a classwork sheet or a timeline bar to see its details here."));
   }
@@ -565,16 +634,16 @@ function rightPanel(f) {
 }
 
 // ── Actions ──────────────────────────────────────────────────
-function startDrag(e, p, bar, track, cols, resizing) {
+function startDrag(e, p, bar, timeline, resizing) {
   e.preventDefault();
-  const colW = track.clientWidth / cols, x0 = e.clientX, start0 = p.start, days0 = p.days;
+  const colW = timeline.querySelector(".tl-days span:nth-child(2)").getBoundingClientRect().width, x0 = e.clientX, start0 = p.start, days0 = p.days;
   bar.setPointerCapture(e.pointerId);
   bar.classList.add("dragging");
   const move = (ev) => {
     const d = Math.round((ev.clientX - x0) / colW);
     if (resizing) p.days = Math.max(1, days0 + d);
     else p.start = Math.max(1, start0 + d);
-    bar.style.gridColumn = `${p.start} / span ${p.days}`;
+    bar.style.gridColumn = `${p.start + 1} / span ${p.days}`;
   };
   const up = () => {
     bar.removeEventListener("pointermove", move);
