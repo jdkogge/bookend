@@ -201,9 +201,16 @@ input[type="checkbox"]:checked::before { content: "✓"; font-size: 1rem; font-w
 .sheets-head .pick-item { padding: 0; }
 .tbar {
   position: relative; border: 1px solid var(--color-border-strong); background: var(--color-bg); font-size: var(--font-size-label);
-  padding: 0 10px 0 var(--space-1); margin: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grab; line-height: calc(1.4rem - 2px);
+  padding: 0 9px 0 3px; margin: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grab; line-height: calc(1.4rem - 2px);
 }
 .tbar.quick { border-style: dashed; }
+/* A bar too narrow for its title shows just the first letter (full title on hover). */
+.tbar { container-type: inline-size; }
+.tbar .initial { display: none; }
+@container (max-width: 56px) {
+  .tbar .full { display: none; }
+  .tbar .initial { display: inline; }
+}
 .tbar.sel { border-color: var(--color-accent); color: var(--color-accent); }
 .tbar.dragging { cursor: grabbing; border-style: solid; outline: 1px solid var(--color-accent); }
 .tbar .grip { position: absolute; top: 0; right: 0; bottom: 0; width: 8px; cursor: ew-resize; border-left: 1px solid var(--color-border); }
@@ -551,7 +558,7 @@ function openView(f) {
     if (lane === -1) { lane = lanes.length; lanes.push(0); }
     lanes[lane] = p.start + p.days - 1;
     const bar = el("div", { class: "tbar" + (p.id === S.sel ? " sel" : ""), style: `grid-column:${p.start + 1} / span ${p.days}; grid-row:${lane + 1}`, title: `${p.title}, ${daysText(p)}. Drag to move; drag the right edge to change length.` },
-      p.title, el("span", { class: "grip", "aria-hidden": "true" }));
+      el("span", { class: "full" }, p.title), el("span", { class: "initial", "aria-hidden": "true" }, p.title[0]), el("span", { class: "grip", "aria-hidden": "true" }));
     bar.addEventListener("pointerdown", (e) => startDrag(e, p, bar, timeline, e.target.classList.contains("grip")));
     track.append(bar);
   }
