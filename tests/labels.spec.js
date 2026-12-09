@@ -20,8 +20,10 @@ async function setup(page, { withLabels = true } = {}) {
   await page.evaluate(async (withLabels) => {
     const c = await import("/src/data/classwork.js");
     const l = await import("/src/data/labels.js");
+    const db = await import("/src/data/db.js");
     const u = await c.createUnit({ grade: "5" });
     await c.saveUnit({ ...u, title: "Coil pots" });
+    await db.setSetting("classworkSelection", { unitId: u.id, itemId: null }); // the folder is open
     const a = await c.createItem({ unitId: u.id, startDay: 1 });
     await c.saveItem({ ...a, title: "Intro" });
     const b = await c.createItem({ unitId: u.id, startDay: 2, type: "quiz" });
@@ -105,7 +107,7 @@ test("Plans: L says why when there are no labels or nothing is selected", async 
   // Plans picks up the new label a moment later.
   await expect(async () => {
     await page.keyboard.press("l");
-    await expect(status(page)).toHaveText("Select classwork on the timeline first. Color labels go on classwork, not on units.", { timeout: 500 });
+    await expect(status(page)).toHaveText("Select classwork on the timeline first. Color labels go on classwork, not on folders.", { timeout: 500 });
   }).toPass();
 });
 
@@ -131,7 +133,7 @@ test("Plans filter and the Schedule show color labels", async ({ page }) => {
   });
 
   await page.goto("/#/classwork");
-  const left = page.getByRole("complementary", { name: "Classwork" });
+  const left = page.getByRole("complementary", { name: "Plans" });
   await expect(left.getByRole("button", { name: /Free draw/ })).toBeVisible();
   await left.getByRole("button", { name: "Filter" }).click();
   await left.getByLabel("Label").selectOption({ label: "● High rigor" });
@@ -170,7 +172,8 @@ test("Setup → Color labels: pick the color and the shape separately", async ({
   await page.getByLabel("Color label 1 color").selectOption({ label: "Teal" });
   await expect(row.locator(".flag-mark")).toHaveText("✚");
   await expect(row.locator(".flag-mark")).toHaveClass(/flag-teal/);
-  // Plans shows the new look too.
+  // Plans shows the new look too (on the shelf).
   await page.goto("/#/classwork");
-  await expect(page.getByRole("complementary", { name: "Classwork" }).getByLabel("Label")).toContainText("✚ High rigor");
+  await page.getByRole("button", { name: /^− Shelf/ }).click();
+  await expect(page.getByRole("complementary", { name: "Plans" }).getByLabel("Label")).toContainText("✚ High rigor");
 });

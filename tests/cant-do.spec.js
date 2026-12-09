@@ -29,5 +29,5 @@ test("shortcuts that can't work yet say why, ", async ({ page }) => {
   // Plans: I with no unit open.
   await page.keyboard.press("p");
   await page.keyboard.press("i");
-  await expect(box(page)).toContainText("Open a unit first");
+  await expect(box(page)).toContainText("Open a folder first");
 });

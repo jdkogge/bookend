@@ -6,7 +6,7 @@
 // Each page (in src/views) describes:
 //   path, title, glyph, shortcut   for its tab
 //   actions                        toolbar buttons, each with a shortcut
-//   render({ showDetail })         returns what goes in the left panel,
+//   render({ showDetail, setPanels })       returns what goes in the left panel,
 //                                  main view, and right panel
 
 import "./styles/theme.css";
@@ -153,7 +153,7 @@ function showPage() {
 
   // showDetail is passed to the page before the workspace exists,
   // so it looks the workspace up when it's actually called.
-  const parts = page.render({ showDetail: (content) => workspace?.showDetail(content) });
+  const parts = page.render({ showDetail: (content) => workspace?.showDetail(content), setPanels: (use) => workspace?.setPanels(use) });
   if (parts.left || parts.right) {
     workspace = createWorkspace(page.path, parts);
     fill(main, workspace.element);

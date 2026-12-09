@@ -1,4 +1,7 @@
-// Organizing Classwork, like Lightroom's collections.
+// Shelves in Plans, like Lightroom's collections. On screen these are
+// "shelves" (and "smart shelves"); a unit is called a "folder" (2026-12-08).
+// The stored names (the "folders" store, kind "folder") stay, so setups and
+// backups keep working.
 //
 // folder: { id, name, kind, members, rules, order, createdAt }
 //   kind "folder"  a hand-picked set (like a collection): members = [ids of
@@ -31,10 +34,10 @@ export async function listFolders() {
   return sortFolders((await getAll("folders")).filter((f) => f.kind !== "group"));
 }
 
-export const saveFolder = ({ parentId, ...f }) => put("folders", { ...f, name: f.name.trim() }, { label: f.id ? "Edit folder" : `New ${f.kind === "smart" ? "smart folder" : "folder"}` });
+export const saveFolder = ({ parentId, ...f }) => put("folders", { ...f, name: f.name.trim() }, { label: f.id ? "Edit shelf" : `New ${f.kind === "smart" ? "smart shelf" : "shelf"}` });
 
 export async function deleteFolder(folder) {
-  await write(["folders"], (tx) => tx.objectStore("folders").delete(folder.id), { label: "Delete folder" });
+  await write(["folders"], (tx) => tx.objectStore("folders").delete(folder.id), { label: "Delete shelf" });
 }
 
 const KIND_RANK = { folder: 0, smart: 1 };
@@ -64,7 +67,7 @@ export async function moveFolder(id, { beforeId = null } = {}) {
       siblings.splice(at === -1 ? siblings.length : at, 0, moving);
       for (const [i, { parentId, ...f }] of siblings.entries()) await store.put({ ...f, order: i });
     },
-    { label: "Move folder" },
+    { label: "Move shelf" },
   );
 }
 
@@ -130,7 +133,7 @@ export function ruleFields(ctx) {
   return {
     kind: {
       label: "Kind",
-      options: [["unit", "Unit"], ["item", "Classwork not in a unit"]],
+      options: [["unit", "Folder"], ["item", "Classwork not in a folder"]],
       test: (t, v) => t.kind === v,
     },
     type: {
@@ -224,15 +227,14 @@ export function matchesRules(thing, rules, fields) {
   return rules.match === "any" ? conditions.some(check) : conditions.every(check);
 }
 
-// What shows when no view or folder is selected: everything. It has no
-// row of its own in the left panel (Jesse took it out, 2026-12-06);
-// clicking the selected view again comes back to it.
-export const EVERYTHING = { id: "lib:all", name: "All classwork", test: () => true };
+// What shows when no shelf is chosen: every folder, and the classwork
+// that isn't in one. It's the first row in the Shelves list.
+export const EVERYTHING = { id: "lib:all", name: "All folders", test: () => true };
 
-// Built-in views at the top of the list (not editable).
+// Built-in shelves at the top of the list (not editable). The two after
+// All folders fill themselves, like smart shelves.
 export const LIBRARY = [
-  { id: "lib:units", name: "Units", test: (t) => t.kind === "unit" },
-  { id: "lib:standalone", name: "Classwork", test: (t) => t.kind === "item" }, // (unit classwork is added in Plans)
+  EVERYTHING,
   { id: "lib:unscheduled", name: "Not scheduled", rules: { match: "all", conditions: [{ field: "scheduled", value: "no" }] } },
   { id: "lib:this-week", name: "Scheduled this week", rules: { match: "all", conditions: [{ field: "when", value: "this-week" }] } },
 ];

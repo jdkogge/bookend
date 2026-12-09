@@ -1,10 +1,10 @@
-// Reusing a unit for another grade: the copy (with its classwork)
+// Reusing a folder (unit) for another grade: the copy (with its classwork)
 // remembers its master, and lists show masters with copies under them.
 import { test, expect } from "@playwright/test";
 
 test.use({ viewport: { width: 1280, height: 1100 } });
 
-const left = (page) => page.getByRole("complementary", { name: "Classwork" });
+const left = (page) => page.getByRole("complementary", { name: "Plans" });
 const unitsList = (page) => left(page).locator(".units-list").getByRole("button");
 const heading = (page) => page.locator("main h1");
 const timelineRows = (page) => page.getByRole("region", { name: "Timeline" }).locator(".timeline-label");
@@ -40,9 +40,14 @@ test("reuse a unit for another grade: the copy opens, remembers its master, and 
   await expect(page.locator("#u-grade")).toHaveValue("3");
   await expect(timelineRows(page)).toHaveCount(2);
   await expect(page.locator(".unit-copy-note")).toHaveText("Copy of Fiber art (5th grade). Changing it won’t change the original.");
+  await expect(page.locator(".plans-path-line")).toHaveText("All folders ▸ Fiber art · 3rd grade");
 
-  // Units (1): the master, with its copy under it.
-  await expect(left(page).getByText("Units (1)")).toBeVisible();
+  // Back on the shelf, Folders (1): the master, with its copy under it,
+  // and one outline (the master's) that counts its copy.
+  await page.keyboard.press("m");
+  await expect(left(page).getByText("Folders (1)")).toBeVisible();
+  await expect(page.locator(".plans-folder-card")).toHaveCount(1);
+  await expect(page.locator(".plans-folder-card")).toContainText("1 copy for other grades");
   await expect(unitsList(page)).toHaveCount(2);
   await expect(unitsList(page).nth(0)).toContainText("Fiber art");
   await expect(unitsList(page).nth(1)).toHaveClass(/unit-copy/);
@@ -75,27 +80,26 @@ test("reusing is one Undo step; editing the copy leaves the master alone; a dele
   await dialog.getByLabel("Grade level").selectOption("3");
   await dialog.getByRole("button", { name: "Make the copy" }).click();
   await expect(page.locator(".unit-copy-note")).toBeVisible();
-  await expect(undoButton(page)).toHaveAccessibleName("Undo: Reuse unit for another grade");
+  await expect(undoButton(page)).toHaveAccessibleName("Undo: Reuse folder for another grade");
 
   await page.locator("#u-title").fill("Weaving and sewing");
   await page.keyboard.press("Tab"); // done typing (the toolbar's typing hint goes away)
-  await expect(unitsList(page).nth(0)).toContainText("Fiber art");
-  await expect(unitsList(page).nth(1)).toContainText("3rd grade copy");
 
-  // The copy's note opens the master, which lists its copy. Deleting the
-  // master keeps the copy, which is then listed as a master itself.
+  // The copy's note opens the master's cover, which lists its copy.
+  // Deleting the master keeps the copy, which is then listed as a master itself.
   await page.locator(".unit-copy-note").getByRole("button", { name: "Fiber art (5th grade)" }).click();
-  await expect(heading(page)).toHaveText("Fiber art");
+  await expect(page.locator(".plans-path-line")).toHaveText("All folders ▸ Fiber art");
   await expect(page.locator(".unit-copy-note")).toHaveText("Reused for other grades: Weaving and sewing (3rd grade).");
-  await page.getByRole("button", { name: "Delete unit…" }).click();
-  await page.getByRole("dialog", { name: "Delete Fiber art?" }).getByRole("button", { name: "Delete unit" }).click();
+  await page.getByRole("button", { name: "Delete folder…" }).click();
+  await page.getByRole("dialog", { name: "Delete Fiber art?" }).getByRole("button", { name: "Delete folder" }).click();
+  // Deleting the open folder goes back to the shelf.
   await expect(unitsList(page)).toHaveCount(1);
   await expect(unitsList(page).nth(0)).not.toHaveClass(/unit-copy/);
   await expect(unitsList(page).nth(0)).toContainText("Weaving and sewing");
 });
 
-test("Reuse for another grade with no unit open says why", async ({ page }) => {
+test("Reuse for another grade on the shelf says why", async ({ page }) => {
   await page.goto("/#/classwork");
   await page.keyboard.press("Shift+R");
-  await expect(page.locator(".toolbar-status")).toContainText("Open a unit first");
+  await expect(page.locator(".toolbar-status")).toContainText("Go to a folder’s cover first");
 });

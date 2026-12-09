@@ -144,7 +144,7 @@ test("classwork list: select several units and delete them", async ({ page }) =>
       await c.saveUnit({ ...u, title });
     }
   });
-  const left = page.getByRole("complementary", { name: "Classwork" });
+  const left = page.getByRole("complementary", { name: "Plans" });
   const units = left.locator(".units-list").getByRole("button");
   await expect(units).toHaveCount(3);
   await units.nth(0).click();

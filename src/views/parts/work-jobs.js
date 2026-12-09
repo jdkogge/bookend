@@ -1,5 +1,5 @@
-// "Jobs" in a unit's or classwork's editor (Plans): which job groups and
-// jobs are needed on days with this work ("Clay" for a clay unit). It
+// "Jobs" in a folder's or classwork's editor (Plans): which job groups and
+// jobs are needed on days with this work ("Clay" for a clay folder). It
 // changes the same Where used → Days as Setup → Jobs, so both agree.
 
 import { h, fill, whileConnected } from "../../ui/dom.js";
@@ -7,16 +7,20 @@ import { openPickDialog } from "../../ui/pick-dialog.js";
 import { cantDo } from "../../ui/toolbar.js";
 import { loadJobData, jobsForWork, setJobsForWork, folderOf, jobFolders, liveScope, cleanScope } from "../../data/jobs.js";
 
-// what: "unit" or "classwork", for the wording.
-export function workJobsField(workId, what) {
+// what: "folder" or "classwork", for the wording. bare: just the list
+// and its button, for a folder's cover (which labels it itself).
+export function workJobsField(workId, what, { bare = false } = {}) {
   const summary = h("span", {});
   const button = h("button", { type: "button", class: "small-button", onclick: () => choose() }, "Choose jobs…");
-  const el = h(
-    "div",
-    { class: "form-row" },
-    h("span", {}, "Jobs", h("span", { class: "muted small" }, ` (needed on days with this ${what})`)),
-    h("p", { class: "small" }, summary, " ", button),
-  );
+  const line = h("p", { class: "small" }, summary, " ", button);
+  const el = bare
+    ? line
+    : h(
+        "div",
+        { class: "form-row" },
+        h("span", {}, "Jobs", h("span", { class: "muted small" }, ` (needed on days with this ${what})`)),
+        line,
+      );
   let data = null;
 
   async function refresh() {

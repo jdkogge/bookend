@@ -105,7 +105,7 @@ export function createUnit({ grade = "" } = {}) {
     materials: "",
     links: "",
     createdAt: new Date().toISOString(),
-  }, { label: "New unit" });
+  }, { label: "New folder" });
 }
 
 // Remove scheduled placements that point at deleted units or items
@@ -152,7 +152,7 @@ async function copyUnit(unit, changes, { label, link = false }) {
 }
 
 export function duplicateUnit(unit) {
-  return copyUnit(unit, { title: `${unit.title || "Untitled unit"} (copy)` }, { label: "Duplicate unit" });
+  return copyUnit(unit, { title: `${unit.title || "Untitled folder"} (copy)` }, { label: "Duplicate folder" });
 }
 
 // ── Masters and copies ─────────────────────
@@ -176,11 +176,11 @@ export const copiesOf = (unit, units) =>
 // start; the teacher edits them for the new grade.
 export async function reuseUnit(unit, { grade, gradeTo = "" }) {
   const masterId = unit.basedOn && (await get("units", unit.basedOn)) ? unit.basedOn : unit.id;
-  return copyUnit(unit, { grade, gradeTo, basedOn: masterId }, { label: "Reuse unit for another grade", link: true });
+  return copyUnit(unit, { grade, gradeTo, basedOn: masterId }, { label: "Reuse folder for another grade", link: true });
 }
 
 export function unitName(u) {
-  return u.title?.trim() || "Untitled unit";
+  return u.title?.trim() || "Untitled folder";
 }
 
 // How many class days the unit's timeline spans (at least 1).
@@ -269,7 +269,7 @@ export async function deleteUnits(ids) {
       await tx.objectStore("units").delete(unitId);
     }
     await removePlacements(tx, { unitIds: ids });
-  }, { label: `Delete ${ids.length === 1 ? "unit" : `${ids.length} units`}` });
+  }, { label: `Delete ${ids.length === 1 ? "folder" : `${ids.length} folders`}` });
 }
 
 // Save several items at once (e.g. after moving a group on the timeline).

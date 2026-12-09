@@ -6,6 +6,10 @@
 //
 // The right panel is the "detail" panel: when something is selected
 // (an assignment, a student), the page calls showDetail() with its summary.
+//
+// A page can also turn a panel off while it doesn't apply (setPanels), as
+// Plans does on the shelf and on a folder's cover. That's separate from
+// the user's own [ and ] choice, which is kept for when the panel is back.
 
 import { h, fill } from "./dom.js";
 
@@ -83,6 +87,11 @@ export function createWorkspace(pagePath, { leftTitle, left, main, rightTitle, r
   return {
     element,
     togglePanel,
+    // { left, right }: false = this panel doesn't apply right now (gone, not just narrow).
+    setPanels({ left = true, right = true } = {}) {
+      element.classList.toggle("left-off", !left);
+      element.classList.toggle("right-off", !right);
+    },
     // Replace the right panel's content with a summary of the selection.
     showDetail(content) {
       // Re-adding what's already shown would drop keyboard focus from it.

@@ -1,4 +1,4 @@
-// Create or edit a smart folder: a name and rules.
+// Create or edit a smart shelf (stored as a smart folder): a name and rules.
 //
 //   const result = await openSmartFolderDialog({ existing, fields, countFor });
 //   // result: folder fields to save, { action: "delete" }, or null.
@@ -14,7 +14,7 @@ export function openSmartFolderDialog({ existing = null, fields, countFor }) {
     let finished = false;
     const conditions = structuredClone(existing?.rules?.conditions ?? [{ field: "grade", value: "", not: false }]);
 
-    const name = h("input", { type: "text", id: `sf-name-${n}`, value: existing?.name ?? "", required: true, autocomplete: "off", placeholder: "e.g. 5th grade clay units" });
+    const name = h("input", { type: "text", id: `sf-name-${n}`, value: existing?.name ?? "", required: true, autocomplete: "off", placeholder: "e.g. 5th grade clay" });
     const match = h(
       "select",
       { id: `sf-match-${n}`, "aria-label": "Match" },
@@ -29,7 +29,7 @@ export function openSmartFolderDialog({ existing = null, fields, countFor }) {
     const updatePreview = () => {
       const r = rules();
       const k = r.conditions.length ? countFor(r) : 0;
-      preview.textContent = r.conditions.length ? `${k} ${k === 1 ? "match" : "match"} right now.` : "Add a rule to fill the folder.";
+      preview.textContent = r.conditions.length ? `${k} ${k === 1 ? "match" : "match"} right now.` : "Add a rule to fill the shelf.";
     };
     match.addEventListener("change", updatePreview);
 
@@ -119,13 +119,13 @@ export function openSmartFolderDialog({ existing = null, fields, countFor }) {
     );
 
     const cancel = h("button", { type: "button" }, "Cancel");
-    const ok = h("button", { type: "button", class: "button-strong" }, existing ? "Save" : "Create smart folder");
-    const del = existing ? h("button", { type: "button", class: "button-left" }, "Delete smart folder…") : null;
+    const ok = h("button", { type: "button", class: "button-strong" }, existing ? "Save" : "Make smart shelf");
+    const del = existing ? h("button", { type: "button", class: "button-left" }, "Delete smart shelf…") : null;
     const dialog = h(
       "dialog",
       { class: "smart-dialog", "aria-labelledby": `sf-title-${n}` },
-      h("h2", { id: `sf-title-${n}` }, existing ? "Edit smart folder" : "New smart folder"),
-      h("p", { class: "muted small" }, "A smart folder fills itself with the units and classwork that fit its rules, and keeps up as things change."),
+      h("h2", { id: `sf-title-${n}` }, existing ? "Edit smart shelf" : "New smart shelf"),
+      h("p", { class: "muted small" }, "A smart shelf fills itself with the folders and classwork that fit its rules, and keeps up as things change."),
       h("div", { class: "form-row" }, h("label", { for: `sf-name-${n}` }, "Name"), name),
       h("p", {}, "Match ", match, " of these rules:"),
       rows,
@@ -137,7 +137,7 @@ export function openSmartFolderDialog({ existing = null, fields, countFor }) {
 
     ok.addEventListener("click", () => {
       if (!name.value.trim()) {
-        error.textContent = "Give the smart folder a name.";
+        error.textContent = "Give the smart shelf a name.";
         name.focus();
         return;
       }

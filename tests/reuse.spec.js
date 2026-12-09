@@ -5,7 +5,7 @@ import { test, expect } from "@playwright/test";
 // Tall enough that the left list and the timeline are both on screen.
 test.use({ viewport: { width: 1280, height: 1100 } });
 
-const left = (page) => page.getByRole("complementary", { name: "Classwork" });
+const left = (page) => page.getByRole("complementary", { name: "Plans" });
 const tree = (page) => page.getByRole("navigation", { name: "Views and folders" });
 const unitsList = (page) => left(page).locator(".units-list").getByRole("button");
 const classworkList = (page) => left(page).locator(".classwork-list").getByRole("button");

@@ -54,8 +54,8 @@ test("typing a title is one undo step, separate from creating the unit", async (
   await expect(undoButton(page)).toHaveAccessibleName("Undo: Edit");
   await page.keyboard.press("ControlOrMeta+z");
   await expect(page.getByLabel("Title")).toHaveValue(""); // the unit is still there, untitled
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Untitled unit");
-  await expect(undoButton(page)).toHaveAccessibleName("Undo: New unit");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Untitled folder");
+  await expect(undoButton(page)).toHaveAccessibleName("Undo: New folder");
 });
 
 test("⌘Z inside a text box undoes typing there, not app changes", async ({ page }) => {

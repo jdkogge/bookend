@@ -53,18 +53,29 @@ the unit, or drop them.
 - [x] 4. Data: "based on" link on copies, "Reuse unit for another grade…"
   (copies the unit and its pages), lists show masters only. Tests.
   (Done 2026-12-08: Shift+R in today's Plans; details in DECISIONS.md.)
-- [ ] 5. Build the shelf view (folders grid; left panel with shelves and
-  smart shelves, replacing sorting folders) and the folder cover (unit info,
-  stack of sheets to open it), with the path line (Shelf ▸ Fiber art ▸
-  Weaving) and the zoom in/out flow (Esc, M).
-- [ ] 6. Build the open folder: timeline on top (quick-check row, weeks),
-  classwork sheets, blank first sheet, materials checklists, Close folder
-  strip; right panel and full-page classwork with every current classwork
-  feature (scoring, dates by class, jobs, labels, print slips), Type as a
-  dropdown at the top. Follow mockups/plans-folders.html and its
-  DECISIONS.md entries (2026-12-08).
-- [ ] 7. Adding pages: Add existing (search, filters up front), standards
-  add/drop prompt, shelves as a compact filter row.
+- [ ] 5–7 (one step, Jesse 2026-12-08). Build Plans to match
+  mockups/plans-folders.html and its DECISIONS.md entries (2026-12-08). Words
+  on screen: folder (was unit), classwork, shelf (was sorting folder); no
+  "unit" left on screen anywhere in the app. Stored names stay.
+  Already done (uncommitted work committed as "step 5 in progress"):
+  shelf grid and Shelves left panel (All folders, built-in ◇ smart shelves,
+  own shelves, smart shelves), the cover (title, grade, big idea typed on
+  it; stack of sheets opens it), path line, Esc / M zoom flow remembered in
+  classworkSelection.level, setPanels() in ui/layout.js, Plans wording.
+  Still to do:
+  - Open folder: timeline on top (draggable bars, quick-check row, weeks),
+    classwork sheets, blank first sheet, materials checklists, Close folder
+    strip; right panel and full-page classwork with every current classwork
+    feature (scoring, dates by class, jobs, labels, print slips), Type as a
+    dropdown at the top.
+  - Cover: edit objectives, standards and targets on the cover (now they
+    still live in the old unit editor).
+  - Adding classwork: Add existing (search, filters up front), the
+    standards add/drop prompt, shelves as a compact filter row.
+  - "Unit" wording on other tabs (Schedule, Data, guides, Setup → Jobs).
+  - Tests: many Plans tests still fail from the step 5 changes. Leave them
+    until the build is done, then fix them in one pass (ask Jesse first).
+  - DECISIONS.md entry; tick this step.
 - [ ] 8. (Optional, ask Jesse) "Push this unit's remaining days" for when
   materials aren't in yet, reusing how sub days push.
 

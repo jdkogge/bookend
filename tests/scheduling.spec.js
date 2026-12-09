@@ -116,7 +116,7 @@ test("schedule a unit for classes, shift one item for one class, change a start,
   await expect(row06).toContainText("Nov 30 – Dec 1");
 
   // Back to the unit summary: change a start date, then unschedule.
-  await panel.getByRole("button", { name: "‹ Back to unit summary" }).click();
+  await panel.getByRole("button", { name: "‹ Back to folder summary" }).click();
   await rows.nth(1).getByRole("button", { name: "Change start…" }).click();
   await page.getByRole("dialog").getByLabel("Start date").fill("2027-01-11");
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
