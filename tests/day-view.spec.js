@@ -202,9 +202,9 @@ test("print: slides for each class, saved as PNGs", async ({ page }) => {
   await expect(dialog.getByRole("checkbox", { name: "Standards" })).not.toBeChecked();
 });
 
-test("print: do-now and exit ticket slips, two on a sheet, no blank page at the end", async ({ page, browserName }) => {
+test("print: pick the day's slips (do-nows, Feedback, exit tickets), one sheet each, with how many to copy", async ({ page, browserName }) => {
   await setup(page);
-  // A do-now for both classes with a learning target; 4B has no students.
+  // A do-now for both classes with a learning target, and Feedback for 3A; 4B has no students.
   await page.evaluate(async () => {
     const c = await import("/src/data/classes.js");
     const w = await import("/src/data/classwork.js");
@@ -216,6 +216,9 @@ test("print: do-now and exit ticket slips, two on a sheet, no blank page at the 
     const d = await w.createItem({ type: "do-now", grade: "3" });
     await w.saveItem({ ...d, title: "Warm-up", prompt: "Draw a pot", targetIds: ["t-slip"] });
     await s.scheduleItem(d.id, [{ classId: ca.id, date: "2026-12-03" }, { classId: cb.id, date: "2026-12-03" }]);
+    const f = await w.createItem({ type: "critique", grade: "3" });
+    await w.saveItem({ ...f, title: "Pot partner feedback", targetIds: ["t-slip"] });
+    await s.scheduleItem(f.id, [{ classId: ca.id, date: "2026-12-03" }]);
   });
   await page.reload();
   await page.evaluate(() => {
@@ -224,27 +227,36 @@ test("print: do-now and exit ticket slips, two on a sheet, no blank page at the 
       window.printed = [...document.querySelectorAll(".slips-print")].pop().outerHTML;
     };
   });
+  await expect(page.locator("main")).toContainText("Pot partner feedback"); // drawn and ready for keys
   await page.keyboard.press("Shift+P");
   const dialog = page.getByRole("dialog", { name: "Print the day" });
   await dialog.getByRole("radio", { name: /Slips/ }).check();
-  await expect(dialog.getByRole("radio", { name: /One sheet of each/ })).toBeChecked();
+  // Each slip with its count: 3A has 3 students, so 2 sheets (rounded up).
+  const doNow = dialog.getByRole("checkbox", { name: /Do-now \/ warm-up: Draw a pot/ });
+  await expect(doNow).toBeChecked();
+  await expect(dialog.locator("label", { hasText: "Draw a pot" })).toContainText("2 classes, 3 students → 2 sheets");
+  await expect(dialog.locator("label", { hasText: "Feedback: Pot partner feedback" })).toContainText("1 class, 3 students → 2 sheets");
+  await expect(dialog).toContainText("tick one at a time");
+  for (const box of await dialog.getByRole("checkbox", { name: /checklist/ }).all()) await box.uncheck();
   await dialog.getByRole("button", { name: "Print slips" }).click();
   let html = await page.evaluate(() => window.printed);
-  // The do-now first, then the exit ticket: one sheet each, two slips on it.
-  expect((html.match(/class="slip-page"/g) ?? []).length).toBe(2);
-  expect((html.match(/class="slip"/g) ?? []).length).toBe(4);
-  expect(html.indexOf("Draw a pot")).toBeLessThan(html.indexOf("What is slip?"));
+  // Do-now, Feedback, then the exit ticket: one sheet each, two slips on it.
+  expect((html.match(/class="slip-page"/g) ?? []).length).toBe(3);
+  expect((html.match(/class="slip( is-feedback)?"/g) ?? []).length).toBe(6);
+  expect(html.indexOf("Draw a pot")).toBeLessThan(html.indexOf("Pot partner feedback"));
+  expect(html.indexOf("Pot partner feedback")).toBeLessThan(html.indexOf("What is slip?"));
   expect(html).toContain("Learning target: I can join coils with slip.");
-  for (const blank of ["Name", "Date", "Class"]) expect(html).toContain(`>${blank}<`);
+  for (const blank of ["Name", "Date", "Class", "Partner A", "Partner B", "Glow", "Grow", "Change"]) expect(html).toContain(`>${blank}<`);
 
-  // Enough for every student: 3A has 3 students (2 sheets each), 4B none.
+  // Only the exit ticket, remembered as Slips.
   await page.keyboard.press("Shift+P");
-  await expect(dialog.getByRole("radio", { name: /Slips/ })).toBeChecked(); // remembered
-  await dialog.getByRole("radio", { name: /Enough for every student/ }).check();
+  await expect(dialog.getByRole("radio", { name: /Slips/ })).toBeChecked();
+  for (const box of await dialog.getByRole("checkbox", { name: /Draw a pot|Pot partner|checklist/ }).all()) await box.uncheck();
+  await expect(dialog).toContainText("Copies box");
   await page.evaluate(() => (window.printed = ""));
   await dialog.getByRole("button", { name: "Print slips" }).click();
-  await expect.poll(() => page.evaluate(() => (window.printed.match(/class="slip-page"/g) ?? []).length)).toBe(4);
-  html = await page.evaluate(() => window.printed);
+  await expect.poll(() => page.evaluate(() => (window.printed.match(/class="slip-page"/g) ?? []).length)).toBe(1);
+  await expect.poll(() => page.evaluate(() => window.printed)).toContain("What is slip?");
 
   // As a PDF (Chromium only): exactly one page per sheet, none blank.
   if (browserName !== "chromium") return;
@@ -255,7 +267,7 @@ test("print: do-now and exit ticket slips, two on a sheet, no blank page at the 
     document.body.classList.add("printing");
   }, html);
   const pdf = (await page.pdf({ format: "Letter", preferCSSPageSize: true })).toString("latin1");
-  expect((pdf.match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(4);
+  expect((pdf.match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(3);
 });
 
 test("print: success criteria checklist slips with the standard and boxes to tick", async ({ page, browserName }) => {
@@ -277,7 +289,7 @@ test("print: success criteria checklist slips with the standard and boxes to tic
   await page.keyboard.press("Shift+P");
   const dialog = page.getByRole("dialog", { name: "Print the day" });
   await dialog.getByRole("radio", { name: /Slips/ }).check();
-  await dialog.getByRole("radio", { name: /Learning targets checklists/ }).check();
+  for (const box of await dialog.getByRole("checkbox", { name: /^(?!Learning target checklist)/ }).all()) await box.uncheck();
   await dialog.getByRole("button", { name: "Print slips" }).click();
   const html = await page.evaluate(() => window.printed);
   // Only 3A has standards or targets today: one sheet, two slips.
@@ -287,10 +299,6 @@ test("print: success criteria checklist slips with the standard and boxes to tic
   expect(html.indexOf("I can join coils with slip.")).toBeLessThan(html.indexOf("I can smooth the inside."));
   for (const blank of ["Name", "Date", "Class"]) expect(html).toContain(`>${blank}<`);
 
-  // Remembered next time.
-  await page.keyboard.press("Shift+P");
-  await expect(dialog.getByRole("radio", { name: /Learning targets checklists/ })).toBeChecked();
-  await dialog.getByRole("button", { name: "Cancel" }).click();
 
   // As a PDF (Chromium only): one page.
   if (browserName !== "chromium") return;

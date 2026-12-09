@@ -159,10 +159,11 @@ export function printItinerary(days, { layout = "full", labels = [] } = {}) {
 
 // Ask what to make of the day: a printed Roadmap (layout "full", "half"
 // or "receipt"), Slides (pictures, views/parts/slides.js), or Slips
-// (printed do-nows and exit tickets, views/parts/slips.js).
+// (printed half-page slips, views/parts/slips.js). slips: the day's
+// [{ key, label, classes, students, sheets }] to tick.
 // Resolves { kind: "roadmap", layout }, { kind: "slides", slides: [ids] }
-// or { kind: "slips", copies: "one" | "class", slipKind: "quick" | "criteria" }, or null if cancelled.
-export function choosePrint({ intro, nextLabel, kind = "roadmap", layout = "full", slides = SLIDES.map((s) => s.id), copies = "one", slipKind = "quick" }) {
+// or { kind: "slips", keys: [slip keys] }, or null if cancelled.
+export function choosePrint({ intro, nextLabel, kind = "roadmap", layout = "full", slides = SLIDES.map((s) => s.id), slips = [] }) {
   return new Promise((resolve) => {
     let answer = null;
     const radio = (name, value, label, detail, checked) =>
@@ -187,23 +188,27 @@ export function choosePrint({ intro, nextLabel, kind = "roadmap", layout = "full
       h("legend", { class: "label" }, "Slides for each class"),
       SLIDES.map((s) => h("label", { class: "check-label" }, h("input", { type: "checkbox", name: "it-slide", value: s.id, checked: slides.includes(s.id) || null }), ` ${s.label}`)),
     );
+    // Each slip with how many sheets to copy: one slip per student, two
+    // on a sheet, rounded up.
+    const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+    const slipNote = h("p", { class: "muted small" });
     const slipBox = h(
-      "div",
-      { id: "it-slips" },
-      h(
-        "fieldset",
-        { class: "export-fieldset" },
-        h("legend", { class: "label" }, "Slips: two half-page slips on each sheet"),
-        radio("it-slip-kind", "quick", "Do-nows and exit tickets", "the question and lines to write on", slipKind !== "criteria"),
-        radio("it-slip-kind", "criteria", `${words().Many} checklists`, `each class’s standards and ${words().many}, with boxes to tick`, slipKind === "criteria"),
-      ),
-      h(
-        "fieldset",
-        { class: "export-fieldset" },
-        h("legend", { class: "label" }, "How many"),
-        radio("it-copies", "one", "One sheet of each", "copy as many as you need", copies === "one"),
-        radio("it-copies", "class", "Enough for every student", "one slip per student on each class’s roster", copies === "class"),
-      ),
+      "fieldset",
+      { class: "export-fieldset", id: "it-slips" },
+      h("legend", { class: "label" }, "Slips to print: two half-page slips on each sheet"),
+      slips.length
+        ? slips.map((s) =>
+            h(
+              "label",
+              { class: "check-label" },
+              h("input", { type: "checkbox", name: "it-slip", value: s.key, checked: true }),
+              ` ${s.label}`,
+              h("span", { class: "muted small" }, ` · ${plural(s.classes, "class", "classes")}, ${plural(s.students, "student")} → `),
+              h("b", { class: "num" }, plural(s.sheets, "sheet")),
+            ),
+          )
+        : h("p", { class: "muted" }, `Nothing to print on this day: no do-nows, Feedback or exit tickets, and no standards or ${words().many}.`),
+      slips.length ? slipNote : null,
     );
     const cancel = h("button", { type: "button" }, "Cancel");
     const go = h("button", { type: "button", class: "button-strong" }, "Print");
@@ -218,7 +223,7 @@ export function choosePrint({ intro, nextLabel, kind = "roadmap", layout = "full
         h("legend", { class: "label" }, "Make"),
         radio("it-kind", "roadmap", "Roadmap", "the day class by class, printed for you", kind === "roadmap"),
         radio("it-kind", "slides", "Slides", "wide pictures to copy or save for the class, not printed", kind === "slides"),
-        radio("it-kind", "slips", "Slips", `the day’s do-nows and exit tickets, or ${words().many} checklists, with blanks for name, date and class`, kind === "slips"),
+        radio("it-kind", "slips", "Slips", `do-nows, exit tickets, Feedback worksheets or ${words().many} checklists, with blanks for name, date and class`, kind === "slips"),
       ),
       roadmap,
       slideBox,
@@ -233,6 +238,11 @@ export function choosePrint({ intro, nextLabel, kind = "roadmap", layout = "full
       slideBox.hidden = k !== "slides";
       slipBox.hidden = k !== "slips";
       go.textContent = k === "slides" ? "Make slides…" : k === "slips" ? "Print slips" : "Print";
+      const ticked = dialog.querySelectorAll('input[name="it-slip"]:checked').length;
+      slipNote.textContent =
+        ticked > 1
+          ? "Prints one sheet of each. The print window’s Copies number applies to every sheet, so to print each one’s number of sheets, tick one at a time."
+          : "Prints one sheet. Type its number of sheets into the print window’s Copies box.";
     };
     dialog.addEventListener("change", update);
     update();
@@ -242,8 +252,12 @@ export function choosePrint({ intro, nextLabel, kind = "roadmap", layout = "full
         const picked = [...dialog.querySelectorAll('input[name="it-slide"]:checked')].map((i) => i.value);
         if (!picked.length) return cantDo("Choose at least one slide to make.");
         answer = { kind: "slides", slides: picked };
-      } else if (chosen("it-kind") === "slips") answer = { kind: "slips", copies: chosen("it-copies") ?? "one", slipKind: chosen("it-slip-kind") ?? "quick" };
-      else answer = { kind: "roadmap", layout: chosen("it-print") ?? "full" };
+      } else if (chosen("it-kind") === "slips") {
+        const keys = [...dialog.querySelectorAll('input[name="it-slip"]:checked')].map((i) => i.value);
+        if (!slips.length) return cantDo("Nothing to print as slips on this day. Add a do-now, exit ticket or Feedback to a class’s day, then print again.");
+        if (!keys.length) return cantDo("Tick at least one slip to print.");
+        answer = { kind: "slips", keys };
+      } else answer = { kind: "roadmap", layout: chosen("it-print") ?? "full" };
       resolve(answer);
       dialog.close();
     });

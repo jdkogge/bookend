@@ -39,7 +39,7 @@ import { editSubDay } from "./parts/sub-days.js";
 import { dayItinerary, printItinerary, choosePrint, classNow } from "./parts/day-view.js";
 import { renderChecklist, linesOf } from "./parts/checklist.js";
 import { seatMark } from "./parts/class-jobs.js";
-import { slipsForDay, criteriaSlipsForDay, printSlips } from "./parts/slips.js";
+import { allSlipsForDay, slipLabel, sheetsFor, printSlips } from "./parts/slips.js";
 import { words as targetWords } from "../data/target-words.js";
 import { openSlides } from "./parts/slides.js";
 import { listLabels, labelsOf } from "../data/labels.js";
@@ -894,36 +894,28 @@ function createView(showDetail, setPanels) {
 
   // Print the shown day (or the selected / today's day in Week and Month):
   // the Roadmap (a full page, two school days as half pages, or receipt
-  // paper), or Slides for each class (pictures to copy or save).
+  // paper), Slides for each class (pictures to copy or save), or the
+  // day's slips (ticked from a list showing how many sheets each needs).
   async function printDays() {
     const first = mode === "day" || mode === "class" ? anchor : selected?.date ?? schoolDay(todayIso(), 1);
     const saved = (await getSetting("itineraryPrint")) ?? "full";
     // itineraryPrint is a roadmap layout, "slides" or "slips". ("slides"
     // was once the jobs picture's layout; it now means Slides.)
     const other = saved === "slides" || saved === "slips";
+    if (!extras) extras = await loadItineraryExtras();
+    const slips = allSlipsForDay(classDaysOn(first), { students: extras.grades.students, standards: extras.standards, targets: extras.targets });
     const choice = await choosePrint({
-      intro: `${formatWithWeekday(first)}: a roadmap of each class (time, classwork, materials, notes, jobs, who to check in with), slides to show the class, or slips (do-nows and exit tickets, or ${targetWords().many} checklists).`,
+      intro: `${formatWithWeekday(first)}: a roadmap of each class (time, classwork, materials, notes, jobs, who to check in with), slides to show the class, or slips (do-nows, exit tickets, Feedback worksheets, or ${targetWords().many} checklists).`,
       nextLabel: formatWithWeekday(schoolDay(addDays(first, 1), 1)),
       kind: other ? saved : "roadmap",
       layout: other ? (await getSetting("itineraryLayout")) ?? "full" : saved,
       slides: (await getSetting("itinerarySlides")) ?? undefined,
-      copies: (await getSetting("itinerarySlipCopies")) ?? "one",
-      slipKind: (await getSetting("itinerarySlipKind")) ?? "quick",
+      slips: slips.map((s) => ({ key: s.key, label: slipLabel(s), classes: s.classes, students: s.students, sheets: sheetsFor(s) })),
     });
     if (!choice) return;
-    if (!extras) extras = await loadItineraryExtras();
     if (choice.kind === "slips") {
       setSetting("itineraryPrint", "slips");
-      setSetting("itinerarySlipCopies", choice.copies);
-      setSetting("itinerarySlipKind", choice.slipKind);
-      if (choice.slipKind === "criteria") {
-        const slips = criteriaSlipsForDay(classDaysOn(first), { students: extras.grades.students, standards: extras.standards, targets: extras.targets });
-        if (!slips.length) return cantDo(`No standards or ${targetWords().many} for the classes on ${formatWithWeekday(first)}. Add them to the day’s classwork or its folder, then print again.`);
-        return printSlips(slips, { copies: choice.copies });
-      }
-      const slips = slipsForDay(classDaysOn(first), { students: extras.grades.students, targets: extras.targets });
-      if (!slips.length) return cantDo(`No do-nows or exit tickets on ${formatWithWeekday(first)}. Add one to a class’s day, then print again.`);
-      return printSlips(slips, { copies: choice.copies });
+      return printSlips(slips.filter((s) => choice.keys.includes(s.key)));
     }
     if (choice.kind === "slides") {
       setSetting("itineraryPrint", "slides");

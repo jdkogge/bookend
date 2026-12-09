@@ -39,7 +39,7 @@ export const ITEM_TYPES = [
   { id: "exit-ticket", label: "Exit ticket", quick: true },
   { id: "quiz", label: "Quiz / test" },
   { id: "project-work", label: "Project work" },
-  { id: "critique", label: "Critique" },
+  { id: "critique", label: "Feedback" }, // stored as "critique" (its first name)
   { id: "reading-response", label: "Reading response" },
   { id: "other", label: "Other" },
 ];

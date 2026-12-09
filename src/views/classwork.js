@@ -1072,7 +1072,7 @@ function createView(showDetail, setPanels) {
   }
 
   // Toolbar buttons that only make sense for some selections:
-  // Print slips (do-nows and exit tickets) and Edit rubric (classwork that
+  // Print slips (do-nows, exit tickets, Feedback) and Edit rubric (classwork that
   // has a rubric; never a unit). Their shortcuts still say why they can't act.
   function syncToolbar() {
     const latest = (id) => (item?.id === id ? item : unitItems.find((i) => i.id === id));
@@ -2775,7 +2775,7 @@ function createView(showDetail, setPanels) {
     },
     editScoring: () => (itemEditor ? itemEditor.editScoring() : cantDo("Open a classwork item first (click it on the timeline or in the list).")),
     schedule: () => (unit ? scheduleUnitFlow() : item ? scheduleStandaloneFlow() : cantDo("Go to a folder’s cover or open classwork first.")),
-    // Shift+P: one sheet (two slips) of each selected do-now or exit ticket.
+    // Shift+P: one sheet (two slips) of each selected do-now, exit ticket or Feedback.
     printSlips: async () => {
       await flushAll(); // print what was just typed
       // The open classwork's editor holds the newest copy of it.
@@ -2783,7 +2783,7 @@ function createView(showDetail, setPanels) {
       const picked = unit && itemSel.size ? itemSel.list().map(latest).filter(Boolean) : item ? [item] : [];
       const slips = picked.filter((i) => SLIP_TYPES.includes(i.type));
       if (!slips.length)
-        return cantDo(picked.length ? "Slips are for do-nows and exit tickets. Select one on the timeline first." : "Select a do-now or exit ticket first (click it on the timeline or in the list).");
+        return cantDo(picked.length ? "Slips are for do-nows, exit tickets and Feedback. Select one on the timeline first." : "Select a do-now, exit ticket or Feedback first (click it on the timeline or in the list).");
       printSlips(slips.map((i) => slipFor(i, targets)));
     },
     addToFolder: () => addToFolderFlow(),
@@ -2822,7 +2822,7 @@ export const classworkPage = {
         { ids: ["classwork-edit-large"], text: "Edit everything at once, in the guide’s big window" },
         { ids: ["classwork-edit-scoring"], text: "Edit its rubric or scale" },
         { ids: ["classwork-schedule"], text: "Schedule it for classes" },
-        { ids: ["classwork-print-slips"], text: "Print a do-now or exit ticket as slips (two half pages on a sheet)" },
+        { ids: ["classwork-print-slips"], text: "Print a do-now, exit ticket or Feedback as slips (two half pages on a sheet)" },
         { ids: ["classwork-label"], text: "Color label: L, then the label’s number (several selected: all of them)" },
         { ids: ["classwork-delete-item"], text: "Delete it (the highlighted classwork; with none highlighted, the selected shelf or the whole folder)" },
       ],
@@ -2853,7 +2853,7 @@ export const classworkPage = {
     { id: "classwork-add-to-folder", key: "f", label: "Shelves…", description: "Put the selected (or open) folder or classwork on shelves", run: () => view?.addToFolder() },
     { id: "classwork-schedule", key: "Shift+S", label: "Schedule…", description: "Schedule the folder (or classwork) for classes", run: () => view?.schedule() },
     { id: "classwork-zoom-out", key: "Escape", label: "Back", description: "Step back out (the folder’s cover, then the shelf)", run: () => view?.zoomOut() },
-    { id: "classwork-print-slips", key: "Shift+P", label: "Print slips…", description: "Print the selected do-now or exit ticket as half-page slips", run: () => view?.printSlips() },
+    { id: "classwork-print-slips", key: "Shift+P", label: "Print slips…", description: "Print the selected do-now, exit ticket or Feedback as half-page slips", run: () => view?.printSlips() },
     { id: "classwork-label", key: "l", label: "Color label", description: "Color label: L, then the label’s number", run: () => view?.armLabel(), toolbar: false },
     { id: "classwork-edit-large", key: "Shift+E", label: "Edit all…", description: "Edit the open classwork (or folder) with every field at once", run: () => view?.editLarge(), toolbar: false },
     { id: "classwork-edit-scoring", key: "e", label: "Edit rubric", description: "Edit the selected classwork’s rubric or scale", run: () => view?.editScoring() },

@@ -292,7 +292,7 @@ export async function openUnitGuide(unitId, { allAtOnce = false } = {}) {
               h("button", { type: "button", class: "small-button", onclick: () => add("do-now") }, "+ Do-now"),
               h("button", { type: "button", class: "small-button", onclick: () => add("exit-ticket") }, "+ Exit ticket"),
               h("button", { type: "button", class: "small-button", onclick: () => add("project-work") }, "+ Project work"),
-              h("button", { type: "button", class: "small-button", onclick: () => add("critique") }, "+ Critique"),
+              h("button", { type: "button", class: "small-button", onclick: () => add("critique") }, "+ Feedback"),
               h("button", { type: "button", class: "small-button", onclick: () => add("quiz") }, "+ Quiz"),
             ),
           );

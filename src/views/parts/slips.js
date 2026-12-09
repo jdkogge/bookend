@@ -1,4 +1,4 @@
-// Printed slips for do-nows and exit tickets: half a letter page each, two
+// Printed slips for do-nows, exit tickets and Feedback: half a letter page each, two
 // on every sheet (cut along the dashed line). Each slip has blanks for the
 // student's name, date and class, the question already typed in, the
 // learning targets in small type under it, and writing lines filling the
@@ -9,16 +9,23 @@
 // its learning targets (or success criteria) under it, each with a box for
 // students to tick as they reach it (big enough for dry erase in a
 // sleeve), and no writing lines.
+//
+// Feedback worksheets (Feedback classwork, stored type "critique") have
+// the blanks, the title and targets, lines for Partner A and Partner B (a
+// group of 3 has two A's, written on the same line), then Glow, Grow and
+// Change sections with writing lines: notes on the feedback received, and
+// what the student will change because of it.
 
 import { h } from "../../ui/dom.js";
 import { words } from "../../data/target-words.js";
 import { typeLabel, itemName } from "../../data/classwork.js";
 
-export const SLIP_TYPES = ["do-now", "exit-ticket"];
+export const SLIP_TYPES = ["do-now", "critique", "exit-ticket"]; // printing order
 const LINES = 24; // more than fit; the slip cuts off the rest
 
-// The slips for a day: the do-nows and exit tickets of every class that
-// meets (do-nows first), each once, with how many students get it.
+// The slips for a day: the do-nows, Feedback and exit tickets of every
+// class that meets (in that order), each once, with how many classes and
+// students get it.
 // classDays: from data/itinerary.js classDay. students: every student.
 export function slipsForDay(classDays, { students = [], targets = [] }) {
   const byId = new Map();
@@ -28,18 +35,21 @@ export function slipsForDay(classDays, { students = [], targets = [] }) {
         if (w.item.type !== type) continue;
         const slip = byId.get(w.item.id) ?? slipFor(w.item, targets);
         slip.students += students.filter((s) => s.classId === c.classId).length;
+        slip.classes += 1;
         byId.set(w.item.id, slip);
       }
   return [...byId.values()];
 }
 
-// One slip's content: { item, question, targets [text], students }.
+// One slip's content: { key, item, question, targets [text], classes, students }.
 export function slipFor(item, targets = []) {
   const textById = new Map(targets.map((t) => [t.id, t.text?.trim()]));
   return {
+    key: item.id,
     item,
     question: item.prompt?.trim() || itemName(item),
     targets: (item.targetIds ?? []).map((id) => textById.get(id)).filter(Boolean),
+    classes: 0,
     students: 0,
   };
 }
@@ -70,12 +80,25 @@ export function criteriaSlipsForDay(classDays, { students = [], standards = [], 
     if (loose.length) groups.push({ standard: null, targets: loose });
     const title = running.length ? running.map((u) => u.title?.trim()).filter(Boolean).join(" · ") : c.work.map((w) => itemName(w.item)).join(" · ");
     const key = JSON.stringify([title, stdIds, ts.map((t) => t.id)]);
-    const slip = byKey.get(key) ?? { kind: "criteria", title, groups, students: 0 };
+    const slip = byKey.get(key) ?? { kind: "criteria", key: `criteria:${byKey.size}`, title, groups, classes: 0, students: 0 };
     slip.students += students.filter((s) => s.classId === c.classId).length;
+    slip.classes += 1;
     byKey.set(key, slip);
   }
   return [...byKey.values()];
 }
+
+// Everything printable for a day, in printing order: do-nows, Feedback,
+// exit tickets, then each class's checklist.
+export const allSlipsForDay = (classDays, data) => [...slipsForDay(classDays, data), ...criteriaSlipsForDay(classDays, data)];
+
+// How many sheets give every student a slip: two slips on a sheet,
+// rounded up (a half sheet over, never one short). At least one.
+export const sheetsFor = (slip) => Math.max(1, Math.ceil(slip.students / 2));
+
+// What a slip is called in a list: "Exit ticket: What is slip?".
+export const slipLabel = (slip) =>
+  slip.kind === "criteria" ? `${words().One} checklist${slip.title ? `: ${slip.title}` : ""}` : `${typeLabel(slip.item.type)}: ${slip.item.type === "critique" ? itemName(slip.item) : slip.question}`;
 
 const blanks = () => {
   const blank = (label, cls) => h("span", { class: `slip-blank ${cls}` }, h("span", { class: "slip-blank-label" }, label), h("span", { class: "slip-blank-line" }));
@@ -105,8 +128,30 @@ function criteriaSlip(s) {
   );
 }
 
+const writingLines = () => h("div", { class: "slip-lines", "aria-hidden": "true" }, Array.from({ length: LINES }, () => h("div", { class: "slip-line" })));
+
+// A Feedback worksheet: partners, then Glow, Grow and Change to write in.
+function feedbackSlip(s) {
+  const blank = (label, cls) => h("span", { class: `slip-blank ${cls}` }, h("span", { class: "slip-blank-label" }, label), h("span", { class: "slip-blank-line" }));
+  const section = (name, detail) =>
+    h("div", { class: "slip-section" }, h("p", { class: "slip-section-head" }, h("b", {}, name), ` · ${detail}`), writingLines());
+  return h(
+    "div",
+    { class: "slip is-feedback" },
+    blanks(),
+    h("p", { class: "slip-type" }, typeLabel(s.item.type)),
+    h("p", { class: "slip-question" }, s.question),
+    s.targets.length ? h("p", { class: "slip-target" }, `${s.targets.length > 1 ? words().Many : words().One}: ${s.targets.join(" · ")}`) : null,
+    h("div", { class: "slip-blanks slip-partners" }, blank("Partner A", "is-partner-a"), blank("Partner B", "is-partner-b")),
+    section("Glow", "what’s working"),
+    section("Grow", "what could be stronger"),
+    section("Change", "what I will change"),
+  );
+}
+
 function slip(s) {
   if (s.kind === "criteria") return criteriaSlip(s);
+  if (s.item.type === "critique") return feedbackSlip(s);
   return h(
     "div",
     { class: "slip" },
@@ -114,18 +159,15 @@ function slip(s) {
     h("p", { class: "slip-type" }, typeLabel(s.item.type)),
     h("p", { class: "slip-question" }, s.question),
     s.targets.length ? h("p", { class: "slip-target" }, `${s.targets.length > 1 ? words().Many : words().One}: ${s.targets.join(" · ")}`) : null,
-    h("div", { class: "slip-lines", "aria-hidden": "true" }, Array.from({ length: LINES }, () => h("div", { class: "slip-line" }))),
+    writingLines(),
   );
 }
 
-// Print the slips. copies: "one" (one sheet of each, to copy) or "class"
-// (enough sheets for one slip per student, at least one sheet).
-export function printSlips(slips, { copies = "one" } = {}) {
+// Print one sheet (two slips) of each. The teacher types how many copies
+// into the print window (Print the day shows the count for each).
+export function printSlips(slips) {
   const sheet = h("div", { class: "print-area slips-print" });
-  for (const s of slips) {
-    const sheets = copies === "class" ? Math.max(1, Math.ceil(s.students / 2)) : 1;
-    for (let i = 0; i < sheets; i++) sheet.append(h("div", { class: "slip-page" }, slip(s), slip(s)));
-  }
+  for (const s of slips) sheet.append(h("div", { class: "slip-page" }, slip(s), slip(s)));
   document.body.append(sheet);
   document.body.classList.add("printing");
   const done = () => {

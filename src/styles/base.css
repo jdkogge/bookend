@@ -4521,6 +4521,40 @@ dialog.tour-box {
     height: 0.33in;
     border-bottom: 1px solid #999;
   }
+  /* Feedback worksheet: partners, then Glow, Grow and Change sharing the
+     rest of the slip. Partner A is wider: a group of 3 writes two names. */
+  .slips-print .slip-partners {
+    margin-top: 0.14in;
+  }
+  .slips-print .slip-blank.is-partner-a {
+    flex: 3;
+  }
+  .slips-print .slip-blank.is-partner-b {
+    flex: 2;
+  }
+  .slips-print .slip-section {
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    margin-top: 0.1in;
+  }
+  .slips-print .slip-section-head {
+    margin: 0;
+    font-size: 10pt;
+    color: #444;
+  }
+  .slips-print .slip-section-head b {
+    color: #000;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .slips-print .slip-section .slip-lines {
+    margin-top: 0;
+  }
+  .slips-print .slip-section .slip-line {
+    height: 0.3in;
+  }
 }
 
 /* Classes: a note in the log is edited by clicking it */
