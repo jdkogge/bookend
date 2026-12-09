@@ -319,5 +319,5 @@ test("print: no slips on a day without do-nows or exit tickets", async ({ page }
   const dialog = page.getByRole("dialog", { name: "Print the day" });
   await dialog.getByRole("radio", { name: /Slips/ }).check();
   await dialog.getByRole("button", { name: "Print slips" }).click();
-  await expect(page.locator(".toolbar-status")).toContainText("No do-nows or exit tickets on");
+  await expect(page.locator(".toolbar-status")).toContainText("Nothing to print as slips on this day");
 });

@@ -167,7 +167,7 @@ test("Shift+P prints the view on screen, as plain text", async ({ page }) => {
   await page.evaluate(() => {
     window.print = () => {
       const area = document.querySelector(".print-area.data-print");
-      window.printed = { text: area?.textContent ?? "", classes: area?.className ?? "", buttons: area?.querySelectorAll("button, select").length ?? -1, landscape: [...document.querySelectorAll("style")].some((s) => s.textContent.includes("landscape")) };
+      window.printed = { text: area?.textContent ?? "", classes: area?.className ?? "", buttons: area?.querySelectorAll("button, select").length ?? -1, landscape: [...document.querySelectorAll("style")].some((s) => s.textContent.includes("size: letter landscape")) };
     };
   });
   await expect(page.getByRole("button", { name: "Print…" })).toBeVisible();
