@@ -59,3 +59,38 @@ export async function removeChecksWhere(tx, test) {
   const store = tx.objectStore(STORE);
   for (const c of await store.getAll()) if (test(c)) await store.delete(c.id);
 }
+
+// ── Results (Data and Plans) ───────────────
+
+// Share of a row's hands that said "got it" (0-100), or null with no hands.
+export const gotPercent = (row) => (handsIn(row) ? (100 * (Number(row.got) || 0)) / handsIn(row) : null);
+
+// The same for a whole check: all "got it" hands ÷ all hands.
+export function checkGotPercent(check) {
+  const hands = check.rows.reduce((sum, r) => sum + handsIn(r), 0);
+  return hands ? (100 * check.rows.reduce((sum, r) => sum + (Number(r.got) || 0), 0)) / hands : null;
+}
+
+// A class's checks in a period ({ start, end }, either may be null), newest first.
+export function classChecksIn(checks, classId, period) {
+  return checks
+    .filter((c) => c.classId === classId && (!period?.start || c.date >= period.start) && (!period?.end || c.date <= period.end))
+    .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+// "Not there yet": criteria where under this share of hands said "got it".
+export const LOW_GOT = 50;
+
+// Every counted row under LOW_GOT, newest check first: [{ check, row, percent }].
+export function notThereYet(checks) {
+  return checks.flatMap((check) =>
+    check.rows
+      .map((row) => ({ check, row, percent: gotPercent(row) }))
+      .filter((x) => x.percent !== null && x.percent < LOW_GOT),
+  );
+}
+
+// The newest check on one piece of classwork, in any class, or null.
+export function latestCheckOn(checks, itemId) {
+  return checks.filter((c) => c.itemId === itemId).sort((a, b) => b.date.localeCompare(a.date) || (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""))[0] ?? null;
+}

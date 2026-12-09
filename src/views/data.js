@@ -49,6 +49,8 @@ import { announce, cantDo } from "../ui/toolbar.js";
 import { flagMark } from "../ui/flag-mark.js";
 import { curveFor, curveWords, saveCurve } from "../data/grading.js";
 import { openCurveDialog } from "./parts/curve-dialog.js";
+import { COUNTS, handsIn, gotPercent, classChecksIn, notThereYet, LOW_GOT } from "../data/class-checks.js";
+import { taskKey as keyOf } from "../data/scores.js";
 
 let view = null;
 
@@ -120,6 +122,7 @@ function createView(showDetail) {
   let students = [];
   let tasks = [];
   let grid = new Map();
+  let checks = []; // this class's class checks in the period, newest first
 
   // Only the newest load counts (two can overlap, and the older one
   // could finish last with old numbers).
@@ -143,6 +146,7 @@ function createView(showDetail) {
     students = classId ? classStudents(data, classId) : [];
     tasks = classId ? classTasks(data, classId, period()) : [];
     grid = resultGrid(data, students, tasks);
+    checks = classId ? classChecksIn(data.classChecks, classId, period()) : [];
     if (studentId && !students.some((s) => s.id === studentId)) studentId = null;
     if (!tasks.some((t) => t.key === taskKey)) taskKey = latestGraded()?.key ?? null;
   }
@@ -337,7 +341,11 @@ function createView(showDetail) {
     );
 
     if (!students.length || !tasks.length) {
-      fill(main, head, h("p", { class: "muted" }, !students.length ? "This class has no students yet." : "No graded work in this period yet."));
+      // Class checks need no grades, so they still show.
+      const onlyChecks = checks.length
+        ? h("section", { class: "data-insights", "aria-label": "Insights" }, h("h2", { class: "label" }, "Insights"), h("div", { class: "insight-grid" }, checkInsight()), checkNote())
+        : null;
+      fill(main, head, h("p", { class: "muted" }, !students.length ? "This class has no students yet." : "No graded work in this period yet."), onlyChecks);
       return;
     }
 
@@ -516,6 +524,7 @@ function createView(showDetail) {
           ),
           "No flags yet in this period.",
         ),
+        checkInsight(),
       ),
       h(
         "ul",
@@ -523,7 +532,113 @@ function createView(showDetail) {
         h("li", {}, `Slipping: the last ${SLIPPING.recent} scores average ${SLIPPING.drop}+ points below earlier ones (with ${SLIPPING.minScored}+ scored).`),
         h("li", {}, `Missing in a row: the latest ${STREAK}+ graded pieces are missing.`),
         h("li", {}, `Hardest: class average under ${HARD_BELOW}%.`),
+        h("li", {}, checkNoteText()),
       ),
+    );
+  }
+
+  // ── Class checks ─────────────────────────
+
+  // The classwork a check went with: a link to the Assignment view when
+  // it's graded, plain text when it isn't (a lesson, say).
+  function checkWork(check) {
+    if (!check.itemId) return "nothing planned";
+    const item = data.items.find((i) => i.id === check.itemId);
+    if (!item) return "deleted classwork";
+    const key = keyOf(item.id, check.classId);
+    const name = shorten(itemName(item), 30);
+    return tasks.some((t) => t.key === key) ? h("button", { type: "button", class: "link-button", onclick: () => openTask(key) }, name) : name;
+  }
+
+  // Criteria where under half the hands said "got it", newest first.
+  function checkInsight() {
+    const low = notThereYet(checks).slice(0, 6);
+    const title = "Class checks: not there yet";
+    return h(
+      "div",
+      { class: "insight", role: "group", "aria-label": title },
+      h("h3", { class: "insight-title" }, title),
+      low.length
+        ? h(
+            "ul",
+            { class: "plain-list" },
+            low.map(({ check, row, percent }) =>
+              h(
+                "li",
+                { title: row.text },
+                shorten(row.text || "Untitled criterion"),
+                h("span", { class: "muted small num" }, ` ${pct(percent)} got it · ${formatShort(check.date)} · `),
+                h("span", { class: "muted small" }, checkWork(check)),
+              ),
+            ),
+          )
+        : h("p", { class: "muted small" }, checks.length ? "Every criterion checked: half or more got it." : "No class checks in this period. Take one from Schedule → Class."),
+    );
+  }
+
+  const checkNoteText = () => `Class checks: criteria where under ${LOW_GOT}% of the hands said Got it.`;
+  const checkNote = () => h("ul", { class: "plain-list muted small insight-notes" }, h("li", {}, checkNoteText()));
+
+  // Got it / Almost / Not yet for each criterion of each check on one
+  // piece of classwork (newest first).
+  function checkSection(task) {
+    const mine = checks.filter((c) => c.itemId === task.itemId);
+    if (!mine.length) return null;
+    return section(
+      "Class check",
+      mine.map((check) => {
+        const hands = Math.max(0, ...check.rows.map(handsIn));
+        return h(
+          "div",
+          { class: "data-check" },
+          h("p", { class: "small muted num" }, `${formatShort(check.date)} · ${hands} ${hands === 1 ? "hand" : "hands"} of ${students.length}`),
+          h(
+            "table",
+            { class: "data-table data-check-table", "aria-label": `Class check, ${formatShort(check.date)}` },
+            h(
+              "thead",
+              {},
+              h(
+                "tr",
+                {},
+                h("th", { scope: "col" }, "Criterion"),
+                COUNTS.map(({ label }) => h("th", { scope: "col", class: "num" }, label)),
+                h("th", { scope: "col", class: "num" }, "Got it %"),
+              ),
+            ),
+            h(
+              "tbody",
+              {},
+              check.rows.map((row) => {
+                const all = handsIn(row);
+                const share = (key) => (all ? (100 * (Number(row[key]) || 0)) / all : 0);
+                return h(
+                  "tr",
+                  {},
+                  h("th", { scope: "row" }, row.text || "Untitled criterion"),
+                  COUNTS.map(({ key }) => h("td", { class: "num" }, String(Number(row[key]) || 0))),
+                  h(
+                    "td",
+                    { class: "num" },
+                    h(
+                      "span",
+                      { class: "data-check-share" },
+                      h(
+                        "span",
+                        { class: "bar-track check-bar", "aria-hidden": "true" },
+                        h("span", { class: "bar-fill", style: `width: ${share("got")}%` }),
+                        h("span", { class: "bar-fill is-almost", style: `width: ${share("almost")}%` }),
+                      ),
+                      h("span", { class: "data-check-pct" }, pct(gotPercent(row))),
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ),
+        );
+      }),
+      h("p", { class: "muted small data-check-key" }, "Bar: Got it (dark), Almost (light), Not yet (empty)."),
     );
   }
 
@@ -767,6 +882,7 @@ function createView(showDetail) {
       ),
       section("Spread of scores", scored.length ? bars(spreadRows(scoring, scored), "Spread of scores") : h("p", { class: "muted small" }, "No one is fully scored yet.")),
       rubric ? section("By criterion", bars(criterionRows(scoring, results), "Criteria")) : null,
+      checkSection(task),
       section(
         "Missing and absent",
         missing.length || absent.length

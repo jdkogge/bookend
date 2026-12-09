@@ -72,7 +72,7 @@ the unit, or drop them.
 - [ ] 9. Setting in Setup: call them "Learning targets" or "Success
   criteria" (same data; success criteria read as standard-aligned "I can…"
   statements). Every label in the app follows the setting.
-- [ ] 10. Quick class check: a projected screen of the lesson's criteria;
+- [x] 10. Quick class check: a projected screen of the lesson's criteria;
   the teacher tallies hands for each (got it / almost / not yet). Saved per
   class and date; shows up in Data. Works for any quick group formative
   check. Visible in student view.
@@ -99,6 +99,7 @@ the unit, or drop them.
   - 10b. The quick class check itself, started from the Class view.
     [x] Built 2026-12-09 (DECISIONS.md, "Class check").
   - 10c. Results in Data (and Plans, if wanted).
+    [x] Built 2026-12-09 (DECISIONS.md, "Class check results").
 
 ## Batch 4: student view
 
