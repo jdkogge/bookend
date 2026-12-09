@@ -301,12 +301,23 @@ export function jobsFor(data, classId, date, workIds = null) {
     rotate,
     byHand: Boolean(saved),
     auto,
-    rows: mine.map((job) => ({
-      job,
-      students: job.perTable ? [] : (assign[job.id] ?? []).map((id) => byId.get(id)).filter(Boolean),
-      seat: job.perTable && Number.isInteger(seatOf[job.id]) ? seatOf[job.id] % seats.count : null,
-    })),
+    rows: inShowOrder(
+      mine.map((job) => ({
+        job,
+        students: job.perTable ? [] : (assign[job.id] ?? []).map((id) => byId.get(id)).filter(Boolean),
+        seat: job.perTable && Number.isInteger(seatOf[job.id]) ? seatOf[job.id] % seats.count : null,
+      })),
+    ),
   };
+}
+
+// The order jobs are shown in everywhere: student jobs together, in their
+// usual order, then table jobs together, in seat order (Reds, Blues,
+// Greens… or Seat 1, Seat 2…), so the colors always read the same way.
+// A table job with no seat goes last.
+export function inShowOrder(rows) {
+  const seatKey = (r) => (r.seat === null ? Infinity : r.seat);
+  return [...rows.filter((r) => !r.job.perTable), ...rows.filter((r) => r.job.perTable).sort((a, b) => seatKey(a) - seatKey(b))];
 }
 
 export async function loadJobData() {

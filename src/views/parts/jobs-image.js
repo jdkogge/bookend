@@ -6,7 +6,7 @@
 
 import { formatWithWeekday } from "../../data/dates.js";
 import { classLabel } from "../../data/classes.js";
-import { seatInfo } from "../../data/jobs.js";
+import { seatInfo, inShowOrder } from "../../data/jobs.js";
 
 export const W = 1920;
 export const H = 1080;
@@ -180,8 +180,9 @@ function drawNobody(ctx, x, y, room) {
   ctx.fillText("—", x, y);
 }
 
-// Student jobs first, then the table jobs together, each in its usual order.
-const inOrder = (c) => [...c.jobs.filter((r) => !r.job.perTable), ...c.jobs.filter((r) => r.job.perTable)];
+// Student jobs first, then the table jobs together in seat order (see
+// inShowOrder in data/jobs.js).
+const inOrder = (c) => inShowOrder(c.jobs);
 
 // A blank slide with the heading: the title big on the left, the class
 // and the day on the right, and a rule. Returns { canvas, ctx, top }, top
