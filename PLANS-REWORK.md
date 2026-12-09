@@ -58,6 +58,9 @@ the unit, or drop them.
   sheets, materials, Close folder), right panel and full page, cover
   editing, Add existing with filters, standards prompt, "unit" wording on
   every tab. Details in DECISIONS.md ("Plans as folders, built").
+  - [x] Fixes after trying it (2026-12-08): mockup left panel, no built-in
+    shelves, drag folders onto/off shelves, drawing and key cap fixes;
+    new tests/plans.spec.js (DECISIONS.md, "Plans fixes after trying it").
   - [ ] Still to do: update the Plans tests that broke (classwork,
     folders, guides, labels, multiselect, reuse, reuse-unit, scheduling,
     undo...) in one pass. Ask Jesse first.

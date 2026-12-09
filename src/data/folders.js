@@ -231,13 +231,11 @@ export function matchesRules(thing, rules, fields) {
 // that isn't in one. It's the first row in the Shelves list.
 export const EVERYTHING = { id: "lib:all", name: "All folders", test: () => true };
 
-// Built-in shelves at the top of the list (not editable). The two after
-// All folders fill themselves, like smart shelves.
-export const LIBRARY = [
-  EVERYTHING,
-  { id: "lib:unscheduled", name: "Not scheduled", rules: { match: "all", conditions: [{ field: "scheduled", value: "no" }] } },
-  { id: "lib:this-week", name: "Scheduled this week", rules: { match: "all", conditions: [{ field: "when", value: "this-week" }] } },
-];
+// Built-in shelves at the top of the list (not editable). Only All
+// folders: built-in shelves that couldn't be deleted were confusing
+// (2026-12-08). A smart shelf can still fill itself with "Not scheduled"
+// or "Scheduled this week".
+export const LIBRARY = [EVERYTHING];
 
 // Which things a library view, folder, or smart folder shows.
 // (Classwork inside a unit, kind "unit-item", shows only in hand-made

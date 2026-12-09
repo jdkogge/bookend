@@ -947,7 +947,12 @@ input[type="radio"]:disabled {
 /* Edit buttons show "Edit" but tell screen readers what they edit */
 .small-button {
   font-size: var(--font-size-label);
-  padding: 0 var(--space-2);
+  padding: 2px var(--space-2);
+}
+
+/* A key cap inside a small button stays inside the button's border. */
+.small-button kbd {
+  line-height: 1.2;
 }
 
 .compact-list li {
@@ -4358,7 +4363,9 @@ dialog.tour-box {
   z-index: 2;
   display: block;
   max-width: 70%;
-  height: calc(1.5rem + var(--border-width));
+  /* 2px past the body's top line, so no hairline shows under the tab
+     at zoom levels where 1px rounds down. */
+  height: calc(1.5rem + 2px);
   padding: 0 var(--space-3);
   line-height: 1.5rem;
   font-size: var(--font-size-small);
@@ -4385,7 +4392,12 @@ dialog.tour-box {
   gap: var(--space-4) var(--space-3);
 }
 
+/* A card in a row with a taller one is stretched: the body grows to fill
+   it (a button would otherwise center the body, away from its tab). */
 button.plans-folder-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
   border: 0;
   background: none;
   padding: 1.5rem 0 0;
@@ -4399,6 +4411,7 @@ button.plans-folder-card:hover {
 }
 
 .plans-folder-card .plans-folder-body {
+  flex: 1;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -4415,13 +4428,33 @@ button.plans-folder-card:hover {
   border-color: var(--color-accent);
 }
 
+/* Keyboard focus and selection: the whole outline, tab and body, turns
+   2px thick (the padding gives back the extra pixel, so nothing moves). */
 .plans-folder-card:focus-visible {
   outline: none;
 }
 
-.plans-folder-card:focus-visible .plans-folder-body {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
+.plans-folder-card:focus-visible .plans-folder-body,
+.plans-folder-card.is-selected .plans-folder-body {
+  border-width: 2px;
+  padding: calc(var(--space-2) - 1px) calc(var(--space-3) - 1px);
+}
+
+.plans-folder-card:focus-visible .plans-folder-tab,
+.plans-folder-card.is-selected .plans-folder-tab {
+  border-width: 2px;
+  border-bottom: 0;
+  height: calc(1.5rem + 3px);
+  padding: 0 calc(var(--space-3) - 1px);
+}
+
+.plans-folder-card:focus-visible .plans-folder-body,
+.plans-folder-card:focus-visible .plans-folder-tab {
+  border-color: var(--color-focus);
+}
+
+.plans-folder-card[draggable="true"] {
+  cursor: grab;
 }
 
 .plans-folder-card.drop-target .plans-folder-body {
@@ -4484,7 +4517,7 @@ input.plans-cover-title:focus {
 
 .cover-written {
   display: grid;
-  grid-template-columns: 1fr 1.6fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
   gap: var(--space-3) var(--space-4);
 }
 
@@ -5228,4 +5261,156 @@ input.plans-page-title-input:focus {
 
 .cover-none {
   padding-top: 3px;
+}
+
+/* ── Plans: the left panel on the shelf (2026-12-08) ──
+   As in mockups/plans-folders.html: search, filter chips, Shelves, then
+   the chosen shelf's folders (copies under their master). */
+#classwork-search {
+  width: 100%;
+  margin-bottom: var(--space-2);
+}
+
+.plans-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+}
+
+/* A filter chip is a small dropdown with a thin border. */
+select.filter-chip {
+  /* As wide as the choice shown (browsers without field-sizing stop at
+     max-width). */
+  field-sizing: content;
+  width: auto;
+  max-width: 7.5rem;
+  text-overflow: ellipsis;
+  font-size: var(--font-size-label);
+  line-height: 1.4;
+  padding: 0 1.25rem 0 var(--space-1);
+  color: var(--color-muted);
+  border-color: var(--color-border);
+  background-position:
+    calc(100% - 0.65rem) 55%,
+    calc(100% - 0.65rem + 4px) 55%;
+}
+
+select.filter-chip.is-on {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.filter-clear {
+  font-size: var(--font-size-label);
+  line-height: 1.4;
+  padding: 0 var(--space-1);
+  color: var(--color-muted);
+  border-color: transparent;
+}
+
+.shelf-list {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-size-small);
+}
+
+.shelf-list li {
+  padding: 0;
+}
+
+/* One line per shelf, folder or classwork: name left, count right. */
+.shelf-row,
+.list-item.list-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+  width: 100%;
+  text-align: left;
+  font-size: var(--font-size-small);
+  padding: 1px var(--space-1);
+  border-color: transparent;
+  min-width: 0;
+}
+
+.shelf-row > span:first-child,
+.list-row > span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.shelf-row[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+/* The chosen shelf while you work in the middle: chosen, not selected. */
+.shelf-row.is-open-quiet {
+  border-color: var(--color-border);
+}
+
+.shelf-row.drop-target,
+.list-row.drop-target {
+  border-style: dashed;
+  border-color: var(--color-accent);
+  background: var(--color-drop);
+}
+
+.shelf-row[draggable="true"],
+.list-row[draggable="true"] {
+  cursor: grab;
+}
+
+/* The ▸ that marks a selected list item would push the row; the
+   outline is enough here. */
+.list-item.list-row[aria-pressed="true"]::before {
+  content: none;
+}
+
+.list-item.list-row.unit-copy {
+  padding-left: var(--space-3);
+  color: var(--color-muted);
+}
+
+.list-row .list-detail {
+  display: block;
+}
+
+.shelf-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+}
+
+button.add-line {
+  border: 0;
+  background: none;
+  padding: 1px var(--space-1);
+  font-size: var(--font-size-small);
+  color: var(--color-muted);
+}
+
+button.add-line:hover {
+  color: var(--color-accent);
+}
+
+.plans-left-hint {
+  margin: calc(-1 * var(--space-2)) 0 var(--space-3);
+}
+
+.plans-left-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.plans-left-head .label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.plans-left h2.label {
+  font-weight: normal;
+  margin: 0 0 var(--space-1);
 }
