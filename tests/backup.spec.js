@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
+import path from "node:path";
 
 // Save a record straight to the database, the way later features will.
 async function addClass(page, name) {
@@ -62,6 +63,49 @@ test("a file that isn't a backup is refused", async ({ page }) => {
     buffer: Buffer.from('{"hello": "world"}'),
   });
   await expect(page.getByRole("alert").filter({ hasText: "isn't a Bookended backup" })).toBeVisible();
+});
+
+// Setup files saved by other programs (Windows Notepad, older "ANSI" text,
+// a hidden .txt ending) still load.
+const STANDARDS_TEXT = fs.readFileSync(path.join(import.meta.dirname, "fixtures", "sample-standards.json"), "utf8");
+const savedAs = {
+  "UTF-8 with a byte-order mark": Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(STANDARDS_TEXT)]),
+  "Windows line endings": Buffer.from(STANDARDS_TEXT.replace(/\n/g, "\r\n")),
+  "UTF-16 (Notepad's Unicode)": Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(STANDARDS_TEXT.replace(/\n/g, "\r\n"), "utf16le")]),
+  // Windows-1252: 0x96 is an en dash, 0x93/0x94 are curly quotes.
+  "Windows-1252 (ANSI)": Buffer.concat([
+    Buffer.from(STANDARDS_TEXT.split("Count objects.")[0]),
+    Buffer.from("Count objects \x96 \x93fast\x94.", "latin1"),
+    Buffer.from(STANDARDS_TEXT.split("Count objects.")[1]),
+  ]),
+};
+for (const [how, buffer] of Object.entries(savedAs)) {
+  test(`a setup file saved as ${how} loads`, async ({ page }) => {
+    await page.goto("/#/settings");
+    await page.locator('#backup input[type="file"]').setInputFiles({ name: "standards.json.txt", mimeType: "text/plain", buffer });
+    const dialog = page.getByRole("dialog", { name: "Add this setup to the app?" });
+    await expect(dialog).toContainText("1 standards pack");
+    await dialog.getByRole("button", { name: "Add setup" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Added" })).toContainText("1 standards pack");
+    if (how.startsWith("Windows-1252")) {
+      const text = await page.evaluate(async () => (await (await import("/src/data/db.js")).getAll("standards")).map((s) => s.text).join("|"));
+      expect(text).toContain("Count objects – “fast”.");
+    }
+  });
+}
+
+test("the file box also lists .txt files (Windows may hide a .json.txt ending)", async ({ page }) => {
+  await page.goto("/#/settings");
+  await expect(page.locator('#backup input[type="file"]')).toHaveAttribute("accept", /\.txt/);
+});
+
+test("a file that can't be read says what it looks like", async ({ page }) => {
+  await page.goto("/#/settings");
+  const input = page.locator('#backup input[type="file"]');
+  await input.setInputFiles({ name: "standards.json", mimeType: "text/csv", buffer: Buffer.from("code,text\nT:1,Count\n") });
+  await expect(page.getByRole("alert").filter({ hasText: "standards.json" })).toContainText("spreadsheet (CSV)");
+  await input.setInputFiles({ name: "empty.json", mimeType: "application/json", buffer: Buffer.from("") });
+  await expect(page.getByRole("alert").filter({ hasText: "empty.json" })).toContainText("empty");
 });
 
 test("reminder appears after 7 days of unsaved changes and can be snoozed", async ({ page }) => {

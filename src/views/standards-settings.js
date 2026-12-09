@@ -2,6 +2,7 @@
 // Packs (sets of standards), browsing and searching, editing, retiring,
 // and importing standards from a CSV file or pasted spreadsheet cells.
 
+import { readText } from "../data/read-text.js";
 import { h, whileConnected, fill } from "../ui/dom.js";
 import { disclosure } from "../ui/collapsible.js";
 import { openFormDialog } from "../ui/form-dialog.js";
@@ -128,7 +129,7 @@ function chooseCsvFile(onText) {
   input.addEventListener("change", async () => {
     const file = input.files[0];
     input.remove();
-    if (file) onText(await file.text());
+    if (file) onText(await readText(file));
   });
   document.body.append(input);
   input.click();

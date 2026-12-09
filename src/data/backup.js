@@ -9,6 +9,7 @@
 // text, so one file always holds everything.
 
 import { STARTER_FLAGS } from "./flags.js";
+import { readText, guessWhatItIs } from "./read-text.js";
 import { db, RECORD_STORES, SETTINGS_STORE, HANDLES_STORE, getSetting, setSetting, deleteSetting, newId, write } from "./db.js";
 
 // The app was first called Grading Studio. This mark (and the database
@@ -105,14 +106,24 @@ export async function exportWorkspace() {
 // Read and check a backup file. Returns the backup plus record counts,
 // so the user can see what's in it before replacing anything.
 export async function readBackupFile(file) {
+  let text;
+  try {
+    text = await readText(file);
+  } catch {
+    throw new Error(`“${file.name}” couldn't be opened. If it's in a cloud folder, make sure it has finished downloading, then try again.`);
+  }
   let backup;
   try {
-    backup = JSON.parse(await file.text());
-  } catch {
-    throw new Error("This file isn't a Bookended backup (it couldn't be read).");
+    backup = JSON.parse(text);
+  } catch (error) {
+    const guess = guessWhatItIs(text);
+    throw new Error(
+      `“${file.name}” isn't a Bookended backup or setup file: it couldn't be read. ` +
+        (guess || `It may have been changed by another program (${error.message}). Try the original file.`),
+    );
   }
   if (backup?.app !== APP_MARK || typeof backup.stores !== "object") {
-    throw new Error("This file isn't a Bookended backup.");
+    throw new Error(`“${file.name}” isn't a Bookended backup or setup file.`);
   }
   if (backup.kind === "setup") return { setup: backup, counts: countStores(backup.stores) };
   if (backup.formatVersion > FORMAT_VERSION) {

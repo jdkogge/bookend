@@ -119,7 +119,9 @@ function backupSection() {
 
   // One file box for both buttons; it remembers which was clicked.
   let merging = false;
-  const fileInput = h("input", { type: "file", accept: ".json,application/json", hidden: true });
+  // .txt too: Windows hides file endings, so a file saved from Notepad as
+  // "pack.json" may really be "pack.json.txt" and would be hidden otherwise.
+  const fileInput = h("input", { type: "file", accept: ".json,application/json,.txt,text/plain", hidden: true });
   fileInput.addEventListener("change", async () => {
     const file = fileInput.files[0];
     fileInput.value = ""; // so choosing the same file again still works

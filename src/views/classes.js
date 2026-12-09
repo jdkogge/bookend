@@ -103,7 +103,7 @@ async function confirmDeleteClass(klass) {
 
 const NO_CLASS = "No classes yet. Press {key:classes-new} to add one.";
 
-function studentPanel(student, klass, { onRename, onRemove, hearts, periodLabel, onHeart }) {
+function studentPanel(student, klass, { onRename, onRemove, hearts, classHearts, periodLabel, onHeart }) {
   return h(
     "div",
     {},
@@ -112,7 +112,7 @@ function studentPanel(student, klass, { onRename, onRemove, hearts, periodLabel,
       "div",
       { class: "heart-row" },
       h("span", { class: "heart-count num", "aria-label": `${hearts} stars ${periodLabel.toLowerCase()}` }, `★ ${hearts}`),
-      h("span", { class: "muted small" }, ` ${periodLabel.toLowerCase()}`),
+      h("span", { class: "muted small" }, ` ${periodLabel.toLowerCase()}` + (classHearts ? ` (${classHearts} from class stars)` : "")),
     ),
     h(
       "div",
@@ -402,7 +402,7 @@ function createView(showDetail) {
             h("span", { class: "student-name" }, student.name),
             checkIns.has(student.id) ? h("span", { class: "check-in-mark", title: "Check in" }, h("span", { "aria-hidden": "true" }, "●"), h("span", { class: "visually-hidden" }, ", check in")) : null,
             (() => {
-              const n = totals().byStudent.get(student.id) ?? 0;
+              const n = totals().studentTotal(student.id);
               return n ? h("span", { class: "heart-count num", "aria-label": `, ${n} stars` }, `★ ${n}`) : null;
             })(),
           ),
@@ -441,7 +441,8 @@ function createView(showDetail) {
     const top = studentPanel(student, klass, {
       onRename: () => startRename(student),
       onRemove: () => removeSelected(),
-      hearts: totals().byStudent.get(student.id) ?? 0,
+      hearts: totals().studentTotal(student.id),
+      classHearts: totals().classTotal,
       periodLabel: period().label,
       onHeart: (delta) => giveHearts(delta),
     });

@@ -15,11 +15,12 @@ export async function openHeartsSummary({ classId, className, students, periods,
 
   function render() {
     const period = periods.find((p) => p.id === select.value) ?? periods[0];
-    const { byStudent, classTotal } = meritTotals(merits, period);
+    // Each student's count includes the class's stars.
+    const { studentTotal, classTotal } = meritTotals(merits, period);
     const when = period.id === "all" ? "All time" : `${period.label}: ${formatRange(period.start, period.end)}`;
-    const rows = students.map((s) => [s.name, byStudent.get(s.id) ?? 0]);
-    const total = rows.reduce((sum, [, n]) => sum + n, 0);
-    text = [`${className} · Stars · ${when}`, ...rows.map(([name, n]) => `${name}\t${n}`), `Class stars\t${classTotal}`, `Students’ total\t${total}`].join("\n");
+    const rows = students.map((s) => [s.name, studentTotal(s.id)]);
+    const classLine = "Class stars (counted in each student’s stars)";
+    text = [`${className} · Stars · ${when}`, ...rows.map(([name, n]) => `${name}\t${n}`), `${classLine}\t${classTotal}`].join("\n");
     fill(
       body,
       h("p", { class: "small" }, when),
@@ -31,8 +32,7 @@ export async function openHeartsSummary({ classId, className, students, periods,
           "tbody",
           {},
           rows.map(([name, n]) => h("tr", {}, h("th", { scope: "row" }, name), h("td", { class: "num" }, String(n)))),
-          h("tr", { class: "total-row" }, h("th", { scope: "row" }, "Class stars"), h("td", { class: "num" }, String(classTotal))),
-          h("tr", { class: "total-row" }, h("th", { scope: "row" }, "Students’ total"), h("td", { class: "num" }, String(total))),
+          h("tr", { class: "total-row" }, h("th", { scope: "row" }, classLine), h("td", { class: "num" }, String(classTotal))),
         ),
       ),
     );

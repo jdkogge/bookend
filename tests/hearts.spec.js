@@ -33,13 +33,15 @@ test("give stars to a selected group, take one back", async ({ page }) => {
   await expect(roster(page).nth(1)).toHaveText(/Ben\s*★ 2/);
 });
 
-test("class stars have their own counter", async ({ page }) => {
+test("class stars have their own counter and count for every student", async ({ page }) => {
   await classOfFour(page);
   await heartBar(page).getByRole("button", { name: "Give the class a star" }).click();
   await heartBar(page).getByRole("button", { name: "Give the class a star" }).click();
   await heartBar(page).getByRole("button", { name: "Take back a class star" }).click();
   await expect(heartBar(page)).toContainText("Class ★ 1");
-  await expect(roster(page).nth(0)).toHaveText("Ana"); // students unaffected
+  await expect(roster(page)).toHaveText([/Ana\s*★ 1/, /Ben\s*★ 1/, /Cara\s*★ 1/, /Dev\s*★ 1/]);
+  await roster(page).nth(0).click();
+  await expect(panel(page)).toContainText("1 from class stars");
 });
 
 test("the old star shortcut is gone: H does nothing", async ({ page }) => {
@@ -77,7 +79,8 @@ test("star summary lists each student and the class, for copying or printing", a
   await heartBar(page).getByRole("button", { name: "Star summary…" }).click();
   const dialog = page.getByRole("dialog", { name: "Star summary: 3A" });
   const rows = dialog.locator("tbody tr");
-  await expect(rows).toHaveText([/Ana\s*1/, /Ben\s*0/, /Cara\s*0/, /Dev\s*0/, /Class stars\s*1/, /Students’ total\s*1/]);
+  // Each student's count includes the class star.
+  await expect(rows).toHaveText([/Ana\s*2/, /Ben\s*1/, /Cara\s*1/, /Dev\s*1/, /Class stars.*\s*1/]);
   await dialog.getByRole("button", { name: "Copy" }).click();
   await expect(dialog.getByRole("status")).toContainText(/Copied|press ⌘ ?C/);
 });

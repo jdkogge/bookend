@@ -17,7 +17,7 @@ To start a step, clear the conversation (/clear) and say:
   shows only on classwork that has a rubric (never on a unit); class name box
   gets a made-up teacher example ("e.g. 7th – Ms. Rivera"); clearer wording
   for "Add it to folders…".
-- [ ] 2. Setup file with a standards pack didn't load in Chrome on Windows
+- [x] 2. Setup file with a standards pack didn't load in Chrome on Windows
   (reported secondhand, may be user error). Reproduce in Chrome: file picker
   accept list, MIME type on Windows, byte-order mark, line endings, error
   message shown when a file can't be read. Then: stars given to the whole

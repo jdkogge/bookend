@@ -48,7 +48,9 @@ export function meritPeriods(schedule, today = todayIso()) {
   return periods;
 }
 
-// Totals for a period: { byStudent: Map(studentId -> n), classTotal: n }
+// Totals for a period: { byStudent: Map(studentId -> n), classTotal: n,
+// studentTotal(id) }. A star for the whole class counts for every student,
+// so studentTotal = the student's own stars + the class's stars.
 export function meritTotals(merits, period) {
   const byStudent = new Map();
   let classTotal = 0;
@@ -57,5 +59,6 @@ export function meritTotals(merits, period) {
     if (m.studentId === null) classTotal += m.delta;
     else byStudent.set(m.studentId, (byStudent.get(m.studentId) ?? 0) + m.delta);
   }
-  return { byStudent, classTotal };
+  const studentTotal = (studentId) => (byStudent.get(studentId) ?? 0) + classTotal;
+  return { byStudent, classTotal, studentTotal };
 }
