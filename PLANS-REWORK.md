@@ -59,7 +59,9 @@ the unit, or drop them.
 - [ ] 6. Build the open folder: timeline on top (quick-check row, weeks),
   classwork sheets, blank first sheet, materials checklists, Close folder
   strip; right panel and full-page classwork with every current classwork
-  feature (scoring, dates by class, jobs, labels, print slips).
+  feature (scoring, dates by class, jobs, labels, print slips), Type as a
+  dropdown at the top. Follow mockups/plans-folders.html and its
+  DECISIONS.md entries (2026-12-08).
 - [ ] 7. Adding pages: Add existing (search, filters up front), standards
   add/drop prompt, shelves as a compact filter row.
 - [ ] 8. (Optional, ask Jesse) "Push this unit's remaining days" for when
