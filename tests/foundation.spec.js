@@ -79,10 +79,10 @@ test("toolbar shortcuts only work on their own page", async ({ page }) => {
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  // On the schedule, N starts a new unit instead.
+  // On the schedule, N starts a new folder instead.
   await page.keyboard.press("s");
   await page.keyboard.press("n");
-  await expect(heading(page)).toHaveText("Untitled unit");
+  await expect(heading(page)).toHaveText("Untitled folder");
   await expect(page.getByLabel("Title")).toBeFocused();
 });
 

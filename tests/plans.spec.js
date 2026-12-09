@@ -143,7 +143,7 @@ test("folders are drawn with their tab on the body, also after making a new one"
   await expect(page.locator(".plans-open")).toBeVisible();
   await expect(page.locator("#new-classwork")).toBeFocused();
   await page.keyboard.press("Escape"); // leave the box
-  await page.keyboard.press("m"); // − Shelf
+  await page.locator(".plans-path .link-button").first().click(); // the shelf, in the path line
   await expect(cards(page)).toHaveCount(5);
   // Back on the shelf, the new folder has the keyboard; its outline (tab
   // and body together) is drawn thicker, not a box floating off the body.
@@ -227,7 +227,7 @@ test("drag a folder onto a shelf, then drag it out of the left panel onto the mi
   await expect(cards(page)).toHaveCount(4);
 });
 
-test("stepping in and out: shelf → cover → open → full page, Esc back out, M to the shelf", async ({ page }) => {
+test("stepping in and out: shelf → cover → open → full page, Esc back out", async ({ page }) => {
   await seed(page);
   // Only the left panel on the shelf.
   await expect(left(page)).toBeVisible();
@@ -238,9 +238,9 @@ test("stepping in and out: shelf → cover → open → full page, Esc back out,
   await expect(page.locator(".plans-stack")).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator(".plans-open")).toBeVisible();
-  // The open folder fits: Close folder and − Shelf are in view without scrolling.
+  // The open folder fits: Close folder is in view without scrolling, and Back is in the toolbar.
   await expect(page.locator(".plans-close-strip")).toBeInViewport();
-  await expect(page.getByRole("button", { name: /− Shelf/ })).toBeInViewport();
+  await expect(page.locator('.toolbar [data-action="classwork-zoom-out"]')).toBeVisible();
   await expect(page.locator("#right-panel-body")).toBeVisible();
   await noPageOverflow(page);
   // A sheet: click selects, double-click opens the full page.
@@ -257,8 +257,11 @@ test("stepping in and out: shelf → cover → open → full page, Esc back out,
   await expect(page.locator(".plans-cover")).toBeVisible();
   await page.keyboard.press("Enter");
   await expect(page.locator(".plans-open")).toBeVisible();
-  await page.keyboard.press("m"); // straight to the shelf
+  await page.keyboard.press("Escape"); // open → cover
+  await expect(page.locator(".plans-cover")).toBeVisible();
+  await page.keyboard.press("Escape"); // cover → shelf
   await expect(path(page)).toHaveText("All folders");
+  await expect(page.locator('.toolbar [data-action="classwork-zoom-out"]')).toBeHidden();
   await expect(card(page, "Masks")).toBeFocused();
 });
 
@@ -277,18 +280,62 @@ test("a new folder: type its first classwork and press Enter", async ({ page }) 
   await expect(page.locator(".plans-stack")).toHaveAccessibleName(/Open Untitled folder \(1 classwork\)/);
 });
 
-test("the cover fits a small laptop: two columns, path and − Shelf in one row", async ({ page }) => {
+test("the cover fits a small laptop: two columns, Back in the toolbar", async ({ page }) => {
   await seed(page);
   await card(page, "Fiber art").click();
   await noPageOverflow(page);
-  const pathBox = await path(page).boundingBox();
-  const shelfButton = await page.getByRole("button", { name: /− Shelf/ }).boundingBox();
-  // One row: the two overlap from top to bottom.
-  expect(pathBox.y).toBeLessThan(shelfButton.y + shelfButton.height);
-  expect(shelfButton.y).toBeLessThan(pathBox.y + pathBox.height);
+  await expect(page.locator('.toolbar [data-action="classwork-zoom-out"]')).toContainText("Back");
+  await page.mouse.move(0, 0);
+  // The sheets fan out for a moment, then rest tucked in until the mouse reaches them.
+  await expect(page.locator(".plans-stack")).toHaveClass(/is-peeking/);
+  await expect(page.locator(".plans-stack")).not.toHaveClass(/is-peeking/, { timeout: 4000 });
+  expect(await page.locator(".plans-sheet").first().evaluate((s) => getComputedStyle(s).transform)).toBe("none");
   const cols = await page.locator(".cover-written > dl").evaluateAll((dls) => dls.map((d) => d.getBoundingClientRect().left));
   expect(cols[1]).toBeGreaterThan(cols[0] + 100);
   // The grade box shows its whole choice.
   const grade = page.locator("#u-grade");
   expect(await grade.evaluate((s) => s.scrollWidth <= s.clientWidth + 1)).toBe(true);
+});
+
+test("quick checks are one day long and drag to another day on the timeline", async ({ page }) => {
+  await seed(page);
+  // Saved as three days, a do-now still comes back as one.
+  const days = await page.evaluate(async () => {
+    const c = await import("/src/data/classwork.js");
+    const i = await c.createItem({ type: "exit-ticket", days: 3 });
+    return (await c.getItem(i.id)).days;
+  });
+  expect(days).toBe(1);
+  await card(page, "Fiber art").click();
+  await expect(page.locator(".plans-stack")).toBeFocused();
+  await page.keyboard.press("Enter");
+  const square = page.locator(".ftl-square").first();
+  await expect(square).toHaveAccessibleName(/Yarn warm-up, .*day 9/);
+  // Drag it three days earlier.
+  const dayWidth = (await page.locator(".ftl-day").first().boundingBox()).width;
+  const box = await square.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 - dayWidth * 1.5, box.y + box.height / 2, { steps: 4 });
+  await page.mouse.move(box.x + box.width / 2 - dayWidth * 3, box.y + box.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator(".ftl-square").first()).toHaveAccessibleName(/Yarn warm-up, .*day 6/);
+  // It can't be made longer, and says why.
+  await page.locator(".ftl-square").first().click();
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(page.locator(".toolbar-status")).toContainText("Quick checks are always one day long.");
+  // The days box is hidden for it.
+  await expect(page.locator("#i-days")).toBeHidden();
+});
+
+test("pressing the sheets while they fan out still opens the folder", async ({ page }) => {
+  await seed(page);
+  await card(page, "Fiber art").click();
+  await page.mouse.move(0, 0);
+  // Wait until they are partway out, then press where a sheet is right now.
+  await page.waitForTimeout(700);
+  await expect(page.locator(".plans-stack")).toHaveClass(/is-peeking/);
+  const box = await page.locator(".plans-sheet").last().boundingBox();
+  await page.mouse.click(box.x + box.width - 6, box.y + box.height / 2);
+  await expect(page.locator(".plans-open")).toBeVisible();
 });

@@ -11,7 +11,7 @@
 //   open   the open folder: its timeline, classwork sheets and materials
 //          (the right panel edits the selected classwork)
 //   page   one classwork full page, with every field
-// Esc steps back out one level; M goes straight back to the shelf. A path
+// Esc (Back in the toolbar) steps back out one level. A path
 // line at the top (shelf ▸ folder ▸ classwork) shows where you are.
 // Classwork not in a folder opens on its own, one level in from the shelf.
 //
@@ -19,7 +19,7 @@
 //   N new folder · Shift+N new classwork not in a folder · I new classwork
 //   in the open folder · Shift+I add existing classwork · Enter full page
 //   ↑/↓ previous/next item · ←/→ move item a day · Shift+←/→ shorter/longer
-//   Delete remove the selected item · Esc back out · M back to the shelf
+//   Delete remove the selected item · Esc back out
 
 import { workJobsField } from "./parts/work-jobs.js";
 import { h, keyCaps, keyed, whileConnected, fill } from "../ui/dom.js";
@@ -1076,6 +1076,7 @@ function createView(showDetail, setPanels) {
     show("classwork-add-existing", open);
     show("classwork-add-to-folder", level === "shelf" || level === "cover" || (!unit && Boolean(item)));
     show("classwork-schedule", level === "cover" || (!unit && Boolean(item)));
+    show("classwork-zoom-out", level !== "shelf");
     show("classwork-print-slips", level !== "shelf" && level !== "cover" && picked.some((i) => SLIP_TYPES.includes(i.type)));
     show("classwork-edit-scoring", Boolean(item) && level !== "cover" && scoringFor(item).kind === "rubric");
   }
@@ -1220,6 +1221,9 @@ function createView(showDetail, setPanels) {
     typeSel.addEventListener("change", () => {
       item.type = typeSel.value;
       prompt.hidden = !isQuick(item.type);
+      if (isQuick(item.type)) item.days = 1; // a quick check is always one day
+      if (daysInput) daysInput.value = item.days;
+      if (daysBox) daysBox.hidden = isQuick(item.type);
       title.placeholder = `Untitled ${typeLabel(item.type).split(" /")[0].toLowerCase()}`;
       renderScoring(); // a type's default scoring may differ
       renderFoot();
@@ -1232,12 +1236,13 @@ function createView(showDetail, setPanels) {
     // In a folder: which class days (also moved on the timeline, or with ← →).
     let startInput = null;
     let daysInput = null;
+    let daysBox = null; // "for N class days", hidden for quick checks (always one day)
     if (inFolder) {
       startInput = h("input", { type: "number", id: "i-start", min: 1, value: item.startDay, class: "num-input", "aria-label": "Starts on day" });
       daysInput = h("input", { type: "number", id: "i-days", min: 1, value: item.days, class: "num-input", "aria-label": "Lasts (class days)" });
       const onPosition = () => {
         item.startDay = Math.max(1, Number(startInput.value) || 1);
-        item.days = Math.max(1, Number(daysInput.value) || 1);
+        item.days = isQuick(item.type) ? 1 : Math.max(1, Number(daysInput.value) || 1);
         refreshTimeline();
         refreshDates();
         autosave.changed();
@@ -1257,9 +1262,7 @@ function createView(showDetail, setPanels) {
             { class: "small days-fields" },
             h("label", { for: "i-start" }, "Day "),
             startInput,
-            h("label", { for: "i-days" }, " for "),
-            daysInput,
-            h("span", { class: "muted" }, " class days"),
+            (daysBox = h("span", { hidden: isQuick(item.type) }, h("label", { for: "i-days" }, " for "), daysInput, h("span", { class: "muted" }, " class days"))),
           )
         : null,
     );
@@ -1537,11 +1540,8 @@ function createView(showDetail, setPanels) {
   // How far in each level is, for the zoom in/out motion.
   const DEPTH = { shelf: 0, cover: 1, open: 2, page: 3 };
   const folderLabel = (u) => (masterOf(u, units) ? `${unitName(u)} · ${gradeText(u, bands)}` : unitName(u));
-  const mainWork = (items) => {
-    const sorted = [...items].sort(timelineOrder);
-    const main = sorted.filter((i) => !isQuick(i.type));
-    return main.length ? main : sorted;
-  };
+  // The sheets sticking out of a cover: main classwork only, never quick checks.
+  const mainWork = (items) => [...items].sort(timelineOrder).filter((i) => !isQuick(i.type));
   function countText(items) {
     const q = items.filter((i) => isQuick(i.type)).length;
     const m = items.length - q;
@@ -1571,11 +1571,6 @@ function createView(showDetail, setPanels) {
     if (level !== "shelf") return goShelf();
     if (listSel.size) return listSel.clear();
     return cantDo("You’re on the shelf already. Click a folder to see its cover.");
-  }
-  // M: straight back to the shelf.
-  function toShelf() {
-    if (level === "shelf") return cantDo("You’re on the shelf already. Click a folder to see its cover.");
-    return goShelf();
   }
   // Keys that work only inside an open folder say so elsewhere.
   function needOpen() {
@@ -1622,11 +1617,7 @@ function createView(showDetail, setPanels) {
         if (level === "page" && item) steps.push(sep(), h("span", { "aria-current": "location" }, itemName(item)));
       } else if (item) steps.push(h("span", { "aria-current": "location" }, itemName(item)));
     }
-    fill(
-      pathBox,
-      h("p", { class: "plans-path-line" }, steps),
-      level === "shelf" ? null : h("button", { type: "button", class: "small-button", title: "Back to the shelf", onclick: goShelf }, "− Shelf ", keyCaps(keyFor("classwork-to-shelf"))),
-    );
+    fill(pathBox, h("p", { class: "plans-path-line" }, steps));
   }
   const newPathBox = () => (pathBox = h("nav", { class: "plans-path", "aria-label": "Where you are in Plans" }));
 
@@ -1844,6 +1835,15 @@ function createView(showDetail, setPanels) {
     );
     redraw();
     refreshCover();
+    // The sheets fan out for a moment, to show the folder opens there.
+    const peek = stackBox.querySelector(".plans-stack");
+    if (peek) {
+      peek.classList.add("is-peeking");
+      const stop = () => peek.classList.remove("is-peeking");
+      peek.lastElementChild?.previousElementSibling?.addEventListener("animationend", stop, { once: true });
+      peek.addEventListener("pointerenter", stop, { once: true });
+      peek.addEventListener("focus", () => peek.matches(":focus-visible") && stop(), { once: true });
+    }
     cover = { refresh: refreshCover };
     // Enter opens the folder: the keyboard starts on its classwork.
     if (!focusWhenBuilt) queueMicrotask(() => main.querySelector(".plans-stack")?.focus({ preventScroll: true }));
@@ -1861,7 +1861,16 @@ function createView(showDetail, setPanels) {
       class: "plans-stack",
       "aria-label": `Open ${unitName(unit)} (${items.length ? countText(items) : "no classwork yet"})`,
       style: `right: -${Math.max(1, n) * STEP + 4}px`,
-      onclick: () => goOpen(unit.id),
+      // A press opens right away, so it counts even while the sheets are
+      // moving (fanning out, or tucking back in). Enter still clicks.
+      onpointerdown: (event) => {
+        if (event.button !== 0 || event.shiftKey || event.metaKey || event.ctrlKey) return;
+        event.preventDefault();
+        goOpen(unit.id);
+      },
+      onclick: (event) => {
+        if (event.detail === 0) goOpen(unit.id); // keyboard (a mouse press already opened it)
+      },
     });
     for (let i = Math.max(1, n) - 1; i >= 0; i--) {
       const out = (Math.max(1, n) - 1 - i) * STEP;
@@ -1874,12 +1883,9 @@ function createView(showDetail, setPanels) {
       );
     }
     stack.append(h("span", { class: "plans-stack-hint num", "aria-hidden": "true" }, items.length ? countText(items) : "Open to add classwork"));
-    const fan = (open) =>
-      [...stack.querySelectorAll(".plans-sheet")].reverse().forEach((s, i) => (s.style.transform = open ? `translateX(${22 + i * 12}px) rotate(${i + 1}deg)` : ""));
-    stack.addEventListener("mouseenter", () => fan(true));
-    stack.addEventListener("mouseleave", () => fan(false));
-    stack.addEventListener("focus", () => fan(true));
-    stack.addEventListener("blur", () => fan(false));
+    // How far each sheet fans out on hover or keyboard focus (CSS does the
+    // moving, so a click never makes them jump away from the mouse).
+    [...stack.querySelectorAll(".plans-sheet")].reverse().forEach((s, i) => s.style.setProperty("--fan", `translateX(${22 + i * 12}px) rotate(${i + 1}deg)`));
     return stack;
   }
 
@@ -2461,11 +2467,12 @@ function createView(showDetail, setPanels) {
     if (!ids.length) return cantDo("Select classwork on the timeline first (↑ ↓).");
     const records = ids.map((id) => (item?.id === id ? item : unitItems.find((i) => i.id === id))).filter(Boolean);
     if (start < 0 && records.some((r) => r.startDay + start < 1)) return cantDo("Already on day 1.");
+    if (length && records.every((r) => isQuick(r.type))) return cantDo("Quick checks are always one day long.");
     if (length < 0 && records.every((r) => r.days <= 1)) return cantDo("Already one day long.");
     for (const r of records) {
       if (start) delete r.row; // its place among the new day's classwork goes back to class order
       r.startDay += start;
-      r.days = Math.max(1, r.days + length);
+      r.days = isQuick(r.type) ? 1 : Math.max(1, r.days + length);
     }
     if (records.length === 1 && item && records[0] === item) {
       itemEditor?.syncPosition();
@@ -2694,7 +2701,6 @@ function createView(showDetail, setPanels) {
       return cantDo("Select a folder or classwork first.");
     },
     zoomOut,
-    toShelf,
     reuseUnit: () => reuseTheUnit(),
     editLarge: () => (item ? editLarge(item.id) : unit ? editUnitLarge(unit.id) : cantDo("Open a folder or classwork first (click it on the shelf or on the timeline).")),
     openPage: () => {
@@ -2730,7 +2736,6 @@ export const classworkPage = {
       title: "Shelves and folders",
       rows: [
         { ids: ["classwork-zoom-out"], text: "Step back out: full page, selected classwork, the folder’s cover, then the shelf" },
-        { ids: ["classwork-to-shelf"], text: "Straight back to the shelf" },
         { ids: ["classwork-add-to-folder"], text: "Put the folder (or selected classwork) on shelves" },
       ],
     },
@@ -2782,8 +2787,7 @@ export const classworkPage = {
     { id: "classwork-reuse-unit", key: "Shift+R", label: "Reuse for another grade…", description: "Copy the folder and its classwork for another grade", run: () => view?.reuseUnit(), toolbar: false },
     { id: "classwork-add-to-folder", key: "f", label: "Shelves…", description: "Put the selected (or open) folder or classwork on shelves", run: () => view?.addToFolder() },
     { id: "classwork-schedule", key: "Shift+S", label: "Schedule…", description: "Schedule the folder (or classwork) for classes", run: () => view?.schedule() },
-    { id: "classwork-zoom-out", key: "Escape", description: "Step back out (the folder’s cover, then the shelf)", run: () => view?.zoomOut(), toolbar: false },
-    { id: "classwork-to-shelf", key: "m", description: "Straight back to the shelf", run: () => view?.toShelf(), toolbar: false },
+    { id: "classwork-zoom-out", key: "Escape", label: "Back", description: "Step back out (the folder’s cover, then the shelf)", run: () => view?.zoomOut() },
     { id: "classwork-print-slips", key: "Shift+P", label: "Print slips…", description: "Print the selected do-now or exit ticket as half-page slips", run: () => view?.printSlips() },
     { id: "classwork-label", key: "l", label: "Color label", description: "Color label: L, then the label’s number", run: () => view?.armLabel(), toolbar: false },
     { id: "classwork-edit-large", key: "Shift+E", label: "Edit all…", description: "Edit the open classwork (or folder) with every field at once", run: () => view?.editLarge(), toolbar: false },

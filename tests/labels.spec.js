@@ -174,6 +174,6 @@ test("Setup → Color labels: pick the color and the shape separately", async ({
   await expect(row.locator(".flag-mark")).toHaveClass(/flag-teal/);
   // Plans shows the new look too (on the shelf).
   await page.goto("/#/classwork");
-  await page.getByRole("button", { name: /^− Shelf/ }).click();
+  await page.locator(".plans-path .link-button").first().click(); // the shelf, in the path line
   await expect(page.getByRole("complementary", { name: "Plans" }).getByLabel("Label")).toContainText("✚ High rigor");
 });

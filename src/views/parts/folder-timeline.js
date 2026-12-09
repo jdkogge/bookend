@@ -5,7 +5,8 @@
 //
 // A bar is a button: click selects (Shift/⌘ for several), double-click or
 // Enter opens the classwork full page. Drag a bar to move it; drag its
-// right edge to change its length. A bar too narrow for its title shows
+// right edge to change its length. Quick check squares drag to another
+// day (they are always one day long). A bar too narrow for its title shows
 // its first letter (and "…" when that fits); the full title is its label.
 //
 //   renderFolderTimeline(box, { items, isSelected, onClick(id, event),
@@ -101,11 +102,12 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
                     "data-id": q.id,
                     "aria-pressed": String(isSelected(q.id)),
                     "aria-label": label(q),
-                    title: `${itemName(q)}, ${when(q)}`,
+                    title: `${itemName(q)}, ${when(q)}. Drag to move it to another day.`,
                   },
                   quickLetter(q.type),
                 );
                 wire(square, q);
+                dragBar(square, q, { square: true });
                 return square;
               }),
           ),
@@ -138,10 +140,11 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
 
   // Dragging with the pointer: a few pixels' move starts it, so a click
   // stays a click. The bar follows by whole days; letting go saves.
-  function dragBar(bar, item) {
+  // A quick check's square slides along its row instead (one day long).
+  function dragBar(bar, item, { square = false } = {}) {
     bar.addEventListener("pointerdown", (event) => {
       if (event.button !== 0 || event.shiftKey || event.metaKey || event.ctrlKey) return;
-      const resizing = event.target.classList.contains("ftl-grip");
+      const resizing = !square && event.target.classList.contains("ftl-grip");
       const dayWidth = grid.querySelector(".ftl-day")?.getBoundingClientRect().width || 24;
       const x0 = event.clientX;
       const start0 = item.startDay ?? 1;
@@ -156,6 +159,11 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
           bar.classList.add("is-dragging");
         }
         const d = Math.round((ev.clientX - x0) / dayWidth);
+        if (square) {
+          next = { startDay: Math.min(days, Math.max(1, start0 + d)), days: 1 };
+          bar.style.transform = `translateX(${(next.startDay - start0) * dayWidth}px)`;
+          return;
+        }
         next = resizing ? { startDay: start0, days: Math.max(1, days0 + d) } : { startDay: Math.max(1, start0 + d), days: days0 };
         bar.style.gridColumn = `${next.startDay + 1} / span ${next.days}`;
       };
@@ -165,6 +173,7 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
         bar.removeEventListener("pointercancel", up);
         if (!moved) return;
         bar.classList.remove("is-dragging");
+        bar.style.transform = "";
         bar.dataset.dragged = "1";
         if (next.startDay !== start0 || next.days !== days0) onMove(item.id, next);
       };

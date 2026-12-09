@@ -45,6 +45,9 @@ export const ITEM_TYPES = [
 
 export const typeLabel = (id) => ITEM_TYPES.find((t) => t.id === id)?.label ?? "Other";
 export const isQuick = (type) => Boolean(ITEM_TYPES.find((t) => t.id === type)?.quick);
+// A quick check (do-now, exit ticket) is always one class day. Saving and
+// reading both apply this, so older multi-day ones show as one day.
+export const oneDay = (item) => (item && isQuick(item.type) && item.days !== 1 ? { ...item, days: 1 } : item);
 
 // The order things happen in a class period: warm-up first, exit ticket last.
 const CLASS_ORDER = ["do-now", "lesson", "reading-response", "project-work", "critique", "quiz", "other", "exit-ticket"];
@@ -194,19 +197,19 @@ export function unitLength(items) {
 // ── Classwork items ────────────────────────
 
 // Every classwork item (in units and standalone).
-export const listAllItems = () => getAll("assignments");
+export const listAllItems = async () => (await getAll("assignments")).map(oneDay);
 
 // A unit's items in timeline order, or (with no unitId) standalone items.
 export async function listItems(unitId = null) {
   const all = await getAll("assignments");
-  const mine = all.filter((i) => (i.unitId ?? null) === unitId);
+  const mine = all.filter((i) => (i.unitId ?? null) === unitId).map(oneDay);
   return unitId
     ? mine.sort(timelineOrder)
     : mine.sort(newest);
 }
 
-export const getItem = (id) => get("assignments", id);
-export const saveItem = (item, options) => put("assignments", item, options);
+export const getItem = async (id) => oneDay(await get("assignments", id));
+export const saveItem = (item, options) => put("assignments", oneDay(item), options);
 export const deleteItem = (id) => deleteItems([id]);
 
 export function createItem({ unitId = null, type = "lesson", startDay = 1, days = 1, grade = "", title = "" } = {}) {
@@ -279,7 +282,7 @@ export async function deleteUnits(ids) {
 export async function saveItems(items) {
   const now = new Date().toISOString();
   await write(["assignments"], async (tx) => {
-    for (const item of items) await tx.objectStore("assignments").put({ ...item, updatedAt: now });
+    for (const item of items) await tx.objectStore("assignments").put(oneDay({ ...item, updatedAt: now }));
   }, { label: "Move classwork" });
 }
 
@@ -308,7 +311,7 @@ export async function copyItems(ids, unitId, { startDay = null, standards = "add
     const copies = sources.map((src) => {
       const { id, updatedAt, ...rest } = src;
       const day = startDay ? startDay + (src.startDay ?? 1) - first : src.startDay ?? 1;
-      return { ...rest, id: newId(), unitId, startDay: Math.max(1, day), days: src.days ?? 1, standardIds: [...(src.standardIds ?? [])], targetIds: [...(src.targetIds ?? [])], createdAt: now, updatedAt: now };
+      return { ...rest, id: newId(), unitId, startDay: Math.max(1, day), days: isQuick(src.type) ? 1 : src.days ?? 1, standardIds: [...(src.standardIds ?? [])], targetIds: [...(src.targetIds ?? [])], createdAt: now, updatedAt: now };
     });
     for (const copy of copies) await store.put(copy);
     let addedStandards = 0;

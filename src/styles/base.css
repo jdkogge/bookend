@@ -4611,6 +4611,20 @@ button.plans-stack:focus-visible {
 .plans-stack:hover .plans-sheet,
 .plans-stack:focus-visible .plans-sheet {
   border-color: var(--color-accent);
+  transform: var(--fan);
+}
+
+/* When a cover opens, the sheets fan out for a moment and tuck back in,
+   to show where the folder opens. */
+.plans-stack.is-peeking .plans-sheet {
+  animation: plans-sheet-peek 1300ms ease-in-out 350ms both;
+}
+
+@keyframes plans-sheet-peek {
+  0%,
+  100% { transform: none; }
+  30%,
+  65% { transform: var(--fan); border-color: var(--color-accent); }
 }
 
 /* Each sheet's title, sideways along its right edge */
@@ -4700,6 +4714,10 @@ button.plans-stack:focus-visible {
 
   .plans-sheet {
     transition: none;
+  }
+
+  .plans-stack.is-peeking .plans-sheet {
+    animation: none;
   }
 }
 
@@ -4853,7 +4871,10 @@ button.ftl-bar {
   border-color: var(--color-accent);
 }
 
-.ftl-bar.is-dragging {
+.ftl-bar.is-dragging,
+.ftl-square.is-dragging {
+  position: relative;
+  z-index: 1;
   cursor: grabbing;
   outline: 1px solid var(--color-accent);
 }
@@ -4897,6 +4918,8 @@ button.ftl-square {
   color: var(--color-muted);
   background: var(--color-bg);
   border: var(--border-width) solid var(--color-border-strong);
+  cursor: grab;
+  touch-action: none;
 }
 
 /* Sheets and materials, side by side */

@@ -221,7 +221,7 @@ test("a unit can cover a range of grades; the standards picker starts on the ran
   await expect.poll(() => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listUnits())[0]?.gradeTo)).toBe("8");
   await page.reload();
   await expect(page.getByLabel(/^To grade/)).toHaveValue("8");
-  await page.getByRole("button", { name: /^− Shelf/ }).click();
+  await page.locator(".plans-path .link-button").first().click(); // the shelf, in the path line
   await expect(page.getByRole("complementary", { name: "Plans" }).getByText("5th–8th grade")).toBeVisible();
 });
 
@@ -244,7 +244,7 @@ test("standalone classwork with its own grade, standards, and question", async (
   await expect(heading(page)).toHaveText("Friday warm-up");
   await expect(page.getByLabel(/Question/)).toHaveValue("What did you make this week?");
   // On the shelf it's listed as not in a folder.
-  await page.getByRole("button", { name: /^− Shelf/ }).click();
+  await page.locator(".plans-path .link-button").first().click(); // the shelf, in the path line
   const left = page.getByRole("complementary", { name: "Plans" });
   await expect(left.getByRole("button", { name: /Friday warm-up/ })).toContainText("not in a folder");
   await expect(page.locator(".plans-loose")).toContainText("Friday warm-up");
