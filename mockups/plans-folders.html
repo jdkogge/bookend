@@ -201,7 +201,7 @@ input[type="checkbox"]:checked::before { content: "✓"; font-size: 1rem; font-w
 .sheets-head .pick-item { padding: 0; }
 .tbar {
   position: relative; border: 1px solid var(--color-border-strong); background: var(--color-bg); font-size: var(--font-size-label);
-  padding: 0 9px 0 3px; margin: 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grab; line-height: calc(1.4rem - 2px);
+  padding: 0 7px 0 3px; margin: 0 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grab; line-height: calc(1.4rem - 2px);
 }
 .tbar.quick { border-style: dashed; }
 /* A bar too narrow for its title shows just the first letter (full title on hover). */
@@ -211,9 +211,12 @@ input[type="checkbox"]:checked::before { content: "✓"; font-size: 1rem; font-w
   .tbar .full { display: none; }
   .tbar .initial { display: inline; }
 }
+@container (max-width: 17px) {
+  .tbar .dots { display: none; }
+}
 .tbar.sel { border-color: var(--color-accent); color: var(--color-accent); }
 .tbar.dragging { cursor: grabbing; border-style: solid; outline: 1px solid var(--color-accent); }
-.tbar .grip { position: absolute; top: 0; right: 0; bottom: 0; width: 8px; cursor: ew-resize; border-left: 1px solid var(--color-border); }
+.tbar .grip { position: absolute; top: 0; right: 0; bottom: 0; width: 6px; cursor: ew-resize; border-left: 1px solid var(--color-border); }
 .tbar.sel .grip { border-left-color: var(--color-accent); }
 
 /* Classwork sheets and materials, side by side */
@@ -252,7 +255,22 @@ input[type="checkbox"]:checked::before { content: "✓"; font-size: 1rem; font-w
 .close-strip:hover, .close-strip:focus-visible { color: var(--color-accent); background: var(--color-hover); border-top-color: var(--color-accent); outline: none; }
 .open .fbody:has(.close-strip:hover) { border-color: var(--color-accent); }
 
+/* Shelves in the left panel */
+.shelf-list button.on { outline: 1px solid var(--color-accent); color: var(--color-accent); }
+.smart-mark { color: var(--color-muted); }
+
+/* Full-page classwork: one big sheet */
+.page.full { min-height: 0; padding: var(--space-3) var(--space-4); cursor: default; gap: var(--space-3); max-width: 64rem; }
+.page.full:hover { background: var(--color-bg); }
+.page.full h2 { font-weight: normal; font-size: 1.3rem; line-height: 1.2; }
+.full-head { display: flex; align-items: baseline; gap: var(--space-3); }
+.full-head .spacer { flex: 1; }
+.full-cols { display: grid; grid-template-columns: 1.4fr 1fr; gap: var(--space-4); }
+.full-cols .rp > .label { display: block; margin-bottom: 2px; }
+
 /* Right panel */
+.rp-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); }
+.icon-button { font-size: 0.95rem; line-height: 1; padding: 2px 6px; }
 .right h3 { font-weight: normal; font-size: 1rem; margin-bottom: var(--space-2); line-height: 1.3; }
 .rp { margin-bottom: var(--space-3); }
 .rp > .label { display: block; margin-bottom: 2px; }
@@ -289,7 +307,9 @@ input[type="checkbox"]:checked::before { content: "✓"; font-size: 1rem; font-w
       <li>The "cover" link is gone. A full-width <b>Close folder</b> strip runs along the bottom of an open folder and lights up on hover. <b>− Shelf</b> (key <kbd>M</kbd>) minimizes straight back to the shelf.</li>
       <li>The timeline is live: drag to move, drag the right edge to change length, and bars stack into extra rows when they overlap. The extra column on the end lets you drag past the last day.</li>
       <li>Materials use the app's own checkboxes, the same ones used for standards. Ticked items are crossed out.</li>
-      <li>The words are now <b>folder</b>, <b>classwork</b> and <b>shelf</b>.</li>
+      <li>The words are now <b>folder</b>, <b>classwork</b> and <b>shelf</b>. The old sorting folders are now <b>shelves</b>: each shelf holds some of your folders, a folder can sit on more than one shelf, and a <b>◇ smart shelf</b> fills itself from a rule. Pick a shelf in the left panel. "Shelves…" (key <kbd>F</kbd>) on a cover puts that folder on shelves.</li>
+      <li><b>Full page:</b> a single click on a sheet shows it in the right panel. A double-click, <kbd>Enter</kbd>, or the <b>⤢</b> button at the top right of the right panel opens it full page. <b>✕</b> or <kbd>Esc</kbd> goes back to the folder.</li>
+      <li>Materials are labeled <b>Main materials</b> (the whole folder) and <b>Materials – this classwork only</b>.</li>
       <li><b>Big folders</b> (try <b>Printmaking</b>: a month, 10 classwork plus a do-now and exit ticket every day, 50 in all). Quick checks get their own thin row on the timeline: a small square per check, <b>D</b> for a do-now and <b>E</b> for an exit ticket. Click one to see it on the right. The sheets show main classwork only, and "Show quick checks" adds the rest. The cover's stack shows main classwork only and gets thicker as the folder grows, up to 8 sheets. Counts read "10 classwork · 40 quick checks". Week lines and labels mark every 5 class days.</li>
       <li><b>For 16:9 screens:</b> the path and buttons share one row. The left list shows only on the shelf, because inside a folder the path line does that job. The right panel shows only in an open folder. The cover is two columns, and the classwork sheets are smaller with materials beside them, not below. Hide either side panel with <kbd>[</kbd> or <kbd>]</kbd>, as today.</li>
     </ul>
@@ -309,12 +329,12 @@ input[type="checkbox"]:checked::before { content: "✓"; font-size: 1rem; font-w
   </section>
 
   <section>
-    <h2 class="label">Questions for Jesse</h2>
-    <ol class="small">
-      <li><b>The old "Folders".</b> Plans already has <i>folders</i> and <i>smart folders</i> for sorting (key <kbd>F</kbd>), and that clashes now that a unit is a folder. I suggest renaming those to <b>Collections</b> and <b>Smart collections</b>, Lightroom's own words. They'd show as a filter in the shelf's left panel. All right?</li>
-      <li><b>Clicking a sheet in an open folder</b> selects it and shows its details on the right. Is that enough, or should a double-click open the classwork full width?</li>
-      <li><b>Materials for the selected classwork</b> show under the folder's own list. When nothing is selected, only the folder's list shows. Does that split make sense?</li>
-    </ol>
+    <h2 class="label">Decided</h2>
+    <ul class="small">
+      <li>Sorting folders become shelves (and smart shelves).</li>
+      <li>Single click shows a classwork in the right panel; double-click or ⤢ opens it full page.</li>
+      <li>Short timeline bars show the first letter, followed by "…" when it fits.</li>
+    </ul>
   </section>
 </div>
 
@@ -388,8 +408,21 @@ for (const c of fiber.copies) {
 }
 const loose = ["Sketchbook check", "Clay safety quiz"];
 
+// Shelves organize folders; a folder can sit on more than one shelf.
+// A smart shelf fills itself from a rule.
+const shelves = [
+  { id: "all", name: "All folders", test: () => true },
+  { id: "textiles", name: "Textiles and fiber", ids: ["fiber"] },
+  { id: "clay", name: "Clay", ids: ["coil"] },
+  { id: "upper", name: "Grades 6–8", ids: ["fiber", "print", "coil"] },
+  { id: "primary", name: "Grades K–3", smart: true, rule: "Grade is 3 or lower", test: (f) => Number(f.grade[0]) <= 3 },
+];
+const onShelf = (sh, f) => (sh.test ? sh.test(f) : sh.ids.includes(f.id));
+const shelfOf = () => shelves.find((x) => x.id === S.shelf);
+const shelvesFor = (f) => shelves.filter((sh) => sh.id !== "all" && onShelf(sh, f)).map((sh) => sh.name);
+
 // ── State ────────────────────────────────────────────────────
-const S = { view: "shelf", folder: null, sel: null, leftHidden: false, rightHidden: false, showQuick: false };
+const S = { view: "shelf", folder: null, sel: null, leftHidden: false, rightHidden: false, showQuick: false, shelf: "all" };
 const app = document.getElementById("app");
 const F = () => folders.find((f) => f.id === S.folder);
 const P = () => F()?.pages.find((p) => p.id === S.sel);
@@ -420,7 +453,7 @@ const length = (f) => Math.max(f.days, ...f.pages.map((p) => p.start + p.days - 
 
 function go(view, folderId = S.folder, direction = "in") {
   S.view = view; S.folder = folderId;
-  if (view !== "open") S.sel = null;
+  if (view !== "open" && view !== "page") S.sel = null;
   render(direction);
 }
 
@@ -433,18 +466,20 @@ function render(direction) {
     el("span", { class: "spacer" }), el("span", { class: "small muted" }, "☾"));
 
   const path = el("div", { class: "path" });
-  if (S.view === "shelf") path.append("Shelf");
+  const shelfName = shelfOf().name;
+  if (S.view === "shelf") path.append(shelfName);
   else {
-    path.append(el("button", { onclick: () => go("shelf", null, "out") }, "Shelf"), " ▸ ");
+    path.append(el("button", { onclick: () => go("shelf", null, "out") }, shelfName), " ▸ ");
     if (S.view === "cover") path.append(folderLabel(f));
     else {
       path.append(el("button", { onclick: () => go("cover", f.id, "out") }, folderLabel(f)));
-      if (P()) path.append(" ▸ ", P().title);
+      if (P()) path.append(" ▸ ", S.view === "page" ? P().title : el("button", { onclick: () => go("page") }, P().title));
     }
   }
   const tools = [];
   if (S.view === "shelf") tools.push(el("button", { onclick: newFolder }, "+ New folder ", key("N")), el("button", {}, "+ New classwork ", key("⇧N")));
-  if (S.view === "cover") tools.push(el("button", {}, "Reuse for another grade…"), el("button", {}, "Schedule… ", key("⇧S")));
+  if (S.view === "cover") tools.push(el("button", {}, "Shelves… ", key("F")), el("button", {}, "Reuse for another grade…"), el("button", {}, "Schedule… ", key("⇧S")));
+  if (S.view === "page" && P()?.rubric) tools.push(el("button", {}, "Edit rubric ", key("E")));
   if (S.view === "open") {
     tools.push(el("button", { onclick: () => document.querySelector(".page.blank input")?.focus() }, "+ New classwork ", key("I")), el("button", {}, "+ Add existing…"));
     if (P()?.rubric) tools.push(el("button", {}, "Edit rubric ", key("E")));
@@ -455,6 +490,7 @@ function render(direction) {
   if (S.view === "shelf") main.append(shelfView());
   if (S.view === "cover") main.append(coverView(f));
   if (S.view === "open") { main.classList.add("fit"); main.append(openView(f)); }
+  if (S.view === "page") main.append(pageView(f, P()));
   if (direction) main.firstChild.classList.add(direction === "out" ? "zoom-out" : "zoom-in");
 
   const row = el("div", { class: "body-row" });
@@ -466,23 +502,31 @@ function render(direction) {
 }
 
 function leftPanel() {
+  const shelfList = el("ul", { class: "shelf-list" });
+  for (const sh of shelves) {
+    const n = folders.filter((f) => !f.copyOf && onShelf(sh, f)).length;
+    shelfList.append(el("li", {}, el("button", { class: sh.id === S.shelf ? "on" : null, title: sh.rule ? `Smart shelf: ${sh.rule}` : null, onclick: () => { S.shelf = sh.id; render(); } },
+      el("span", {}, sh.smart ? el("span", { class: "smart-mark", "aria-label": "Smart shelf: " }, "◇ ") : null, sh.name), el("span", { class: "muted num" }, n))));
+  }
+  shelfList.append(el("li", {}, el("button", { class: "add-line" }, "+ New shelf")));
   const list = el("ul", { class: "shelf-list" });
-  for (const f of folders.filter((x) => !x.copyOf)) {
+  for (const f of folders.filter((x) => !x.copyOf && onShelf(shelfOf(), x))) {
     list.append(el("li", {}, el("button", { onclick: () => go("cover", f.id) }, el("span", {}, f.title), el("span", { class: "muted num" }, mainOf(f).length))));
     for (const c of folders.filter((x) => x.basedOn === f.id))
       list.append(el("li", { class: "copy" }, el("button", { onclick: () => go("cover", c.id) }, el("span", {}, `└ grade ${c.grade} copy`), el("span", { class: "num" }, c.pages.length))));
   }
   return el("aside", { class: "left" },
     el("input", { type: "search", placeholder: "Search folders and classwork", "aria-label": "Search" }),
-    el("div", { class: "filters" }, ["All grades", "Type", "Label", "Class", "Collections ▾"].map((t, i) => el("span", { class: "chip" + (i === 0 ? " on" : "") }, t))),
-    el("p", { class: "label" }, "Folders"), list,
-    el("p", { class: "label" }, "Not in a folder"),
-    el("ul", { class: "shelf-list" }, loose.map((t) => el("li", {}, el("button", {}, el("span", {}, t), el("span", { class: "muted num" }, "1d"))))));
+    el("div", { class: "filters" }, ["All grades", "Type", "Label", "Class"].map((t, i) => el("span", { class: "chip" + (i === 0 ? " on" : "") }, t))),
+    el("p", { class: "label" }, "Shelves"), shelfList,
+    el("p", { class: "label" }, `Folders on ${shelfOf().name}`), list,
+    S.shelf === "all" ? el("p", { class: "label" }, "Not in a folder") : null,
+    S.shelf === "all" ? el("ul", { class: "shelf-list" }, loose.map((t) => el("li", {}, el("button", {}, el("span", {}, t), el("span", { class: "muted num" }, "1d"))))) : null);
 }
 
 function shelfView() {
   const grid = el("div", { class: "shelf" });
-  for (const f of folders.filter((x) => !x.copyOf)) {
+  for (const f of folders.filter((x) => !x.copyOf && onShelf(shelfOf(), x))) {
     const copies = folders.filter((x) => x.basedOn === f.id).length;
     grid.append(el("div", { class: "folder", tabindex: 0, role: "button", "aria-label": `${f.title}, show cover`, onclick: () => go("cover", f.id), onkeydown: (e) => e.key === "Enter" && go("cover", f.id) },
       el("div", { class: "tab" }, f.title),
@@ -491,7 +535,7 @@ function shelfView() {
         el("span", { class: "small" }, f.idea),
         el("div", { class: "foot small muted" }, el("span", { class: "num" }, countText(f)), f.note || copies ? el("span", {}, f.note || `${copies} copies`) : null))));
   }
-  grid.append(el("div", { class: "loose" }, el("p", { class: "label" }, "Not in a folder"), el("p", { class: "small muted" }, `${loose.length} classwork`)));
+  if (S.shelf === "all") grid.append(el("div", { class: "loose" }, el("p", { class: "label" }, "Not in a folder"), el("p", { class: "small muted" }, `${loose.length} classwork`)));
   return grid;
 }
 
@@ -529,7 +573,8 @@ function coverView(f) {
           el("dt", { class: "label" }, "Grade"), el("dd", edit, f.grade),
           el("dt", { class: "label" }, "Length"), el("dd", { class: "num" }, `${length(f)} class days · ${countText(f)}`),
           el("dt", { class: "label" }, "Big idea"), el("dd", edit, f.idea),
-          el("dt", { class: "label" }, "Scheduled"), el("dd", {}, f.scheduled)),
+          el("dt", { class: "label" }, "Scheduled"), el("dd", {}, f.scheduled),
+          el("dt", { class: "label" }, "Shelves"), el("dd", {}, shelvesFor(f).join(", ") || "None yet")),
         el("dl", {},
           el("dt", { class: "label" }, "Objectives"), el("dd", edit, list(f.objectives)),
           el("dt", { class: "label" }, "Standards"), el("dd", {}, list(f.standards.map((s) => `${s.code} ${s.text}`))),
@@ -557,8 +602,8 @@ function openView(f) {
     let lane = lanes.findIndex((end) => end < p.start);
     if (lane === -1) { lane = lanes.length; lanes.push(0); }
     lanes[lane] = p.start + p.days - 1;
-    const bar = el("div", { class: "tbar" + (p.id === S.sel ? " sel" : ""), style: `grid-column:${p.start + 1} / span ${p.days}; grid-row:${lane + 1}`, title: `${p.title}, ${daysText(p)}. Drag to move; drag the right edge to change length.` },
-      el("span", { class: "full" }, p.title), el("span", { class: "initial", "aria-hidden": "true" }, p.title[0]), el("span", { class: "grip", "aria-hidden": "true" }));
+    const bar = el("div", { ondblclick: () => { S.sel = p.id; go("page"); }, class: "tbar" + (p.id === S.sel ? " sel" : ""), style: `grid-column:${p.start + 1} / span ${p.days}; grid-row:${lane + 1}`, title: `${p.title}, ${daysText(p)}. Drag to move; drag the right edge to change length.` },
+      el("span", { class: "full" }, p.title), el("span", { class: "initial", "aria-hidden": "true" }, p.title[0], el("span", { class: "dots" }, "…")), el("span", { class: "grip", "aria-hidden": "true" }));
     bar.addEventListener("pointerdown", (e) => startDrag(e, p, bar, timeline, e.target.classList.contains("grip")));
     track.append(bar);
   }
@@ -568,7 +613,7 @@ function openView(f) {
   const quickRow = el("div", { class: "tl-quick", style: `grid-template-columns:${cols}` }, el("span", { class: "tl-name" }, "Quick checks"));
   for (let d = 1; d <= len + 1; d++)
     quickRow.append(el("div", { class: "day" + (wk(d) ? " wk" : "") },
-      quick.filter((q) => q.start === d).map((q) => el("button", { class: "qbox" + (q.id === S.sel ? " sel" : ""), title: `${q.title}, ${daysText(q)}`, "aria-label": `${q.title}, ${daysText(q)}`, onclick: () => { S.sel = q.id; render(); } }, q.type === "Do-now" ? "D" : "E"))));
+      quick.filter((q) => q.start === d).map((q) => el("button", { class: "qbox" + (q.id === S.sel ? " sel" : ""), title: `${q.title}, ${daysText(q)}`, "aria-label": `${q.title}, ${daysText(q)}`, onclick: () => { S.sel = q.id; render(); }, ondblclick: () => { S.sel = q.id; go("page"); } }, q.type === "Do-now" ? "D" : "E"))));
 
   const weeks = Math.ceil(len / 5);
   const timeline = el("div", { class: "timeline", "aria-label": "Timeline" },
@@ -581,7 +626,7 @@ function openView(f) {
 
   const sheets = el("div", { class: "pages" });
   for (const p of pages.filter((x) => S.showQuick || !x.quick))
-    sheets.append(el("div", { class: "page" + (p.id === S.sel ? " sel" : ""), tabindex: 0, onclick: () => { S.sel = p.id; render(); } },
+    sheets.append(el("div", { class: "page" + (p.id === S.sel ? " sel" : ""), tabindex: 0, onclick: () => { S.sel = p.id; render(); }, ondblclick: () => { S.sel = p.id; go("page"); }, title: "Click to see it on the right; double-click to open it full page" },
       el("span", { class: "when num" }, `${daysText(p)} · ${p.type}`),
       el("h4", {}, p.title),
       p.rubric ? el("span", { class: "when" }, "Rubric ✓") : null,
@@ -599,8 +644,8 @@ function openView(f) {
     return el("div", { class: "pick-item" + (done ? " done" : "") }, box, el("label", { for: id }, t));
   });
   const materials = el("div", { class: "materials" },
-    el("div", { class: "group" }, el("span", { class: "label" }, "Materials · whole folder"), checks(f.materials, "mf"), el("p", { class: "add-line" }, "+ Add")),
-    p ? el("div", { class: "group" }, el("span", { class: "label" }, `Materials · ${p.title}`), p.materials ? checks(p.materials, "mp") : el("p", { class: "add-line" }, "None yet"), el("p", { class: "add-line" }, "+ Add")) : null,
+    el("div", { class: "group" }, el("span", { class: "label" }, "Main materials"), checks(f.materials, "mf"), el("p", { class: "add-line" }, "+ Add")),
+    p ? el("div", { class: "group" }, el("span", { class: "label" }, "Materials – this classwork only"), p.materials ? checks(p.materials, "mp") : el("p", { class: "add-line" }, "None yet"), el("p", { class: "add-line" }, "+ Add")) : null,
     f.links.length ? el("div", { class: "group" }, el("span", { class: "label" }, "Links"), el("ul", {}, f.links.map((l) => el("li", {}, el("a", { href: "#" }, l))))) : null);
 
   const body = el("div", { class: "fbody" },
@@ -618,6 +663,26 @@ function openView(f) {
   return el("div", { class: "folder open" }, el("div", { class: "tab" }, folderLabel(f), el("span", { class: "muted", style: "margin-left: 0.5em" }, "· open")), body, min);
 }
 
+function pageView(f, p) {
+  const pick = (label, i, on) => { const id = `fp-${i}`; return el("div", { class: "pick-item" }, el("input", { type: "checkbox", id, checked: on }), el("label", { for: id }, label)); };
+  const mats = (p.materials || []).map(([t, done], i) => pick(t, "m" + i, done));
+  return el("div", { class: "page full" },
+    el("div", { class: "full-head" },
+      el("span", { class: "when num" }, `${daysText(p)} · ${p.type} · in ${f.title}`), el("span", { class: "spacer" }),
+      el("button", { class: "icon-button", title: "Back to the folder (Esc)", "aria-label": "Back to the folder (Esc)", onclick: () => go("open", f.id, "out") }, el("span", { "aria-hidden": "true" }, "✕"))),
+    el("h2", { contenteditable: "true", spellcheck: "false" }, p.title),
+    el("div", { class: "full-cols" },
+      el("div", {},
+        p.quick ? el("div", { class: "rp" }, el("span", { class: "label" }, "Question"), el("textarea", { rows: 2, "aria-label": "Question" }, "What did you notice today?")) : null,
+        el("div", { class: "rp" }, el("span", { class: "label" }, "Lesson notes"), el("textarea", { rows: 12, "aria-label": "Lesson notes" }, p.notes || ""))),
+      el("div", {},
+        el("div", { class: "rp" }, el("span", { class: "label" }, `Covers (from ${f.title})`),
+          f.standards.map((s, i) => pick(`${s.code} ${s.text}`, i, i > 0 && i <= p.cov)),
+          f.targets.map((t, i) => pick(t, "t" + i, i === 0))),
+        el("div", { class: "rp" }, el("span", { class: "label" }, "Materials – this classwork only"), mats.length ? mats : el("p", { class: "add-line" }, "None yet"), el("p", { class: "add-line" }, "+ Add")),
+        p.rubric ? el("div", { class: "rp small" }, el("span", { class: "label" }, "Rubric"), el("p", {}, p.rubric, " ", key("E"))) : null)));
+}
+
 function rightPanel(f) {
   const p = P();
   if (!p) {
@@ -630,7 +695,8 @@ function rightPanel(f) {
   }
   const pick = (label, i, on) => { const id = `cv-${i}`; return el("div", { class: "pick-item" }, el("input", { type: "checkbox", id, checked: on }), el("label", { for: id }, label)); };
   return el("aside", { class: "right" },
-    el("p", { class: "label" }, "Selected classwork"),
+    el("div", { class: "rp-head" }, el("p", { class: "label" }, "Selected classwork"),
+      el("button", { class: "icon-button", title: "Open full page (Enter)", "aria-label": "Open full page (Enter)", onclick: () => go("page") }, el("span", { "aria-hidden": "true" }, "⤢"))),
     el("h3", {}, p.title),
     el("div", { class: "rp rp-row small num" }, el("span", {}, p.type), el("span", { class: "muted" }, daysText(p))),
     el("div", { class: "rp" }, el("span", { class: "label" }, `Covers (from ${f.title})`),
@@ -684,7 +750,8 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "[") { S.leftHidden = !S.leftHidden; render(); return; }
   if (e.key === "]") { S.rightHidden = !S.rightHidden; render(); return; }
   if (e.key === "Escape") {
-    if (S.view === "open" && S.sel) { S.sel = null; render(); }
+    if (S.view === "page") go("open", f.id, "out");
+    else if (S.view === "open" && S.sel) { S.sel = null; render(); }
     else if (S.view === "open") go("cover", f.id, "out");
     else if (S.view === "cover") go("shelf", null, "out");
     return;
@@ -692,6 +759,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "m" && S.view !== "shelf") return go("shelf", null, "out");
   if (e.key === "n" && S.view === "shelf") return newFolder();
   if (e.key === "Enter" && S.view === "cover") return go("open", f.id);
+  if (e.key === "Enter" && S.view === "open" && S.sel) return go("page");
   if (e.key === "i" && S.view === "open") { e.preventDefault(); document.querySelector(".page.blank input")?.focus(); return; }
   if (S.view !== "open" || !e.key.startsWith("Arrow")) return;
   e.preventDefault();
