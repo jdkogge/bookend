@@ -132,7 +132,7 @@ input[type="checkbox"]:checked::before { content: "✓"; font-size: 1rem; font-w
 .shelf .loose { border: 1px dashed var(--color-border-strong); padding: var(--space-2) var(--space-3); margin-top: 1.5rem; }
 
 /* Cover, with a stack of classwork peeking out on the right */
-.cover-wrap { position: relative; max-width: 46rem; margin-right: 7rem; }
+.cover-wrap { position: relative; max-width: 46rem; margin-right: 9rem; }
 .cover .fbody { padding: var(--space-3) var(--space-4); }
 .cover h3 { font-size: 1.4rem; font-weight: normal; line-height: 1.2; }
 .cover .based { margin: 2px 0 var(--space-3); }
@@ -143,15 +143,24 @@ input[type="checkbox"]:checked::before { content: "✓"; font-size: 1rem; font-w
 .written dd ul { padding-left: 1rem; }
 .written dd[contenteditable]:hover { background: var(--color-hover); cursor: text; }
 .stack {
-  all: unset; position: absolute; top: 1.5rem; bottom: 0; left: 70%; right: -5.5rem; cursor: pointer; z-index: 0;
+  all: unset; position: absolute; top: 1.5rem; bottom: 0; left: 70%; cursor: pointer; z-index: 0;
 }
+/* Sheets rest in the light outline gray and light up when you reach for them. */
 .sheet {
-  position: absolute; left: 0; background: var(--color-bg); border: 1px solid var(--color-border-strong);
+  position: absolute; left: 0; background: var(--color-bg); border: 1px solid var(--color-border);
   transition: transform 160ms ease-out, border-color 160ms;
   transform-origin: 0% 50%;
 }
 .stack:hover { background: none; }
 .stack:hover .sheet, .stack:focus-visible .sheet { border-color: var(--color-accent); }
+/* Each sheet's title, turned sideways, along its own right edge. Gray text
+   (not the outline gray, which is too faint to read). */
+.sheet-title {
+  position: absolute; top: var(--space-2); right: 1px; width: 18px; max-height: calc(100% - var(--space-3));
+  writing-mode: vertical-rl; font-size: var(--font-size-label); line-height: 18px; color: var(--color-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.stack:hover .sheet-title, .stack:focus-visible .sheet-title { color: var(--color-accent); }
 .stack:focus-visible { outline: none; }
 .stack-hint { position: absolute; right: 0; bottom: -1.6rem; font-size: var(--font-size-small); color: var(--color-muted); white-space: nowrap; }
 .stack:hover .stack-hint, .stack:focus-visible .stack-hint { color: var(--color-accent); }
@@ -252,7 +261,7 @@ input[type="checkbox"]:checked::before { content: "✓"; font-size: 1rem; font-w
   <section>
     <h2 class="label">What changed from version 1</h2>
     <ul class="small">
-      <li>The "Open folder" button is gone. Classwork sticks out from behind the cover. On hover it fans out at an angle in the highlight color, and clicking it opens the folder. <kbd>Enter</kbd> still opens it from the keyboard.</li>
+      <li>The "Open folder" button is gone. Classwork sticks out from behind the cover. On hover it fans out at an angle in the highlight color, and clicking it opens the folder. <kbd>Enter</kbd> still opens it from the keyboard, but the cover no longer says so.</li>
       <li>The "cover" link is gone. A full-width <b>Close folder</b> strip runs along the bottom of an open folder and lights up on hover. <b>− Shelf</b> (key <kbd>M</kbd>) minimizes straight back to the shelf.</li>
       <li>The timeline is live: drag to move, drag the right edge to change length, and bars stack into extra rows when they overlap. The extra column on the end lets you drag past the last day.</li>
       <li>Materials use the app's own checkboxes, the same ones used for standards. Ticked items are crossed out.</li>
@@ -433,11 +442,17 @@ function shelfView() {
 function coverView(f) {
   const n = Math.min(f.pages.length, 6);
   const stack = el("button", { class: "stack", "aria-label": `Open ${f.title} (${f.pages.length} classwork)`, onclick: () => go("open", f.id) });
+  const STEP = 20; // how far each sheet sticks out past the one in front of it
+  stack.style.right = `-${n * STEP + 4}px`;
+  const pages = order(f);
   for (let i = n - 1; i >= 0; i--) {
-    const sheet = el("span", { class: "sheet", style: `top:${10 + i * 9}px; bottom:${28 + (n - i) * 7}px; right:${(n - 1 - i) * 9}px; width:calc(100% - ${(n - 1 - i) * 9}px)` });
+    const out = (n - 1 - i) * STEP;
+    const sheet = el("span", { class: "sheet", style: `top:${10 + i * 9}px; bottom:${28 + (n - i) * 7}px; right:${out}px; width:calc(100% - ${out}px)` },
+      el("span", { class: "sheet-title", "aria-hidden": "true" }, pages[i].title));
     stack.append(sheet);
   }
-  stack.append(el("span", { class: "stack-hint" }, `Open (${f.pages.length}) `, key("Enter")));
+  // Enter still opens the folder from the keyboard; it just isn't printed here.
+  stack.append(el("span", { class: "stack-hint num" }, `${f.pages.length} classwork`));
   stack.addEventListener("mouseenter", () => fan(stack, true));
   stack.addEventListener("mouseleave", () => fan(stack, false));
   stack.addEventListener("focus", () => fan(stack, true));
