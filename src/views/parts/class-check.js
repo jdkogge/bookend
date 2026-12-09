@@ -148,13 +148,22 @@ export function openClassCheck({ classId, title, date, item, criteria, saved, ro
     });
 
     // The real full screen where the browser allows it (Safari uses the
-    // webkit name); otherwise the window already fills the page.
-    const canFull = !!(dialog.requestFullscreen ?? dialog.webkitRequestFullscreen);
+    // webkit name); otherwise the window already fills the page. Browsers
+    // won't make a <dialog> itself full screen, so the whole page goes full
+    // screen and the class check (which fills the page) stays on top.
+    const root = document.documentElement;
+    const canFull = !!(root.requestFullscreen ?? root.webkitRequestFullscreen);
     if (!canFull) fullButton.hidden = true;
     fullButton.addEventListener("click", () => {
       const inFull = document.fullscreenElement || document.webkitFullscreenElement;
       if (inFull) (document.exitFullscreen ?? document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
-      else Promise.resolve((dialog.requestFullscreen ?? dialog.webkitRequestFullscreen).call(dialog)).catch(() => {});
+      else {
+        try {
+          Promise.resolve((root.requestFullscreen ?? root.webkitRequestFullscreen).call(root)).catch(() => {});
+        } catch {
+          // fine: the window already fills the page
+        }
+      }
     });
     const onFull = () => {
       fullButton.textContent = document.fullscreenElement || document.webkitFullscreenElement ? "Leave full screen" : "Full screen";
@@ -174,7 +183,7 @@ export function openClassCheck({ classId, title, date, item, criteria, saved, ro
     dialog.addEventListener("close", async () => {
       document.removeEventListener("fullscreenchange", onFull);
       document.removeEventListener("webkitfullscreenchange", onFull);
-      if (document.fullscreenElement === dialog || document.webkitFullscreenElement === dialog) {
+      if (document.fullscreenElement === root || document.webkitFullscreenElement === root) {
         (document.exitFullscreen ?? document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
       }
       dialog.remove();
