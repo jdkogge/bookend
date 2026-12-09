@@ -1,4 +1,4 @@
-// "Jobs" in a unit's or classwork's editor (Plans): which job folders and
+// "Jobs" in a unit's or classwork's editor (Plans): which job groups and
 // jobs are needed on days with this work ("Clay" for a clay unit). It
 // changes the same Where used → Days as Setup → Jobs, so both agree.
 
@@ -32,7 +32,7 @@ export function workJobsField(workId, what) {
     fill(summary, names.length ? names.join(", ") : h("span", { class: "muted" }, "None"));
   }
 
-  // "Primary · every day": a folder or job that already has classes; adding
+  // "Primary · every day": a job group or job that already has classes; adding
   // this work limits it to those classes on these days.
   const limits = (scope) => {
     const s = liveScope(cleanScope(scope), data);
@@ -46,7 +46,7 @@ export function workJobsField(workId, what) {
     const warn = (scope, on) => (!on && limits(scope) ? "has classes set: ticking it limits it to days with this work" : "");
     const folderItems = jobFolders(data.jobs).map((f) => {
       const n = data.jobs.filter((j) => folderOf(j) === f).length;
-      return { id: `folder:${f}`, label: `${f} (folder, ${n} ${n === 1 ? "job" : "jobs"})`, detail: warn(data.folders[f], current.folders.includes(f)), group: "Folders" };
+      return { id: `folder:${f}`, label: `${f} (group, ${n} ${n === 1 ? "job" : "jobs"})`, detail: warn(data.folders[f], current.folders.includes(f)), group: "Job groups" };
     });
     const jobItems = data.jobs.map((j) => ({
       id: `job:${j.id}`,
@@ -56,7 +56,7 @@ export function workJobsField(workId, what) {
     }));
     const ids = await openPickDialog({
       title: "Jobs needed",
-      intro: `Tick a folder to use all its jobs, or single jobs. They show in a class on days it has this ${what}.`,
+      intro: `Tick a group to use all its jobs, or single jobs. They show in a class on days it has this ${what}.`,
       items: [...folderItems, ...jobItems],
       selected: [...current.folders.map((f) => `folder:${f}`), ...current.jobIds.map((id) => `job:${id}`)],
     });

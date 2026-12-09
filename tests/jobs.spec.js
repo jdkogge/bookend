@@ -130,7 +130,7 @@ test("a job can be for some classes only, and for days with one lesson in a unit
   await expect(page.locator(".itinerary")).not.toContainText("Clay collector");
 });
 
-test("jobs can go in folders that open and close", async ({ page }) => {
+test("jobs can go in groups that open and close", async ({ page }) => {
   await page.goto("/#/settings/jobs");
   await page.evaluate(async () => {
     const j = await import("/src/data/jobs.js");
@@ -140,9 +140,9 @@ test("jobs can go in folders that open and close", async ({ page }) => {
   const section = page.locator("#jobs");
 
   // + Add folder: name it, then tick the jobs that go in it.
-  await section.getByRole("button", { name: "+ Add folder" }).click();
-  await page.getByRole("dialog", { name: "New folder" }).getByLabel("Folder name").fill("Clay");
-  await page.getByRole("dialog", { name: "New folder" }).getByRole("button", { name: "Save" }).click();
+  await section.getByRole("button", { name: "+ Add group" }).click();
+  await page.getByRole("dialog", { name: "New group" }).getByLabel("Group name").fill("Clay");
+  await page.getByRole("dialog", { name: "New group" }).getByRole("button", { name: "Save" }).click();
   const pick = page.getByRole("dialog", { name: "Jobs in Clay" });
   await pick.getByRole("checkbox", { name: /Clay collector/ }).check();
   await pick.getByRole("button", { name: /Done|Save|OK/ }).click();
@@ -150,25 +150,25 @@ test("jobs can go in folders that open and close", async ({ page }) => {
   await expect(clay.getByRole("textbox")).toHaveValue("Clay collector");
 
   // A job's Folder menu moves it in.
-  await section.getByLabel("Table wiper: folder").selectOption("Clay");
+  await section.getByLabel("Table wiper: group").selectOption("Clay");
   await expect(clay.getByRole("textbox")).toHaveCount(2);
 
   // Close the folder: its jobs are hidden, and it stays closed after a reload.
   const toggle = section.getByRole("button", { name: /Clay · 2 jobs/ });
   await toggle.click();
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(section.getByLabel("Table wiper: folder")).toHaveCount(0);
+  await expect(section.getByLabel("Table wiper: group")).toHaveCount(0);
   await page.reload();
   await expect(section.getByRole("button", { name: /Clay · 2 jobs/ })).toHaveAttribute("aria-expanded", "false");
   await section.getByRole("button", { name: /Clay · 2 jobs/ }).click();
 
   // Rename, then remove the folder: the jobs stay.
-  await section.getByRole("button", { name: "Rename folder Clay" }).click();
-  await page.getByRole("dialog").getByLabel("Folder name").fill("Clay days");
+  await section.getByRole("button", { name: "Rename group Clay" }).click();
+  await page.getByRole("dialog").getByLabel("Group name").fill("Clay days");
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
   await expect(section.getByRole("list", { name: "Jobs in Clay days" }).getByRole("textbox")).toHaveCount(2);
-  await section.getByRole("button", { name: "Remove folder Clay days" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Remove folder" }).click();
+  await section.getByRole("button", { name: "Remove group Clay days" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Remove group" }).click();
   await expect(section.getByRole("list", { name: /Jobs in/ })).toHaveCount(0);
   await expect(section.getByRole("textbox")).toHaveCount(3);
 });
@@ -204,7 +204,7 @@ async function twoClasses(page) {
   });
 }
 
-test("a folder's Where used covers all its jobs: a Clay folder on clay days, a Primary folder for a grade band", async ({ page }) => {
+test("a group's Where used covers all its jobs: a Clay group on clay days, a Primary group for a grade band", async ({ page }) => {
   const ids = await twoClasses(page);
   await page.evaluate(async () => {
     const j = await import("/src/data/jobs.js");
@@ -259,8 +259,8 @@ test("a folder's Where used covers all its jobs: a Clay folder on clay days, a P
 
   // A folder rename keeps where it's used.
   await page.goto("/#/settings/jobs");
-  await section.getByRole("button", { name: "Rename folder Clay" }).click();
-  await page.getByRole("dialog").getByLabel("Folder name").fill("Clay days");
+  await section.getByRole("button", { name: "Rename group Clay" }).click();
+  await page.getByRole("dialog").getByLabel("Group name").fill("Clay days");
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
   await expect(section).toContainText("Wherever Clay days is used");
 });
@@ -286,7 +286,7 @@ test("jobs can rotate every school day", async ({ page }) => {
   await expect(box(page)).toContainText("Dec 7");
 });
 
-test("a unit's editor in Plans picks the job folders and jobs it needs", async ({ page }) => {
+test("a unit's editor in Plans picks the job groups and jobs it needs", async ({ page }) => {
   const ids = await twoClasses(page);
   await page.evaluate(async (unitId) => {
     const j = await import("/src/data/jobs.js");
@@ -302,7 +302,7 @@ test("a unit's editor in Plans picks the job folders and jobs it needs", async (
   await expect(jobs).toContainText("None");
   await jobs.getByRole("button", { name: /Choose jobs/ }).click();
   const dialog = page.getByRole("dialog", { name: "Jobs needed" });
-  await dialog.getByRole("checkbox", { name: /Clay \(folder, 2 jobs\)/ }).check();
+  await dialog.getByRole("checkbox", { name: /Clay \(group, 2 jobs\)/ }).check();
   await dialog.getByRole("checkbox", { name: /Table wiper/ }).check();
   await dialog.getByRole("button", { name: /Done|Save|OK/ }).click();
   await expect(jobs).toContainText("Clay (2 jobs), Table wiper");

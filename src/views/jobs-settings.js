@@ -1,7 +1,7 @@
 // Setup sections: Jobs (each needs one or more students) and Table jobs
 // (one seat at every table does it, like "Reds get clay"). Both are built
 // here from one list of jobs, split by job.perTable, and share folders.
-// "Where used" can be set on a folder (Clay: on days with the clay units;
+// "Where used" can be set on a job group (Clay: on days with the clay units;
 // Primary: K–2nd) or on one job, by classes, grade bands, and units or
 // classwork. A job with nothing set sleeps: it stays here but shows
 // nowhere. Not by classwork type: not every lesson needs a table wiper.
@@ -79,17 +79,17 @@ function jobListSection({ table }) {
     table
       ? h("p", { class: "small" }, "Jobs done by one seat at every table, like “Reds get clay”. Students learn which seat is theirs, so no seating chart is needed. The seat moves on each time jobs rotate.")
       : h("p", { class: "small" }, "Jobs for students, like Materials helper. See who has which job on the Classes tab."),
-    h("p", { class: "small" }, "Use ", h("strong", {}, "Where used…"), ` to pick the classes or days for a job (${table ? "Clay getter" : "Clay collector"} on clay days), or for a whole folder. Jobs used nowhere are dimmed and skipped.`),
+    h("p", { class: "small" }, "Use ", h("strong", {}, "Where used…"), ` to pick the classes or days for a job (${table ? "Clay getter" : "Clay collector"} on clay days), or for a whole group. Jobs used nowhere are dimmed and skipped.`),
     table ? h("p", {}, h("label", {}, "Seats are named by ", seatKind), " ", seatCount, " ", seatNames) : null,
     h(
       "div",
       { class: "button-row" },
       h("button", { type: "button", onclick: () => add() }, table ? "+ Add table job" : "+ Add job"),
-      h("button", { type: "button", onclick: () => addFolder() }, "+ Add folder"),
+      h("button", { type: "button", onclick: () => addFolder() }, "+ Add group"),
     ),
     list,
     table
-      ? h("p", { class: "muted small" }, "Table jobs rotate along with the other jobs (Setup → Jobs). Folders are shared with Jobs.")
+      ? h("p", { class: "muted small" }, "Table jobs rotate along with the other jobs (Setup → Jobs). Job groups are shared with Jobs.")
       : [
           h("p", {}, h("label", { class: "check-label", for: "jobs-auto" }, auto, " Rotate automatically"), " ", rotate),
           h("p", { class: "muted small" }, "Jobs move on to the next students in the roster (alphabetical), so everyone gets a turn before anyone repeats. A class only rotates the jobs it needs that week or day. A week or day you change by hand stays as you set it."),
@@ -161,8 +161,8 @@ function jobListSection({ table }) {
               h("span", { class: "muted small" }, ` · ${inside.length} ${inside.length === 1 ? "job" : "jobs"}`),
             ),
             h("button", { type: "button", class: "small-button", "aria-label": `Where ${folder} is used`, onclick: () => editScope({ folder }) }, "Where used…"),
-            h("button", { type: "button", class: "small-button", "aria-label": `Rename folder ${folder}`, onclick: () => renameFolder(folder) }, "Rename…"),
-            h("button", { type: "button", class: "small-button", "aria-label": `Remove folder ${folder}`, onclick: () => removeFolder(folder) }, "Remove folder…"),
+            h("button", { type: "button", class: "small-button", "aria-label": `Rename group ${folder}`, onclick: () => renameFolder(folder) }, "Rename…"),
+            h("button", { type: "button", class: "small-button", "aria-label": `Remove group ${folder}`, onclick: () => removeFolder(folder) }, "Remove group…"),
           ),
           h("p", { class: "muted small job-folder-scope" }, scopeText(lists.folders[folder], lists) || ["Not in use yet. Choose ", h("strong", {}, "Where used…"), " to put these jobs to work."]),
           open ? h("ol", { class: "plain-list job-list job-folder-list", "aria-label": `Jobs in ${folder}` }, inside.map((job, i) => jobRow(job, i, inside.length))) : null,
@@ -194,18 +194,18 @@ function jobListSection({ table }) {
     const NEW = "\u0000new";
     const folder = h(
       "select",
-      { "aria-label": `${job.name}: folder` },
-      h("option", { value: "", selected: !folderOf(job) }, "No folder"),
+      { "aria-label": `${job.name}: group` },
+      h("option", { value: "", selected: !folderOf(job) }, "No group"),
       jobFolders(allJobs).map((f) => h("option", { value: f, selected: f === folderOf(job) }, f)),
-      h("option", { value: NEW }, "New folder…"),
+      h("option", { value: NEW }, "New group…"),
     );
     folder.addEventListener("change", async () => {
       let value = folder.value;
       if (value === NEW) {
-        value = await askFolderName("New folder", "");
+        value = await askFolderName("New group", "");
         if (value === null) return draw(); // cancelled: put the menu back
       }
-      await setJobsFolder([job.id], value, value ? "Move job to folder" : "Take job out of folder");
+      await setJobsFolder([job.id], value, value ? "Move job to group" : "Take job out of group");
     });
     const own = scopeText(job, lists);
     const inFolder = folderOf(job) && folderInUse(folderOf(job));
@@ -233,7 +233,7 @@ function jobListSection({ table }) {
   async function askFolderName(title, value) {
     const values = await openFormDialog({
       title,
-      fields: [{ name: "name", label: "Folder name", required: true, value }],
+      fields: [{ name: "name", label: "Group name", required: true, value }],
       submitLabel: "Save",
     });
     return values ? values.name.trim() || null : null;
@@ -241,12 +241,12 @@ function jobListSection({ table }) {
 
   // A new folder, and which jobs go in it.
   async function addFolder() {
-    if (!jobs.length) return cantDo(`No ${noun}s yet. Add a ${noun} first, then put it in a folder.`);
-    const folder = await askFolderName("New folder", "");
+    if (!jobs.length) return cantDo(`No ${noun}s yet. Add a ${noun} first, then put it in a group.`);
+    const folder = await askFolderName("New group", "");
     if (!folder) return;
     const ids = await openPickDialog({
       title: `Jobs in ${folder}`,
-      intro: `Tick the ${noun}s to put in this folder.`,
+      intro: `Tick the ${noun}s to put in this group.`,
       items: jobs.map((j) => ({ id: j.id, label: j.name, detail: folderOf(j) ? `now in ${folderOf(j)}` : "" })),
       selected: jobs.filter((j) => folderOf(j) === folder).map((j) => j.id),
     });
@@ -254,15 +254,15 @@ function jobListSection({ table }) {
   }
 
   async function renameFolder(folder) {
-    const name = await askFolderName(`Rename folder ${folder}`, folder);
+    const name = await askFolderName(`Rename group ${folder}`, folder);
     if (name && name !== folder) await renameJobFolder(folder, name);
   }
 
   async function removeFolder(folder) {
     const ok = await confirmAction({
-      title: `Remove the folder “${folder}”?`,
-      message: "Its jobs stay, just not in a folder, and are no longer used where the folder was. Undo puts them back.",
-      confirmLabel: "Remove folder",
+      title: `Remove the group “${folder}”?`,
+      message: "Its jobs stay, just not in a group, and are no longer used where the group was. Undo puts them back.",
+      confirmLabel: "Remove group",
     });
     if (ok) await renameJobFolder(folder, "");
   }

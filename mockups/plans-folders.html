@@ -49,10 +49,25 @@ button:hover { background: var(--color-hover); }
 .small-button { padding: 0 var(--space-1, 4px); font-size: var(--font-size-label); }
 a { color: var(--color-accent); }
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-input[type="text"], input[type="search"], textarea, select {
+input[type="text"], input[type="search"], textarea {
   font: inherit; font-size: var(--font-size-small); color: var(--color-text); background: var(--color-bg);
   border: 1px solid var(--color-border-strong); border-radius: 0; padding: var(--space-1) var(--space-2); width: 100%;
 }
+/* Dropdowns: copied from the app (base.css select, .dropdown-list; ui/dropdown.js). */
+select {
+  font: inherit; color: var(--color-text); background-color: var(--color-bg);
+  border: 1px solid var(--color-border-strong); border-radius: 0; padding: var(--space-1) var(--space-2);
+  -webkit-appearance: none; appearance: none; padding-right: 1.75rem;
+  background-image: linear-gradient(45deg, transparent 50%, var(--color-text) 50%), linear-gradient(135deg, var(--color-text) 50%, transparent 50%);
+  background-position: calc(100% - 0.85rem) 55%, calc(100% - 0.85rem + 4px) 55%;
+  background-size: 4px 4px; background-repeat: no-repeat; cursor: pointer;
+}
+select.is-open { border-color: var(--color-text); }
+.dropdown-list { position: fixed; z-index: 50; margin: 0; padding: var(--space-1) 0; list-style: none; overflow-y: auto; box-sizing: border-box;
+  max-width: calc(100vw - 8px); color: var(--color-text); background: var(--color-bg); border: 1px solid var(--color-border-strong); }
+.dropdown-list li { padding: 0.2rem var(--space-3) 0.2rem 1.6rem; white-space: nowrap; cursor: pointer; position: relative; }
+.dropdown-list li.is-current::before { content: "✓"; position: absolute; left: 0.5rem; }
+.dropdown-list li.is-active { background: var(--color-hover); }
 textarea { resize: vertical; }
 
 /* Checkboxes: the app's own (base.css) */
@@ -276,7 +291,9 @@ input[type="checkbox"]:checked::before { content: "✓"; font-size: 1rem; font-w
 .rp { margin-bottom: var(--space-3); }
 .rp > .label { display: block; margin-bottom: 2px; }
 .rp-row { display: flex; gap: var(--space-2); }
-.rp select { display: block; max-width: 100%; }
+.rp select { display: block; width: 100%; max-width: 28rem; }
+.type-row { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
+.type-row select { flex: 1; min-width: 0; max-width: 16rem; }
 .dates { list-style: none; padding: 0; margin: 0; }
 .dates li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--space-2); padding: 2px 0; border-bottom: 1px solid var(--color-border); }
 .nudges { display: inline-flex; gap: 2px; }
@@ -452,6 +469,61 @@ function el(tag, attrs = {}, ...kids) {
 }
 const key = (k) => el("kbd", {}, k);
 
+// Type at the top of the right panel and the full page.
+const TYPES = ["Lesson / work day", "Do-now", "Exit ticket", "Quiz / test", "Project work", "Critique", "Reading response", "Other"];
+function typeRow(p, id) {
+  const sel = el("select", { id, "aria-label": "Type", onchange: () => { p.type = sel.value; p.quick = /Do-now|Exit/.test(p.type); render(); } }, TYPES.map((t) => el("option", { selected: t === p.type }, t)));
+  return el("div", { class: "type-row small" }, sel, el("span", { class: "muted num" }, daysText(p)));
+}
+
+// The app's own dropdown list (a small copy of ui/dropdown.js): clicking a
+// dropdown, or ↓ ↑ Space Enter, opens a square list instead of the browser's menu.
+let dd = null;
+function ddOpen(select) {
+  ddClose();
+  const opts = [...select.options], list = el("ul", { class: "dropdown-list", "aria-hidden": "true" });
+  let active = select.selectedIndex;
+  const items = opts.map((o, i) => el("li", { class: i === select.selectedIndex ? "is-current" : "", onmousedown: (e) => e.preventDefault(), onmousemove: () => mark(i), onclick: () => pick(i) }, o.textContent));
+  items.forEach((li) => list.append(li));
+  document.body.append(list);
+  const r = select.getBoundingClientRect();
+  list.style.font = getComputedStyle(select).font;
+  list.style.minWidth = r.width + "px";
+  list.style.left = Math.max(4, Math.min(r.left, innerWidth - list.offsetWidth - 4)) + "px";
+  const below = innerHeight - r.bottom - 8, above = r.top - 8, down = below >= Math.min(list.scrollHeight, 200) || below >= above;
+  const ht = Math.min(list.scrollHeight, down ? below : above);
+  list.style.maxHeight = ht + "px";
+  list.style.top = (down ? r.bottom - 1 : r.top - ht + 1) + "px";
+  function mark(i) { items[active]?.classList.remove("is-active"); active = i; items[i].classList.add("is-active"); items[i].scrollIntoView({ block: "nearest" }); }
+  function pick(i) { ddClose(); if (i !== select.selectedIndex) { select.selectedIndex = i; select.dispatchEvent(new Event("change", { bubbles: true })); } }
+  select.classList.add("is-open");
+  dd = { select, list, items, mark, pick, get active() { return active; } };
+  mark(Math.max(0, active));
+}
+function ddClose() { if (!dd) return; dd.list.remove(); dd.select.classList.remove("is-open"); dd = null; }
+document.addEventListener("mousedown", (e) => {
+  const s = e.target.closest?.("select");
+  if (!s || e.button !== 0) return;
+  e.preventDefault();
+  if (dd?.select === s) return ddClose();
+  s.focus({ preventScroll: true });
+  ddOpen(s);
+}, true);
+document.addEventListener("pointerdown", (e) => { if (dd && !dd.list.contains(e.target) && e.target !== dd.select) ddClose(); }, true);
+document.addEventListener("scroll", (e) => { if (dd && !dd.list.contains(e.target)) ddClose(); }, true);
+addEventListener("resize", ddClose);
+document.addEventListener("keydown", (e) => {
+  const s = e.target;
+  if (!(s instanceof HTMLSelectElement)) return;
+  const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  if (dd?.select !== s) { if (["ArrowDown", "ArrowUp", " ", "Enter"].includes(e.key)) { stop(); ddOpen(s); } return; }
+  if (e.key === "ArrowDown") { stop(); dd.mark(Math.min(dd.items.length - 1, dd.active + 1)); }
+  else if (e.key === "ArrowUp") { stop(); dd.mark(Math.max(0, dd.active - 1)); }
+  else if (e.key === "Enter" || e.key === " ") { stop(); dd.pick(dd.active); }
+  else if (e.key === "Escape") { stop(); ddClose(); }
+  else if (e.key === "Tab") ddClose();
+}, true);
+
 // Classwork details the app already has: scoring, dates by class, jobs, labels.
 const SCORING = ["Not graded", "Simple range", "Complete / partial / missing", "Rubric"];
 const scoringOf = (p) => p.scoring ?? (p.rubric ? "Rubric" : p.quick ? "Complete / partial / missing" : /Project|Quiz/.test(p.type) ? "Simple range" : "Not graded");
@@ -536,11 +608,11 @@ function render(direction) {
   const tools = [];
   if (S.view === "shelf") tools.push(el("button", { onclick: newFolder }, "+ New folder ", key("N")), el("button", {}, "+ New classwork ", key("⇧N")));
   if (S.view === "cover") tools.push(el("button", {}, "Shelves… ", key("F")), el("button", {}, "Reuse for another grade…"), el("button", {}, "Schedule… ", key("⇧S")));
-  if (S.view === "page" && P()?.rubric) tools.push(el("button", {}, "Edit rubric ", key("E")));
+  if (S.view === "page" && P() && scoringOf(P()) === "Rubric") tools.push(el("button", {}, "Edit rubric ", key("E")));
   if ((S.view === "page" || S.view === "open") && P()?.quick) tools.push(el("button", {}, "Print slips… ", key("⇧P")));
   if (S.view === "open") {
     tools.push(el("button", { onclick: () => document.querySelector(".page.blank input")?.focus() }, "+ New classwork ", key("I")), el("button", {}, "+ Add existing…"));
-    if (P()?.rubric) tools.push(el("button", {}, "Edit rubric ", key("E")));
+    if (P() && scoringOf(P()) === "Rubric") tools.push(el("button", {}, "Edit rubric ", key("E")));
   }
   const barRow = el("div", { class: "bar-row" }, path, el("span", { class: "spacer" }), tools);
 
@@ -725,15 +797,14 @@ function openView(f) {
 function pageView(f, p) {
   const pick = (label, i, on) => { const id = `fp-${i}`; return el("div", { class: "pick-item" }, el("input", { type: "checkbox", id, checked: on }), el("label", { for: id }, label)); };
   const mats = (p.materials || []).map(([t, done], i) => pick(t, "m" + i, done));
-  const TYPES = ["Lesson / work day", "Do-now", "Exit ticket", "Quiz / test", "Project work", "Critique", "Reading response", "Other"];
   return el("div", { class: "page full" },
     el("div", { class: "full-head" },
-      el("span", { class: "when num" }, `${daysText(p)} · in ${f.title}`), el("span", { class: "spacer" }),
+      el("span", { class: "when num" }, `in ${f.title}`), el("span", { class: "spacer" }),
       el("button", { class: "icon-button", title: "Back to the folder (Esc)", "aria-label": "Back to the folder (Esc)", onclick: () => go("open", f.id, "out") }, el("span", { "aria-hidden": "true" }, "✕"))),
     el("h2", { contenteditable: "true", spellcheck: "false" }, p.title),
+    typeRow(p, "fp-type"),
     el("div", { class: "full-cols" },
       el("div", {},
-        el("div", { class: "rp" }, el("label", { class: "label", for: "fp-type" }, "Type"), el("select", { id: "fp-type" }, TYPES.map((t) => el("option", { selected: t === p.type }, t)))),
         p.quick ? el("div", { class: "rp" }, el("span", { class: "label" }, "Question"), el("textarea", { rows: 2, "aria-label": "Question" }, "What did you notice today?")) : null,
         el("div", { class: "rp" }, el("span", { class: "label" }, "Lesson notes"), el("textarea", { rows: 8, "aria-label": "Lesson notes" }, p.notes || "")),
         el("div", { class: "rp" }, el("span", { class: "label" }, "Materials – this classwork only"), mats.length ? mats : el("p", { class: "add-line" }, "None yet"), el("p", { class: "add-line" }, "+ Add")),
@@ -766,7 +837,7 @@ function rightPanel(f) {
     el("div", { class: "rp-head" }, el("p", { class: "label" }, "Selected classwork"),
       el("button", { class: "icon-button", title: "Open full page (Enter)", "aria-label": "Open full page (Enter)", onclick: () => go("page") }, el("span", { "aria-hidden": "true" }, "⤢"))),
     el("h3", {}, p.title),
-    el("div", { class: "rp rp-row small num" }, el("span", {}, p.type), el("span", { class: "muted" }, daysText(p))),
+    typeRow(p, "rp-type"),
     scoringField(p, "rp-scoring"),
     datesField(f, p, true),
     el("div", { class: "rp" }, el("span", { class: "label" }, `Covers (from ${f.title})`),
@@ -774,7 +845,7 @@ function rightPanel(f) {
       f.targets.map((t, i) => pick(t, "t" + i, i === 0))),
     el("div", { class: "rp" }, el("span", { class: "label" }, "Lesson notes"), el("textarea", { rows: 3, "aria-label": "Lesson notes" }, p.notes || "")),
     jobsField(p),
-    el("p", { class: "small muted" }, "Type, labels, materials and more: ", el("button", { class: "small-button", onclick: () => go("page") }, "⤢ full page")));
+    el("p", { class: "small muted" }, "Labels, materials and more: ", el("button", { class: "small-button", onclick: () => go("page") }, "⤢ full page")));
 }
 
 // ── Actions ──────────────────────────────────────────────────
@@ -816,7 +887,7 @@ function newFolder() {
 }
 
 document.addEventListener("keydown", (e) => {
-  if (e.target.closest("input, textarea, [contenteditable]")) { if (e.key === "Escape") e.target.blur(); return; }
+  if (e.target.closest("input, textarea, select, [contenteditable]")) { if (e.key === "Escape") e.target.blur(); return; }
   const f = F();
   if (e.key === "[") { S.leftHidden = !S.leftHidden; render(); return; }
   if (e.key === "]") { S.rightHidden = !S.rightHidden; render(); return; }

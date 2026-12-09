@@ -106,7 +106,7 @@ export const folderOf = (job) => job.folder?.trim() ?? "";
 export const jobFolders = (jobs) => [...new Set(jobs.map(folderOf).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 
 // Put jobs in a folder ("" takes them out of any folder).
-export function setJobsFolder(ids, folder, label = "Move jobs to folder") {
+export function setJobsFolder(ids, folder, label = "Move jobs to group") {
   return write(["jobs"], async (tx) => {
     const store = tx.objectStore("jobs");
     for (const id of ids) {
@@ -132,7 +132,7 @@ export async function renameJobFolder(oldName, newName) {
       if (job) await store.put({ ...job, folder: name });
     }
     if (scope) await tx.objectStore(SETTINGS_STORE).put(next, "jobFolders");
-  }, { label: name ? "Rename folder" : "Remove folder" });
+  }, { label: name ? "Rename job group" : "Remove job group" });
   if (scope) document.dispatchEvent(new CustomEvent("settingschange", { detail: { name: "jobFolders" } }));
 }
 
@@ -142,7 +142,7 @@ export const listFolderScopes = async () => (await getSetting("jobFolders", {}))
 export async function setFolderScope(folder, scope) {
   const folders = await listFolderScopes();
   const value = { ...folders, [folder]: cleanScope(scope) };
-  await write([], (tx) => tx.objectStore(SETTINGS_STORE).put(value, "jobFolders"), { label: "Change folder" });
+  await write([], (tx) => tx.objectStore(SETTINGS_STORE).put(value, "jobFolders"), { label: "Change job group" });
   document.dispatchEvent(new CustomEvent("settingschange", { detail: { name: "jobFolders" } }));
 }
 
