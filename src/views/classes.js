@@ -117,8 +117,8 @@ function studentPanel(student, klass, { onRename, onRemove, hearts, classHearts,
     h(
       "div",
       { class: "heart-buttons" },
-      h("button", { type: "button", class: "small-button", onclick: () => onHeart(1), "aria-label": "Give a star" }, "+ ★"),
       h("button", { type: "button", class: "small-button", onclick: () => onHeart(-1), "aria-label": "Take back a star" }, "− ★"),
+      h("button", { type: "button", class: "small-button", onclick: () => onHeart(1), "aria-label": "Give a star" }, "+ ★"),
     ),
     h(
       "dl",
@@ -227,8 +227,8 @@ function createView(showDetail) {
       h("label", { for: "heart-period", class: "label-inline" }, "Stars"),
       select,
       h("span", { class: "heart-count num class-hearts", "aria-label": `Class stars: ${classTotal}` }, `Class ★ ${classTotal}`),
-      h("button", { type: "button", class: "small-button", "aria-label": "Give the class a star", onclick: () => giveHearts(1, { toClass: true }) }, "+ ★"),
       h("button", { type: "button", class: "small-button", "aria-label": "Take back a class star", onclick: () => giveHearts(-1, { toClass: true }) }, "− ★"),
+      h("button", { type: "button", class: "small-button", "aria-label": "Give the class a star", onclick: () => giveHearts(1, { toClass: true }) }, "+ ★"),
       h(
         "button",
         { type: "button", class: "small-button", onclick: () => openHeartsSummary({ classId: klass.id, className: classLabelOf(klass), students, periods, periodId: period().id }) },

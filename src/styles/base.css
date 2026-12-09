@@ -1579,7 +1579,7 @@ body.is-typing .toolbar-empty {
   margin-bottom: var(--space-3);
 }
 
-/* Student panel: + ★ and − ★ side by side, under the star count */
+/* Student panel: − ★ and + ★ side by side (+ on the right), under the star count */
 .heart-buttons {
   display: flex;
   gap: var(--space-2);
