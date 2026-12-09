@@ -81,11 +81,18 @@ export function keyName(event) {
   return parts.join("+");
 }
 
-// How a key is shown on screen, e.g. "c" -> ["C"], "Shift+C" -> ["Shift", "C"].
+// Symbols that need Shift on a standard US keyboard.
+const SHIFTED_SYMBOLS = '~!@#$%^&*()_+{}|:"<>?';
+
+// How a key is shown on screen, e.g. "c" -> ["C"], "Shift+C" -> ["Shift", "C"], "?" -> ["Shift", "?"].
 export function displayKeys(key) {
   if (!key) return [];
   const pretty = { ArrowLeft: "←", ArrowRight: "→", ArrowUp: "↑", ArrowDown: "↓", Escape: "Esc", Meta: "⌘", Backspace: "⌫", Enter: "↵" };
-  return key.split("+").map((part) => pretty[part] ?? (part.length === 1 ? part.toUpperCase() : part));
+  const parts = key.split("+").map((part) => pretty[part] ?? (part.length === 1 ? part.toUpperCase() : part));
+  // Symbols like "?" are typed with Shift, so show the Shift key too
+  // (otherwise "?" reads as "press the / key").
+  if (key.length === 1 && SHIFTED_SYMBOLS.includes(key)) parts.unshift("Shift");
+  return parts;
 }
 
 export function isTyping(target) {
