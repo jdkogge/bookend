@@ -143,8 +143,8 @@ function feedbackSlip(s) {
     h("p", { class: "slip-question" }, s.question),
     s.targets.length ? h("p", { class: "slip-target" }, `${s.targets.length > 1 ? words().Many : words().One}: ${s.targets.join(" · ")}`) : null,
     h("div", { class: "slip-blanks slip-partners" }, blank("Partner A", "is-partner-a"), blank("Partner B", "is-partner-b")),
-    section("Glow", "what’s working"),
-    section("Grow", "what could be stronger"),
+    section("Glow", "what I did well"),
+    section("Grow", "what I can do better"),
     section("Change", "what I will change"),
   );
 }
