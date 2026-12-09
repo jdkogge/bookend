@@ -1540,8 +1540,11 @@ function createView(showDetail, setPanels) {
   // How far in each level is, for the zoom in/out motion.
   const DEPTH = { shelf: 0, cover: 1, open: 2, page: 3 };
   const folderLabel = (u) => (masterOf(u, units) ? `${unitName(u)} · ${gradeText(u, bands)}` : unitName(u));
-  // The sheets sticking out of a cover: main classwork only, never quick checks.
-  const mainWork = (items) => [...items].sort(timelineOrder).filter((i) => !isQuick(i.type));
+  const mainWork = (items) => {
+    const sorted = [...items].sort(timelineOrder);
+    const main = sorted.filter((i) => !isQuick(i.type));
+    return main.length ? main : sorted;
+  };
   function countText(items) {
     const q = items.filter((i) => isQuick(i.type)).length;
     const m = items.length - q;
