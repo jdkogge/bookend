@@ -46,6 +46,7 @@ h1, h2, h3, h4, p, ul, ol { margin: 0; }
 kbd { display: inline-block; min-width: 1.6em; padding: 0 0.35em; font-family: var(--font-body); font-size: var(--font-size-label); line-height: 1.4; text-align: center; border: 1px solid var(--color-border-strong); color: var(--color-text); }
 button { font: inherit; font-size: var(--font-size-small); color: var(--color-text); background: transparent; border: 1px solid var(--color-border-strong); padding: 2px var(--space-2); cursor: pointer; }
 button:hover { background: var(--color-hover); }
+.small-button { padding: 0 var(--space-1, 4px); font-size: var(--font-size-label); }
 a { color: var(--color-accent); }
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 input[type="text"], input[type="search"], textarea, select {
@@ -275,6 +276,13 @@ input[type="checkbox"]:checked::before { content: "✓"; font-size: 1rem; font-w
 .rp { margin-bottom: var(--space-3); }
 .rp > .label { display: block; margin-bottom: 2px; }
 .rp-row { display: flex; gap: var(--space-2); }
+.rp select { display: block; max-width: 100%; }
+.dates { list-style: none; padding: 0; margin: 0; }
+.dates li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px var(--space-2); padding: 2px 0; border-bottom: 1px solid var(--color-border); }
+.nudges { display: inline-flex; gap: 2px; }
+.label-buttons { display: flex; flex-wrap: wrap; gap: 4px; }
+.label-buttons [aria-pressed="true"] { outline: 1px solid var(--color-accent); color: var(--color-accent); }
+.full-foot { display: flex; gap: var(--space-2); border-top: 1px solid var(--color-border); padding-top: var(--space-2); }
 
 /* Static extras below */
 .dialog { max-width: 30rem; border: 1px solid var(--color-border-strong); padding: var(--space-3) var(--space-4); }
@@ -334,6 +342,7 @@ input[type="checkbox"]:checked::before { content: "✓"; font-size: 1rem; font-w
       <li>Sorting folders become shelves (and smart shelves).</li>
       <li>Single click shows a classwork in the right panel; double-click or ⤢ opens it full page.</li>
       <li>Short timeline bars show the first letter, followed by "…" when it fits.</li>
+      <li>Every classwork feature the app has stays: scoring, dates by class, jobs, color labels, print slips, duplicate, delete. The right panel shows the everyday ones; the full page shows all.</li>
     </ul>
   </section>
 </div>
@@ -347,13 +356,14 @@ const folders = [
     objectives: ["Students weave a small piece on a cardboard loom.", "Students compare three fiber processes."],
     standards: [STD("VA:Cr1.1.6", "Combine concepts collaboratively to generate ideas."), STD("VA:Cr2.1.6", "Demonstrate openness in trying new ideas, materials and methods."), STD("VA:Cr2.2.6", "Explain environmental implications of conservation of materials.")],
     targets: ["I can weave over and under to make a pattern.", "I can explain warp and weft."],
-    scheduled: "Period 4 (6th grade) · starts Mon Jan 11",
+    scheduled: "Period 4, Period 6 · start Mon Jan 11",
+    classes: [["Period 4", "2027-01-11"], ["Period 6", "2027-01-11"]], jobs: "Fiber (3 jobs)",
     materials: [["Yarn, 6 colors", true], ["Tapestry needles (30)", false], ["Cardboard for looms", false]],
     links: ["Weaving slides", "Loom setup video"],
     copies: [{ id: "fiber3", title: "Fiber art", grade: "3" }, { id: "fiber1", title: "Fiber art", grade: "1" }],
     pages: [
       { id: "p1", title: "Warm-up: textures", type: "Do-now", quick: true, start: 1, days: 1, cov: 1 },
-      { id: "p2", title: "Weaving: plain weave", type: "Project work", start: 2, days: 4, cov: 2, rubric: "Weaving rubric · 4 criteria", notes: "Day 2: demo plain weave. Days 3–4: work time. Day 5: finish edges.", materials: [["Pre-cut looms, notched", true], ["Weaving demo board", false]] },
+      { id: "p2", title: "Weaving: plain weave", type: "Project work", start: 2, days: 4, cov: 2, rubric: "Weaving rubric · 4 criteria", notes: "Day 2: demo plain weave. Days 3–4: work time. Day 5: finish edges.", shift: { "Period 6": 1 }, jobs: "Loom passer", materials: [["Pre-cut looms, notched", true], ["Weaving demo board", false]] },
       { id: "p3", title: "Sewing: running stitch", type: "Project work", start: 6, days: 3, cov: 2, materials: [["Burlap squares", false]] },
       { id: "p4", title: "Knitting: finger knit", type: "Project work", start: 9, days: 3, cov: 1 },
       { id: "p5", title: "Gallery walk", type: "Critique", start: 12, days: 1, cov: 1 },
@@ -401,7 +411,8 @@ for (const c of fiber.copies) {
     objectives: ["Students carve, ink and pull a relief print.", "Students compare three print processes."],
     standards: [STD("VA:Cr1.2.8", "Collaboratively shape an artistic investigation."), STD("VA:Cr2.1.8", "Demonstrate willingness to experiment and take risks."), STD("VA:Pr5.1.8", "Collaboratively prepare and present artwork.")],
     targets: ["I can carve a block safely.", "I can pull an even print.", "I can explain what an edition is."],
-    scheduled: "Period 7 (8th grade) · starts Mon Feb 1",
+    scheduled: "Period 7 · starts Mon Feb 1",
+    classes: [["Period 7", "2027-02-01"]], jobs: "Printmaking (4 jobs)",
     materials: [["Linoleum blocks (35)", true], ["Carving tools", true], ["Brayers and ink", false], ["Printing paper", false]],
     links: ["Printmaking slides"], copies: [], pages: [...main, ...quick],
   });
@@ -440,6 +451,52 @@ function el(tag, attrs = {}, ...kids) {
   return e;
 }
 const key = (k) => el("kbd", {}, k);
+
+// Classwork details the app already has: scoring, dates by class, jobs, labels.
+const SCORING = ["Not graded", "Simple range", "Complete / partial / missing", "Rubric"];
+const scoringOf = (p) => p.scoring ?? (p.rubric ? "Rubric" : p.quick ? "Complete / partial / missing" : /Project|Quiz/.test(p.type) ? "Simple range" : "Not graded");
+const scoringNote = (p) => ({ "Not graded": "Not scored.", "Simple range": "Whole numbers from 0 to 4.", "Complete / partial / missing": "2 Complete · 1 Partial · 0 Missing", Rubric: p.rubric ?? "Rubric · 3 criteria" })[scoringOf(p)];
+const LABELS = [["●", "Needs prep"], ["■", "Favorite"], ["▲", "Try again"]];
+// Class days (Mon–Fri) counted from a class's first day.
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function classDay(startIso, n) {
+  const d = new Date(startIso + "T12:00");
+  for (let i = 1; i < n; ) { d.setDate(d.getDate() + 1); if (d.getDay() % 6) i++; }
+  return d;
+}
+const fmt = (d) => `${DAYS[d.getDay()]} ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+function datesFor(f, p) {
+  return (f.classes ?? []).map(([name, start]) => {
+    const shift = p.shift?.[name] ?? 0, a = classDay(start, p.start + shift), b = classDay(start, p.start + shift + p.days - 1);
+    return { name, shift, when: p.days > 1 ? `${fmt(a)} – ${fmt(b)}` : fmt(a) };
+  });
+}
+function nudge(p, name, d) { p.shift = { ...p.shift, [name]: d === 0 ? 0 : (p.shift?.[name] ?? 0) + d }; render(); }
+function scoringField(p, id) {
+  const sel = el("select", { id, onchange: () => { p.scoring = sel.value; render(); } }, SCORING.map((o) => el("option", { selected: o === scoringOf(p) }, o)));
+  return el("div", { class: "rp" }, el("label", { class: "label", for: id }, "Scoring"), sel,
+    el("p", { class: "small muted" }, scoringNote(p), " ", scoringOf(p) === "Rubric" ? el("button", { class: "small-button" }, "Edit rubric… ", key("E")) : null));
+}
+function datesField(f, p, compact) {
+  const rows = datesFor(f, p);
+  return el("div", { class: "rp" }, el("span", { class: "label" }, "Dates by class"),
+    rows.length ? el("ul", { class: "dates" }, rows.map((r) => el("li", { class: "small" },
+      el("span", {}, el("strong", {}, r.name), " · ", el("span", { class: "num" }, r.when),
+        r.shift ? el("span", { class: "muted" }, ` (${Math.abs(r.shift)} day ${r.shift > 0 ? "later" : "earlier"} for this class)`) : null),
+      el("span", { class: "nudges" },
+        el("button", { class: "small-button", "aria-label": `Earlier for ${r.name}`, onclick: () => nudge(p, r.name, -1) }, compact ? "‹" : "‹ Earlier"),
+        el("button", { class: "small-button", "aria-label": `Later for ${r.name}`, onclick: () => nudge(p, r.name, 1) }, compact ? "›" : "Later ›"),
+        r.shift ? el("button", { class: "small-button", onclick: () => nudge(p, r.name, 0) }, "Reset") : null))))
+      : el("p", { class: "small muted" }, "Schedule the folder for a class to see dates here."));
+}
+const jobsField = (p) => el("div", { class: "rp small" }, el("span", { class: "label" }, "Jobs"),
+  el("p", {}, p.jobs ?? el("span", { class: "muted" }, "None"), " ", el("button", { class: "small-button" }, "Choose jobs…")));
+function labelsField(p) {
+  p.labels ??= [];
+  return el("div", { class: "rp small" }, el("span", { class: "label" }, "Color labels"),
+    el("div", { class: "label-buttons" }, LABELS.map(([mark, name], i) => el("button", { class: "small-button", "aria-pressed": String(p.labels.includes(name)),
+      onclick: () => { p.labels = p.labels.includes(name) ? p.labels.filter((x) => x !== name) : [...p.labels, name]; render(); } }, `${mark} ${name} `, key("L"), key(String(i + 1))))));
+}
 const daysText = (p) => (p.days === 1 ? `Day ${p.start}` : `Days ${p.start}–${p.start + p.days - 1}`);
 const folderLabel = (f) => (f.copyOf ? `${f.title} · gr ${f.grade}` : f.title);
 const order = (f) => [...f.pages].sort((a, b) => a.start - b.start || (a.quick ? 1 : 0) - (b.quick ? 1 : 0));
@@ -480,6 +537,7 @@ function render(direction) {
   if (S.view === "shelf") tools.push(el("button", { onclick: newFolder }, "+ New folder ", key("N")), el("button", {}, "+ New classwork ", key("⇧N")));
   if (S.view === "cover") tools.push(el("button", {}, "Shelves… ", key("F")), el("button", {}, "Reuse for another grade…"), el("button", {}, "Schedule… ", key("⇧S")));
   if (S.view === "page" && P()?.rubric) tools.push(el("button", {}, "Edit rubric ", key("E")));
+  if ((S.view === "page" || S.view === "open") && P()?.quick) tools.push(el("button", {}, "Print slips… ", key("⇧P")));
   if (S.view === "open") {
     tools.push(el("button", { onclick: () => document.querySelector(".page.blank input")?.focus() }, "+ New classwork ", key("I")), el("button", {}, "+ Add existing…"));
     if (P()?.rubric) tools.push(el("button", {}, "Edit rubric ", key("E")));
@@ -574,6 +632,7 @@ function coverView(f) {
           el("dt", { class: "label" }, "Length"), el("dd", { class: "num" }, `${length(f)} class days · ${countText(f)}`),
           el("dt", { class: "label" }, "Big idea"), el("dd", edit, f.idea),
           el("dt", { class: "label" }, "Scheduled"), el("dd", {}, f.scheduled),
+          el("dt", { class: "label" }, "Jobs"), el("dd", {}, f.jobs ?? "None"),
           el("dt", { class: "label" }, "Shelves"), el("dd", {}, shelvesFor(f).join(", ") || "None yet")),
         el("dl", {},
           el("dt", { class: "label" }, "Objectives"), el("dd", edit, list(f.objectives)),
@@ -666,21 +725,30 @@ function openView(f) {
 function pageView(f, p) {
   const pick = (label, i, on) => { const id = `fp-${i}`; return el("div", { class: "pick-item" }, el("input", { type: "checkbox", id, checked: on }), el("label", { for: id }, label)); };
   const mats = (p.materials || []).map(([t, done], i) => pick(t, "m" + i, done));
+  const TYPES = ["Lesson / work day", "Do-now", "Exit ticket", "Quiz / test", "Project work", "Critique", "Reading response", "Other"];
   return el("div", { class: "page full" },
     el("div", { class: "full-head" },
-      el("span", { class: "when num" }, `${daysText(p)} · ${p.type} · in ${f.title}`), el("span", { class: "spacer" }),
+      el("span", { class: "when num" }, `${daysText(p)} · in ${f.title}`), el("span", { class: "spacer" }),
       el("button", { class: "icon-button", title: "Back to the folder (Esc)", "aria-label": "Back to the folder (Esc)", onclick: () => go("open", f.id, "out") }, el("span", { "aria-hidden": "true" }, "✕"))),
     el("h2", { contenteditable: "true", spellcheck: "false" }, p.title),
     el("div", { class: "full-cols" },
       el("div", {},
+        el("div", { class: "rp" }, el("label", { class: "label", for: "fp-type" }, "Type"), el("select", { id: "fp-type" }, TYPES.map((t) => el("option", { selected: t === p.type }, t)))),
         p.quick ? el("div", { class: "rp" }, el("span", { class: "label" }, "Question"), el("textarea", { rows: 2, "aria-label": "Question" }, "What did you notice today?")) : null,
-        el("div", { class: "rp" }, el("span", { class: "label" }, "Lesson notes"), el("textarea", { rows: 12, "aria-label": "Lesson notes" }, p.notes || ""))),
+        el("div", { class: "rp" }, el("span", { class: "label" }, "Lesson notes"), el("textarea", { rows: 8, "aria-label": "Lesson notes" }, p.notes || "")),
+        el("div", { class: "rp" }, el("span", { class: "label" }, "Materials – this classwork only"), mats.length ? mats : el("p", { class: "add-line" }, "None yet"), el("p", { class: "add-line" }, "+ Add")),
+        jobsField(p)),
       el("div", {},
+        scoringField(p, "fp-scoring"),
+        datesField(f, p, false),
         el("div", { class: "rp" }, el("span", { class: "label" }, `Covers (from ${f.title})`),
           f.standards.map((s, i) => pick(`${s.code} ${s.text}`, i, i > 0 && i <= p.cov)),
           f.targets.map((t, i) => pick(t, "t" + i, i === 0))),
-        el("div", { class: "rp" }, el("span", { class: "label" }, "Materials – this classwork only"), mats.length ? mats : el("p", { class: "add-line" }, "None yet"), el("p", { class: "add-line" }, "+ Add")),
-        p.rubric ? el("div", { class: "rp small" }, el("span", { class: "label" }, "Rubric"), el("p", {}, p.rubric, " ", key("E"))) : null)));
+        labelsField(p))),
+    el("div", { class: "full-foot" },
+      el("button", {}, "Duplicate"),
+      p.quick ? el("button", {}, "Print slips… ", key("⇧P")) : null,
+      el("button", {}, "Delete… ", key("⌫"))));
 }
 
 function rightPanel(f) {
@@ -699,11 +767,14 @@ function rightPanel(f) {
       el("button", { class: "icon-button", title: "Open full page (Enter)", "aria-label": "Open full page (Enter)", onclick: () => go("page") }, el("span", { "aria-hidden": "true" }, "⤢"))),
     el("h3", {}, p.title),
     el("div", { class: "rp rp-row small num" }, el("span", {}, p.type), el("span", { class: "muted" }, daysText(p))),
+    scoringField(p, "rp-scoring"),
+    datesField(f, p, true),
     el("div", { class: "rp" }, el("span", { class: "label" }, `Covers (from ${f.title})`),
       f.standards.map((s, i) => pick(`${s.code} ${s.text}`, i, i > 0 && i <= p.cov)),
       f.targets.map((t, i) => pick(t, "t" + i, i === 0))),
     el("div", { class: "rp" }, el("span", { class: "label" }, "Lesson notes"), el("textarea", { rows: 3, "aria-label": "Lesson notes" }, p.notes || "")),
-    p.rubric ? el("div", { class: "rp small" }, el("span", { class: "label" }, "Rubric"), el("p", {}, p.rubric, " ", key("E"))) : null);
+    jobsField(p),
+    el("p", { class: "small muted" }, "Type, labels, materials and more: ", el("button", { class: "small-button", onclick: () => go("page") }, "⤢ full page")));
 }
 
 // ── Actions ──────────────────────────────────────────────────

@@ -45,17 +45,23 @@ the unit's standards/targets it covers, labeled "Covers (from <unit>)".
 Copying a page into a unit whose standards differ asks once: add them to
 the unit, or drop them.
 
-- [ ] 3. Mockup only: a static HTML sketch of the shelf of folders, a closed
+- [x] 3. Mockup only: a static HTML sketch of the shelf of folders, a closed
   folder cover, an open folder with pages and timeline, and the right
   panel. Jesse approves or adjusts before any building. No app code.
+  (Approved 2026-12-08: mockups/plans-folders.html; details in DECISIONS.md.
+  Old sorting folders are now shelves.)
 - [ ] 4. Data: "based on" link on copies, "Reuse unit for another grade…"
   (copies the unit and its pages), lists show masters only. Tests.
-- [ ] 5. Build the folder shelf (left panel) and folder cover (unit info),
-  with a clear "where am I" path line (Shelf ▸ Fiber art ▸ Weaving).
-- [ ] 6. Build the open folder: pages, blank first page, timeline strip,
-  materials section; right panel shows only what applies to the selection.
+- [ ] 5. Build the shelf view (folders grid; left panel with shelves and
+  smart shelves, replacing sorting folders) and the folder cover (unit info,
+  stack of sheets to open it), with the path line (Shelf ▸ Fiber art ▸
+  Weaving) and the zoom in/out flow (Esc, M).
+- [ ] 6. Build the open folder: timeline on top (quick-check row, weeks),
+  classwork sheets, blank first sheet, materials checklists, Close folder
+  strip; right panel and full-page classwork with every current classwork
+  feature (scoring, dates by class, jobs, labels, print slips).
 - [ ] 7. Adding pages: Add existing (search, filters up front), standards
-  add/drop prompt, folders/smart folders as a compact filter row.
+  add/drop prompt, shelves as a compact filter row.
 - [ ] 8. (Optional, ask Jesse) "Push this unit's remaining days" for when
   materials aren't in yet, reusing how sub days push.
 
