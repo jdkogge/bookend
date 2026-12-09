@@ -31,6 +31,7 @@
 
 import { getAll, get, put, remove, write, newId } from "./db.js";
 import { removeScansWhere } from "./scans.js";
+import { removeChecksWhere } from "./class-checks.js";
 
 export const ITEM_TYPES = [
   { id: "lesson", label: "Lesson / work day" },
@@ -124,7 +125,9 @@ async function removePlacements(tx, { unitIds = [], itemIds = [] }) {
 }
 
 // Remove the grades for deleted classwork (in the same save step).
+// Also their class checks.
 async function removeSubmissions(tx, itemIds) {
+  await removeChecksWhere(tx, (c) => itemIds.includes(c.itemId));
   const store = tx.objectStore("submissions");
   for (const itemId of itemIds) {
     for (const key of await store.index("itemId").getAllKeys(itemId)) await store.delete(key);
@@ -251,7 +254,7 @@ export const deleteTarget = (id) => remove("targets", id);
 
 // Delete several classwork items (and where they were scheduled) in one step.
 export async function deleteItems(ids) {
-  await write(["assignments", "scheduled", "submissions", "scans", "scanFiles"], async (tx) => {
+  await write(["assignments", "scheduled", "submissions", "scans", "scanFiles", "classChecks"], async (tx) => {
     for (const id of ids) await tx.objectStore("assignments").delete(id);
     await removePlacements(tx, { itemIds: ids });
     await removeSubmissions(tx, ids);
@@ -260,7 +263,7 @@ export async function deleteItems(ids) {
 
 // Delete several units (with their classwork and schedules) in one step.
 export async function deleteUnits(ids) {
-  await write(["units", "assignments", "scheduled", "submissions", "scans", "scanFiles"], async (tx) => {
+  await write(["units", "assignments", "scheduled", "submissions", "scans", "scanFiles", "classChecks"], async (tx) => {
     const items = tx.objectStore("assignments");
     for (const unitId of ids) {
       const itemIds = await items.index("unitId").getAllKeys(unitId);

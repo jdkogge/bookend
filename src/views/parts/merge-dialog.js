@@ -20,6 +20,7 @@ const KIND = {
   flags: ["Flag", "flags"],
   studentNotes: ["Student note", "student notes"],
   dayNotes: ["Day note", "day notes"],
+  classChecks: ["Class check", "class checks"],
   merits: ["Star", "stars"],
   absences: ["Sub day", "sub days"],
   folders: ["Folder", "folders"],
@@ -70,6 +71,7 @@ function describer(plan) {
       case "studentNotes":
         return `${what} · ${student(r.studentId)} · ${formatShort(r.date)}`;
       case "dayNotes":
+      case "classChecks":
         return `${what} · ${klass(r.classId)} · ${formatWithWeekday(r.date)}`;
       case "scheduled":
         return `${what} · ${r.kind === "unit" ? unit(r.unitId) : item(r.itemId)} · ${klass(r.classId)}`;

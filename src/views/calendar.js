@@ -18,8 +18,8 @@
 // Keys: ←/→ previous/next week, month or day (Class: previous/next class
 //       that day, in bell order) · Shift+←/→ this class's previous/next
 //       meeting (Class only) · T today · V week/month/day/class ·
-//       N new folder · Shift+D sub day · Esc clear the selection (Class:
-//       back to Day)
+//       N new folder · Shift+D sub day · K class check (Class only;
+//       parts/class-check.js) · Esc clear the selection (Class: back to Day)
 
 import { h, whileConnected, fill, keyed } from "../ui/dom.js";
 import { announce, cantDo } from "../ui/toolbar.js";
@@ -46,6 +46,8 @@ import { listLabels, labelsOf } from "../data/labels.js";
 import { labelMarks } from "../ui/label-mark.js";
 import { loadItineraryExtras, classDay, byPeriod } from "../data/itinerary.js";
 import { isSchoolDay } from "../data/schedule.js";
+import { listClassChecks, findCheck, handsIn } from "../data/class-checks.js";
+import { openClassCheck } from "./parts/class-check.js";
 
 let view = null;
 
@@ -62,6 +64,7 @@ function createView(showDetail, setPanels) {
   let allItems = [];
   let placements = [];
   let dayNotes = [];
+  let classChecks = [];
   let labels = []; // color labels, shown as marks on classwork
 
   // What's shown
@@ -714,13 +717,63 @@ function createView(showDetail, setPanels) {
         ),
         w.item.prompt?.trim() ? h("p", { class: "cv-question" }, w.item.prompt.trim()) : null,
         criteria.length ? [h("h3", { class: "label" }, targetWords().Many), h("ul", { class: "cv-criteria" }, criteria.map((t) => h("li", {}, t)))] : null,
+        checkLine(c.classId, date, w.item),
       );
     });
     return [
       c.sub ? h("p", { class: "cal-sub" }, c.sub.effect === "push" ? "Sub day: this class’s classwork waits for you." : "Sub day: the sub teaches the plan.") : null,
       folders,
-      work.length ? work : h("p", { class: "muted" }, "Nothing planned. Add a do-now, an exit ticket or a folder on the right."),
+      work.length ? work : [h("p", { class: "muted" }, "Nothing planned. Add a do-now, an exit ticket or a folder on the right."), checkLine(c.classId, date, null)],
     ];
+  }
+
+  // ── Class check: a show of hands on the classwork's criteria ──
+  // A line under each piece of classwork: what was counted, and a button.
+  function checkLine(id, date, item) {
+    const saved = findCheck(classChecks, id, date, item?.id ?? null);
+    const summary = saved
+      ? `${saved.rows.length} ${saved.rows.length === 1 ? "criterion" : "criteria"} · ${Math.max(...saved.rows.map(handsIn))} hands`
+      : null;
+    return h(
+      "p",
+      { class: "cv-check small" },
+      summary ? h("span", { class: "muted" }, `Class check: ${summary} `) : null,
+      h(
+        "button",
+        { type: "button", class: "small-button", onclick: () => startCheck(id, date, item) },
+        saved ? "Change class check…" : "Class check…",
+        " ",
+        keyed("{key:calendar-class-check}"),
+      ),
+    );
+  }
+
+  function startCheck(id, date, item) {
+    const targetById = new Map(extras.targets.map((t) => [t.id, t]));
+    const criteria = (item?.targetIds ?? [])
+      .map((tid) => ({ targetId: tid, text: targetById.get(tid)?.text?.trim() }))
+      .filter((t) => t.text);
+    return openClassCheck({
+      classId: id,
+      title: className(id),
+      date,
+      item,
+      criteria,
+      saved: findCheck(classChecks, id, date, item?.id ?? null),
+      rosterSize: extras.grades.students.filter((s) => s.classId === id).length,
+    });
+  }
+
+  // The key: the first classwork with criteria (else the first classwork,
+  // else a check with nothing planned). Only in the Class view.
+  function classCheck() {
+    if (!extras) return cantDo("Still loading. Try again in a moment.");
+    if (mode !== "class") return cantDo("Class checks start from the Class view: press {key:calendar-toggle} until it shows one class.");
+    const c = classOf(classId) ? classDayOf(classId, anchor) : null;
+    if (!c) return cantDo("This class doesn’t meet that day. {key:calendar-next-meeting} goes to its next meeting.");
+    const work = c.work.map((w) => w.item);
+    const item = work.find((i) => i.targetIds?.length) ?? work[0] ?? null;
+    return startCheck(c.classId, anchor, item);
   }
 
   // A row of small boxes, one per day of the folder: done, today, to come.
@@ -918,7 +971,7 @@ function createView(showDetail, setPanels) {
   async function load() {
     let savedMode;
     let savedClasses;
-    [schedule, classes, units, allItems, placements, dayNotes, savedMode, savedClasses, labels] = await Promise.all([
+    [schedule, classes, units, allItems, placements, dayNotes, savedMode, savedClasses, labels, classChecks] = await Promise.all([
       loadSchedule(),
       listClasses(),
       listUnits(),
@@ -928,6 +981,7 @@ function createView(showDetail, setPanels) {
       getSetting("calendarView"),
       getSetting("calendarClasses"),
       listLabels(),
+      listClassChecks(),
     ]);
     if (savedMode) mode = savedMode;
     extras = await loadItineraryExtras();
@@ -961,6 +1015,7 @@ function createView(showDetail, setPanels) {
     toggleMode,
     printDays,
     stepMeeting,
+    classCheck,
     // Esc: clear the selection; in the Class view, back to the Day view.
     clear: () => (mode === "class" ? toggleMode("day") : select(null)),
   };
@@ -976,6 +1031,7 @@ export const calendarPage = {
         { ids: ["calendar-prev-meeting", "calendar-next-meeting"], text: "Class view: this class’s previous / next meeting" },
         { ids: ["calendar-today"], text: "Go to today" },
         { ids: ["calendar-toggle"], text: "Week, month, day, or class view" },
+        { ids: ["calendar-class-check"], text: "Class view: class check (count hands for each criterion)" },
         { ids: ["calendar-print"], text: "Print the day (full or half page), make slides, or print do-now and exit ticket slips" },
         { ids: ["calendar-clear"], text: "Clear the selection (Class view: back to the day)" },
       ],
@@ -998,6 +1054,7 @@ export const calendarPage = {
     { id: "calendar-prev-meeting", key: "Shift+ArrowLeft", label: "‹ Meeting", description: "Class view: this class’s previous meeting", run: () => view?.stepMeeting(-1) },
     { id: "calendar-next-meeting", key: "Shift+ArrowRight", label: "Meeting ›", description: "Class view: this class’s next meeting", run: () => view?.stepMeeting(1) },
     { id: "calendar-toggle", key: "v", label: "Week / Month / Day / Class", description: "Switch between week, month, day, and class", run: () => view?.toggleMode() },
+    { id: "calendar-class-check", key: "k", label: "Class check…", description: "Class view: count hands for each criterion", run: () => view?.classCheck(), toolbar: false },
     { id: "calendar-print", key: "Shift+P", label: "Print day…", description: "Print the day’s itinerary", run: () => view?.printDays() },
     {
       id: "calendar-new-unit",

@@ -97,6 +97,7 @@ the unit, or drop them.
     Project/slides button (Jesse: slides stay pictures to copy into
     Google Slides); V cycles Week/Month/Day/Class.
   - 10b. The quick class check itself, started from the Class view.
+    [x] Built 2026-12-09 (DECISIONS.md, "Class check").
   - 10c. Results in Data (and Plans, if wanted).
 
 ## Batch 4: student view
