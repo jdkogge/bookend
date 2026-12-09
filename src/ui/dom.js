@@ -96,3 +96,14 @@ export function fill(element, ...children) {
   );
   return element;
 }
+
+// A text box that adds or saves one entry (a note in a log, say): Enter
+// saves, Shift+Enter starts a new line, like most chat and comment boxes.
+// Long autosaving fields (lesson notes, About) keep Enter as a new line.
+export function enterSaves(box, save) {
+  box.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    save();
+  });
+}

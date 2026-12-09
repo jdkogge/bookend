@@ -40,45 +40,58 @@ test("about note autosaves and stays while typing; dated notes with check-in", a
   await expect(notes).toContainText("No notes yet.");
 });
 
-test("a new note saves when you click away (blank saves nothing); notes in the log can be edited", async ({ page }) => {
+test("Enter adds a note (Shift+Enter is a new line); notes in the log can be edited; × deletes", async ({ page }) => {
   await setup(page);
   const panel = page.getByRole("complementary").last();
   const notes = panel.getByRole("list", { name: "Notes" });
-  // Blank: clicking away saves nothing.
-  await panel.getByLabel("New note").click();
+  const box = panel.getByLabel("New note");
+  await expect(panel.locator(".note-hint")).toContainText("to save.");
+  // Blank: Enter saves nothing; clicking away doesn't save either.
+  await box.press("Enter");
+  await expect(notes).toContainText("No notes yet.");
+  await box.fill("Forgot apron");
   await panel.getByLabel("About").click();
   await expect(notes).toContainText("No notes yet.");
-  // Ticking Check-in keeps the note open; clicking away then saves it.
-  await panel.getByLabel("New note").fill("Forgot apron");
+  // Shift+Enter is a new line; Enter adds it, with the check-in.
   await panel.getByLabel("Check-in reminder").check();
-  await expect(notes).toContainText("No notes yet.");
-  await panel.getByLabel("About").click();
-  await expect(notes).toContainText("Forgot apron");
+  await box.click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Shift+Enter");
+  await page.keyboard.type("again");
+  await expect(box).toHaveValue("Forgot apron\nagain");
+  await page.keyboard.press("Enter");
+  await expect(notes.locator(".note-text")).toHaveText(["Forgot apron\nagain"]);
   await expect(notes).toContainText("● check in");
-  await expect(panel.getByLabel("New note")).toHaveValue("");
-  // Tab away saves too.
-  await panel.getByLabel("New note").fill("Helped clean up");
-  await panel.getByLabel("New note").press("Tab");
-  await panel.getByLabel("Note date").press("Tab");
-  await panel.getByLabel("Check-in reminder").press("Tab");
-  await panel.getByRole("button", { name: "Add note" }).press("Tab");
-  await expect(notes.locator(".note-text")).toHaveText(["Helped clean up", "Forgot apron"]);
+  await expect(box).toHaveValue("");
+  await expect(box).toBeFocused();
+  await box.fill("Helped clean up");
+  await box.press("Enter");
+  await expect(notes.locator(".note-text")).toHaveText(["Helped clean up", "Forgot apron\nagain"]);
 
-  // Edit a note: click it, change it, click away. One Undo step.
-  await notes.getByText("Forgot apron").click();
+  // Edit a note: click it, change it, Enter. One Undo step.
+  await notes.getByText("Helped clean up").click();
   const edit = panel.getByLabel(/^Edit note from/);
   await expect(edit).toBeFocused();
-  await edit.fill("Forgot apron again");
-  await panel.getByLabel("About").click();
-  await expect(notes).toContainText("Forgot apron again");
+  await edit.fill("Helped clean up the wheel");
+  await edit.press("Enter");
+  await expect(notes).toContainText("Helped clean up the wheel");
   await page.getByRole("button", { name: /^Undo/ }).click();
-  await expect(notes.getByText("Forgot apron", { exact: true })).toBeVisible();
-  // Esc puts it back as it was.
-  await notes.getByText("Forgot apron", { exact: true }).click();
+  await expect(notes.getByText("Helped clean up", { exact: true })).toBeVisible();
+  // Esc puts it back as it was; clicking away saves.
+  await notes.getByText("Helped clean up", { exact: true }).click();
   await panel.getByLabel(/^Edit note from/).fill("Something else");
   await page.keyboard.press("Escape");
   await expect(notes).not.toContainText("Something else");
-  await page.reload();
-  await page.getByRole("button", { name: /^Ana/ }).click();
-  await expect(notes.locator(".note-text")).toHaveCount(2);
+  await notes.getByText("Helped clean up", { exact: true }).click();
+  await panel.getByLabel(/^Edit note from/).fill("Stayed late");
+  await panel.getByLabel("About").click();
+  await expect(notes).toContainText("Stayed late");
+
+  // × shows on hover and deletes.
+  const first = notes.locator(".note").first();
+  await expect(first.locator(".note-delete")).toHaveCSS("opacity", "0");
+  await first.hover();
+  await expect(first.locator(".note-delete")).toHaveCSS("opacity", "1");
+  await first.getByRole("button", { name: /^Delete note/ }).click();
+  await expect(notes.locator(".note-text")).toHaveText(["Forgot apron\nagain"]);
 });

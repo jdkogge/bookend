@@ -8,7 +8,7 @@
 // background refreshes never rebuild the boxes you're typing in. The list
 // of notes redraws itself.
 
-import { h, fill, whileConnected } from "../../ui/dom.js";
+import { h, fill, keyed, whileConnected, enterSaves } from "../../ui/dom.js";
 import { createAutosave } from "../../ui/autosave.js";
 import { formatShort, todayIso } from "../../data/dates.js";
 import { get } from "../../data/db.js";
@@ -24,10 +24,8 @@ export function studentNotesPart(student) {
   about.addEventListener("blur", () => autosave.flush());
 
   // ── New note ──
-  // Saves when you click or tab away from it (blank = nothing saved), or
-  // with Add note. The date and check-in boxes belong with it, so moving
-  // to them doesn't save yet. ⌘/Ctrl+Enter also adds it.
-  const text = h("textarea", { id: "new-note", rows: 2, "aria-label": "New note", placeholder: "What happened? Saves when you click away." });
+  // Enter adds it (Shift+Enter for a new line), or the Add note button.
+  const text = h("textarea", { id: "new-note", rows: 2, "aria-label": "New note", placeholder: "What happened?" });
   const date = h("input", { type: "date", value: todayIso(), "aria-label": "Note date" });
   const checkIn = h("input", { type: "checkbox", id: "new-note-check-in" });
   const add = h("button", { type: "submit" }, "Add note");
@@ -35,54 +33,26 @@ export function studentNotesPart(student) {
     "form",
     { class: "note-form" },
     text,
+    h("p", { class: "muted small note-hint" }, keyed("Hit {key:Enter} to save.")),
     h("div", { class: "note-form-row" }, date, h("label", { class: "check-label", for: "new-note-check-in" }, checkIn, " Check-in reminder"), add),
   );
-  let saving = null;
-  async function saveNew({ keepFocus = false } = {}) {
-    if (saving) return saving;
-    if (!text.value.trim()) return;
-    saving = addNote({ classId: student.classId, studentId: student.id, date: date.value || todayIso(), text: text.value, checkIn: checkIn.checked });
-    // Cleared right away, so typing a next note can start at once.
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!text.value.trim()) return text.focus();
+    const note = { classId: student.classId, studentId: student.id, date: date.value || todayIso(), text: text.value, checkIn: checkIn.checked };
+    // Cleared right away, so the next note can be typed at once.
     text.value = "";
     checkIn.checked = false;
     date.value = todayIso();
-    try {
-      await saving;
-    } finally {
-      saving = null;
-    }
+    text.focus();
+    await addNote(note);
     announce("Note added.");
-    if (keepFocus) text.focus();
-  }
-  form.addEventListener("submit", (event) => {
-    event.preventDefault();
-    if (!text.value.trim()) return text.focus();
-    saveNew({ keepFocus: true });
   });
-  // Safari doesn't focus a checkbox or button when it's clicked, so a
-  // press inside the form counts as staying in it.
-  let pressing = false;
-  form.addEventListener("pointerdown", (event) => {
-    if (event.target !== text) pressing = true;
-  });
-  whileConnected(form, "pointerup", () => setTimeout(() => (pressing = false)));
-  checkIn.addEventListener("change", () => {
-    if (!form.contains(document.activeElement)) text.focus(); // so clicking away later still saves
-  });
-  form.addEventListener("focusout", (event) => {
-    if (pressing || form.contains(event.relatedTarget)) return;
-    saveNew();
-  });
-  text.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-      event.preventDefault();
-      form.requestSubmit();
-    }
-  });
+  enterSaves(text, () => form.requestSubmit());
 
   // ── The log ──
-  // Click a note (or Enter on it) to edit it; clicking away saves (one
-  // Undo step), Esc puts it back as it was.
+  // Click a note (or Enter on it) to edit it. Enter or clicking away saves
+  // (one Undo step), Shift+Enter is a new line, Esc puts it back as it was.
   const list = h("ul", { class: "plain-list note-list", "aria-label": "Notes" });
   let editing = false;
   let stale = false; // something changed while a note was being edited
@@ -93,6 +63,7 @@ export function studentNotesPart(student) {
     editing = true;
     shown.replaceWith(box);
     box.focus();
+    enterSaves(box, () => box.blur());
     box.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
         box.value = n.text;
@@ -129,7 +100,7 @@ export function studentNotesPart(student) {
       list,
       notes.length
         ? notes.map((n) => {
-            const shown = h("p", { class: "note-text", tabindex: "0", role: "button", title: "Click to edit" }, n.text);
+            const shown = h("p", { class: "note-text", tabindex: "0", role: "button" }, n.text);
             shown.addEventListener("click", () => editNote(n, shown));
             shown.addEventListener("keydown", (event) => {
               if (event.key === "Enter" || event.key === " ") {
@@ -146,15 +117,12 @@ export function studentNotesPart(student) {
                 h("span", { class: "num" }, formatShort(n.date)),
                 n.checkIn ? h("span", { class: "note-check" }, n.doneAt ? " · ✓ checked in" : " · ● check in") : null,
               ),
+              // × shows when the note is hovered or the keyboard is on it.
+              h("button", { type: "button", class: "note-delete", "aria-label": `Delete note from ${formatShort(n.date)}`, onclick: () => deleteNote(n.id).then(() => announce("Note deleted. Undo brings it back.")) }, h("span", { "aria-hidden": "true" }, "×")),
               shown,
-              h(
-                "div",
-                { class: "button-row" },
-                n.checkIn
-                  ? h("button", { type: "button", class: "small-button", onclick: () => setCheckInDone(n, !n.doneAt) }, n.doneAt ? "Not done" : "Done")
-                  : null,
-                h("button", { type: "button", class: "small-button", "aria-label": `Delete note from ${formatShort(n.date)}`, onclick: () => deleteNote(n.id).then(() => announce("Note deleted. Undo brings it back.")) }, "Delete"),
-              ),
+              n.checkIn
+                ? h("div", { class: "button-row" }, h("button", { type: "button", class: "small-button", onclick: () => setCheckInDone(n, !n.doneAt) }, n.doneAt ? "Not done" : "Done"))
+                : null,
             );
           })
         : h("li", { class: "muted small" }, "No notes yet."),

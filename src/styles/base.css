@@ -3555,6 +3555,9 @@ select.flag-filter {
 .student-notes textarea {
   width: 100%;
 }
+.note-hint {
+  margin: 0;
+}
 .note-form-row {
   display: flex;
   flex-wrap: wrap;
@@ -3563,8 +3566,34 @@ select.flag-filter {
   margin: var(--space-1) 0 var(--space-2);
 }
 .note-list .note {
+  position: relative;
   border-top: var(--border-width) solid var(--color-border);
   padding: var(--space-1) 0;
+}
+/* × to delete a note: shows on hover, or when the keyboard is on the note */
+.note-delete {
+  position: absolute;
+  top: var(--space-1);
+  right: 0;
+  border: none;
+  background: none;
+  padding: 0 var(--space-1);
+  line-height: 1;
+  font-size: 1.1em;
+  color: var(--color-muted);
+  opacity: 0;
+}
+.note:hover .note-delete,
+.note:focus-within .note-delete {
+  opacity: 1;
+}
+.note-delete:hover {
+  color: var(--color-text);
+}
+@media (hover: none) {
+  .note-delete {
+    opacity: 1;
+  }
 }
 .note-meta,
 .note-text {
