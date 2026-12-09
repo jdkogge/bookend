@@ -3,27 +3,27 @@ import { test, expect } from "@playwright/test";
 const undoButton = (page) => page.getByRole("button", { name: /^Undo/ });
 const redoButton = (page) => page.getByRole("button", { name: /^Redo/ });
 const status = (page) => page.locator(".toolbar-status");
-const timelineRows = (page) => page.getByRole("region", { name: "Timeline" }).locator(".timeline-label");
+const timelineRows = (page) => page.getByRole("group", { name: "Timeline" }).locator(".ftl-bar");
 
-async function unitWithItems(page) {
+async function folderWithItems(page) {
   await page.goto("/#/classwork");
   await page.evaluate(async () => {
     const c = await import("/src/data/classwork.js");
     const db = await import("/src/data/db.js");
     const u = await c.createUnit({ grade: "3" });
-    await c.saveUnit({ ...u, title: "Unit" });
+    await c.saveUnit({ ...u, title: "Folder" });
     for (const [i, title] of ["A", "B", "C"].entries()) {
       const item = await c.createItem({ unitId: u.id, startDay: i + 1 });
       await c.saveItem({ ...item, title });
     }
-    await db.setSetting("classworkSelection", { unitId: u.id, itemId: null });
+    await db.setSetting("classworkSelection", { unitId: u.id, itemId: null, level: "open" });
   });
   await page.reload();
   await expect(timelineRows(page)).toHaveCount(3);
 }
 
 test("undo and redo a delete, with the buttons and with the keyboard", async ({ page }) => {
-  await unitWithItems(page);
+  await folderWithItems(page);
   await timelineRows(page).nth(0).click();
   await timelineRows(page).nth(2).click({ modifiers: ["Shift"] });
   await page.keyboard.press("Backspace");
@@ -43,28 +43,32 @@ test("undo and redo a delete, with the buttons and with the keyboard", async ({ 
   await expect(timelineRows(page)).toHaveCount(0);
 });
 
-test("typing a title is one undo step, separate from creating the unit", async ({ page }) => {
+test("typing a title is one undo step, separate from making the folder", async ({ page }) => {
   await page.goto("/#/classwork");
   await expect(undoButton(page)).toBeDisabled();
   await page.keyboard.press("n");
-  await expect(page.getByLabel("Title")).toBeFocused();
+  await expect(page.locator("#new-classwork")).toBeFocused();
+  await page.keyboard.press("Escape"); // leave the box
+  await page.keyboard.press("Escape"); // open folder → cover
+  const title = page.locator("#u-title");
+  await title.click();
   await page.keyboard.type("Coil pots");
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
   await expect(undoButton(page)).toHaveAccessibleName("Undo: Edit");
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(page.getByLabel("Title")).toHaveValue(""); // the unit is still there, untitled
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Untitled folder");
+  await expect(title).toHaveValue(""); // the folder is still there, untitled
+  await expect(page.locator(".plans-path-line")).toHaveText("All folders ▸ Untitled folder");
   await expect(undoButton(page)).toHaveAccessibleName("Undo: New folder");
 });
 
 test("⌘Z inside a text box undoes typing there, not app changes", async ({ page }) => {
-  await unitWithItems(page);
+  await folderWithItems(page);
   await timelineRows(page).nth(0).click();
   await page.keyboard.press("Backspace");
   await page.keyboard.press("Backspace");
   await expect(timelineRows(page)).toHaveCount(2);
-  const title = page.getByLabel("Title");
+  await timelineRows(page).nth(0).click();
+  const title = page.locator("#i-title");
   await title.click();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(timelineRows(page)).toHaveCount(2); // the delete is not undone

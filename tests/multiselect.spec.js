@@ -3,29 +3,31 @@ import path from "node:path";
 
 const FIXTURE = path.join(import.meta.dirname, "fixtures", "sample-standards.json");
 const details = (page) => page.getByRole("complementary", { name: "Details" });
-const timelineRows = (page) => page.getByRole("region", { name: "Timeline" }).locator(".timeline-label");
+const timelineRows = (page) => page.getByRole("group", { name: "Timeline" }).locator(".ftl-bar");
 
-// A unit with items A–D on days 1–4, made directly in the database.
-async function unitWithItems(page) {
+// A folder with classwork A–D on days 1–4, made directly in the database,
+// shown open (or at its cover).
+async function folderWithItems(page, level = "open") {
   await page.goto("/#/classwork");
-  await page.evaluate(async () => {
+  await page.evaluate(async (level) => {
     const c = await import("/src/data/classwork.js");
     const db = await import("/src/data/db.js");
     const u = await c.createUnit({ grade: "3" });
-    await c.saveUnit({ ...u, title: "Unit" });
+    await c.saveUnit({ ...u, title: "Folder" });
     for (const [i, title] of ["A", "B", "C", "D"].entries()) {
       const item = await c.createItem({ unitId: u.id, startDay: i + 1 });
       await c.saveItem({ ...item, title });
     }
-    await db.setSetting("classworkSelection", { unitId: u.id, itemId: null });
-  });
-  await expect(timelineRows(page)).toHaveCount(4);
+    await db.setSetting("classworkSelection", { unitId: u.id, itemId: null, level });
+  }, level);
+  await page.reload();
+  if (level === "open") await expect(timelineRows(page)).toHaveCount(4);
 }
 
-const row = (page, name) => page.getByRole("region", { name: "Timeline" }).getByRole("button", { name: new RegExp(`^${name},`) });
+const row = (page, name) => page.getByRole("group", { name: "Timeline" }).getByRole("button", { name: new RegExp(`^${name},`) });
 
 test("timeline: Shift-click a range, move it, then delete it", async ({ page }) => {
-  await unitWithItems(page);
+  await folderWithItems(page);
   await row(page, "A").click();
   await row(page, "C").click({ modifiers: ["Shift"] });
   await expect(details(page)).toContainText("3 items selected");
@@ -46,7 +48,7 @@ test("timeline: Shift-click a range, move it, then delete it", async ({ page }) 
 });
 
 test("timeline: ⌘-click adds and removes, Shift+↓ extends, Esc clears", async ({ page }) => {
-  await unitWithItems(page);
+  await folderWithItems(page);
   await row(page, "A").click();
   await row(page, "C").click({ modifiers: ["ControlOrMeta"] });
   await expect(details(page)).toContainText("2 items selected");
@@ -58,15 +60,15 @@ test("timeline: ⌘-click adds and removes, Shift+↓ extends, Esc clears", asyn
   await page.keyboard.press("Shift+ArrowDown");
   await expect(details(page)).toContainText("3 items selected");
   await page.keyboard.press("Escape");
-  await expect(details(page)).toContainText("Select classwork on the timeline");
+  await expect(details(page)).toContainText("This folder");
 });
 
 test("chosen standards: select several and remove them together", async ({ page }) => {
   await page.goto("/#/settings");
   await page.locator('#backup input[type="file"]').setInputFiles(FIXTURE);
   await page.getByRole("button", { name: "Add setup" }).click();
-  await unitWithItems(page);
-  const box = page.getByRole("region", { name: "Standards" });
+  await folderWithItems(page, "cover");
+  const box = page.locator("#u-standards");
   await box.getByRole("button", { name: "Choose standards…" }).click();
   const picker = page.getByRole("dialog", { name: "Choose standards" });
   await picker.getByLabel("Grade").selectOption({ label: "All grades" });
@@ -135,7 +137,7 @@ test("standards library: tiles select a range, retire it, then delete it", async
   await expect(page.getByRole("dialog", { name: "Edit standard" })).toBeVisible();
 });
 
-test("classwork list: select several units and delete them", async ({ page }) => {
+test("Plans list: select several folders and delete them", async ({ page }) => {
   await page.goto("/#/classwork");
   await page.evaluate(async () => {
     const c = await import("/src/data/classwork.js");
@@ -147,11 +149,11 @@ test("classwork list: select several units and delete them", async ({ page }) =>
   const left = page.getByRole("complementary", { name: "Plans" });
   const units = left.locator(".units-list").getByRole("button");
   await expect(units).toHaveCount(3);
-  await units.nth(0).click();
+  await units.nth(0).click({ modifiers: ["ControlOrMeta"] }); // a plain click opens the cover
   await units.nth(2).click({ modifiers: ["Shift"] });
   await expect(details(page)).toContainText("3 selected");
   await page.keyboard.press("Backspace");
-  await page.getByRole("dialog", { name: "Delete 3 units?" }).getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("dialog", { name: "Delete 3 folders?" }).getByRole("button", { name: "Delete" }).click();
   await expect(units).toHaveCount(0);
   await expect(left).toContainText("Nothing here yet.");
 });

@@ -64,6 +64,19 @@ the unit, or drop them.
   - [ ] Still to do: update the Plans tests that broke (classwork,
     folders, guides, labels, multiselect, reuse, reuse-unit, scheduling,
     undo...) in one pass. Ask Jesse first.
+    In progress 2026-12-09 (Jesse: folder design settled, fix the tests).
+    Passing in Chromium: undo, grade-bands, calendar, multiselect, guides,
+    rubrics, jobs (Day view jobs → Class view right panel), reuse,
+    reuse-unit, folders. tests/classwork.spec.js is rewritten for the
+    folder design; 8 of 15 pass. Left to fix there:
+    - objectives test: no "Saved" status on the cover; poll the data instead.
+    - duplicate test: check where "Duplicate folder" lands (path line), then adjust.
+    - old-assignments test: the converted folder has no classwork; drop the "(1 classwork)" check.
+    - new-target typing and target wording tests time out; find the step (#u-targets input).
+    - stepping test: wait for the cover before reload.
+    - Shift+P test: message is now "Slips are for do-nows, exit tickets and Feedback".
+    Then: run labels and scheduling specs (not checked yet), run WebKit
+    for all of these, then the full suite once.
 - [ ] 8. (Optional, ask Jesse) "Push this unit's remaining days" for when
   materials aren't in yet, reusing how sub days push.
 

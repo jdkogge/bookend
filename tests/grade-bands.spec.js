@@ -37,7 +37,7 @@ test("Setup → Grade bands: add, name, set grades (no overlaps), delete", async
   await expect(section.getByLabel("Grade band 1 name")).toHaveValue("Middle school");
 });
 
-test("picking a grade band in a unit's grade level fills in its grades and hides the To box", async ({ page }) => {
+test("picking a grade band on a folder's cover fills in its grades and hides the To box", async ({ page }) => {
   await page.goto("/#/classwork");
   await page.evaluate(async () => {
     const b = await import("/src/data/grade-bands.js");
@@ -47,11 +47,13 @@ test("picking a grade band in a unit's grade level fills in its grades and hides
   await page.reload();
   await expect(page.locator('[data-path="classwork"]').first()).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("n");
-  await expect(page.getByLabel("Title")).toBeFocused();
-  await page.keyboard.type("Do-nows");
-  await page.getByLabel("Title").blur();
-  const grade = page.getByLabel("Grade level");
-  const to = page.getByLabel(/^To grade/);
+  await expect(page.locator("#new-classwork")).toBeFocused();
+  await page.keyboard.press("Escape"); // leave the box
+  await page.keyboard.press("Escape"); // open folder → cover
+  await page.locator("#u-title").fill("Do-nows");
+  await page.locator("#u-title").blur();
+  const grade = page.locator("#u-grade");
+  const to = page.locator("#u-grade-to");
   await grade.selectOption({ label: "Middle school (6th–8th grade)" });
   await expect(grade.locator("option:checked")).toHaveText("Middle school (6th–8th grade)");
   await expect(to).toBeHidden();
@@ -74,7 +76,7 @@ test("picking a grade band in a unit's grade level fills in its grades and hides
   await expect(to).toBeHidden();
 });
 
-test("the new-unit guide offers grade bands too", async ({ page }) => {
+test("the new-folder guide offers grade bands too", async ({ page }) => {
   await page.addInitScript(() => localStorage.removeItem("guidesOff"));
   await page.goto("/#/classwork");
   await page.evaluate(async () => {
@@ -83,7 +85,7 @@ test("the new-unit guide offers grade bands too", async ({ page }) => {
     await b.updateBand(band.id, { name: "Primary", from: "K", to: "2" });
   });
   await page.reload();
-  await expect(page.getByRole("navigation", { name: "Views and folders" })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Plans" })).toBeVisible();
   await page.keyboard.press("n");
   const wizard = page.locator("dialog.wizard");
   await wizard.getByLabel(/Grade level/).selectOption({ label: "Primary (K–2nd grade)" });

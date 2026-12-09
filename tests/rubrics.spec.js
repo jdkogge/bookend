@@ -2,8 +2,9 @@ import { test, expect } from "@playwright/test";
 
 const details = (page) => page.getByRole("complementary", { name: "Details" });
 
-// A unit with one target, and one item of the given type covering it.
-async function unitWithItem(page, type) {
+// A folder with two targets, and one classwork of the given type covering
+// them, selected in the open folder.
+async function folderWithItem(page, type) {
   await page.goto("/#/classwork");
   await page.evaluate(async (type) => {
     const c = await import("/src/data/classwork.js");
@@ -14,18 +15,18 @@ async function unitWithItem(page, type) {
     await c.saveUnit({ ...u, title: "Coil pots", targetIds: [t1.id, t2.id] });
     const item = await c.createItem({ unitId: u.id, type });
     await c.saveItem({ ...item, title: "Build the pot", targetIds: [t1.id, t2.id] });
-    await db.setSetting("classworkSelection", { unitId: u.id, itemId: item.id });
+    await db.setSetting("classworkSelection", { unitId: u.id, itemId: item.id, level: "open" });
   }, type);
-  await page.reload(); // the page opens the remembered unit and item
+  await page.reload(); // the page opens the remembered folder and classwork
   await expect(details(page).getByLabel("Title")).toHaveValue("Build the pot");
 }
 
 test("each type starts with sensible scoring", async ({ page }) => {
-  await unitWithItem(page, "project-work");
-  const scoring = details(page).getByLabel("How it’s scored");
+  await folderWithItem(page, "project-work");
+  const scoring = details(page).locator("#i-scoring");
   await expect(scoring).toHaveValue("rubric");
   // A new rubric has one criterion per target the work covers.
-  await expect(details(page).locator(".criteria-line li")).toHaveText(["I can roll even coils.", "I can join coils with score and slip."]);
+  await expect(details(page)).toContainText("Rubric · 2 criteria");
   await expect(details(page)).toContainText("up to 8 points");
 
   await details(page).getByLabel("Type").selectOption({ label: "Exit ticket" });
@@ -36,9 +37,7 @@ test("each type starts with sensible scoring", async ({ page }) => {
 });
 
 test("edit a rubric: levels, descriptors, weights, a new criterion", async ({ page }) => {
-  await unitWithItem(page, "project-work");
-  await page.keyboard.press("Escape");
-  await page.locator("body").click({ position: { x: 1, y: 300 } });
+  await folderWithItem(page, "project-work");
   await page.keyboard.press("e");
   const dialog = page.getByRole("dialog", { name: "Rubric: Build the pot" });
   await expect(dialog).toBeVisible();
@@ -53,8 +52,11 @@ test("edit a rubric: levels, descriptors, weights, a new criterion", async ({ pa
   await dialog.getByRole("button", { name: "Done" }).click();
 
   await expect(details(page)).toContainText("Rubric · 3 criteria · 4 (Mastered) to 0 (Not yet) · up to 16 points");
-  await expect(details(page).locator(".criteria-line")).toContainText("×2");
-  await expect(details(page).getByRole("status").filter({ hasText: "Saved" })).toBeVisible();
+  // The full page lists the criteria, one per target plus the new one.
+  await page.getByRole("group", { name: "Timeline" }).locator(".ftl-bar").first().dblclick();
+  const criteria = page.locator("main .criteria-line li");
+  await expect(criteria).toHaveText(["I can roll even coils.", /^I can join coils with score and slip\.\s*×2$/, "Craftsmanship"]);
+  await page.keyboard.press("Escape"); // back to the open folder
 
   await page.reload();
   await expect(details(page)).toContainText("up to 16 points");
@@ -63,7 +65,7 @@ test("edit a rubric: levels, descriptors, weights, a new criterion", async ({ pa
 });
 
 test("renumbering a level keeps its descriptions; duplicate numbers are refused", async ({ page }) => {
-  await unitWithItem(page, "project-work");
+  await folderWithItem(page, "project-work");
   await details(page).getByRole("button", { name: /Edit rubric/ }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("I can roll even coils.: Exceeds").fill("Even coils.");
@@ -78,8 +80,8 @@ test("renumbering a level keeps its descriptions; duplicate numbers are refused"
 });
 
 test("quick scales: switch to complete/partial/missing and rename a level", async ({ page }) => {
-  await unitWithItem(page, "do-now");
-  const scoring = details(page).getByLabel("How it’s scored");
+  await folderWithItem(page, "do-now");
+  const scoring = details(page).locator("#i-scoring");
   await scoring.selectOption({ label: "Complete / partial / missing" });
   await expect(details(page)).toContainText("2 Complete · 1 Partial · 0 Missing");
   await details(page).getByRole("button", { name: /Edit scale/ }).click();
@@ -90,7 +92,7 @@ test("quick scales: switch to complete/partial/missing and rename a level", asyn
 });
 
 test("closing the editor with changes asks first", async ({ page }) => {
-  await unitWithItem(page, "project-work");
+  await folderWithItem(page, "project-work");
   await details(page).getByRole("button", { name: /Edit rubric/ }).click();
   const dialog = page.getByRole("dialog", { name: "Rubric: Build the pot" });
   await dialog.getByLabel("Level 1 label").fill("Changed");
@@ -115,8 +117,8 @@ test("max score adds the top level times each weight", async ({ page }) => {
 });
 
 test("simple range: set its ends in the panel; E goes to the first box", async ({ page }) => {
-  await unitWithItem(page, "do-now");
-  await expect(details(page).getByLabel("How it’s scored")).toHaveValue("quick:range");
+  await folderWithItem(page, "do-now");
+  await expect(details(page).locator("#i-scoring")).toHaveValue("quick:range");
   await expect(details(page).getByRole("button", { name: /Edit scale/ })).toHaveCount(0);
   await details(page).getByLabel("Highest score").fill("10");
   await details(page).getByLabel("Highest score").press("Tab");
@@ -124,9 +126,9 @@ test("simple range: set its ends in the panel; E goes to the first box", async (
   await expect.poll(() => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listAllItems())[0].scoring.levels.length)).toBe(11);
 });
 
-test("double-click on the timeline: every field at once, saved on Done", async ({ page }) => {
-  await unitWithItem(page, "do-now");
-  await page.locator(".timeline-label").first().dblclick();
+test("Shift+E: every field of the classwork at once, saved on Done", async ({ page }) => {
+  await folderWithItem(page, "do-now");
+  await page.keyboard.press("Shift+E");
   const dialog = page.getByRole("dialog", { name: "Edit: Build the pot" });
   await expect(dialog.getByRole("heading", { name: "What it is" })).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "Scoring" })).toBeVisible();
@@ -135,31 +137,20 @@ test("double-click on the timeline: every field at once, saved on Done", async (
   await dialog.getByRole("button", { name: /Done/ }).click();
   await expect(dialog).toBeHidden();
   await expect(details(page).getByLabel("Title")).toHaveValue("Roll the coils");
-  // Shift+E opens it too.
-  await page.locator("body").click({ position: { x: 5, y: 300 } });
-  await page.keyboard.press("Shift+E");
-  await expect(page.getByRole("dialog", { name: "Edit: Roll the coils" })).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toBeHidden();
 });
 
-test("double-click in the left list: classwork and units open every field at once", async ({ page }) => {
-  await unitWithItem(page, "do-now");
-  await page.locator(".list-item", { hasText: "Build the pot" }).dblclick();
-  const work = page.getByRole("dialog", { name: "Edit: Build the pot" });
-  await expect(work.getByRole("heading", { name: "Scoring" })).toBeVisible();
-  await work.getByLabel("Title").fill("Roll the coils");
-  await work.getByRole("button", { name: /Done/ }).click();
-  await expect(work).toBeHidden();
-  await expect(page.locator(".list-item", { hasText: "Roll the coils" })).toBeVisible();
-
-  await page.getByRole("button", { name: "Coil pots 5th grade" }).dblclick();
-  const unit = page.getByRole("dialog", { name: "Edit: Coil pots" });
-  await expect(unit.getByRole("heading", { name: "Standards and targets" })).toBeVisible();
-  await expect(unit.getByRole("heading", { name: "Timeline" })).toBeVisible();
-  await expect(unit.getByRole("heading", { name: "Done" })).toHaveCount(0);
-  await unit.getByLabel("Title", { exact: true }).fill("Coil vessels");
+test("Shift+E on a folder's cover: every field of the folder at once", async ({ page }) => {
+  await folderWithItem(page, "do-now");
+  await page.keyboard.press("Escape"); // let go of the classwork
+  await page.keyboard.press("Escape"); // open folder → cover
+  await expect(page.locator(".plans-cover")).toBeVisible();
+  await page.keyboard.press("Shift+E");
+  const folder = page.getByRole("dialog", { name: "Edit: Coil pots" });
+  await expect(folder.getByRole("heading", { name: "Standards and targets" })).toBeVisible();
+  await expect(folder.getByRole("heading", { name: "Timeline" })).toBeVisible();
+  await expect(folder.getByRole("heading", { name: "Done" })).toHaveCount(0);
+  await folder.getByLabel("Title", { exact: true }).fill("Coil vessels");
   await page.keyboard.press("Escape");
-  await expect(unit).toBeHidden();
-  await expect(page.getByRole("button", { name: "Coil vessels 5th grade" })).toBeVisible();
+  await expect(folder).toBeHidden();
+  await expect(page.locator(".plans-path-line")).toHaveText("All folders ▸ Coil vessels");
 });

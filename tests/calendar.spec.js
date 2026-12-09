@@ -134,11 +134,11 @@ test("a day note for one class, and a do-now added from the day", async ({ page 
   await expect(cellFor(page, "Test Class 05", "2026-12-03")).toContainText("◆ Do-now");
 });
 
-test("start a unit from a day, and drag classwork to another day for one class", async ({ page }) => {
+test("start a folder from a day, and drag classwork to another day for one class", async ({ page }) => {
   await withUnit(page);
   // Start Coil pots for Test Class 08 on Thursday.
   await page.getByRole("button", { name: "Test Class 08, Thu, Dec 3: open day" }).click();
-  await dayPanel(page).getByRole("button", { name: "Start a unit here…" }).click();
+  await dayPanel(page).getByRole("button", { name: "Start a folder here…" }).click();
   await page.getByRole("dialog").getByLabel(/Coil pots/).check();
   await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
   await expect(cellFor(page, "Test Class 08", "2026-12-03")).toContainText("Coil pots · day 1 of 8");

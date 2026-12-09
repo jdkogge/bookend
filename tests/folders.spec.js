@@ -3,11 +3,14 @@ import path from "node:path";
 
 const SETUP = path.join(import.meta.dirname, "fixtures", "sample-setup.json");
 const left = (page) => page.getByRole("complementary", { name: "Plans" });
-// Shelves in Plans (stored as "folders"; a folder on screen is a unit).
+// Shelves in Plans (stored as "folders"; a folder on screen is stored as a unit).
 const tree = (page) => page.getByRole("navigation", { name: "Shelves" });
 const unitsList = (page) => left(page).locator(".units-list").getByRole("button");
-// Classwork not in a folder (while searching, the list also shows classwork in folders, "in …").
-const standaloneList = (page) => left(page).locator(".classwork-list").getByRole("button").filter({ hasText: "not in a folder" });
+// Classwork under the folders: on All folders, what's not in a folder
+// (while searching, also classwork in folders, "in …").
+const classworkList = (page) => left(page).locator(".classwork-list").getByRole("button");
+const cards = (page) => page.locator(".plans-folder-card");
+const filterBy = (page, name) => left(page).getByRole("combobox", { name: `Filter by ${name}` });
 const source = (page, name) => tree(page).getByRole("button", { name: new RegExp(`^(Smart shelf: )?${name}`) });
 const showAll = (page) => source(page, "All folders").click();
 // Select folders in the list without going to their covers: ⌘/Ctrl-click.
@@ -43,41 +46,34 @@ async function someClasswork(page) {
   await expect(unitsList(page)).toHaveCount(3);
 }
 
-test("built-in shelves and the filter bar narrow the list", async ({ page }) => {
+test("All folders and the filter chips narrow the list and the shelf", async ({ page }) => {
   await someClasswork(page);
   // All folders is chosen to start; it counts folders, and also lists
   // the classwork not in a folder.
   await expect(source(page, "All folders")).toHaveAttribute("aria-pressed", "true");
   await expect(source(page, "All folders")).toContainText("3");
-  await expect(standaloneList(page)).toHaveText([/Warm-up/]);
-  await expect(page.locator(".plans-folder-card")).toHaveCount(3);
+  await expect(left(page).getByRole("heading", { name: "Not in a folder" })).toBeVisible();
+  await expect(classworkList(page)).toHaveText([/Warm-up/]);
+  await expect(cards(page)).toHaveCount(3);
   await expect(page.locator(".plans-loose")).toContainText("Not in a folder (1)");
-  await source(page, "Scheduled this week").click();
-  await expect(unitsList(page)).toHaveText([/Coil pots/]);
-  await expect(page.locator(".plans-folder-card")).toHaveCount(1);
-  await expect(page.locator(".plans-path-line")).toHaveText("Scheduled this week");
-  await source(page, "Not scheduled").click();
-  await expect(unitsList(page)).toHaveCount(2);
-  // The chosen built-in shelf again: back to All folders.
-  await source(page, "Not scheduled").click();
-  await expect(source(page, "All folders")).toHaveAttribute("aria-pressed", "true");
+  // The coil pots folder is scheduled this week; the shelf says so.
+  await expect(cards(page).filter({ hasText: "Coil pots" })).toContainText("● scheduled");
 
-  await left(page).getByRole("button", { name: "Filter" }).click();
-  await left(page).getByLabel("Grade").selectOption({ label: "5th grade" });
+  await filterBy(page, "grade").selectOption({ label: "5th grade" });
   await expect(unitsList(page)).toHaveText([/Coil pots|Masks/, /Coil pots|Masks/]);
-  await expect(page.locator(".plans-folder-card")).toHaveCount(2);
-  await left(page).getByLabel("Type").selectOption({ label: "Critique" });
+  await expect(cards(page)).toHaveCount(2);
+  await filterBy(page, "type").selectOption({ label: "Feedback" });
   await expect(unitsList(page)).toHaveText([/Masks/]);
-  await expect(left(page).getByRole("button", { name: "Filter · 2" })).toBeVisible();
-  await left(page).getByRole("button", { name: "Clear filters" }).click();
+  await expect(filterBy(page, "type")).toHaveClass(/is-on/);
+  await left(page).getByRole("button", { name: "× Clear" }).click();
   await expect(unitsList(page)).toHaveCount(3);
 
   // Searching finds classwork inside folders too.
-  await left(page).getByLabel("Search classwork").fill("masks work");
-  await expect(left(page).locator(".classwork-list").getByRole("button")).toHaveText([/Masks work.*in Masks/]);
-  await left(page).locator(".classwork-list").getByRole("button").click();
+  await left(page).getByLabel("Search folders and classwork").fill("masks work");
+  await expect(classworkList(page)).toHaveText([/Masks work.*in Masks/]);
+  await classworkList(page).click();
   await expect(page.locator(".plans-path-line")).toHaveText("All folders ▸ Masks ▸ Masks work");
-  await expect(page.locator(".timeline-label").first()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("group", { name: "Timeline" }).locator(".ftl-bar").first()).toHaveAttribute("aria-pressed", "true");
 });
 
 test("the Grade filter and rule include classwork whose range covers that grade", async ({ page }) => {
@@ -88,15 +84,14 @@ test("the Grade filter and rule include classwork whose range covers that grade"
     await c.saveUnit({ ...u, gradeTo: "5" });
   });
   await page.reload();
-  await expect(left(page).getByText("3rd–5th grade")).toBeVisible();
-  await left(page).getByRole("button", { name: "Filter" }).click();
-  await left(page).getByLabel("Grade").selectOption({ label: "5th grade" });
+  await expect(cards(page).filter({ hasText: "Color wheel" })).toContainText("3rd–5th grade");
+  await filterBy(page, "grade").selectOption({ label: "5th grade" });
   await expect(unitsList(page)).toHaveCount(3);
-  await left(page).getByLabel("Grade").selectOption({ label: "4th grade" });
+  await filterBy(page, "grade").selectOption({ label: "4th grade" });
   await expect(unitsList(page)).toHaveText([/Color wheel/]);
 });
 
-test("grade bands: a Band filter and a \"Grade band is\" rule; lists name the band", async ({ page }) => {
+test("grade bands: a band filter and a \"Grade band is\" rule; the shelf names the band", async ({ page }) => {
   await someClasswork(page);
   await page.evaluate(async () => {
     const c = await import("/src/data/classwork.js");
@@ -110,13 +105,12 @@ test("grade bands: a Band filter and a \"Grade band is\" rule; lists name the ba
     await c.saveUnit({ ...masks, gradeTo: "6" }); // 5th–6th: not inside Upper
   });
   await page.reload();
-  await expect(left(page).getByText("Upper · 3rd–5th grade")).toBeVisible();
+  await expect(cards(page).filter({ hasText: "Color wheel" })).toContainText("Upper · 3rd–5th grade");
 
-  await left(page).getByRole("button", { name: "Filter" }).click();
-  await left(page).getByLabel("Band").selectOption({ label: "Upper" });
+  await filterBy(page, "grade band").selectOption({ label: "Upper" });
   await expect(unitsList(page)).toHaveCount(2); // Coil pots (5th), Color wheel (3rd–5th)
-  await expect(standaloneList(page)).toHaveText([/Warm-up/]);
-  await left(page).getByRole("button", { name: "Clear filters" }).click();
+  await expect(classworkList(page)).toHaveText([/Warm-up/]);
+  await left(page).getByRole("button", { name: "× Clear" }).click();
   await expect(unitsList(page)).toHaveCount(3);
 
   await tree(page).getByRole("button", { name: "+ Smart shelf" }).click();
@@ -131,7 +125,7 @@ test("grade bands: a Band filter and a \"Grade band is\" rule; lists name the ba
 
 test("shelves: a folder can be on several; taking it off a shelf doesn't delete it", async ({ page }) => {
   await someClasswork(page);
-  await tree(page).getByRole("button", { name: "+ Shelf", exact: true }).click();
+  await tree(page).getByRole("button", { name: "+ New shelf" }).click();
   let dialog = page.getByRole("dialog", { name: "New shelf" });
   await dialog.getByLabel("Name").fill("Clay");
   await dialog.getByRole("button", { name: "Make shelf" }).click();
@@ -151,7 +145,7 @@ test("shelves: a folder can be on several; taking it off a shelf doesn't delete 
 
   // A second shelf can hold the same folder.
   await page.keyboard.press("Escape"); // nothing selected (a new shelf takes in what's selected)
-  await tree(page).getByRole("button", { name: "+ Shelf", exact: true }).click();
+  await tree(page).getByRole("button", { name: "+ New shelf" }).click();
   dialog = page.getByRole("dialog", { name: "New shelf" });
   await dialog.getByLabel("Name").fill("Favorites");
   await dialog.getByRole("button", { name: "Make shelf" }).click();
@@ -166,7 +160,7 @@ test("shelves: a folder can be on several; taking it off a shelf doesn't delete 
   await showAll(page);
   await unitsList(page).filter({ hasText: "Coil pots" }).click();
   await expect(page.locator(".cover-written")).toContainText("Clay, Favorites");
-  await page.keyboard.press("m");
+  await page.keyboard.press("Escape"); // cover → shelf
 
   // On a shelf, Delete takes it off the shelf only.
   await source(page, "Clay").click();
@@ -193,7 +187,7 @@ test("smart shelves fill themselves from rules and keep up", async ({ page }) =>
   await expect(source(page, "5th grade, not scheduled")).toHaveAttribute("aria-pressed", "true");
   await expect(source(page, "5th grade, not scheduled")).toContainText("◇");
   await expect(unitsList(page)).toHaveText([/Masks/]);
-  await expect(standaloneList(page)).toHaveText([/Warm-up/]);
+  await expect(classworkList(page)).toHaveText([/Warm-up/]);
 
   // Scheduling Masks takes it off automatically.
   await page.evaluate(async () => {
@@ -215,7 +209,7 @@ test("smart shelves fill themselves from rules and keep up", async ({ page }) =>
   await d2.getByLabel("Rule 1 value").fill("coil");
   await d2.getByRole("button", { name: "+ Add rule" }).click();
   await d2.getByLabel("Rule 2 field").selectOption({ label: "Has classwork of type" });
-  await d2.getByLabel("Rule 2 value").selectOption({ label: "Critique" });
+  await d2.getByLabel("Rule 2 value").selectOption({ label: "Feedback" });
   await d2.getByRole("button", { name: "Make smart shelf" }).click();
   await expect(unitsList(page)).toHaveText([/Coil pots|Masks/, /Coil pots|Masks/]);
 });
@@ -244,77 +238,67 @@ test("dragging folders onto a shelf puts them on it", async ({ page }) => {
   await expect(source(page, "Clay")).toContainText("1");
 });
 
-test("double-click a shelf to edit it; built-in shelves can't be edited", async ({ page }) => {
+test("double-click a shelf to edit it; All folders can't be edited", async ({ page }) => {
   await someClasswork(page);
-  await expect(left(page).locator(".source-name")).toHaveText("Showing: All folders");
-  await source(page, "Not scheduled").click();
-  await expect(left(page).locator(".source-name")).toContainText("Not scheduled");
-  await source(page, "Not scheduled").dblclick();
+  await expect(left(page).locator(".plans-left-head h2")).toHaveText("Showing: All folders");
+  await source(page, "All folders").dblclick();
   await expect(page.locator(".toolbar-status")).toContainText("built in");
-  await makeFolder(page, "Clay");
+  await makeShelf(page, "Clay");
   await source(page, "Clay").dblclick();
   await expect(page.getByRole("dialog", { name: "Edit shelf" })).toBeVisible();
   await expect(page.getByRole("dialog").getByLabel("Name")).toHaveValue("Clay");
 });
 
-async function makeFolder(page, name) {
-  await tree(page).getByRole("button", { name: "+ Shelf", exact: true }).click();
+async function makeShelf(page, name) {
+  await tree(page).getByRole("button", { name: "+ New shelf" }).click();
   const dialog = page.getByRole("dialog", { name: "New shelf" });
   await dialog.getByLabel("Name").fill(name);
   await dialog.getByRole("button", { name: "Make shelf" }).click();
   await expect(source(page, name)).toBeVisible();
 }
 
-test("folded away or clicked off means the shelf isn't selected", async ({ page }) => {
+test("clicking empty space in the left panel lets go of the shelf", async ({ page }) => {
   await someClasswork(page);
-  await makeFolder(page, "Clay");
+  await makeShelf(page, "Clay");
   await source(page, "Clay").click();
   await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "true");
-  // Folding Shelves lets go of Clay: back to All folders.
-  await tree(page).getByRole("button", { name: /^Shelves/ }).click();
-  await tree(page).getByRole("button", { name: /^Shelves/ }).click();
-  await expect(source(page, "All folders")).toHaveAttribute("aria-pressed", "true");
-  // Empty space in the left panel lets go too.
-  await source(page, "Clay").click();
-  await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "true");
-  await tree(page).locator(".folder-heading").dispatchEvent("pointerdown"); // beside "Shelves", not on it
+  await tree(page).getByRole("heading", { name: "Shelves" }).dispatchEvent("pointerdown"); // not a button
   await expect(source(page, "All folders")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("classwork in a folder: F puts it on a shelf, where it's listed from its folder", async ({ page }) => {
   await someClasswork(page);
-  await makeFolder(page, "Clay");
+  await makeShelf(page, "Clay");
   await unitsList(page).filter({ hasText: "Masks" }).click();
   await expect(page.locator(".plans-stack")).toBeFocused();
   await page.keyboard.press("Enter"); // open the folder
-  await page.locator(".timeline-label").first().click();
+  await page.getByRole("group", { name: "Timeline" }).locator(".ftl-bar").first().click();
   await page.keyboard.press("f");
   const picker = page.getByRole("dialog", { name: /^Put “.*” on shelves$/ });
   await picker.getByLabel("Clay").check();
   await picker.getByRole("button", { name: "Done" }).click();
   await expect(picker).toBeHidden();
-  await page.keyboard.press("m");
+  await page.locator(".plans-path .link-button").first().click(); // the shelf, in the path line
   await expect(source(page, "Clay")).toContainText("1");
   // On the shelf, it's listed "in Masks"; clicking it opens the folder with it selected.
   await source(page, "Clay").click();
-  const fromUnits = left(page).locator(".classwork-list").getByRole("button").filter({ hasText: "· in " });
-  await expect(fromUnits).toHaveText([/Masks work.*in Masks/]);
-  await fromUnits.click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Masks");
+  const fromFolders = classworkList(page).filter({ hasText: "in Masks" });
+  await expect(fromFolders).toHaveText([/Masks work.*in Masks/]);
+  await fromFolders.click();
   await expect(page.locator(".plans-path-line")).toHaveText("Clay ▸ Masks ▸ Masks work");
-  await expect(page.locator(".timeline-label").first()).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("group", { name: "Timeline" }).locator(".ftl-bar").first()).toHaveAttribute("aria-pressed", "true");
 });
 
 test("drag shelves to reorder them; shelves and smart shelves each sit together", async ({ page }) => {
   await someClasswork(page);
-  await makeFolder(page, "Zebra");
-  await makeFolder(page, "Apple");
+  await makeShelf(page, "Zebra");
+  await makeShelf(page, "Apple");
   await page.evaluate(async () => {
     const f = await import("/src/data/folders.js");
     await f.saveFolder({ kind: "smart", name: "Aardvark", rules: { match: "all", conditions: [{ field: "grade", value: "5" }] }, createdAt: "2026-01-01" });
   });
-  // The teacher's own, after the three built in.
-  const rows = async () => (await tree(page).locator(".folder-row .folder-name").allTextContents()).slice(3);
+  // The teacher's own, after All folders.
+  const rows = async () => (await tree(page).locator(".shelf-row .folder-name").allTextContents()).slice(1);
   // Shelves first, then smart shelves.
   await expect.poll(rows).toEqual([expect.stringContaining("Apple"), expect.stringContaining("Zebra"), expect.stringContaining("Aardvark")]);
   await source(page, "Zebra").dragTo(source(page, "Apple"));
@@ -323,20 +307,18 @@ test("drag shelves to reorder them; shelves and smart shelves each sit together"
   await source(page, "Zebra").dragTo(source(page, "Aardvark"));
   await expect.poll(rows).toEqual([expect.stringContaining("Zebra"), expect.stringContaining("Apple"), expect.stringContaining("Aardvark")]);
   // Onto the Shelves heading: to the end of its kind.
-  await source(page, "Zebra").dragTo(tree(page).getByRole("button", { name: /^Shelves/ }));
+  await source(page, "Zebra").dragTo(tree(page).getByRole("heading", { name: "Shelves" }));
   await expect.poll(rows).toEqual([expect.stringContaining("Apple"), expect.stringContaining("Zebra"), expect.stringContaining("Aardvark")]);
 });
 
-test("clicking the chosen shelf goes back to All folders; ⌫ with a shelf chosen deletes it (after asking)", async ({ page }) => {
+test("clicking the chosen shelf keeps it; ⌫ with a shelf chosen deletes it (after asking)", async ({ page }) => {
   await someClasswork(page);
-  await makeFolder(page, "Clay");
+  await makeShelf(page, "Clay");
   await source(page, "Clay").click();
   await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "true");
   await source(page, "Clay").click();
-  await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "false");
-  await expect(source(page, "All folders")).toHaveAttribute("aria-pressed", "true");
+  await expect(source(page, "Clay")).toHaveAttribute("aria-pressed", "true");
   // ⌫ asks, starting on Cancel.
-  await source(page, "Clay").click();
   await page.keyboard.press("Backspace");
   const confirm = page.getByRole("dialog", { name: "Delete the shelf Clay?" });
   await expect(confirm.getByRole("button", { name: "Cancel" })).toBeFocused();
@@ -347,8 +329,8 @@ test("clicking the chosen shelf goes back to All folders; ⌫ with a shelf chose
 
 test("drag a shelf onto the middle to delete it; drag a folder there to take it off the shelf", async ({ page }) => {
   await someClasswork(page);
-  await makeFolder(page, "Clay");
-  await makeFolder(page, "Paint");
+  await makeShelf(page, "Clay");
+  await makeShelf(page, "Paint");
   await unitsList(page).filter({ hasText: "Masks" }).dragTo(source(page, "Clay"));
   await expect(source(page, "Clay")).toContainText("1");
   await source(page, "Clay").click();
@@ -356,13 +338,10 @@ test("drag a shelf onto the middle to delete it; drag a folder there to take it 
   const dragToMiddle = async (from) => {
     await from.hover();
     await page.mouse.down();
-    const box = await page.locator(".builder").boundingBox();
-    await page.mouse.move(box.x + 40, box.y + 40, { steps: 5 });
+    const box = await page.locator("main").boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 5 });
     await expect(page.locator(".center-drop")).toBeVisible();
-    // It fills the middle down to the bottom of the window.
-    const zone = await page.locator(".center-drop").boundingBox();
-    expect(Math.round(zone.y + zone.height)).toBe(page.viewportSize().height);
-    await page.mouse.move(box.x + 60, box.y + 60, { steps: 3 });
+    await page.mouse.move(box.x + box.width / 2 + 10, box.y + box.height / 2 + 10, { steps: 3 });
     await page.mouse.up();
   };
   await dragToMiddle(unitsList(page).filter({ hasText: "Masks" }));

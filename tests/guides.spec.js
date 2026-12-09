@@ -19,7 +19,7 @@ async function importFile(page, file) {
   await expect(page.getByText(/^Added/)).toBeVisible();
 }
 
-test("the new-unit guide walks through every step and saves it all", async ({ page }) => {
+test("the new-folder guide walks through every step and saves it all", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-01T09:00:00") });
   await importFile(page, SETUP);
   await importFile(page, STANDARDS);
@@ -55,7 +55,7 @@ test("the new-unit guide walks through every step and saves it all", async ({ pa
   await expect(wizard(page)).toContainText("5 class days"); // lesson day 1, do-now day 1, project days 2–5
   await nextKey(page);
 
-  // 4 · Rubrics: the project's rubric starts from the unit's target.
+  // 4 · Rubrics: the project's rubric starts from the folder's target.
   await expect(stepTitle(page)).toContainText("Rubrics");
   await expect(wizard(page)).toContainText("Rubric · 1 criterion");
   await expect(wizard(page)).toContainText("Simple range"); // the do-now
@@ -78,15 +78,19 @@ test("the new-unit guide walks through every step and saves it all", async ({ pa
   await nextKey(page);
 
   // 6 · Done
-  await expect(wizard(page)).toContainText("1 standards · 1 learning targets · 3 pieces of classwork over 5 class days");
+  await expect(wizard(page)).toContainText("1 standards · 1 learning target · 3 pieces of classwork over 5 class days");
   await wizard(page).getByRole("button", { name: /^Finish/ }).click();
   await expect(wizard(page)).toBeHidden();
 
-  // The editor shows it all.
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Fractions");
-  await expect(page.getByRole("region", { name: "Timeline" }).locator(".timeline-label")).toHaveCount(3);
-  await expect(page.getByLabel("Objective 1")).toHaveValue("Compare fractions.");
+  // The open folder shows it all: two bars and the do-now's square on the
+  // timeline, the classes in the right panel, the objective on the cover.
+  await expect(page.locator(".plans-path-line")).toHaveText("All folders ▸ Fractions");
+  const timeline = page.getByRole("group", { name: "Timeline" });
+  await expect(timeline.locator(".ftl-bar")).toHaveCount(2);
+  await expect(timeline.locator(".ftl-square")).toHaveCount(1);
   await expect(page.getByRole("complementary", { name: "Details" })).toContainText("Test Class 06");
+  await page.keyboard.press("Escape"); // open folder → cover
+  await expect(page.locator("#u-objectives textarea").first()).toHaveValue("Compare fractions.");
 });
 
 test("Skip the guide keeps what was entered; a title is required to go on", async ({ page }) => {
@@ -95,11 +99,11 @@ test("Skip the guide keeps what was entered; a title is required to go on", asyn
   await page.keyboard.press("n");
   await expect(wizard(page).getByLabel("Title")).toBeFocused();
   await nextKey(page);
-  await expect(wizard(page).getByRole("alert")).toHaveText("Give the unit a title.");
+  await expect(wizard(page).getByRole("alert")).toHaveText("Give the folder a title.");
   await wizard(page).getByLabel("Title").fill("Masks");
   await wizard(page).getByRole("button", { name: "Skip the guide" }).click();
   await expect(wizard(page)).toBeHidden();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Masks");
+  await expect(page.locator(".plans-path-line")).toHaveText("All folders ▸ Masks");
 });
 
 test("guides can be turned off from a guide and back on in Settings", async ({ page }) => {
@@ -110,7 +114,7 @@ test("guides can be turned off from a guide and back on in Settings", async ({ p
   await expect(wizard(page)).toBeHidden();
   await page.locator("body").click({ position: { x: 1, y: 400 } });
   await page.keyboard.press("n");
-  await expect(page.getByLabel("Title")).toBeFocused(); // straight to the editor
+  await expect(page.locator("#new-classwork")).toBeFocused(); // straight to the open folder
   await expect(wizard(page)).toHaveCount(0);
 
   await page.goto("/#/settings/guides");
@@ -143,31 +147,31 @@ test("the standalone classwork guide: question, scoring, schedule", async ({ pag
   await expect(page.locator(".scheduled-row")).toContainText("Test Class 06");
 });
 
-test("adding classwork to a unit opens a shorter guide", async ({ page }) => {
+test("new classwork in a folder is typed on its blank sheet: no guide opens", async ({ page }) => {
   await page.goto("/#/classwork");
   await page.evaluate(async () => {
     const c = await import("/src/data/classwork.js");
     const db = await import("/src/data/db.js");
     const u = await c.createUnit({ grade: "5" });
     await c.saveUnit({ ...u, title: "Coil pots" });
-    await db.setSetting("classworkSelection", { unitId: u.id, itemId: null });
+    await db.setSetting("classworkSelection", { unitId: u.id, itemId: null, level: "cover" });
   });
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Coil pots");
-  await page.keyboard.press("i");
-  await expect(wizard(page).getByRole("heading", { name: "New classwork in Coil pots" })).toBeVisible();
-  await wizard(page).getByLabel("Title").fill("Build the pot");
-  await wizard(page).getByLabel("Type").selectOption({ label: "Project work" });
-  await wizard(page).getByLabel(/Lasts/).fill("4");
-  await wizard(page).getByRole("button", { name: "Skip the guide" }).click();
-  await expect(page.getByRole("region", { name: "Timeline" }).getByRole("button", { name: "Build the pot, Project work, days 1 to 4" })).toBeVisible();
+  await expect(page.locator(".plans-path-line")).toHaveText("All folders ▸ Coil pots");
+  await page.keyboard.press("i"); // from the cover, the folder opens first
+  await expect(page.locator("#new-classwork")).toBeFocused();
+  await page.keyboard.type("Build the pot");
+  await page.keyboard.press("Enter");
+  await expect(wizard(page)).toHaveCount(0);
+  await expect(page.getByRole("group", { name: "Timeline" }).getByRole("button", { name: /^Build the pot, Lesson \/ work day, day 1/ })).toBeVisible();
+  await page.keyboard.press("Escape"); // leave the box
 
-  // ⌫ right after the guide deletes the new (highlighted) classwork, not the unit.
+  // ⌫ then deletes the new (selected) classwork, not the folder.
   await page.keyboard.press("Backspace");
   await expect(page.getByRole("dialog", { name: "Delete Build the pot?" })).toBeVisible();
 });
 
-test("classwork in a unit: the guide lists the unit's targets as checkboxes", async ({ page }) => {
+test("classwork in a folder: the big editor lists the folder's targets as checkboxes", async ({ page }) => {
   await page.goto("/#/classwork");
   await page.evaluate(async () => {
     const c = await import("/src/data/classwork.js");
@@ -175,18 +179,18 @@ test("classwork in a unit: the guide lists the unit's targets as checkboxes", as
     const t = await db.put("targets", { text: "I can pinch an even wall.", standardIds: [] });
     const u = await c.createUnit({ grade: "5" });
     await c.saveUnit({ ...u, title: "Pinch pots", targetIds: [t.id] });
-    await db.setSetting("classworkSelection", { unitId: u.id, itemId: null });
+    const i = await c.createItem({ unitId: u.id, startDay: 1 });
+    await c.saveItem({ ...i, title: "Wall check" });
+    await db.setSetting("classworkSelection", { unitId: u.id, itemId: i.id, level: "open" });
   });
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pinch pots");
-  await page.keyboard.press("i");
-  await wizard(page).getByLabel("Title").fill("Wall check");
-  await nextKey(page);
-  await nextKey(page);
-  await expect(stepTitle(page)).toContainText("Standards and targets");
-  await expect(wizard(page)).not.toContainText("[object");
-  await expect(wizard(page)).toContainText("None in the unit yet."); // no standards
-  await wizard(page).getByRole("checkbox", { name: "I can pinch an even wall." }).check();
+  await expect(page.locator(".plans-path-line")).toHaveText("All folders ▸ Pinch pots ▸ Wall check");
+  await page.keyboard.press("Shift+E");
+  const editor = page.locator("dialog.all-steps");
+  await expect(editor.getByRole("heading", { name: "Edit: Wall check" })).toBeVisible();
+  await expect(editor).not.toContainText("[object");
+  await expect(editor).toContainText("None in the folder yet."); // no standards
+  await editor.getByRole("checkbox", { name: "I can pinch an even wall." }).check();
 });
 
 test("going to the standards library from a guide closes the guide, keeping what was typed", async ({ page }) => {
@@ -202,7 +206,7 @@ test("going to the standards library from a guide closes the guide, keeping what
   await expect(page).toHaveURL(/#\/settings\/standards/);
   await expect(wizard(page)).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  // The unit was kept.
+  // The folder was kept.
   const titles = await page.evaluate(async () => (await (await import("/src/data/db.js")).getAll("units")).map((u) => u.title));
   expect(titles).toContain("Coil pots");
 });

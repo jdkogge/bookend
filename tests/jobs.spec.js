@@ -66,7 +66,7 @@ test("a week changed by hand stays; Back to automatic undoes it", async ({ page 
   await expect(box(page)).toContainText("automatic");
 });
 
-test("a job can be for some classes only, and for days with one lesson in a unit only", async ({ page }) => {
+test("a job can be for some classes only, and for days with one lesson in a folder only", async ({ page }) => {
   await page.clock.install({ time: new Date("2026-12-03T07:00:00") }); // Thursday
   await page.goto("/#/settings/jobs");
   await page.evaluate(async () => {
@@ -110,24 +110,29 @@ test("a job can be for some classes only, and for days with one lesson in a unit
   await section.getByRole("button", { name: "Where Clay collector is used" }).click();
   dialog = page.getByRole("dialog", { name: "Where used · Clay collector" });
   await expect(dialog.getByRole("checkbox", { name: "Critique", exact: true })).toHaveCount(0);
-  await expect(dialog.getByRole("checkbox", { name: "Clay (whole unit)" })).toBeVisible();
+  await expect(dialog.getByRole("checkbox", { name: "Clay (whole folder)" })).toBeVisible();
   await dialog.getByRole("checkbox", { name: "Coil pots" }).check();
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(section).toContainText("Any class · only days with Coil pots");
 
-  // Day view (Thursday = unit day 2, Coil pots): K has Door holder, no
+  // Class view (Thursday = folder day 2, Coil pots): K has Door holder, no
   // Clay collector (no clay there); 8th grade has Clay collector, no Door holder.
-  await page.evaluate(async () => (await import("/src/data/db.js")).setSetting("calendarView", "day"));
+  await page.evaluate(async () => (await import("/src/data/db.js")).setSetting("calendarView", "class"));
   await page.goto("/#/calendar");
-  const blocks = page.locator(".it-class");
-  await expect(blocks.nth(0)).toContainText("Door holder");
-  await expect(blocks.nth(0)).not.toContainText("Clay collector");
-  await expect(blocks.nth(1)).toContainText("Clay collector");
-  await expect(blocks.nth(1)).not.toContainText("Door holder");
-  // Friday: unit day 3, no Coil pots, so no Clay collector.
-  await page.keyboard.press("ArrowRight");
-  await expect(page.locator(".it-date")).toHaveText(/Friday/);
-  await expect(page.locator(".itinerary")).not.toContainText("Clay collector");
+  const cv = page.locator(".class-view");
+  const panel = page.locator("#right-panel-body"); // jobs are in the right panel
+  await expect(cv.getByRole("heading", { level: 2 })).toHaveText("Test K");
+  await expect(panel).toContainText("Door holder");
+  await expect(panel).not.toContainText("Clay collector");
+  await page.keyboard.press("ArrowRight"); // the next class today
+  await expect(cv.getByRole("heading", { level: 2 })).toHaveText("Test 8");
+  await expect(panel).toContainText("Clay collector");
+  await expect(panel).not.toContainText("Door holder");
+  // Friday: folder day 3, no Coil pots, so no Clay collector.
+  await page.keyboard.press("Shift+ArrowRight"); // this class's next meeting
+  await expect(cv).toContainText("Fri");
+  await expect(cv.getByRole("heading", { level: 2 })).toHaveText("Test 8");
+  await expect(panel).not.toContainText("Clay collector");
 });
 
 test("jobs can go in groups that open and close", async ({ page }) => {
@@ -222,7 +227,7 @@ test("a group's Where used covers all its jobs: a Clay group on clay days, a Pri
   // Clay folder: on days with the Clay unit.
   await section.getByRole("button", { name: "Where Clay is used" }).click();
   let dialog = page.getByRole("dialog", { name: "Where used · Clay" });
-  await dialog.getByRole("checkbox", { name: "Clay (whole unit)" }).check();
+  await dialog.getByRole("checkbox", { name: "Clay (whole folder)" }).check();
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(section).toContainText("Any class · only days with Clay");
   await expect(section).toContainText("Wherever Clay is used");
@@ -286,7 +291,7 @@ test("jobs can rotate every school day", async ({ page }) => {
   await expect(box(page)).toContainText("Dec 7");
 });
 
-test("a unit's editor in Plans picks the job groups and jobs it needs", async ({ page }) => {
+test("a folder's cover in Plans picks the job groups and jobs it needs", async ({ page }) => {
   const ids = await twoClasses(page);
   await page.evaluate(async (unitId) => {
     const j = await import("/src/data/jobs.js");
@@ -295,10 +300,10 @@ test("a unit's editor in Plans picks the job groups and jobs it needs", async ({
     const b = await j.addJob("Slip mixer");
     await j.addJob("Table wiper");
     await j.setJobsFolder([a.id, b.id], "Clay");
-    await db.setSetting("classworkSelection", { unitId, itemId: null });
+    await db.setSetting("classworkSelection", { unitId, itemId: null, level: "cover" });
   }, ids.unit);
   await page.goto("/#/classwork");
-  const jobs = page.getByRole("region", { name: "Jobs" });
+  const jobs = page.locator(".cover-written dd").filter({ has: page.getByRole("button", { name: /Choose jobs/ }) });
   await expect(jobs).toContainText("None");
   await jobs.getByRole("button", { name: /Choose jobs/ }).click();
   const dialog = page.getByRole("dialog", { name: "Jobs needed" });
@@ -374,10 +379,13 @@ test("a table job is done by one seat at each table and rotates through the seat
   await expect(box(page)).toContainText("set by hand");
   expect(await seatOf("Clay getter")).toBe("Greens");
 
-  // Day view shows the seat too.
-  await page.evaluate(async () => (await import("/src/data/db.js")).setSetting("calendarView", "day"));
+  // The Schedule's Class view shows the seat too.
+  await page.evaluate(async () => (await import("/src/data/db.js")).setSetting("calendarView", "class"));
   await page.goto("/#/calendar");
-  await expect(page.locator(".it-class").nth(1)).toContainText("Clay getter: ● Greens");
+  await page.locator(".class-view").waitFor();
+  if ((await page.locator(".class-view h2").textContent()) !== "Test 3") await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".class-view h2")).toHaveText("Test 3");
+  await expect(page.locator("#right-panel-body")).toContainText("Clay getter: ● Greens");
 
   // Numbered seats instead of colors.
   await page.goto("/#/settings/table-jobs");
