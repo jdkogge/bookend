@@ -46,14 +46,15 @@ function fitText(page) {
 }
 
 // One page: the folder's name, the part's name, then its lines.
-function page(title, label, items) {
+// checks: a ✓ before each line (the learning targets or success criteria).
+function page(title, label, items, { checks = false } = {}) {
   if (!items.length) return null;
   return h(
     "section",
     { class: "goals-page" },
     title ? h("p", { class: "goals-folder" }, title) : null,
     h("h2", { class: "goals-label" }, label),
-    h("ul", { class: "goals-list" }, items.map((item) => h("li", {}, item))),
+    h("ul", { class: checks ? "goals-list is-checks" : "goals-list" }, items.map((item) => h("li", {}, checks ? h("span", { class: "goals-check", "aria-hidden": "true" }, "✓") : null, item))),
   );
 }
 
@@ -63,7 +64,7 @@ export function printGoals(g) {
   const pages = [
     page(g.title, many(g.standards.length, "Standard", "Standards"), g.standards.map((s) => h("span", {}, ...standard(s)))),
     page(g.title, many(g.objectives.length, "Objective", "Objectives"), g.objectives),
-    page(g.title, many(g.targets.length, words().One, words().Many), g.targets),
+    page(g.title, many(g.targets.length, words().One, words().Many), g.targets, { checks: true }),
   ].filter(Boolean);
   const sheet = h("div", { class: "print-area goals-print" }, pages.map(fitText));
   const pageSize = h("style", {}, "@page { size: letter landscape; margin: 0.4in; }");

@@ -4603,6 +4603,16 @@ dialog.tour-box {
 .goals-print .goals-list li + li {
   margin-top: 0.3em;
 }
+/* Learning targets: a ✓ hangs to the left, so wrapped lines line up with the text. */
+.goals-print .goals-list.is-checks li {
+  padding-left: 1.1em;
+  text-indent: -1.1em;
+}
+.goals-print .goals-check {
+  display: inline-block;
+  width: 1.1em;
+  text-indent: 0;
+}
 @media print {
   .goals-print .goals-page {
     break-after: page;
