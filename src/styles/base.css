@@ -4557,6 +4557,52 @@ dialog.tour-box {
   }
 }
 
+/* A folder's learning goals (views/parts/goals-print.js): one landscape
+   letter page to put up in the room. The page is a little shorter than
+   the 7.7in left after margins, so it never spills onto a blank page.
+   The type size class (is-huge … is-tiny) follows how much text there is. */
+@media print {
+  .goals-print .goals-page {
+    height: 7.4in;
+    overflow: hidden;
+    box-sizing: border-box;
+    border: 1px solid #000;
+    padding: 0.35in 0.45in;
+    display: flex;
+    flex-direction: column;
+    gap: 0.22in;
+    line-height: 1.3;
+  }
+  .goals-print .goals-title {
+    margin: 0;
+    font-size: 1.15em;
+    font-weight: bold;
+    padding-bottom: 0.1in;
+    border-bottom: 1px solid #000;
+  }
+  .goals-print .goals-label {
+    margin: 0 0 0.06in;
+    font-size: max(0.5em, 9pt);
+    font-weight: normal;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #444;
+  }
+  .goals-print .goals-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .goals-print .goals-list li + li {
+    margin-top: 0.08in;
+  }
+  .goals-print .is-huge { font-size: 32pt; }
+  .goals-print .is-big { font-size: 25pt; }
+  .goals-print .is-medium { font-size: 20pt; }
+  .goals-print .is-small { font-size: 16pt; }
+  .goals-print .is-tiny { font-size: 12pt; }
+}
+
 /* Classes: a note in the log is edited by clicking it */
 .note-list .note-text {
   cursor: text;

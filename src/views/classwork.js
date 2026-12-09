@@ -73,6 +73,7 @@ import { openFormDialog } from "../ui/form-dialog.js";
 import { beforeUndo } from "../data/undo.js";
 import { openPickDialog } from "../ui/pick-dialog.js";
 import { SLIP_TYPES, slipFor, printSlips } from "./parts/slips.js";
+import { goalsFor, hasGoals, printGoals } from "./parts/goals-print.js";
 import { openSmartFolderDialog } from "./parts/smart-folder-dialog.js";
 import { todayIso } from "../data/dates.js";
 import { openUnitGuide, openItemGuide, guidesOn } from "./parts/guides.js";
@@ -1088,7 +1089,11 @@ function createView(showDetail, setPanels) {
     show("classwork-add-to-folder", level === "shelf" || level === "cover" || (!unit && Boolean(item)));
     show("classwork-schedule", level === "cover" || (!unit && Boolean(item)));
     show("classwork-zoom-out", level !== "shelf");
-    show("classwork-print-slips", level !== "shelf" && level !== "cover" && picked.some((i) => SLIP_TYPES.includes(i.type)));
+    // On a folder's cover the same key prints its learning goals instead.
+    const onCover = Boolean(unit) && level === "cover";
+    show("classwork-print-slips", onCover || (level !== "shelf" && picked.some((i) => SLIP_TYPES.includes(i.type))));
+    const printButton = document.querySelector('.toolbar [data-action="classwork-print-slips"]');
+    if (printButton?.firstChild?.nodeType === Node.TEXT_NODE) printButton.firstChild.textContent = onCover ? "Print learning goals…" : "Print slips…";
     show("classwork-edit-scoring", Boolean(item) && level !== "cover" && scoringFor(item).kind === "rubric");
   }
 
@@ -2775,9 +2780,15 @@ function createView(showDetail, setPanels) {
     },
     editScoring: () => (itemEditor ? itemEditor.editScoring() : cantDo("Open a classwork item first (click it on the timeline or in the list).")),
     schedule: () => (unit ? scheduleUnitFlow() : item ? scheduleStandaloneFlow() : cantDo("Go to a folder’s cover or open classwork first.")),
-    // Shift+P: one sheet (two slips) of each selected do-now, exit ticket or Feedback.
+    // Shift+P: one sheet (two slips) of each selected do-now, exit ticket or
+    // Feedback. On a folder's cover: its learning goals on one landscape page.
     printSlips: async () => {
       await flushAll(); // print what was just typed
+      if (unit && level === "cover") {
+        const goals = goalsFor(unit, { standards, targets });
+        if (!hasGoals(goals)) return cantDo(`${unitName(unit)} has no standards, objectives or ${words().many} yet. Add them on its cover first.`);
+        return printGoals(goals);
+      }
       // The open classwork's editor holds the newest copy of it.
       const latest = (id) => (item?.id === id ? item : unitItems.find((i) => i.id === id));
       const picked = unit && itemSel.size ? itemSel.list().map(latest).filter(Boolean) : item ? [item] : [];
@@ -2822,7 +2833,7 @@ export const classworkPage = {
         { ids: ["classwork-edit-large"], text: "Edit everything at once, in the guide’s big window" },
         { ids: ["classwork-edit-scoring"], text: "Edit its rubric or scale" },
         { ids: ["classwork-schedule"], text: "Schedule it for classes" },
-        { ids: ["classwork-print-slips"], text: "Print a do-now, exit ticket or Feedback as slips (two half pages on a sheet)" },
+        { ids: ["classwork-print-slips"], text: "Print a do-now, exit ticket or Feedback as slips (two half pages on a sheet); on a folder’s cover, its learning goals on one sideways page" },
         { ids: ["classwork-label"], text: "Color label: L, then the label’s number (several selected: all of them)" },
         { ids: ["classwork-delete-item"], text: "Delete it (the highlighted classwork; with none highlighted, the selected shelf or the whole folder)" },
       ],
@@ -2853,7 +2864,7 @@ export const classworkPage = {
     { id: "classwork-add-to-folder", key: "f", label: "Shelves…", description: "Put the selected (or open) folder or classwork on shelves", run: () => view?.addToFolder() },
     { id: "classwork-schedule", key: "Shift+S", label: "Schedule…", description: "Schedule the folder (or classwork) for classes", run: () => view?.schedule() },
     { id: "classwork-zoom-out", key: "Escape", label: "Back", description: "Step back out (the folder’s cover, then the shelf)", run: () => view?.zoomOut() },
-    { id: "classwork-print-slips", key: "Shift+P", label: "Print slips…", description: "Print the selected do-now, exit ticket or Feedback as half-page slips", run: () => view?.printSlips() },
+    { id: "classwork-print-slips", key: "Shift+P", label: "Print slips…", description: "Print the selected do-now, exit ticket or Feedback as half-page slips (on a folder’s cover: its learning goals)", run: () => view?.printSlips() },
     { id: "classwork-label", key: "l", label: "Color label", description: "Color label: L, then the label’s number", run: () => view?.armLabel(), toolbar: false },
     { id: "classwork-edit-large", key: "Shift+E", label: "Edit all…", description: "Edit the open classwork (or folder) with every field at once", run: () => view?.editLarge(), toolbar: false },
     { id: "classwork-edit-scoring", key: "e", label: "Edit rubric", description: "Edit the selected classwork’s rubric or scale", run: () => view?.editScoring() },
