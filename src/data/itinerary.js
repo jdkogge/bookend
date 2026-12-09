@@ -18,6 +18,7 @@ import { addDays } from "./dates.js";
 import { loadGradeData } from "./insights.js";
 import { loadJobData, jobsFor, jobApplies, periodDates } from "./jobs.js";
 import { workIdsFor } from "./calendar.js";
+import { shortNames } from "./classes.js";
 import { openCheckIns } from "./student-notes.js";
 import { itemName, withObjectives, classOrder } from "./classwork.js";
 
@@ -89,6 +90,9 @@ export function classDay(entry, date, extras, ctx) {
     const today = new Set([...running, ...work.map((w) => w.item.id)]);
     const period = jobData.rotate === "day" ? today : workIdsFor(entry.classId, periodDates(date, jobData.rotate), ctx);
     jobs = jobsFor({ ...jobData, students }, entry.classId, date, period).rows.filter((r) => (r.students.length || r.seat !== null) && jobApplies(r.job, jobData, klass, today));
+    // Job lists show short names ("Ana", or "Ana R." when two share a first name).
+    const short = shortNames(students);
+    jobs = jobs.map((r) => ({ ...r, students: r.students.map((s) => ({ ...s, short: short.get(s.id) ?? s.name })) }));
   }
   return {
     classId: entry.classId,

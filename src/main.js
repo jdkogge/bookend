@@ -23,6 +23,7 @@ import { goTo, onNavigate } from "./ui/navigate.js";
 import { createBackupReminder } from "./ui/backup-reminder.js";
 import { createUpdateNotice } from "./ui/offline.js";
 import { requestPersistentStorage } from "./data/db.js";
+import { loadTargetWords } from "./data/target-words.js";
 import { createProblemNotices } from "./ui/problems.js";
 import { exportWorkspace } from "./data/backup.js";
 import { undoNow, redoNow } from "./ui/undo-buttons.js";
@@ -176,11 +177,18 @@ onNavigate(showPage);
 initTheme();
 initKeyboard();
 initDropdowns();
-showPage();
-
-// A brand-new teacher (an empty app) gets the welcome box, over Schedule.
-// Not over About (someone sent its link wants to read it): its Open
-// Bookended button brings the welcome box. On a phone, it waits for the
-// phone page's Continue anyway.
-if (currentPath !== "about" && !isPhone()) maybeWelcome().catch(() => {}); // storage problems are explained elsewhere
-showPhonePage();
+// Labels say "learning targets" or "success criteria" (Setup → Standards),
+// so that choice is read before the first page draws. (Storage problems
+// are explained elsewhere, so a failed or stuck read just keeps the usual
+// words after a moment.)
+Promise.race([loadTargetWords(), new Promise((resolve) => setTimeout(resolve, 1500))])
+  .catch(() => {})
+  .then(() => {
+    showPage();
+    // A brand-new teacher (an empty app) gets the welcome box, over Schedule.
+    // Not over About (someone sent its link wants to read it): its Open
+    // Bookended button brings the welcome box. On a phone, it waits for the
+    // phone page's Continue anyway.
+    if (currentPath !== "about" && !isPhone()) maybeWelcome().catch(() => {});
+    showPhonePage();
+  });

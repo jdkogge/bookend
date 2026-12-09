@@ -5,6 +5,7 @@
 //   // Map(key -> "here" | "there"), or null if cancelled
 
 import { h } from "../../ui/dom.js";
+import { words } from "../../data/target-words.js";
 import { formatShort, formatWithWeekday } from "../../data/dates.js";
 
 const KIND = {
@@ -26,7 +27,7 @@ const KIND = {
   jobWeeks: ["Jobs week", "job weeks"],
   standardPacks: ["Standards pack", "standards packs"],
   standards: ["Standard", "standards"],
-  targets: ["Learning target", "learning targets"],
+  get targets() { return [words().One, words().many]; },
   rubrics: ["Rubric", "rubrics"],
   periods: ["Period", "periods"],
   groups: ["Class schedule", "class schedules"],

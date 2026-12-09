@@ -54,7 +54,7 @@ Choose which classes to show.
 
 ## The calendar
 @ .workspace-center
-Units run across each class’s real meeting days with that day’s classwork. Drag classwork to move it. {key:calendar-toggle} switches week, month, and day.
+Units run across each class’s real meeting days with that day’s classwork. Drag classwork to move it. {key:calendar-toggle} switches week, month, day, and class (one class’s day, to keep open while you teach).
 
 ## The day
 @ .side-panel-right
@@ -100,7 +100,7 @@ Choose a class, then a student or a piece of classwork.
 
 ## The class
 @ .workspace-center
-Every student’s scores, insights, and how the class is doing on each learning target. Press {key:data-view} to cycle between class view, student view, and assignment view.
+Every student’s scores, insights, and how the class is doing on each standard and “I can…” statement. Press {key:data-view} to cycle between class view, student view, and assignment view.
 
 ## Export and print
 @ .toolbar

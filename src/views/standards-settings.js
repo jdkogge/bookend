@@ -23,6 +23,7 @@ import {
 import { putMany } from "../data/db.js";
 import { deleteStandards, setRetired } from "../data/standards.js";
 import { createSelection, attachListKeys, restoreFocus, selectOnClick } from "../ui/selection.js";
+import { TARGET_WORD_CHOICES, targetWordChoice, setTargetWordChoice } from "../data/target-words.js";
 
 const PAGE_SIZE = 60;
 
@@ -135,6 +136,26 @@ function chooseCsvFile(onText) {
   input.click();
 }
 
+// What to call the "I can…" statements tied to standards. Same data either
+// way; every label in the app follows (data/target-words.js).
+function targetWordField() {
+  const field = h(
+    "fieldset",
+    { class: "plain-fieldset" },
+    h("legend", { class: "small" }, "Call the “I can…” statements tied to standards"),
+    TARGET_WORD_CHOICES.map((c) =>
+      h("label", { class: "check-label" }, h("input", { type: "radio", name: "target-word", value: c.value, checked: c.value === targetWordChoice() }), ` ${c.label}`),
+    ),
+    h("p", { class: "muted small" }, "Only the wording changes. Each one belongs to a standard and is kept in your library for reuse."),
+  );
+  field.addEventListener("change", (event) => setTargetWordChoice(event.target.value));
+  // Undo or an imported backup can change it.
+  whileConnected(field, "targetwordschange", () => {
+    for (const input of field.querySelectorAll("input")) input.checked = input.value === targetWordChoice();
+  });
+  return field;
+}
+
 export function standardsSection() {
   const packsList = h("div", {});
   const browse = h("div", {});
@@ -153,6 +174,7 @@ export function standardsSection() {
     ),
     packsList,
     browseBox,
+    targetWordField(),
   );
 
   let packs = [];

@@ -6,6 +6,7 @@
 // ins, notes) is ever on a slide.
 
 import { h, fill } from "../../ui/dom.js";
+import { words } from "../../data/target-words.js";
 import { formatWithWeekday } from "../../data/dates.js";
 import { classLabel } from "../../data/classes.js";
 import { typeLabel, unitName } from "../../data/classwork.js";
@@ -18,7 +19,7 @@ export const SLIDES = [
   { id: "jobs", label: "Jobs" },
   { id: "standards", label: "Standards" },
   { id: "objectives", label: "Objectives" },
-  { id: "targets", label: "Learning targets" },
+  { id: "targets", get label() { return words().Many; } },
   { id: "week", label: "The week ahead" },
   { id: "exit-ticket", label: "Exit ticket" },
 ];
@@ -132,7 +133,7 @@ const EMPTY = {
   jobs: "No jobs for this class on this day.",
   standards: "No standards on this day’s classwork or folder.",
   objectives: "No folder objectives. Write them on the folder’s cover in Plans.",
-  targets: "No learning targets on this day’s classwork or folder.",
+  get targets() { return `No ${words().many} on this day’s classwork or folder.`; },
   week: "This class doesn’t meet in the week ahead.",
 };
 

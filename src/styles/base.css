@@ -830,6 +830,30 @@ input[type="radio"]:disabled {
   max-width: 28rem;
 }
 
+/* A new learning target and, when the folder has several standards, the
+   one it belongs to ("for VA:Cr1.1.3"). */
+.target-new-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  max-width: 28rem;
+}
+
+.target-new-row .wide-input {
+  flex: 1 1 14rem;
+}
+
+.target-standard-row:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.form-row .target-standard {
+  width: auto;
+}
+
 /* Grade field for units and classwork: first grade "to" last grade. */
 .grade-range {
   display: flex;
@@ -1635,6 +1659,15 @@ body.is-typing .toolbar-empty {
 }
 
 @media print {
+  /* The page's min-height: 100vh can count the whole sheet in Safari and
+     push a sliver of every printout onto an extra blank page. */
+  html:has(body.printing),
+  body.printing {
+    min-height: 0;
+    height: auto;
+    margin: 0;
+    padding: 0;
+  }
   body.printing > :not(.print-area) {
     display: none !important;
   }
@@ -3702,6 +3735,110 @@ select.flag-filter {
   font-weight: bold;
 }
 
+/* On screen: one short line per class; the class going on now has an
+   accent line on the left. */
+.it-line {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(8rem, 13rem) minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: baseline;
+  padding: var(--space-2) var(--space-1) var(--space-2) var(--space-2);
+  border-left: 3px solid transparent;
+}
+.it-line:last-child {
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+.it-line.it-now {
+  border-left-color: var(--color-accent);
+}
+.it-what {
+  display: flex;
+  flex-direction: column;
+}
+.it-count {
+  white-space: nowrap;
+}
+.it-work .it-type {
+  font-weight: normal;
+  color: var(--color-text);
+}
+
+/* Schedule → Class: one class on one day */
+.class-view {
+  max-width: 48rem;
+}
+.cv-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin: var(--space-2) 0 var(--space-1);
+}
+.cv-head h2 {
+  margin: 0;
+}
+.cv-folder {
+  margin: 0 0 var(--space-3);
+}
+.cv-days {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: var(--space-2);
+}
+.cv-days i {
+  width: 10px;
+  height: 10px;
+  border: var(--border-width) solid var(--color-border-strong);
+}
+.cv-days i.past {
+  background: var(--color-border);
+  border-color: var(--color-border);
+}
+.cv-days i.today {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+.cv-work {
+  border: var(--border-width) solid var(--color-border-strong);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.cv-work-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.cv-question {
+  font-size: 1.1rem;
+  margin: var(--space-1) 0 var(--space-2);
+}
+.cv-criteria {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.cv-criteria li {
+  position: relative;
+  padding-left: 1.2rem;
+}
+.cv-criteria li::before {
+  content: "○";
+  position: absolute;
+  left: 0;
+  color: var(--color-muted);
+}
+.cv-panel section + section {
+  margin-top: var(--space-3);
+}
+.cv-mat-label {
+  margin: var(--space-1) 0 0;
+}
+/* Materials are added in Plans; here they're only ticked off. */
+.cv-panel .checklist-add {
+  display: none;
+}
+
 @page {
   size: letter;
   margin: 0.4in;
@@ -4232,12 +4369,13 @@ dialog.tour-box {
 }
 
 /* Do-now and exit ticket slips (views/parts/slips.js): two half-page
-   slips per letter sheet, cut along the dashed line. A sheet is a little
-   shorter than the page's 10.2in (after the 0.4in margins), so it never
+   slips per letter sheet, cut along the dashed line. A sheet is shorter
+   than the page's 10.2in (after the 0.4in margins), with room to spare
+   for browsers that measure the page a little differently, so it never
    spills onto an extra blank page. */
 @media print {
   .slips-print .slip-page {
-    height: 10in;
+    height: 9.8in;
     display: flex;
     flex-direction: column;
     break-after: page;
@@ -4302,6 +4440,35 @@ dialog.tour-box {
     font-size: 8pt;
     font-style: italic;
     color: #444;
+  }
+  .slips-print .slip-group {
+    margin-top: 0.12in;
+  }
+  .slips-print .slip-standard {
+    margin: 0 0 0.06in;
+    font-size: 10pt;
+    color: #444;
+  }
+  .slips-print .slip-checks {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  /* Big enough to mark with dry erase in a sleeve. */
+  .slips-print .slip-check {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.15in;
+    margin: 0 0 0.14in;
+    font-size: 15pt;
+    line-height: 1.3;
+  }
+  .slips-print .slip-box {
+    flex: none;
+    width: 0.26in;
+    height: 0.26in;
+    margin-top: 0.02in;
+    border: 1.5px solid #000;
   }
   .slips-print .slip-lines {
     flex: 1 1 0;
@@ -4609,7 +4776,7 @@ button.plans-stack:focus-visible {
 }
 
 .plans-stack:hover .plans-sheet,
-.plans-stack:focus-visible .plans-sheet {
+.plans-stack:focus-visible:not(.is-quiet) .plans-sheet {
   border-color: var(--color-accent);
   transform: var(--fan);
 }

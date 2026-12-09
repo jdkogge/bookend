@@ -23,6 +23,7 @@
 //                         added to from the timeline).
 
 import { getAll, put, write } from "./db.js";
+import { words } from "./target-words.js";
 import { addDays, mondayOf, todayIso } from "./dates.js";
 import { ITEM_TYPES } from "./classwork.js";
 import { GRADES, coversGrade } from "./grades.js";
@@ -173,7 +174,7 @@ export function ruleFields(ctx) {
       test: (t, v) => Boolean(v) && codesOf(t, ctx).some((c) => c.includes(v.toLowerCase())),
     },
     target: {
-      label: "Covers a learning target containing",
+      label: `Covers a ${words().one} containing`,
       input: "text",
       test: (t, v) => Boolean(v) && targetTexts(t, ctx).some((x) => x.includes(v.toLowerCase())),
     },

@@ -16,6 +16,7 @@
 // How grades add up is in data/insights.js.
 
 import { h, fill, whileConnected } from "../ui/dom.js";
+import { words } from "../data/target-words.js";
 import { getSetting, setSetting } from "../data/db.js";
 import { classLabel } from "../data/classes.js";
 import { itemName } from "../data/classwork.js";
@@ -448,7 +449,7 @@ function createView(showDetail) {
     const show = h(
       "select",
       { class: "insight-show", "aria-label": "Hardest for the class: show" },
-      [["classwork", "Classwork"], ["targets", "Learning targets"], ["standards", "Standards"]].map(([v, label]) => h("option", { value: v, selected: v === hardestShows }, label)),
+      [["classwork", "Classwork"], ["targets", words().Many], ["standards", "Standards"]].map(([v, label]) => h("option", { value: v, selected: v === hardestShows }, label)),
     );
     show.addEventListener("change", () => {
       hardestShows = show.value;
@@ -628,13 +629,13 @@ function createView(showDetail) {
                 ? bars(standards.map(({ standard, percent, pieces }) => ({ label: standard.code, detail: standard.text, percent, text: piecesText(percent, pieces) })), "Standards")
                 : null,
               targets.length
-                ? [h("h3", { class: "label" }, "Learning targets"), bars(targets.map(({ target, percent, pieces }) => ({ label: target.text, detail: "", percent, text: piecesText(percent, pieces) })), "Learning targets")]
+                ? [h("h3", { class: "label" }, words().Many), bars(targets.map(({ target, percent, pieces }) => ({ label: target.text, detail: "", percent, text: piecesText(percent, pieces) })), words().Many)]
                 : null,
             ]
           : h(
               "p",
               { class: "muted small" },
-              "Nothing yet. Scores count toward a standard when the classwork (or a rubric criterion’s learning target) is linked to it in Plans.",
+              `Nothing yet. Scores count toward a standard when the classwork (or a rubric criterion’s ${words().one}) is linked to it in Plans.`,
             ),
       ),
       section(

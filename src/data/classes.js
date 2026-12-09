@@ -134,6 +134,27 @@ export function firstNameFirst(name) {
   return `${first} ${last}`;
 }
 
+// Short names for one class, for lists the whole class sees (jobs on
+// the board): first name only, plus the last initial when two students
+// share a first name ("Ana R.", "Ana T."). If even that matches, the full
+// name. Returns a Map of student id -> short name.
+export function shortNames(students) {
+  const words = (s) => firstNameFirst(s.name).split(/\s+/).filter(Boolean);
+  const first = (s) => words(s)[0] ?? s.name;
+  const withInitial = (s) => {
+    const w = words(s);
+    return w.length > 1 ? `${w[0]} ${w[w.length - 1][0].toUpperCase()}.` : s.name;
+  };
+  const count = (list, f) => {
+    const n = new Map();
+    for (const s of list) n.set(f(s).toLowerCase(), (n.get(f(s).toLowerCase()) ?? 0) + 1);
+    return (s) => n.get(f(s).toLowerCase());
+  };
+  const firsts = count(students, first);
+  const initials = count(students, withInitial);
+  return new Map(students.map((s) => [s.id, firsts(s) === 1 ? first(s) : initials(s) === 1 ? withInitial(s) : s.name]));
+}
+
 // Add names to a class. "Last, First" names are turned around to
 // "First Last". Names already on the roster (or repeated in the list)
 // are skipped, even if one is written "Last, First" and the other not.

@@ -247,12 +247,6 @@ export async function listTargets() {
 export const saveTarget = (t) => put("targets", { ...t, text: t.text.trim(), standardIds: t.standardIds ?? [] });
 export const deleteTarget = (id) => remove("targets", id);
 
-// Targets linked to any of these standards come first, then the rest.
-export function sortTargetsFor(targets, standardIds) {
-  const linked = (t) => t.standardIds?.some((id) => standardIds.includes(id));
-  return [...targets.filter(linked), ...targets.filter((t) => !linked(t))];
-}
-
 // ── Several at once ────────────────────────
 
 // Delete several classwork items (and where they were scheduled) in one step.

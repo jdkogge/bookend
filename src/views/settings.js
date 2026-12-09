@@ -4,6 +4,7 @@
 
 import { donateButton } from "../ui/donate.js";
 import { h, keyCaps, whileConnected, fill } from "../ui/dom.js";
+import { words } from "../data/target-words.js";
 import { keyFor } from "../ui/keyboard.js";
 import { confirmAction } from "../ui/confirm.js";
 import { formatDateTime, formatDate, daysAgo } from "../ui/format.js";
@@ -101,6 +102,7 @@ const COUNT_LABELS = [
 function countsText(counts, { skipZeros = false } = {}) {
   return COUNT_LABELS.filter(([store]) => !skipZeros || counts[store])
     .map(([store, one, many]) => {
+      if (store === "targets") [one, many] = [words().one, words().many]; // or "success criteria"
       const n = counts[store] ?? 0;
       return `${n} ${n === 1 ? one : many}`;
     })

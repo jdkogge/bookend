@@ -44,7 +44,7 @@ async function setup(page) {
   await page.reload();
 }
 
-test("the Day view lists each class in bell order with work, materials, jobs and check-ins", async ({ page }) => {
+test("the Day view lists each class in bell order; its name opens the Class view with work, materials, jobs and check-ins", async ({ page }) => {
   await setup(page);
   const it = page.locator(".itinerary");
   await expect(it.getByRole("heading", { level: 2 })).toHaveText(/Thursday, December 3/);
@@ -53,22 +53,53 @@ test("the Day view lists each class in bell order with work, materials, jobs and
   const a = blocks.nth(0);
   await expect(a).toContainText("8:00–8:50");
   await expect(a).toContainText("3A");
-  // The type first, then the question, then the title.
-  await expect(a).toContainText("Exit ticket: What is slip? · Ticket 2");
-  await expect(a).toContainText("Index cards");
-  await expect(a).toContainText(/Materials: \w+/);
-  await expect(a).toContainText("Ana (note: Talk about the broken pot; needs conversation)");
-  await expect(a).toContainText("Ben (missing: Ticket 1)");
-  await expect(a).toContainText("Cara (absent last time)");
+  // On screen, a short line: classwork titles and a count to check in with.
+  await expect(a).toContainText("Exit ticket: Ticket 2");
+  await expect(a).toContainText("3 to check in");
+  await expect(a).not.toContainText("Ben");
   await expect(blocks.nth(1)).toContainText("4B");
   await expect(blocks.nth(1)).toContainText("Nothing planned");
+
+  // The class's name opens the Class view: the question, materials, jobs, check-ins.
+  await a.getByRole("button", { name: "3A" }).click();
+  const cv = page.locator(".class-view");
+  await expect(cv.getByRole("heading", { level: 2 })).toHaveText("3A");
+  await expect(cv).toContainText("class 1 of 2");
+  await expect(cv.locator(".cv-work")).toContainText("What is slip?");
+  const panel = page.locator(".cv-panel");
+  await expect(panel.getByRole("checkbox", { name: "Index cards" })).toBeVisible();
+  await expect(panel).toContainText(/Materials: \w+/);
+  await expect(panel).toContainText("Ana (note: Talk about the broken pot; needs conversation)");
+  await expect(panel).toContainText("Ben (missing: Ticket 1)");
+  await expect(panel).toContainText("Cara (absent last time)");
+  // Ticking a material here ticks it in Plans.
+  await panel.getByRole("checkbox", { name: "Index cards" }).check();
+  await expect
+    .poll(() => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listAllItems()).find((i) => i.title === "Ticket 2").materialsDone))
+    .toEqual(["Index cards"]);
+  // → next class today; at the last one it says why; Shift+→ its next meeting; Esc back to Day.
+  await page.keyboard.press("ArrowRight");
+  await expect(cv.getByRole("heading", { level: 2 })).toHaveText("4B");
+  await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".toolbar-status")).toContainText("That’s the last class today.");
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(cv).toContainText("Fri, Dec 4");
+  await expect(cv.getByRole("heading", { level: 2 })).toHaveText("4B");
+  await page.keyboard.press("Escape");
+  await expect(it.getByRole("heading", { level: 2 })).toHaveText(/Friday, December 4/);
+  await page.keyboard.press("t");
 
   // → skips the weekend: Friday, then Monday.
   await page.keyboard.press("ArrowRight");
   await expect(it.getByRole("heading", { level: 2 })).toHaveText(/Friday/);
   await page.keyboard.press("ArrowRight");
   await expect(it.getByRole("heading", { level: 2 })).toHaveText(/Monday/);
-  // V cycles back to Week.
+  // V cycles on to Class (remembered), then back to Week.
+  await page.keyboard.press("v");
+  await expect(page.locator(".class-view")).toBeVisible();
+  await expect.poll(() => page.evaluate(async () => (await import("/src/data/db.js")).getSetting("calendarView"))).toBe("class");
+  await page.reload();
+  await expect(page.locator(".class-view")).toBeVisible();
   await page.keyboard.press("v");
   await expect(page.locator(".cal-week")).toBeVisible();
 });
@@ -103,9 +134,7 @@ test("classwork is listed in class order (warm-up first, exit ticket last); rece
     await w.saveItem({ ...d, title: "Warm-up", prompt: "Draw a pot" });
     await s.scheduleItem(d.id, [{ classId: a.id, date: "2026-12-03" }]);
   });
-  const work = page.locator(".it-class").first().locator("li");
-  await expect(work.first()).toContainText("Do-now / warm-up: Draw a pot");
-  await expect(work.nth(1)).toContainText("Exit ticket: What is slip?");
+  await expect(page.locator(".it-class").first()).toContainText("Do-now / warm-up: Warm-up · Exit ticket: Ticket 2");
 
   await page.evaluate(() => {
     window.print = () => {
@@ -119,6 +148,9 @@ test("classwork is listed in class order (warm-up first, exit ticket last); rece
   await dialog.getByRole("button", { name: "Print" }).click();
   const html = await page.evaluate(() => window.printed);
   expect(html).toContain("is-receipt");
+  // The printed Roadmap still has everything, the do-now first.
+  expect(html).toMatch(/Do-now \/ warm-up.*Draw a pot.*Exit ticket.*What is slip\?/s);
+  expect(html).toContain("Ben");
   expect(html).toContain("Thursday");
   expect(html).not.toContain("Friday");
   expect(await page.evaluate(() => window.pageRule)).toBe(true);
@@ -226,8 +258,54 @@ test("print: do-now and exit ticket slips, two on a sheet, no blank page at the 
   expect((pdf.match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(4);
 });
 
+test("print: success criteria checklist slips with the standard and boxes to tick", async ({ page, browserName }) => {
+  await setup(page);
+  // Ticket 2 (3A only) covers a standard with one linked target, plus a target with no standard.
+  await page.evaluate(async () => {
+    const w = await import("/src/data/classwork.js");
+    const st = await import("/src/data/standards.js");
+    await st.saveStandard({ id: "s-make", code: "VA:Cr1.1.3", text: "Elaborate on an imaginative idea." });
+    await w.saveTarget({ id: "t-join", text: "I can join coils with slip.", standardIds: ["s-make"] });
+    await w.saveTarget({ id: "t-smooth", text: "I can smooth the inside." });
+    const t2 = (await w.listAllItems()).find((i) => i.title === "Ticket 2");
+    await w.saveItem({ ...t2, standardIds: ["s-make"], targetIds: ["t-join", "t-smooth"] });
+  });
+  await page.reload();
+  await page.evaluate(() => {
+    window.print = () => (window.printed = [...document.querySelectorAll(".slips-print")].pop().outerHTML);
+  });
+  await page.keyboard.press("Shift+P");
+  const dialog = page.getByRole("dialog", { name: "Print the day" });
+  await dialog.getByRole("radio", { name: /Slips/ }).check();
+  await dialog.getByRole("radio", { name: /Learning targets checklists/ }).check();
+  await dialog.getByRole("button", { name: "Print slips" }).click();
+  const html = await page.evaluate(() => window.printed);
+  // Only 3A has standards or targets today: one sheet, two slips.
+  expect((html.match(/class="slip-page"/g) ?? []).length).toBe(1);
+  expect((html.match(/class="slip-box"/g) ?? []).length).toBe(4);
+  expect(html).toContain("<b>VA:Cr1.1.3</b> Elaborate on an imaginative idea.");
+  expect(html.indexOf("I can join coils with slip.")).toBeLessThan(html.indexOf("I can smooth the inside."));
+  for (const blank of ["Name", "Date", "Class"]) expect(html).toContain(`>${blank}<`);
+
+  // Remembered next time.
+  await page.keyboard.press("Shift+P");
+  await expect(dialog.getByRole("radio", { name: /Learning targets checklists/ })).toBeChecked();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+
+  // As a PDF (Chromium only): one page.
+  if (browserName !== "chromium") return;
+  await expect(page.locator(".slips-print")).toHaveCount(0);
+  await page.evaluate((h) => {
+    document.body.insertAdjacentHTML("beforeend", h);
+    document.body.classList.add("printing");
+  }, html);
+  const pdf = await page.pdf({ format: "Letter", preferCSSPageSize: true, path: "test-results/criteria-slips.pdf" });
+  expect((pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) ?? []).length).toBe(1);
+});
+
 test("print: no slips on a day without do-nows or exit tickets", async ({ page }) => {
   await setup(page);
+  await expect(page.locator(".it-date")).toHaveText(/Thursday/); // loaded
   await page.keyboard.press("ArrowRight"); // a day with nothing planned
   await page.keyboard.press("Shift+P");
   const dialog = page.getByRole("dialog", { name: "Print the day" });

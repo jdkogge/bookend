@@ -68,7 +68,7 @@ const LINE = 1.15;
 // Who does a job, as lines at a size: one name per line, or (wrap) run on
 // with commas, breaking only between names so a name is never split.
 const nameLines = (ctx, row, width, wrapIt) => {
-  const names = row.students.map((s) => s.name);
+  const names = row.students.map((s) => s.short ?? s.name);
   if (!wrapIt) return names;
   const lines = [];
   names.forEach((name, i) => {
@@ -240,7 +240,7 @@ export function drawJobsImage(c, date) {
 export function jobsImageText(c, date) {
   const name = c.klass ? classLabel(c.klass) : "A deleted class";
   const jobs = inOrder(c).map((r) => {
-    const who = r.job.perTable ? (r.seat === null || r.seat === undefined ? "nobody" : `${seatInfo(r.seat, c.seats).group} at each table`) : r.students.map((s) => s.name).join(", ") || "nobody";
+    const who = r.job.perTable ? (r.seat === null || r.seat === undefined ? "nobody" : `${seatInfo(r.seat, c.seats).group} at each table`) : r.students.map((s) => s.short ?? s.name).join(", ") || "nobody";
     return `${r.job.name}: ${who}`;
   });
   return `Jobs for ${name}, ${formatWithWeekday(date)}. ${jobs.join(". ")}.`;

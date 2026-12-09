@@ -3,6 +3,7 @@
 // save as they go, so skipping keeps whatever was entered.
 
 import { h, fill } from "../../ui/dom.js";
+import { words } from "../../data/target-words.js";
 import { openWizard, openAllSteps } from "../../ui/wizard.js";
 import { gradeRangeLabel } from "../../data/grades.js";
 import { gradeRangeControl } from "./grade-range.js";
@@ -208,8 +209,8 @@ export async function openUnitGuide(unitId, { allAtOnce = false } = {}) {
       },
     },
     {
-      title: "Standards and targets",
-      hint: "Pick the standards this folder addresses, then write “I can…” learning targets (or reuse ones from your library).",
+      title: `Standards and ${words().shorts}`,
+      hint: `Pick the standards this folder addresses, then write “I can…” ${words().many} for each (or reuse ones from your library).`,
       render(box) {
         const std = h("div", {});
         const tgt = h("div", {});
@@ -218,7 +219,7 @@ export async function openUnitGuide(unitId, { allAtOnce = false } = {}) {
           renderTargetsField(tgt, { record: unit, targets, standards, inputId: "g-new-target", onChange: () => { draw(); saveUnitNow(); } });
         };
         draw();
-        box.append(h("h4", { class: "label" }, "Standards"), std, h("h4", { class: "label" }, "Learning targets"), tgt);
+        box.append(h("h4", { class: "label" }, "Standards"), std, h("h4", { class: "label" }, words().Many), tgt);
       },
       async leave() {
         await saveUnitNow();
@@ -323,7 +324,7 @@ export async function openUnitGuide(unitId, { allAtOnce = false } = {}) {
     },
     {
       title: "Rubrics",
-      hint: "How is each piece of graded work scored? Do-nows and exit tickets start on a quick scale; project work starts with a rubric built from the folder’s targets.",
+      hint: `How is each piece of graded work scored? Do-nows and exit tickets start on a quick scale; project work starts with a rubric built from the folder’s ${words().shorts}.`,
       render(box) {
         const graded = rows.filter((r) => r.id && scoringFor(r).kind !== "none");
         const unitTargets = unit.targetIds.map((id) => targets.find((t) => t.id === id)).filter(Boolean);
@@ -397,7 +398,7 @@ export async function openUnitGuide(unitId, { allAtOnce = false } = {}) {
         const n = rows.filter((r) => r.id).length;
         box.append(
           h("p", {}, h("strong", {}, unitName(unit)), unit.grade ? ` · ${gradeRangeLabel(unit)}` : ""),
-          h("p", { class: "small" }, `${unit.standardIds.length} standards · ${unit.targetIds.length} learning targets · ${n} pieces of classwork over ${unitLength(rows)} class days.`),
+          h("p", { class: "small" }, `${unit.standardIds.length} standards · ${words().count(unit.targetIds.length)} · ${n} pieces of classwork over ${unitLength(rows)} class days.`),
           h("p", { class: "muted small" }, "Everything is saved. You can change any of it in the Plans tab."),
         );
       },
@@ -461,15 +462,15 @@ export async function openItemGuide(itemId, { allAtOnce = false } = {}) {
         notes.addEventListener("input", () => (item.notes = notes.value));
         materials.addEventListener("input", () => (item.materials = materials.value));
         if (isQuick(item.type)) box.append(row("gi-prompt", "Question", prompt, "what students answer"));
-        box.append(row("gi-notes", "Lesson notes", notes), row("gi-materials", "Materials and prep", materials, "shows on the Day view"));
+        box.append(row("gi-notes", "Lesson notes", notes), row("gi-materials", "Materials and prep", materials, "shows in the Class view"));
       },
       async leave() {
         await save();
       },
     },
     {
-      title: "Standards and targets",
-      hint: unit ? "Which of the folder’s standards and targets does this cover?" : "Optional for do-nows and exit tickets.",
+      title: `Standards and ${words().shorts}`,
+      hint: unit ? `Which of the folder’s standards and ${words().shorts} does this cover?` : "Optional for do-nows and exit tickets.",
       render(box) {
         if (unit) {
           const check = (prop, options, label) =>
@@ -485,7 +486,7 @@ export async function openItemGuide(itemId, { allAtOnce = false } = {}) {
           box.append(
             h("h4", { class: "label" }, "Standards"),
             h("div", { class: "check-list" }, check("standardIds", unitStd, (s) => `${s.code} ${s.text}`)),
-            h("h4", { class: "label" }, "Targets"),
+            h("h4", { class: "label" }, words().Shorts),
             h("div", { class: "check-list" }, check("targetIds", unitTargets, (t) => t.text)),
           );
           return;
@@ -497,7 +498,7 @@ export async function openItemGuide(itemId, { allAtOnce = false } = {}) {
           renderTargetsField(tgt, { record: item, targets, standards, inputId: "gi-new-target", onChange: () => { draw(); save(); } });
         };
         draw();
-        box.append(h("h4", { class: "label" }, "Standards"), std, h("h4", { class: "label" }, "Learning targets"), tgt);
+        box.append(h("h4", { class: "label" }, "Standards"), std, h("h4", { class: "label" }, words().Many), tgt);
       },
       async leave() {
         await save();

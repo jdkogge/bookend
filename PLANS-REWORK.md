@@ -76,6 +76,28 @@ the unit, or drop them.
   the teacher tallies hands for each (got it / almost / not yet). Saved per
   class and date; shows up in Data. Works for any quick group formative
   check. Visible in student view.
+  Where it lives (Jesse, 2026-12-08): not Grades (that's per student, and
+  hidden in student view). Taken from a new Schedule **Class** view; results
+  in Data (Assignment view: each criterion's tally; Class overview: an
+  insight line), maybe a one-line "Last check" on the sheet in Plans. A
+  check goes with one classwork page (its criteria), today's page first.
+  - 10a. Schedule → Class: one class on one day, the screen used while
+    teaching (the Day view stays the all-classes overview and gets less
+    crowded). Opened from a class name on the Day view or a key. Shows the
+    folder (day N of M), that day's classwork with its success criteria,
+    do-now/exit ticket questions, materials, jobs. Decided (Jesse): ←/→ =
+    previous/next class today in bell order, Shift+←/→ = this class's
+    previous/next meeting. The Day view keeps a short summary per class
+    (time, folder and day, classwork titles); jobs, full materials and
+    questions move to the Class view; the printed Roadmap is unchanged.
+    The Class view is also where projected slides start (a Slides/Project
+    button). Mockup first.
+    Mockup ready for review (2026-12-08): mockups/schedule-class.html.
+    [x] Built 2026-12-09 (DECISIONS.md, "Schedule → Class view"). No
+    Project/slides button (Jesse: slides stay pictures to copy into
+    Google Slides); V cycles Week/Month/Day/Class.
+  - 10b. The quick class check itself, started from the Class view.
+  - 10c. Results in Data (and Plans, if wanted).
 
 ## Batch 4: student view
 

@@ -23,6 +23,7 @@
 
 import { workJobsField } from "./parts/work-jobs.js";
 import { h, keyCaps, keyed, whileConnected, fill } from "../ui/dom.js";
+import { words } from "../data/target-words.js";
 import { keyFor } from "../ui/keyboard.js";
 import { announce, cantDo } from "../ui/toolbar.js";
 import { confirmAction } from "../ui/confirm.js";
@@ -99,6 +100,12 @@ import { QUICK_PRESETS, OLD_QUICK_PRESETS, RANGE_LIMIT, quickScoring, rangeScori
 
 let view = null; // the page on screen, for toolbar shortcuts
 let focusWhenBuilt = null; // id of a field to focus once the editor is drawn
+
+// Whether the last thing the teacher did was a key press (not a click), so a
+// cover opened with the mouse can keep its sheets tucked in (see openCover).
+let lastInputWasKey = false;
+document.addEventListener("keydown", () => (lastInputWasKey = true), true);
+document.addEventListener("pointerdown", () => (lastInputWasKey = false), true);
 
 // Remembered selection: { unitId, itemId, level } or { itemId, level } for
 // classwork not in a folder. level: "shelf", "cover", "open" or "page"; without
@@ -429,7 +436,7 @@ function createView(showDetail, setPanels) {
     return ids.length === 1 && first ? `“${itemName(first)}”` : `${ids.length} classwork items`;
   };
   const addedWords = ({ addedStandards: s, addedTargets: t }) => {
-    const parts = [s ? `${s} ${s === 1 ? "standard" : "standards"}` : "", t ? `${t} learning ${t === 1 ? "target" : "targets"}` : ""].filter(Boolean);
+    const parts = [s ? `${s} ${s === 1 ? "standard" : "standards"}` : "", t ? words().count(t) : ""].filter(Boolean);
     return parts.length ? ` The folder now also lists ${parts.join(" and ")} the copy covers.` : "";
   };
   // The open unit is edited in place: give it what copyItems added, so its
@@ -451,7 +458,7 @@ function createView(showDetail, setPanels) {
     if (!newStd.length && !newTgt.length) return "add";
     const what = [
       newStd.length ? `${newStd.length} ${newStd.length === 1 ? "standard" : "standards"}` : "",
-      newTgt.length ? `${newTgt.length} learning ${newTgt.length === 1 ? "target" : "targets"}` : "",
+      newTgt.length ? words().count(newTgt.length) : "",
     ].filter(Boolean).join(" and ");
     const named = [
       ...newStd.map((id) => standards.find((x) => x.id === id)).filter(Boolean).map((x) => `${x.code} ${x.text}`),
@@ -911,7 +918,7 @@ function createView(showDetail, setPanels) {
     if (itemIds.length) parts.push(`${itemIds.length} classwork`);
     const ok = await confirmAction({
       title: `Delete ${parts.join(" and ")}?`,
-      message: [unitIds.length ? "A folder’s classwork is deleted with it. Learning targets stay in your library." : "This can’t be undone, except by importing a backup."],
+      message: [unitIds.length ? `A folder’s classwork is deleted with it. ${words().Many} stay in your library.` : "This can’t be undone, except by importing a backup."],
       confirmLabel: "Delete",
     });
     if (!ok) return;
@@ -1470,7 +1477,7 @@ function createView(showDetail, setPanels) {
               unitStandards.length ? subsetChecklist("i-std", unitStandards.map((s) => ({ id: s.id, label: `${s.code} ${s.text}` })), item.standardIds, toggle("standardIds")) : null,
               unitTargets.length ? subsetChecklist("i-tgt", unitTargets.map((t) => ({ id: t.id, label: t.text })), item.targetIds, toggle("targetIds")) : null,
             ]
-          : h("p", { class: "muted small" }, "The folder has no standards or learning targets yet. Add them on its cover."),
+          : h("p", { class: "muted small" }, `The folder has no standards or ${words().many} yet. Add them on its cover.`),
       );
     } else {
       const grade = gradeRangeControl("i-grade", item, () => {
@@ -1484,7 +1491,7 @@ function createView(showDetail, setPanels) {
         renderTargetsField(tgtBox, { record: item, targets, standards, inputId: "i-new-target", onChange: () => { redrawStandards(); autosave.save(); } });
       };
       redrawStandards();
-      covers = h("div", {}, field("i-grade", "Grade level", grade, "for the standards list"), h("h4", { class: "label" }, "Standards"), stdBox, h("h4", { class: "label" }, "Learning targets"), tgtBox);
+      covers = h("div", {}, field("i-grade", "Grade level", grade, "for the standards list"), h("h4", { class: "label" }, "Standards"), stdBox, h("h4", { class: "label" }, words().Many), tgtBox);
     }
 
     const jobs = h("div", { class: "jobs-box" }, h("h4", { class: "label" }, "Jobs"), workJobsField(item.id, "classwork", { bare: true }));
@@ -1818,7 +1825,7 @@ function createView(showDetail, setPanels) {
               dt("Jobs"), h("dd", {}, workJobsField(unit.id, "folder", { bare: true })),
               dt("Shelves"), shelvesDd,
             ),
-            h("dl", {}, dt("Objectives"), h("dd", { id: "u-objectives" }, objectives.element), dt("Standards"), h("dd", { id: "u-standards" }, stdBox), dt("Targets"), h("dd", { id: "u-targets" }, tgtBox)),
+            h("dl", {}, dt("Objectives"), h("dd", { id: "u-objectives" }, objectives.element), dt("Standards"), h("dd", { id: "u-standards" }, stdBox), dt(words().Shorts), h("dd", { id: "u-targets" }, tgtBox)),
           ),
         ),
       ),
@@ -1845,11 +1852,28 @@ function createView(showDetail, setPanels) {
       const stop = () => peek.classList.remove("is-peeking");
       peek.lastElementChild?.previousElementSibling?.addEventListener("animationend", stop, { once: true });
       peek.addEventListener("pointerenter", stop, { once: true });
-      peek.addEventListener("focus", () => peek.matches(":focus-visible") && stop(), { once: true });
+      // Keyboard focus fans the sheets out itself, so the peek gives way, but
+      // not to the quiet focus a mouse-opened cover gets.
+      peek.addEventListener("focus", () => peek.matches(":focus-visible:not(.is-quiet)") && stop(), { once: true });
     }
     cover = { refresh: refreshCover };
     // Enter opens the folder: the keyboard starts on its classwork.
-    if (!focusWhenBuilt) queueMicrotask(() => main.querySelector(".plans-stack")?.focus({ preventScroll: true }));
+    // Opened with the mouse, browsers can still show that focus as keyboard
+    // focus (after a reload especially), which would fan the sheets out and
+    // leave them sticking out; they stay quiet until a key is pressed.
+    if (!focusWhenBuilt) {
+      queueMicrotask(() => {
+        const stack = main.querySelector(".plans-stack");
+        if (!stack) return;
+        if (!lastInputWasKey) {
+          stack.classList.add("is-quiet");
+          const wake = () => stack.classList.remove("is-quiet");
+          stack.addEventListener("keydown", wake, { once: true });
+          stack.addEventListener("blur", wake, { once: true });
+        }
+        stack.focus({ preventScroll: true });
+      });
+    }
   }
 
   // The folder's main classwork sticking out to the right of the cover, a
@@ -2102,13 +2126,13 @@ function createView(showDetail, setPanels) {
     async function chooseCovers(o) {
       const unitStandards = u.standardIds.map((id) => standards.find((x) => x.id === id)).filter(Boolean);
       const unitTargets = u.targetIds.map((id) => targets.find((t) => t.id === id)).filter(Boolean);
-      if (!unitStandards.length && !unitTargets.length) return cantDo("Choose the folder’s standards or learning targets first (on the cover, under Standards and Targets).");
+      if (!unitStandards.length && !unitTargets.length) return cantDo(`Choose the folder’s standards or ${words().many} first (on the cover, under Standards and ${words().Shorts}).`);
       const picked = await openPickDialog({
         title: "What this objective covers",
-        intro: "From the folder’s standards and learning targets. A target goes with one objective, so ticking it here takes it off another.",
+        intro: `From the folder’s standards and ${words().many}. Each ${words().short} goes with one objective, so ticking it here takes it off another.`,
         items: [
           ...unitStandards.map((x) => ({ id: x.id, label: x.code, detail: x.text, group: "Standards" })),
-          ...unitTargets.map((t) => ({ id: t.id, label: t.text, group: "Learning targets" })),
+          ...unitTargets.map((t) => ({ id: t.id, label: t.text, group: words().Many })),
         ],
         selected: [...o.standardIds, ...o.targetIds],
       });
@@ -2128,7 +2152,7 @@ function createView(showDetail, setPanels) {
         if (!parts.has(o.id)) parts.set(o.id, build(o));
         const codes = o.standardIds.map((id) => standards.find((x) => x.id === id)?.code).filter(Boolean);
         const n = o.targetIds.length;
-        parts.get(o.id).covers.textContent = codes.length || n ? `Covers ${[codes.join(", "), n ? `${n} learning ${n === 1 ? "target" : "targets"}` : ""].filter(Boolean).join(" and ")}.` : "";
+        parts.get(o.id).covers.textContent = codes.length || n ? `Covers ${[codes.join(", "), n ? words().count(n) : ""].filter(Boolean).join(" and ")}.` : "";
       }
       // Only re-place the objectives when the list changed, so a box being
       // typed in keeps the cursor.
@@ -2150,7 +2174,7 @@ function createView(showDetail, setPanels) {
       if (filled) {
         const ok = await confirmAction({
           title: "Remove this objective?",
-          message: "Its targets stay in the folder, just not tied to an objective. ({key:undo} brings it back.)",
+          message: `Its ${words().shorts} stay in the folder, just not tied to an objective. ({key:undo} brings it back.)`,
           confirmLabel: "Remove",
         });
         if (!ok) return;
@@ -2411,7 +2435,7 @@ function createView(showDetail, setPanels) {
     const source = unit;
     const values = await openFormDialog({
       title: `Reuse ${unitName(source)} for another grade`,
-      intro: "This copies the folder and its classwork. Edit the copy for the new grade: its standards, objectives and targets are its own. The original stays as it is.",
+      intro: `This copies the folder and its classwork. Edit the copy for the new grade: its standards, objectives and ${words().shorts} are its own. The original stays as it is.`,
       fields: [{
         name: "grade",
         label: "Grade level",
@@ -2439,7 +2463,7 @@ function createView(showDetail, setPanels) {
   async function removeUnit() {
     const ok = await confirmAction({
       title: `Delete ${unitName(unit)}?`,
-      message: [`This deletes the folder and its ${unitItems.length} classwork ${unitItems.length === 1 ? "item" : "items"}. Learning targets stay in your library.`],
+      message: [`This deletes the folder and its ${unitItems.length} classwork ${unitItems.length === 1 ? "item" : "items"}. ${words().Many} stay in your library.`],
       confirmLabel: "Delete folder",
     });
     if (!ok) return;

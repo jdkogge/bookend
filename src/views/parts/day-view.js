@@ -1,6 +1,8 @@
 // Schedule → Day: one school day as an itinerary, class by class in bell
-// order. Also printed (the Roadmap): a full letter page, two days as half
-// pages, or receipt paper.
+// order. On screen each class is a short summary (time, folder and day,
+// classwork titles, how many to check in with); its name opens the Class
+// view with the rest. Printed (the Roadmap) it has everything: a full
+// letter page, two days as half pages, or receipt paper.
 
 import { h } from "../../ui/dom.js";
 import { formatTime, formatLong } from "../../data/dates.js";
@@ -10,8 +12,49 @@ import { labelMarks } from "../../ui/label-mark.js";
 import { seatMark } from "./class-jobs.js";
 import { SLIDES } from "./slides.js";
 import { cantDo } from "../../ui/toolbar.js";
+import { words } from "../../data/target-words.js";
 
 const time = (p) => (p ? `${formatTime(p.start)}–${formatTime(p.end)}` : "");
+
+// The class going on now (from the computer's clock), or else the next one
+// today; onlyNow: just the one going on now. list: class days in bell order.
+export function classNow(list, { onlyNow = false } = {}) {
+  const d = new Date();
+  const now = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const on = list.find((c) => c.period && c.period.start <= now && now < c.period.end);
+  if (on || onlyNow) return on ?? null;
+  return list.find((c) => c.period && c.period.start > now) ?? null;
+}
+
+// The short summary shown on screen.
+function classLine(c, { onOpen, labels, now }) {
+  const name = c.klass ? classLabel(c.klass) : "A deleted class";
+  return h(
+    "section",
+    { class: `it-class it-line${now ? " it-now" : ""}`, "aria-label": now ? `${name} (now)` : name },
+    h("span", { class: "it-time num" }, time(c.period)),
+    h(
+      "span",
+      { class: "it-who" },
+      onOpen ? h("button", { type: "button", class: "it-name link-button", onclick: () => onOpen(c.classId) }, name) : h("span", { class: "it-name" }, name),
+      c.period ? h("span", { class: "muted small" }, ` · ${c.period.name}`) : null,
+      c.sub ? h("span", { class: "cal-sub small" }, c.sub.effect === "push" ? " SUB · work waits" : " SUB · sub teaches") : null,
+    ),
+    h(
+      "span",
+      { class: "it-what small" },
+      c.units.length ? h("span", { class: "it-folder" }, c.units.map((u) => `${unitName(u.unit)} · ${u.paused ? "paused" : `day ${u.day} of ${u.total}`}`).join("; ")) : null,
+      c.work.length
+        ? h(
+            "span",
+            { class: "it-work muted" },
+            c.work.map((w, i) => [i ? " · " : "", h("strong", { class: "it-type" }, typeLabel(w.item.type)), `: ${itemName(w.item)}`, labelMarks(w.item, labels)]),
+          )
+        : h("span", { class: "muted" }, "Nothing planned"),
+    ),
+    h("span", { class: "it-count muted small" }, c.checkIns.length ? `${c.checkIns.length} to check in` : ""),
+  );
+}
 
 // One class's block. onOpen(classId): select the class's day (screen only).
 export function classBlock(c, date, { onOpen = null, labels = [] } = {}) {
@@ -56,7 +99,7 @@ export function classBlock(c, date, { onOpen = null, labels = [] } = {}) {
       ),
       c.materials.length ? row("Materials", c.materials.join("; ")) : null,
       c.note ? row("Note", c.note) : null,
-      c.jobs.length ? row("Jobs", c.jobs.map((r, i) => [i ? " · " : "", `${r.job.name}: `, r.job.perTable ? seatMark(r.seat, c.seats) : r.students.map((s) => s.name).join(", ")])) : null,
+      c.jobs.length ? row("Jobs", c.jobs.map((r, i) => [i ? " · " : "", `${r.job.name}: `, r.job.perTable ? seatMark(r.seat, c.seats) : r.students.map((s) => s.short ?? s.name).join(", ")])) : null,
       c.checkIns.length
         ? row(
             "Check in",
@@ -71,7 +114,9 @@ export function classBlock(c, date, { onOpen = null, labels = [] } = {}) {
   );
 }
 
-export function dayItinerary(date, classDays, { closed = null, onOpen = null, labels = [] } = {}) {
+// onOpen: on screen, the short summary per class (now = the class going on
+// now); without it, the full blocks for printing.
+export function dayItinerary(date, classDays, { closed = null, onOpen = null, labels = [], now = null } = {}) {
   return h(
     "div",
     { class: "itinerary" },
@@ -79,7 +124,7 @@ export function dayItinerary(date, classDays, { closed = null, onOpen = null, la
     closed
       ? h("p", { class: "muted" }, `No school: ${closed}`)
       : classDays.length
-        ? classDays.map((c) => classBlock(c, date, { onOpen, labels }))
+        ? classDays.map((c) => (onOpen ? classLine(c, { onOpen, labels, now: c.classId === now }) : classBlock(c, date, { labels })))
         : h("p", { class: "muted" }, "No classes meet this day."),
   );
 }
@@ -113,8 +158,8 @@ export function printItinerary(days, { layout = "full", labels = [] } = {}) {
 // or "receipt"), Slides (pictures, views/parts/slides.js), or Slips
 // (printed do-nows and exit tickets, views/parts/slips.js).
 // Resolves { kind: "roadmap", layout }, { kind: "slides", slides: [ids] }
-// or { kind: "slips", copies: "one" | "class" }, or null if cancelled.
-export function choosePrint({ intro, nextLabel, kind = "roadmap", layout = "full", slides = SLIDES.map((s) => s.id), copies = "one" }) {
+// or { kind: "slips", copies: "one" | "class", slipKind: "quick" | "criteria" }, or null if cancelled.
+export function choosePrint({ intro, nextLabel, kind = "roadmap", layout = "full", slides = SLIDES.map((s) => s.id), copies = "one", slipKind = "quick" }) {
   return new Promise((resolve) => {
     let answer = null;
     const radio = (name, value, label, detail, checked) =>
@@ -140,11 +185,22 @@ export function choosePrint({ intro, nextLabel, kind = "roadmap", layout = "full
       SLIDES.map((s) => h("label", { class: "check-label" }, h("input", { type: "checkbox", name: "it-slide", value: s.id, checked: slides.includes(s.id) || null }), ` ${s.label}`)),
     );
     const slipBox = h(
-      "fieldset",
-      { class: "export-fieldset", id: "it-slips" },
-      h("legend", { class: "label" }, "Slips: two half-page slips on each sheet"),
-      radio("it-copies", "one", "One sheet of each", "copy as many as you need", copies === "one"),
-      radio("it-copies", "class", "Enough for every student", "one slip per student on each class’s roster", copies === "class"),
+      "div",
+      { id: "it-slips" },
+      h(
+        "fieldset",
+        { class: "export-fieldset" },
+        h("legend", { class: "label" }, "Slips: two half-page slips on each sheet"),
+        radio("it-slip-kind", "quick", "Do-nows and exit tickets", "the question and lines to write on", slipKind !== "criteria"),
+        radio("it-slip-kind", "criteria", `${words().Many} checklists`, `each class’s standards and ${words().many}, with boxes to tick`, slipKind === "criteria"),
+      ),
+      h(
+        "fieldset",
+        { class: "export-fieldset" },
+        h("legend", { class: "label" }, "How many"),
+        radio("it-copies", "one", "One sheet of each", "copy as many as you need", copies === "one"),
+        radio("it-copies", "class", "Enough for every student", "one slip per student on each class’s roster", copies === "class"),
+      ),
     );
     const cancel = h("button", { type: "button" }, "Cancel");
     const go = h("button", { type: "button", class: "button-strong" }, "Print");
@@ -159,7 +215,7 @@ export function choosePrint({ intro, nextLabel, kind = "roadmap", layout = "full
         h("legend", { class: "label" }, "Make"),
         radio("it-kind", "roadmap", "Roadmap", "the day class by class, printed for you", kind === "roadmap"),
         radio("it-kind", "slides", "Slides", "wide pictures to copy or save for the class, not printed", kind === "slides"),
-        radio("it-kind", "slips", "Slips", "the day’s do-nows and exit tickets, lined, with blanks for name, date and class", kind === "slips"),
+        radio("it-kind", "slips", "Slips", `the day’s do-nows and exit tickets, or ${words().many} checklists, with blanks for name, date and class`, kind === "slips"),
       ),
       roadmap,
       slideBox,
@@ -183,7 +239,7 @@ export function choosePrint({ intro, nextLabel, kind = "roadmap", layout = "full
         const picked = [...dialog.querySelectorAll('input[name="it-slide"]:checked')].map((i) => i.value);
         if (!picked.length) return cantDo("Choose at least one slide to make.");
         answer = { kind: "slides", slides: picked };
-      } else if (chosen("it-kind") === "slips") answer = { kind: "slips", copies: chosen("it-copies") ?? "one" };
+      } else if (chosen("it-kind") === "slips") answer = { kind: "slips", copies: chosen("it-copies") ?? "one", slipKind: chosen("it-slip-kind") ?? "quick" };
       else answer = { kind: "roadmap", layout: chosen("it-print") ?? "full" };
       resolve(answer);
       dialog.close();

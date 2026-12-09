@@ -9,6 +9,7 @@
 //   // result is the edited scoring, or null if cancelled.
 
 import { h, fill } from "../../ui/dom.js";
+import { words } from "../../data/target-words.js";
 import { confirmAction } from "../../ui/confirm.js";
 import { openPickDialog } from "../../ui/pick-dialog.js";
 import { newCriterion, sortLevels, maxScore, checkScoring } from "../../data/rubrics.js";
@@ -150,7 +151,7 @@ export function openRubricEditor({ title, scoring: original, targetOptions = [] 
         const name = input(c, "name", { rows: 2, "aria-label": `Criterion ${ci + 1} name`, "data-criterion": ci, class: "criterion-name" });
         name.addEventListener("input", relabelDescriptors); // keep names in step
         const targetsText = () =>
-          c.targetIds.length ? `${c.targetIds.length} ${c.targetIds.length === 1 ? "target" : "targets"}` : "No targets";
+          c.targetIds.length ? `${c.targetIds.length} ${c.targetIds.length === 1 ? words().short : words().shorts}` : `No ${words().shorts}`;
         const targetsButton = h(
           "button",
           {
@@ -158,10 +159,10 @@ export function openRubricEditor({ title, scoring: original, targetOptions = [] 
             class: "small-button",
             onclick: async () => {
               const picked = await openPickDialog({
-                title: "Link learning targets",
+                title: `Link ${words().many}`,
                 items: targetOptions.map((t) => ({ id: t.id, label: t.text })),
                 selected: c.targetIds,
-                emptyText: "Add learning targets to the folder or classwork first.",
+                emptyText: `Add ${words().many} to the folder or classwork first.`,
               });
               if (!picked) return;
               c.targetIds = picked;

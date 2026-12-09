@@ -306,8 +306,12 @@ test("quick checks are one day long and drag to another day on the timeline", as
     return (await c.getItem(i.id)).days;
   });
   expect(days).toBe(1);
+  // Opened with the mouse, the cover's sheets have focus (Enter opens the
+  // folder) but don't fan out and stay sticking out (as they did after a reload).
   await card(page, "Fiber art").click();
   await expect(page.locator(".plans-stack")).toBeFocused();
+  await expect(page.locator(".plans-stack")).toHaveClass(/is-quiet/);
+  await expect(page.locator(".plans-stack")).toHaveClass(/is-peeking/); // the peek still plays
   await page.keyboard.press("Enter");
   const square = page.locator(".ftl-square").first();
   await expect(square).toHaveAccessibleName(/Yarn warm-up, .*day 9/);
