@@ -24,11 +24,12 @@ import { listFlags } from "./flags.js";
 import { loadSchedule } from "./schedule.js";
 import { addDays, todayIso, formatRange } from "./dates.js";
 import { listClassChecks } from "./class-checks.js";
+import { loadCategories } from "./categories.js";
 import { loadGrading, adjustPercent, curveFor, missingCredit, DEFAULT_GRADING } from "./grading.js";
 
 // Everything the Data tab needs, loaded at once.
 export async function loadGradeData() {
-  const [tasks, subs, targets, standards, classes, students, schedule, flags, grading, classChecks, items] = await Promise.all([
+  const [tasks, subs, targets, standards, classes, students, schedule, flags, grading, classChecks, items, categories] = await Promise.all([
     listTasks(),
     listAllSubmissions(),
     getAll("targets"),
@@ -40,8 +41,9 @@ export async function loadGradeData() {
     loadGrading(),
     listClassChecks(),
     getAll("assignments"),
+    loadCategories(),
   ]);
-  return { tasks, subs, targets, standards, classes, students, schedule, flags, grading, classChecks, items };
+  return { tasks, subs, targets, standards, classes, students, schedule, flags, grading, classChecks, items, categories };
 }
 
 // ── Periods ────────────────────────────────

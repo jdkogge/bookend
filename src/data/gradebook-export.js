@@ -5,6 +5,10 @@
 //     scores: "points" (e.g. 3, out of 4) or "percent" (e.g. 75)
 //     shape:  "grid": a row per student, a column per piece of work
 //             "long": a row per student per piece of work
+//             "category": a row per student, a column per gradebook
+//               category (Setup → Gradebook categories): the average
+//               percent in it, each piece counting the same (always
+//               percent; see data/categories.js)
 //
 // Missing work is "M" and absent "A" (codes many gradebooks read), unless
 // the grading options count missing work as a set percent: then it's that
@@ -15,6 +19,7 @@
 import { classLabel } from "./classes.js";
 import { itemName } from "./classwork.js";
 import { classStudents, resultGrid } from "./insights.js";
+import { categoryScores, categoriesUsed } from "./categories.js";
 
 // One CSV cell: quoted when needed. A cell that starts like a formula
 // (= + - @) gets a leading ' so spreadsheets show it as text.
@@ -51,6 +56,21 @@ export function buildGradebook(data, { classIds, tasks, scores = "points", shape
 
   const rows = [];
   let studentCount = 0;
+  if (shape === "category") {
+    const cats = categoriesUsed(tasks, data.categories);
+    rows.push([...(several ? ["Class"] : []), "Student", ...cats.map((c) => c.name)]);
+    rows.push([...(several ? [""] : []), "Out of (%)", ...cats.map(() => 100)]);
+    for (const klass of classes) {
+      const students = classStudents(data, klass.id);
+      const grid = resultGrid(data, students, tasks.filter((t) => t.classId === klass.id));
+      studentCount += students.length;
+      for (const st of students) {
+        const byId = new Map(categoryScores([...grid.get(st.id).values()], data.categories).map((c) => [c.id, c.percent]));
+        rows.push([...(several ? [classLabel(klass)] : []), st.name, ...cats.map((c) => (byId.get(c.id) ?? null) === null ? "" : Math.round(byId.get(c.id)))]);
+      }
+    }
+    return { csv: toCsv(rows), students: studentCount, pieces: columns.length, categories: cats.length };
+  }
   if (shape === "grid") {
     const header = [...(several ? ["Class"] : []), "Student"];
     for (const c of columns) header.push(itemName(c.item));

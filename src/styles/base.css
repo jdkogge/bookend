@@ -5745,3 +5745,25 @@ dialog.class-check::backdrop {
     font-size: 1.15rem;
   }
 }
+
+/* Setup → Gradebook categories: × shows on hover or focus; the type menus
+   line up in two columns */
+.category-row .note-delete {
+  position: static;
+}
+.category-row:hover .note-delete,
+.category-row:focus-within .note-delete {
+  opacity: 1;
+}
+.category-types {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-2) 0;
+}
+.category-type {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}

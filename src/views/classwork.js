@@ -79,6 +79,7 @@ import { openUnitGuide, openItemGuide, guidesOn } from "./parts/guides.js";
 import { listFolders, saveFolder, deleteFolder, addToFolder, removeFromFolder, moveFolder, sortFolders, ruleFields, matchesRules, contentsOf, LIBRARY, EVERYTHING } from "../data/folders.js";
 import { classLabel } from "../data/classes.js";
 import { listLabels, toggleLabel } from "../data/labels.js";
+import { loadCategories, categoryName } from "../data/categories.js";
 import { markShape } from "../data/flags.js";
 import { listBands, gradeText, bandRangeText } from "../data/grade-bands.js";
 import { labelMark, labelMarks, labelKeys, waitForDigit } from "../ui/label-mark.js";
@@ -165,6 +166,7 @@ function createView(showDetail, setPanels) {
   let packs = [];
   let targets = [];
   let labels = []; // color labels (Setup → Color labels)
+  let categories = { list: [], byType: {} }; // gradebook categories (Setup → Gradebook categories)
   let bands = []; // grade bands (Setup → Grade bands)
   let classChecks = []; // class checks (Schedule → Class), for "Checked" on a sheet
   let classes = [];
@@ -1382,7 +1384,29 @@ function createView(showDetail, setPanels) {
         sc.kind !== "none" && sc.preset !== "range"
           ? h("button", { type: "button", class: "small-button", onclick: editScoring }, sc.kind === "rubric" ? "Edit rubric… " : "Edit scale… ", keyCaps(keyFor("classwork-edit-scoring")))
           : null,
+        sc.kind !== "none" ? categoryField() : null,
       );
+    }
+    // Gradebook category (only once Setup has some): its type's, unless
+    // this classwork picks another (item.category).
+    function categoryField() {
+      if (!categories.list.length) return null;
+      const typeId = categories.byType[item.type];
+      const fromType = `From type: ${typeId && categories.list.some((c) => c.id === typeId) ? categoryName(typeId, categories) : "no category"}`;
+      const picked = item.category === "none" || categories.list.some((c) => c.id === item.category) ? item.category : "";
+      const select = h(
+        "select",
+        { id: "i-category" },
+        h("option", { value: "", selected: !picked }, fromType),
+        categories.list.map((c) => h("option", { value: c.id, selected: picked === c.id }, c.name)),
+        h("option", { value: "none", selected: picked === "none" }, "No category"),
+      );
+      select.addEventListener("change", () => {
+        if (select.value) item.category = select.value;
+        else delete item.category;
+        autosave.save();
+      });
+      return h("p", { class: "category-field" }, h("label", { for: "i-category", class: "label" }, "Gradebook category"), select);
     }
     renderScoring();
 
@@ -2594,7 +2618,7 @@ function createView(showDetail, setPanels) {
     rebuildNext = false;
     let freshTargets;
     let savedSource;
-    [units, standalone, standards, packs, freshTargets, classes, schedule, placements, folders, allItems, savedSource, labels, bands, classChecks] = await Promise.all([
+    [units, standalone, standards, packs, freshTargets, classes, schedule, placements, folders, allItems, savedSource, labels, bands, classChecks, categories] = await Promise.all([
       listUnits(),
       listItems(null),
       listStandards(),
@@ -2609,6 +2633,7 @@ function createView(showDetail, setPanels) {
       listLabels(),
       listBands(),
       listClassChecks(),
+      loadCategories(),
     ]);
     // The remembered view or folder, on first opening only (later loads
     // might read it before a new choice is saved). A deleted folder: none.

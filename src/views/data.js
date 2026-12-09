@@ -4,9 +4,10 @@
 //              4 weeks), then "Class overview" and the roster.
 // Main view:   three views, V cycles them (remembered on this computer):
 //              Class overview: every student × graded classwork, with
-//                overall and class averages, and insights.
+//                overall and class averages, and insights; then, once
+//                Setup has gradebook categories, every student × category.
 //              Student: the last picked student's page: scores over time,
-//                by standard, flags and notes, missing and absent.
+//                by category, by standard, flags and notes, missing and absent.
 //              Assignment: one piece of classwork: the spread of scores,
 //                the average on each rubric criterion, missing and absent,
 //                and each student's score. ←/→ flip classwork.
@@ -21,6 +22,7 @@ import { getSetting, setSetting } from "../data/db.js";
 import { classLabel } from "../data/classes.js";
 import { itemName } from "../data/classwork.js";
 import { itemScoring } from "../data/scores.js";
+import { categoryScores, categoriesUsed } from "../data/categories.js";
 import { formatShort, formatLong } from "../data/dates.js";
 import {
   loadGradeData,
@@ -440,6 +442,57 @@ function createView(showDetail) {
         h("li", {}, "· not graded yet, … partly scored."),
         all.some(isAdjusted) ? h("li", {}, "* changed by a curve or the minimum score (Setup → Grading); point at it to see the score as given.") : null,
       ),
+      categoryTable(),
+    );
+  }
+
+  // ── Gradebook categories ─────────────────
+  // Every student × category (only once Setup has categories): each
+  // student's average in the category, each piece counting the same.
+  function categoryTable() {
+    if (!data.categories.list.length) return null;
+    const columns = categoriesUsed(tasks, data.categories);
+    const scoresOf = (st) => new Map(categoryScores(resultsOf(st.id), data.categories).map((c) => [c.id, c]));
+    const rows = students.map((st) => ({ st, scores: scoresOf(st) }));
+    const average = (id) => {
+      const ps = rows.map((r) => r.scores.get(id)?.percent).filter((p) => p !== null && p !== undefined);
+      return ps.length ? ps.reduce((a, b) => a + b, 0) / ps.length : null;
+    };
+    const piecesText = (c) => (c ? `${c.pieces} of ${c.total} ${c.total === 1 ? "piece" : "pieces"} counted` : null);
+    return h(
+      "section",
+      { class: "data-section data-categories", "aria-label": "By gradebook category" },
+      h("h2", { class: "label data-grid-title" }, isStudentView() ? "Class average by gradebook category" : "By gradebook category"),
+      h(
+        "div",
+        { class: "grade-grid-wrap" },
+        h(
+          "table",
+          { class: "data-table data-grid", "aria-label": "By gradebook category" },
+          h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Student"), columns.map((c) => h("th", { scope: "col", class: "num" }, c.name)))),
+          isStudentView()
+            ? null
+            : h(
+                "tbody",
+                { class: "private" },
+                rows.map(({ st, scores }) =>
+                  h(
+                    "tr",
+                    { class: st.id === chosenId() ? "is-current" : null },
+                    h("th", { scope: "row" }, h("button", { type: "button", class: "link-button", onclick: () => select(st.id) }, st.name)),
+                    columns.map((c) => h("td", { class: "num", title: piecesText(scores.get(c.id)) }, pct(scores.get(c.id)?.percent))),
+                  ),
+                ),
+              ),
+          h("tfoot", {}, h("tr", {}, h("th", { scope: "row" }, "Class average"), columns.map((c) => h("td", { class: "num" }, pct(average(c.id)))))),
+        ),
+      ),
+      h(
+        "ul",
+        { class: "plain-list muted small insight-notes" },
+        h("li", {}, "Each category: the average of a student’s scores in it, each piece counting the same. Missing work follows the rule above; absent and ungraded work don’t count."),
+        h("li", {}, "Categories are set in Setup → Gradebook categories, and for one piece of classwork in Plans."),
+      ),
     );
   }
 
@@ -756,6 +809,17 @@ function createView(showDetail) {
             ]
           : h("p", { class: "muted" }, "No graded work in this period."),
       ),
+      data.categories.list.length
+        ? section(
+            "By gradebook category",
+            results.length
+              ? bars(
+                  categoryScores(results, data.categories).map((c) => ({ label: c.name, detail: "", percent: c.percent, text: piecesText(c.percent, c.pieces) })),
+                  "By gradebook category",
+                )
+              : h("p", { class: "muted" }, "No graded work in this period."),
+          )
+        : null,
       section(
         "By standard",
         standards.length || targets.length
@@ -1062,6 +1126,8 @@ function createView(showDetail) {
     } catch {
       // defaults
     }
+    const hasCategories = data.categories.list.length > 0;
+    if (!hasCategories && prefs.shape === "category") prefs.shape = "grid";
     const radio = (name, value, label, checked, extra = null) =>
       h(
         "label",
@@ -1086,6 +1152,7 @@ function createView(showDetail) {
     const cancel = h("button", { type: "button" }, "Cancel");
 
     const fieldset = (legend, ...content) => h("fieldset", { class: "export-fieldset" }, h("legend", { class: "label" }, legend), ...content);
+    let scoresSet = null; // not used for categories (always percent)
     const dialog = h(
       "dialog",
       { class: "export-dialog", "aria-labelledby": "export-title" },
@@ -1098,7 +1165,7 @@ function createView(showDetail) {
         radio("export-which", "pick", "Pick classwork", false),
         pickList,
       ),
-      fieldset(
+      scoresSet = fieldset(
         "Scores as",
         radio("export-scores", "points", "Points (e.g. 3, with an “Out of” row)", (prefs.scores ?? "points") === "points"),
         radio("export-scores", "percent", "Percent (e.g. 75)", prefs.scores === "percent"),
@@ -1107,6 +1174,7 @@ function createView(showDetail) {
         "Shape",
         radio("export-shape", "grid", "Grid: a row per student, a column per piece of work", (prefs.shape ?? "grid") === "grid"),
         radio("export-shape", "long", "Long list: a row per student per piece of work", prefs.shape === "long"),
+        hasCategories ? radio("export-shape", "category", "By gradebook category: a row per student, a column per category (percent, each piece counting the same)", prefs.shape === "category") : null,
       ),
       h(
         "p",
@@ -1164,6 +1232,7 @@ function createView(showDetail) {
             })
           : h("p", { class: "muted small" }, "No graded work in these classes."),
       );
+      scoresSet.disabled = value("export-shape") === "category";
       updatePreview();
     }
 
@@ -1196,12 +1265,16 @@ function createView(showDetail) {
       } catch {
         // not remembered
       }
-      const { csv, students: n, pieces } = buildGradebook(data, { classIds: ids, tasks: chosenTasks(), scores, shape });
+      const { csv, students: n, pieces, categories } = buildGradebook(data, { classIds: ids, tasks: chosenTasks(), scores, shape });
       const name = ids.length === 1 ? classLabel(data.classes.find((k) => k.id === ids[0])) : "classes";
       const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "classes";
       downloadCsv(`grades-${slug}-${todayIso()}.csv`, csv);
       dialog.close();
-      announce(`Exported ${pieces} ${pieces === 1 ? "piece" : "pieces"} of work for ${n} ${n === 1 ? "student" : "students"}.`);
+      announce(
+        shape === "category"
+          ? `Exported ${categories} ${categories === 1 ? "category" : "categories"} (from ${pieces} ${pieces === 1 ? "piece" : "pieces"} of work) for ${n} ${n === 1 ? "student" : "students"}.`
+          : `Exported ${pieces} ${pieces === 1 ? "piece" : "pieces"} of work for ${n} ${n === 1 ? "student" : "students"}.`,
+      );
     });
 
     document.body.append(dialog);
@@ -1212,7 +1285,7 @@ function createView(showDetail) {
 
   whileConnected(main, "datachange", () => load().catch(() => {}));
   // Grading options (missing work, minimum) change the numbers too.
-  whileConnected(main, "settingschange", (e) => ["grading", "all"].includes(e.detail?.name) && load().catch(() => {}));
+  whileConnected(main, "settingschange", (e) => ["grading", "categories", "all"].includes(e.detail?.name) && load().catch(() => {}));
 
   return { left, main, load, step, stepClass, stepTask, cycleView, printView, overview: () => select(null), openExport, openCurve };
 }

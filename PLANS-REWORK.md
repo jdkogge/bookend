@@ -113,7 +113,8 @@ the unit, or drop them.
 
 ## Later
 
-- [ ] 12. Gradebook categories: each piece of work belongs to a category
+- [x] 12. Gradebook categories: each piece of work belongs to a category
   (Do-nows, Participation, Exit tickets...); Data/export gives one combined
   score per category per student for the official gradebook.
+  [x] Built 2026-12-09 (DECISIONS.md, "Gradebook categories").
 - [ ] 13. Export all lesson plans as one long PDF.
