@@ -103,11 +103,13 @@ the unit, or drop them.
 
 ## Batch 4: student view
 
-- [ ] 11. Header toggle replaces light/dark (light/dark moves to Setup and a
+- [x] 11. Header toggle replaces light/dark (light/dark moves to Setup and a
   shortcut). Student view hides anything sensitive: grades, scores, data,
   graded work/scans, student notes, flags, per-student stars. Everything
   else (schedule, slides, plans, class checks, jobs, seating) still works.
   Leaving student view asks to confirm (starts on Cancel).
+  [x] Built 2026-12-09 (DECISIONS.md, "Student view"). Jesse: class-wide
+  data (averages, counts, spread) still shows on Data; Setup stays; Shift+X.
 
 ## Later
 

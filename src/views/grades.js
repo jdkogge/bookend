@@ -1400,6 +1400,7 @@ const digit = (n) => ({
 
 export const gradesPage = {
   path: "grades",
+  private: true, // hidden in student view (src/ui/student-view.js)
   cheatSheet: [
     {
       title: "Grading",

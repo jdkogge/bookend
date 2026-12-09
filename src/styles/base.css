@@ -266,6 +266,17 @@ html {
   border-bottom-color: var(--color-accent);
 }
 
+/* Student view (src/ui/student-view.js): anything marked private hides,
+   and the header button shows in the highlight color so it's clear it's on. */
+[data-student-view="on"] .private {
+  display: none !important;
+}
+
+.student-view-toggle[aria-pressed="true"] {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
 /* Toolbar row: actions for the current page */
 .toolbar {
   display: flex;

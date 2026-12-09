@@ -53,7 +53,6 @@ test("theme can go back to matching the computer, and defaults reset everything"
   const section = page.getByRole("region", { name: "Appearance" });
   await section.getByLabel("Theme").selectOption({ label: "Dark" });
   await expect(html(page)).toHaveAttribute("data-theme", "dark");
-  await expect(page.getByRole("button", { name: "Switch to light theme" })).toBeVisible(); // header button follows
   await section.getByLabel("Highlight color").selectOption({ label: "Brick" });
 
   await section.getByRole("button", { name: "Back to the defaults" }).click();

@@ -26,6 +26,8 @@
         root.bg = look.bg || "warm";
         root.accent = look.accent || "blue";
         root.panels = look.panels || "subtle";
+        // Student view (the header button) stays on after a reload.
+        try { if (localStorage.getItem("studentView") === "on") root.studentView = "on"; } catch (e) {}
       })();
     </script>
   </head>

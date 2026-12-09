@@ -824,7 +824,7 @@ function createView(showDetail, setPanels) {
           : null,
         h(
           "section",
-          {},
+          { class: "private" }, // hidden in student view
           h("h3", { class: "label" }, "Check in · private"),
           c.checkIns.length
             ? h(

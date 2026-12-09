@@ -51,6 +51,7 @@ import { curveFor, curveWords, saveCurve } from "../data/grading.js";
 import { openCurveDialog } from "./parts/curve-dialog.js";
 import { COUNTS, handsIn, gotPercent, classChecksIn, notThereYet, LOW_GOT } from "../data/class-checks.js";
 import { taskKey as keyOf } from "../data/scores.js";
+import { isStudentView } from "../ui/student-view.js";
 
 let view = null;
 
@@ -165,6 +166,8 @@ function createView(showDetail) {
   const resultsOf = (id) => [...(grid.get(id)?.values() ?? [])];
 
   function render() {
+    // Student view shows class-wide data only: no Student view.
+    if (isStudentView() && mode === "student") mode = "class";
     renderLeft();
     renderMain();
     renderDetail();
@@ -215,11 +218,13 @@ function createView(showDetail) {
         "ul",
         { class: "plain-list data-list", "aria-label": "Class and students" },
         entry(null, "Class overview", null),
-        students.map((st) => {
-          const results = resultsOf(st.id);
-          const missing = countStatus(results, "missing");
-          return entry(st.id, st.name, [pct(overall(results)), missing ? ` · ${missing} missing` : ""].join(""));
-        }),
+        isStudentView()
+          ? h("li", { class: "muted small" }, "Student names and scores are hidden in student view.")
+          : students.map((st) => {
+              const results = resultsOf(st.id);
+              const missing = countStatus(results, "missing");
+              return entry(st.id, st.name, [pct(overall(results)), missing ? ` · ${missing} missing` : ""].join(""));
+            }),
       ),
     );
   }
@@ -250,6 +255,7 @@ function createView(showDetail) {
   // the Student and Assignment views the view stays and shows them.
   // null = back to the class overview.
   function select(id) {
+    if (id !== null && isStudentView()) return;
     if (id === null) {
       if (mode !== "class") setMode("class");
       else render();
@@ -274,7 +280,9 @@ function createView(showDetail) {
   // V: Class overview → Student → Assignment → Class overview.
   function cycleView() {
     if (!data?.classes?.length) return cantDo("No classes yet. Add them on the Classes tab.");
-    const next = VIEWS[(VIEWS.indexOf(mode) + 1) % VIEWS.length];
+    // (Student view skips the Student view: class overview ⇄ assignment.)
+    const views = isStudentView() ? VIEWS.filter((v) => v !== "student") : VIEWS;
+    const next = views[(views.indexOf(mode) + 1) % views.length];
     setMode(next);
     announce(`${VIEW_NAMES[next]} view`);
   }
@@ -378,23 +386,25 @@ function createView(showDetail) {
           ),
         ),
       ),
-      h(
-        "tbody",
-        {},
-        students.map((st) => {
-          const row = grid.get(st.id);
-          return h(
-            "tr",
-            { class: st.id === chosenId() ? "is-current" : null },
-            h("th", { scope: "row" }, h("button", { type: "button", class: "link-button", onclick: () => select(st.id) }, st.name)),
-            h("td", { class: "num data-overall" }, pct(overall([...row.values()]))),
-            tasks.map((t) => {
-              const r = row.get(t.key);
-              return h("td", { class: ["num", r.status ? `is-${r.status}` : ""].join(" ").trim(), "aria-label": cellLabel(r), title: adjustNote(r) }, cellText(r));
+      isStudentView()
+        ? null
+        : h(
+            "tbody",
+            {},
+            students.map((st) => {
+              const row = grid.get(st.id);
+              return h(
+                "tr",
+                { class: st.id === chosenId() ? "is-current" : null },
+                h("th", { scope: "row" }, h("button", { type: "button", class: "link-button", onclick: () => select(st.id) }, st.name)),
+                h("td", { class: "num data-overall" }, pct(overall([...row.values()]))),
+                tasks.map((t) => {
+                  const r = row.get(t.key);
+                  return h("td", { class: ["num", r.status ? `is-${r.status}` : ""].join(" ").trim(), "aria-label": cellLabel(r), title: adjustNote(r) }, cellText(r));
+                }),
+              );
             }),
-          );
-        }),
-      ),
+          ),
       h(
         "tfoot",
         {},
@@ -420,7 +430,7 @@ function createView(showDetail) {
         absent ? [" · ", h("span", { class: "num" }, String(absent)), " absent"] : null,
       ),
       insightsSection(all),
-      h("h2", { class: "label data-grid-title" }, "Every student"),
+      h("h2", { class: "label data-grid-title" }, isStudentView() ? "Class average by classwork" : "Every student"),
       h("div", { class: "grade-grid-wrap" }, table),
       h(
         "ul",
@@ -480,6 +490,16 @@ function createView(showDetail) {
     const absent = oftenAbsent(students, grid);
     const hard = hardestSpots(data, all);
     const flagged = flagPatterns(data, students, all);
+    // Student view: only the class-wide insights (no names).
+    if (isStudentView()) {
+      return h(
+        "section",
+        { class: "data-insights", "aria-label": "Insights" },
+        h("h2", { class: "label" }, "Insights"),
+        h("div", { class: "insight-grid" }, hardestBlock(hard), checkInsight()),
+        h("ul", { class: "plain-list muted small insight-notes" }, h("li", {}, `Hardest: class average under ${HARD_BELOW}%.`), h("li", {}, checkNoteText())),
+      );
+    }
     const block = (title, items, empty) =>
       h("div", { class: "insight", role: "group", "aria-label": title }, h("h3", { class: "insight-title" }, title), items.length ? h("ul", { class: "plain-list" }, items) : h("p", { class: "muted small" }, empty));
 
@@ -883,60 +903,68 @@ function createView(showDetail) {
       section("Spread of scores", scored.length ? bars(spreadRows(scoring, scored), "Spread of scores") : h("p", { class: "muted small" }, "No one is fully scored yet.")),
       rubric ? section("By criterion", bars(criterionRows(scoring, results), "Criteria")) : null,
       checkSection(task),
-      section(
-        "Missing and absent",
-        missing.length || absent.length
-          ? h(
-              "ul",
-              { class: "plain-list data-missing" },
-              [...missing, ...absent].map((r) => h("li", {}, studentLink(nameOf(r)), " · ", h("strong", {}, r.status === "missing" ? "Missing" : "Absent"))),
-            )
-          : h("p", { class: "muted small" }, "No one is missing or absent."),
-      ),
-      section(
-        "Every student",
-        h(
-          "table",
-          { class: "data-table data-assignment-table", "aria-label": "Each student's score" },
-          h(
-            "thead",
-            {},
-            h(
-              "tr",
-              {},
-              h("th", { scope: "col" }, "Student"),
-              h("th", { scope: "col", class: "num" }, "Score"),
-              rubric ? scoring.criteria.map((c) => h("th", { scope: "col", class: "num" }, c.name || "Criterion")) : null,
-              h("th", { scope: "col" }, "Flags"),
-            ),
+      isStudentView()
+        ? null
+        : section(
+            "Missing and absent",
+            missing.length || absent.length
+              ? h(
+                  "ul",
+                  { class: "plain-list data-missing" },
+                  [...missing, ...absent].map((r) => h("li", {}, studentLink(nameOf(r)), " · ", h("strong", {}, r.status === "missing" ? "Missing" : "Absent"))),
+                )
+              : h("p", { class: "muted small" }, "No one is missing or absent."),
           ),
-          h(
-            "tbody",
-            {},
-            results.map((r) =>
+      isStudentView()
+        ? null
+        : section(
+            "Every student",
+            h(
+              "table",
+              { class: "data-table data-assignment-table", "aria-label": "Each student's score" },
               h(
-                "tr",
-                { class: [r.status ? `is-${r.status}` : "", r.studentId === studentId ? "is-current" : ""].join(" ").trim() || null },
-                h("th", { scope: "row" }, studentLink(nameOf(r))),
-                h("td", { class: "num data-score", title: adjustNote(r) }, scoreText(r)),
-                rubric
-                  ? scoring.criteria.map((c) => {
-                      const v = r.status ? null : r.sub?.scores?.[c.id];
-                      return h("td", { class: "num" }, typeof v === "number" ? String(v) : "·");
-                    })
-                  : null,
-                h("td", {}, flagsOf(r).map((f) => [flagMark(f), h("span", { class: "visually-hidden" }, ` ${f.name}`)])),
+                "thead",
+                {},
+                h(
+                  "tr",
+                  {},
+                  h("th", { scope: "col" }, "Student"),
+                  h("th", { scope: "col", class: "num" }, "Score"),
+                  rubric ? scoring.criteria.map((c) => h("th", { scope: "col", class: "num" }, c.name || "Criterion")) : null,
+                  h("th", { scope: "col" }, "Flags"),
+                ),
+              ),
+              h(
+                "tbody",
+                {},
+                results.map((r) =>
+                  h(
+                    "tr",
+                    { class: [r.status ? `is-${r.status}` : "", r.studentId === studentId ? "is-current" : ""].join(" ").trim() || null },
+                    h("th", { scope: "row" }, studentLink(nameOf(r))),
+                    h("td", { class: "num data-score", title: adjustNote(r) }, scoreText(r)),
+                    rubric
+                      ? scoring.criteria.map((c) => {
+                          const v = r.status ? null : r.sub?.scores?.[c.id];
+                          return h("td", { class: "num" }, typeof v === "number" ? String(v) : "·");
+                        })
+                      : null,
+                    h("td", {}, flagsOf(r).map((f) => [flagMark(f), h("span", { class: "visually-hidden" }, ` ${f.name}`)])),
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ),
     );
   }
 
   // ── Right panel ──────────────────────────
 
   function renderDetail() {
+    if (isStudentView()) {
+      showDetail(h("p", { class: "muted" }, "Student view: each student’s scores are hidden. Class averages still show."));
+      return;
+    }
     const st = mode === "class" ? null : currentStudent();
     if (!st) {
       showDetail(h("p", { class: "muted" }, "Choose a student for a summary."));
@@ -1215,14 +1243,14 @@ export const dataPage = {
     },
   ],
   actions: [
-    { id: "data-export", key: "e", label: "Export grades…", description: "Export grades as a spreadsheet (CSV)", run: () => view?.openExport() },
+    { id: "data-export", key: "e", label: "Export grades…", description: "Export grades as a spreadsheet (CSV)", run: () => view?.openExport(), private: true },
     { id: "data-print", key: "Shift+P", label: "Print…", description: "Print the view on screen", run: () => view?.printView() },
-    { id: "data-curve", key: "Shift+C", label: "Curve…", description: "Curve this classwork for this class", run: () => view?.openCurve() },
+    { id: "data-curve", key: "Shift+C", label: "Curve…", description: "Curve this classwork for this class", run: () => view?.openCurve(), private: true },
     { id: "data-view", key: "v", label: "Class / Student / Assignment", description: "Switch between the class overview, a student, and one assignment", run: () => view?.cycleView() },
     { id: "data-prev-task", key: "ArrowLeft", description: "Previous classwork", run: () => view?.stepTask(-1), toolbar: false },
     { id: "data-next-task", key: "ArrowRight", description: "Next classwork", run: () => view?.stepTask(1), toolbar: false },
-    { id: "data-up", key: "ArrowUp", description: "Previous student", run: () => view?.step(-1), toolbar: false },
-    { id: "data-down", key: "ArrowDown", description: "Next student", run: () => view?.step(1), toolbar: false },
+    { id: "data-up", key: "ArrowUp", description: "Previous student", run: () => view?.step(-1), toolbar: false, private: true },
+    { id: "data-down", key: "ArrowDown", description: "Next student", run: () => view?.step(1), toolbar: false, private: true },
     { id: "data-prev-class", key: "Shift+ArrowUp", description: "Previous class", run: () => view?.stepClass(-1), toolbar: false },
     { id: "data-next-class", key: "Shift+ArrowDown", description: "Next class", run: () => view?.stepClass(1), toolbar: false },
     { id: "data-overview", key: "Escape", description: "Back to the class overview", run: () => view?.overview(), toolbar: false },

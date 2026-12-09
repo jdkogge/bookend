@@ -30,7 +30,7 @@ test("theme follows the system, then remembers the user's choice", async ({ page
   const html = page.locator("html");
   await expect(html).toHaveAttribute("data-theme", "dark");
 
-  await page.getByRole("button", { name: "Switch to light theme" }).click();
+  await page.keyboard.press("Shift+T"); // light/dark: a shortcut (and Setup → Appearance)
   await expect(html).toHaveAttribute("data-theme", "light");
 
   await page.reload();

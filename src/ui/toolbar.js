@@ -34,7 +34,8 @@ export function renderToolbar(allActions, runAction) {
   const actions = allActions.filter((action) => action.toolbar !== false);
   const buttons = actions.map((action) => {
     const key = keyFor(action.id);
-    return h("button", { type: "button", "data-action": action.id, onclick: () => runAction(action.id) }, action.label, key ? [" ", keyCaps(key)] : null);
+    // Private actions (Export grades…) hide in student view (see student-view.js).
+    return h("button", { type: "button", class: action.private ? "private" : null, "data-action": action.id, onclick: () => runAction(action.id) }, action.label, key ? [" ", keyCaps(key)] : null);
   });
   // A page with no actions gets no toolbar row, but keeps the status
   // area so messages can still be announced.

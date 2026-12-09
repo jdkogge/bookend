@@ -1,22 +1,25 @@
 // The top bar: app name, page tabs (glyph above label),
-// and on the right the theme toggle, Setup, and shortcuts button.
+// and on the right Undo/Redo, the student view toggle, About, Setup, and
+// the shortcuts button. (Light/dark is in Setup → Appearance and on a
+// shortcut.)
 
-import { h, keyCaps } from "./dom.js";
+import { h, fill, keyCaps } from "./dom.js";
 import { keyFor } from "./keyboard.js";
-import { currentTheme, toggleTheme } from "./theme.js";
+import { isStudentView, toggleStudentView } from "./student-view.js";
 import { openCheatSheet } from "./cheatsheet.js";
 import { createUndoButtons } from "./undo-buttons.js";
 
 export function renderHeader(tabs, settingsPage) {
-  const themeButton = h("button", { type: "button", id: "theme-toggle", onclick: toggleTheme });
-  const updateThemeButton = () => {
-    const theme = currentTheme();
-    // Says what the button will do, and reports state to screen readers.
-    themeButton.textContent = theme === "dark" ? "○ Light" : "● Dark";
-    themeButton.setAttribute("aria-label", `Switch to ${theme === "dark" ? "light" : "dark"} theme`);
+  // "○ Student view" when off, "● Student view" when on (pressed).
+  const studentButton = h("button", { type: "button", id: "student-view-toggle", class: "student-view-toggle", onclick: toggleStudentView });
+  const updateStudentButton = () => {
+    const on = isStudentView();
+    fill(studentButton, on ? "● " : "○ ", "Student view ", keyCaps(keyFor("student-view")));
+    studentButton.setAttribute("aria-pressed", String(on));
+    studentButton.title = on ? "Grades, notes, flags and each student’s data are hidden. Click to leave." : "Hide grades, notes, flags and each student’s data, to show this screen to a class";
   };
-  updateThemeButton();
-  document.addEventListener("themechange", updateThemeButton);
+  updateStudentButton();
+  document.addEventListener("studentviewchange", updateStudentButton);
 
   return h(
     "header",
@@ -36,7 +39,8 @@ export function renderHeader(tabs, settingsPage) {
         tabs.map((page) =>
           h(
             "li",
-            {},
+            // Pages marked private (Grades) hide in student view.
+            { class: page.private ? "private" : null },
             h(
               "a",
               { href: `#/${page.path}`, "data-path": page.path },
@@ -52,7 +56,7 @@ export function renderHeader(tabs, settingsPage) {
       "div",
       { class: "header-tools" },
       createUndoButtons(),
-      themeButton,
+      studentButton,
       h("a", { class: "header-link", href: "#/about", "data-path": "about" }, "About"),
       h("a", { class: "header-link", href: `#/${settingsPage.path}`, "data-path": settingsPage.path }, "Setup"),
       h("button", { type: "button", onclick: openCheatSheet }, "Shortcuts ", keyCaps(keyFor("cheatsheet"))),

@@ -52,7 +52,7 @@ function classLine(c, { onOpen, labels, now }) {
           )
         : h("span", { class: "muted" }, "Nothing planned"),
     ),
-    h("span", { class: "it-count muted small" }, c.checkIns.length ? `${c.checkIns.length} to check in` : ""),
+    h("span", { class: "it-count muted small private" }, c.checkIns.length ? `${c.checkIns.length} to check in` : ""),
   );
 }
 
@@ -60,6 +60,8 @@ function classLine(c, { onOpen, labels, now }) {
 export function classBlock(c, date, { onOpen = null, labels = [] } = {}) {
   const name = c.klass ? classLabel(c.klass) : "A deleted class";
   const row = (label, ...content) => h("div", { class: "it-row" }, h("dt", {}, label), h("dd", {}, ...content));
+  // A row that hides in student view (src/ui/student-view.js).
+  const privateRow = (label, ...content) => h("div", { class: "it-row private" }, h("dt", {}, label), h("dd", {}, ...content));
   return h(
     "section",
     { class: "it-class", "aria-label": name },
@@ -100,8 +102,9 @@ export function classBlock(c, date, { onOpen = null, labels = [] } = {}) {
       c.materials.length ? row("Materials", c.materials.join("; ")) : null,
       c.note ? row("Note", c.note) : null,
       c.jobs.length ? row("Jobs", c.jobs.map((r, i) => [i ? " · " : "", `${r.job.name}: `, r.job.perTable ? seatMark(r.seat, c.seats) : r.students.map((s) => s.short ?? s.name).join(", ")])) : null,
+      // Check-ins name students: hidden in student view.
       c.checkIns.length
-        ? row(
+        ? privateRow(
             "Check in",
             h(
               "ul",

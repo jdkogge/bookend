@@ -448,7 +448,7 @@ function storageSection() {
                       "button",
                       {
                         type: "button",
-                        class: "small-button",
+                        class: "small-button private", // Grades is hidden in student view
                         "aria-label": `Open ${nameOf(scan)} in Grades`,
                         onclick: async () => {
                           await setSetting("gradesTask", taskKey(scan.itemId, scan.classId));

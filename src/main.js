@@ -29,6 +29,7 @@ import { exportWorkspace } from "./data/backup.js";
 import { undoNow, redoNow } from "./ui/undo-buttons.js";
 import { isMac } from "./ui/selection.js";
 import { initDropdowns } from "./ui/dropdown.js";
+import { isStudentView, toggleStudentView, hiddenInStudentView } from "./ui/student-view.js";
 import { calendarPage } from "./views/calendar.js";
 import { classworkPage } from "./views/classwork.js";
 import { classesPage } from "./views/classes.js";
@@ -50,6 +51,7 @@ let currentPath = null; // the page being shown
 
 // ── Shortcuts ──────────────────────────────
 registerShortcut({ id: "cheatsheet", key: "?", description: "Show keyboard shortcuts", action: openCheatSheet });
+registerShortcut({ id: "student-view", key: "Shift+X", description: "Student view on/off (hides grades and each student’s data)", action: toggleStudentView });
 registerShortcut({ id: "theme", key: "Shift+T", description: "Switch light/dark theme", action: toggleTheme });
 registerShortcut({ id: "backup", key: "Shift+B", description: "Back up now (export everything)", action: exportWorkspace });
 // Undo/redo app changes (inside a text box, the browser undoes typing instead).
@@ -79,6 +81,7 @@ setEverywhereLayout([
     rows: [
       { ids: ["undo", "redo"], text: "Undo / redo" },
       { ids: ["cheatsheet"], text: "This list of shortcuts" },
+      { ids: ["student-view"], text: "Student view on / off" },
       { ids: ["theme"], text: "Light / dark theme" },
       { ids: ["backup"], text: "Back up now" },
     ],
@@ -94,7 +97,7 @@ for (const page of pages) {
       key: page.shortcut,
       group: "Go to",
       description: page.title,
-      action: () => goTo(page.path),
+      action: () => (page.private && isStudentView() ? hiddenInStudentView() : goTo(page.path)),
     });
   }
   for (const action of page.actions) {
@@ -105,7 +108,9 @@ for (const page of pages) {
       scope: page.path,
       description: action.description,
       hidden: action.hidden,
-      action: action.run,
+      // Actions marked private (like Export grades) say why they can't
+      // run in student view (their toolbar buttons hide).
+      action: action.private ? () => (isStudentView() ? hiddenInStudentView() : action.run()) : action.run,
     });
   }
 }
@@ -140,7 +145,13 @@ function showSection(id) {
 function showPage() {
   // "#/settings/bell-schedule" -> page "settings", section "bell-schedule"
   const [path, section] = location.hash.replace(/^#\/?/, "").split("/");
-  const page = pages.find((p) => p.path === path || p.aliases?.includes(path)) ?? defaultPage;
+  let page = pages.find((p) => p.path === path || p.aliases?.includes(path)) ?? defaultPage;
+  // A private page (Grades) can't open in student view: Schedule instead.
+  if (page.private && isStudentView()) {
+    page = defaultPage;
+    if (location.hash !== `#/${page.path}`) history.replaceState(null, "", `#/${page.path}`);
+    queueMicrotask(hiddenInStudentView);
+  }
   if (page.path === currentPath) {
     showSection(section); // same page: just move to the section
     return;
@@ -149,7 +160,11 @@ function showPage() {
   setActiveScope(page.path);
   document.body.dataset.page = page.path; // lets CSS style one page (e.g. Grades)
 
-  const runAction = (id) => page.actions.find((a) => a.id === id)?.run();
+  const runAction = (id) => {
+    const action = page.actions.find((a) => a.id === id);
+    if (action?.private && isStudentView()) return hiddenInStudentView();
+    action?.run();
+  };
   fill(toolbarSlot, renderToolbar(page.actions, runAction));
 
   // showDetail is passed to the page before the workspace exists,
@@ -173,6 +188,12 @@ function showPage() {
 }
 
 window.addEventListener("hashchange", showPage);
+// Student view on or off: draw the page again, so it shows or hides
+// what's private.
+document.addEventListener("studentviewchange", () => {
+  currentPath = null;
+  showPage();
+});
 onNavigate(showPage);
 initTheme();
 initKeyboard();

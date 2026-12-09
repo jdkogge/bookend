@@ -110,7 +110,9 @@ function studentPanel(student, klass, { onRename, onRemove, hearts, classHearts,
     h("h3", { class: "summary-title" }, student.name),
     h(
       "div",
-      { class: "heart-row" },
+      // Each student's stars, like their notes, hide in student view
+      // (class "private"; see src/ui/student-view.js). Giving stars still works.
+      { class: "heart-row private" },
       h("span", { class: "heart-count num", "aria-label": `${hearts} stars ${periodLabel.toLowerCase()}` }, `★ ${hearts}`),
       h("span", { class: "muted small" }, ` ${periodLabel.toLowerCase()}` + (classHearts ? ` (${classHearts} from class stars)` : "")),
     ),
@@ -128,7 +130,7 @@ function studentPanel(student, klass, { onRename, onRemove, hearts, classHearts,
       h("dt", {}, "Grade"),
       h("dd", {}, gradeLabel(klass.grade)),
     ),
-    h("p", { class: "small" }, h("a", { href: "#/data" }, "Grades and trends on the Data tab")),
+    h("p", { class: "small private" }, h("a", { href: "#/data" }, "Grades and trends on the Data tab")),
     h(
       "div",
       { class: "button-row" },
@@ -231,7 +233,7 @@ function createView(showDetail) {
       h("button", { type: "button", class: "small-button", "aria-label": "Give the class a star", onclick: () => giveHearts(1, { toClass: true }) }, "+ ★"),
       h(
         "button",
-        { type: "button", class: "small-button", onclick: () => openHeartsSummary({ classId: klass.id, className: classLabelOf(klass), students, periods, periodId: period().id }) },
+        { type: "button", class: "small-button private", onclick: () => openHeartsSummary({ classId: klass.id, className: classLabelOf(klass), students, periods, periodId: period().id }) },
         "Star summary…",
       ),
     );
@@ -400,10 +402,10 @@ function createView(showDetail) {
               onclick: selectOnClick(sel, student.id),
             },
             h("span", { class: "student-name" }, student.name),
-            checkIns.has(student.id) ? h("span", { class: "check-in-mark", title: "Check in" }, h("span", { "aria-hidden": "true" }, "●"), h("span", { class: "visually-hidden" }, ", check in")) : null,
+            checkIns.has(student.id) ? h("span", { class: "check-in-mark private", title: "Check in" }, h("span", { "aria-hidden": "true" }, "●"), h("span", { class: "visually-hidden" }, ", check in")) : null,
             (() => {
               const n = totals().studentTotal(student.id);
-              return n ? h("span", { class: "heart-count num", "aria-label": `, ${n} stars` }, `★ ${n}`) : null;
+              return n ? h("span", { class: "heart-count num private", "aria-label": `, ${n} stars` }, `★ ${n}`) : null;
             })(),
           ),
         ),
@@ -453,7 +455,7 @@ function createView(showDetail) {
       return;
     }
     const topBox = h("div", {}, top);
-    detailBox = { el: h("div", {}, topBox, studentNotesPart(student)), top: topBox, studentId: student.id };
+    detailBox = { el: h("div", {}, topBox, h("div", { class: "private" }, studentNotesPart(student))), top: topBox, studentId: student.id };
     showDetail(detailBox.el);
   }
 
