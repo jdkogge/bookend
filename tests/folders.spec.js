@@ -133,7 +133,7 @@ test("folders: a unit can be in several; removing from a folder doesn't delete i
   await unitsList(page).filter({ hasText: "Coil pots" }).click();
   await unitsList(page).filter({ hasText: "Masks" }).click({ modifiers: ["ControlOrMeta"] });
   await page.keyboard.press("f");
-  const picker = page.getByRole("dialog", { name: "Add 2 to folders" });
+  const picker = page.getByRole("dialog", { name: "Put these 2 in folders" });
   await picker.getByLabel("Clay").check();
   await picker.getByRole("button", { name: "Done" }).click();
   await expect(source(page, "Clay")).toContainText("2");
@@ -281,7 +281,7 @@ test("timeline classwork: F adds it to a folder, where it's listed from its unit
   await unitsList(page).filter({ hasText: "Masks" }).click();
   await page.locator(".timeline-label").first().click();
   await page.keyboard.press("f");
-  const picker = page.getByRole("dialog", { name: "Add it to folders" });
+  const picker = page.getByRole("dialog", { name: /^Put “.*” in folders$/ });
   await picker.getByLabel("Clay").check();
   await picker.getByRole("button", { name: "Done" }).click();
   await expect(source(page, "Clay")).toContainText("1");

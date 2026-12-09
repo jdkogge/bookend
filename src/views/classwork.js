@@ -871,6 +871,13 @@ function createView(showDetail) {
   // Add the selected (or open) units/classwork to folders, chosen from a list.
   // F adds what's selected: classwork on the timeline, several in the
   // list, or else the open unit (or standalone classwork).
+  const nameOf = (id) => {
+    const u = units.find((x) => x.id === id);
+    if (u) return unitName(u);
+    const i = allItems.find((x) => x.id === id) ?? (item?.id === id ? item : null);
+    return i ? itemName(i) : "it";
+  };
+
   async function addToFolderFlow(ids = unit && itemSel.size ? itemSel.list() : listSel.size > 1 ? listSel.list() : [unit?.id ?? item?.id].filter(Boolean)) {
     if (!ids.length) {
       cantDo("Select or open a unit or classwork first.");
@@ -882,7 +889,8 @@ function createView(showDetail) {
       return;
     }
     const picked = await openPickDialog({
-      title: `Add ${ids.length === 1 ? "it" : `${ids.length}`} to folders`,
+      title: `Put ${ids.length === 1 ? `“${nameOf(ids[0])}”` : `these ${ids.length}`} in folders`,
+      intro: "Tick each folder to put it in. Folders only gather things for finding later: nothing moves, and taking it out of a folder never deletes it.",
       items: manual.map((f) => ({ id: f.id, label: f.name })),
       selected: manual.filter((f) => ids.every((id) => f.members?.includes(id))).map((f) => f.id),
     });
@@ -1065,7 +1073,19 @@ function createView(showDetail) {
     );
   }
 
+  // Toolbar buttons that only make sense for some selections:
+  // Print slips (do-nows and exit tickets) and Edit rubric (classwork that
+  // has a rubric; never a unit). Their shortcuts still say why they can't act.
+  function syncToolbar() {
+    const latest = (id) => (item?.id === id ? item : unitItems.find((i) => i.id === id));
+    const picked = unit && itemSel.size ? itemSel.list().map(latest).filter(Boolean) : item ? [item] : [];
+    const show = (id, on) => document.querySelector(`.toolbar [data-action="${id}"]`)?.toggleAttribute("hidden", !on);
+    show("classwork-print-slips", picked.some((i) => SLIP_TYPES.includes(i.type)));
+    show("classwork-edit-scoring", Boolean(item) && scoringFor(item).kind === "rubric");
+  }
+
   function renderRight() {
+    syncToolbar();
     if (listSel.size > 1) {
       showDetail(
         groupPanel(`${listSel.size} selected`, [
@@ -1260,6 +1280,7 @@ function createView(showDetail) {
     };
     function renderScoring() {
       const sc = scoringFor(item, coveredTargets());
+      syncToolbar(); // the type or scoring may have just changed
       const mode = h(
         "select",
         { id: "i-scoring" },
@@ -2186,7 +2207,7 @@ export const classworkPage = {
         { ids: ["classwork-edit-scoring"], text: "Edit its rubric or scale" },
         { ids: ["classwork-schedule"], text: "Schedule it for classes" },
         { ids: ["classwork-print-slips"], text: "Print a do-now or exit ticket as slips (two half pages on a sheet)" },
-        { ids: ["classwork-add-to-folder"], text: "Add it to folders" },
+        { ids: ["classwork-add-to-folder"], text: "Put it in folders (it stays where it is too)" },
         { ids: ["classwork-label"], text: "Color label: L, then the label’s number (several selected: all of them)" },
         { ids: ["classwork-delete-item"], text: "Delete it (the highlighted classwork; with none highlighted, the selected folder or the whole unit)" },
       ],

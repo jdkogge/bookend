@@ -383,8 +383,14 @@ test("double-click or Enter edits a chosen target's wording", async ({ page }) =
 test("Shift+P prints the selected do-now or exit ticket as two slips on a sheet", async ({ page }) => {
   await newUnit(page, "Coil pots");
   await addItem(page, "Intro");
+  // Print slips and Edit rubric show on the toolbar only when they apply.
+  await expect(page.locator('[data-action="classwork-print-slips"]')).toBeHidden();
   await page.keyboard.press("Shift+P"); // a lesson: says why not
   await expect(page.locator(".toolbar-status")).toContainText("Slips are for do-nows and exit tickets");
+  await details(page).getByLabel("How it’s scored").selectOption("rubric");
+  await expect(page.locator('[data-action="classwork-edit-scoring"]')).toBeVisible();
+  await details(page).getByLabel("How it’s scored").selectOption("none");
+  await expect(page.locator('[data-action="classwork-edit-scoring"]')).toBeHidden();
   await addItem(page, "Ticket", { type: "Exit ticket" });
   await details(page).getByLabel("Question").fill("What is slip?");
   await page.keyboard.press("Escape");

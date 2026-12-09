@@ -9,7 +9,7 @@ To start a step, clear the conversation (/clear) and say:
 
 ## Batch 1: bugs and small fixes
 
-- [ ] 1. Student notes (Classes → student panel): no special shortcut needed.
+- [x] 1. Student notes (Classes → student panel): no special shortcut needed.
   The new-note box saves when you click or tab away (blank = nothing saved),
   and any note in the log can be edited later (click it, edit, click away
   saves; one Undo step). Keep ⌘/Ctrl+Enter working, but don't rely on it.

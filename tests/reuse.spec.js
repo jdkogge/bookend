@@ -72,11 +72,7 @@ test("drag timeline classwork onto another unit in the list to copy it there", a
   await expect(labels(page)).toHaveCount(1);
 });
 
-test("the Classwork list holds every piece of classwork; drop one anywhere in a new unit's Timeline section", async ({ page, browserName }) => {
-  // Since Plans got the Print slips… toolbar button (2026-12-07), WebKit's
-  // test driver never starts this drag (only mousedown arrives). The drop
-  // works by hand in Safari, so it's skipped there and still runs in Chromium.
-  test.fixme(browserName === "webkit", "WebKit's driver doesn't start this drag; works by hand in Safari");
+test("the Classwork list holds every piece of classwork; drop one anywhere in a new unit's Timeline section", async ({ page }) => {
   await someClasswork(page);
   // In a unit or not, it's all listed (and says where it lives).
   await expect(classworkList(page)).toHaveText([/Warm-up.*no unit/, /Rolling coils.*in Coil pots/]);

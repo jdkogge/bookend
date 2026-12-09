@@ -4259,3 +4259,11 @@ dialog.tour-box {
     border-bottom: 1px solid #999;
   }
 }
+
+/* Classes: a note in the log is edited by clicking it */
+.note-list .note-text {
+  cursor: text;
+}
+.note-list .note-text:hover {
+  outline: var(--border-width) dashed var(--color-border);
+}

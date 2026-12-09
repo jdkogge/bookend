@@ -48,7 +48,7 @@ async function classForm(existing = null) {
   const values = await openFormDialog({
     title: existing ? "Edit class" : "New class",
     fields: [
-      { name: "name", label: "Name", hint: "e.g. 3A, Biology, or Period 2 Art", value: existing?.name, required: true },
+      { name: "name", label: "Name", hint: "e.g. 7th – Ms. Rivera, 3A, or Period 2 Art", value: existing?.name, required: true },
       {
         name: "grade",
         label: "Grade level",
