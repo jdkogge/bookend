@@ -335,7 +335,7 @@ function createView(showDetail) {
         h(
           "p",
           { class: "muted small" },
-          [classLabel(klass), task.unit ? unitName(task.unit) : "No unit", typeLabel(task.item.type), task.date ? `Due ${formatWithWeekday(task.date)}` : "Not scheduled"].join(" · "),
+          [classLabel(klass), task.unit ? unitName(task.unit) : "No folder", typeLabel(task.item.type), task.date ? `Due ${formatWithWeekday(task.date)}` : "Not scheduled"].join(" · "),
         ),
         h("p", { class: "muted small" }, describeScoring(scoring)),
       ),

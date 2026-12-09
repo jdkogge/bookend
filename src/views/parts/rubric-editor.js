@@ -161,7 +161,7 @@ export function openRubricEditor({ title, scoring: original, targetOptions = [] 
                 title: "Link learning targets",
                 items: targetOptions.map((t) => ({ id: t.id, label: t.text })),
                 selected: c.targetIds,
-                emptyText: "Add learning targets to the unit or classwork first.",
+                emptyText: "Add learning targets to the folder or classwork first.",
               });
               if (!picked) return;
               c.targetIds = picked;

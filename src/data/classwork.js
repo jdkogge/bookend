@@ -8,6 +8,9 @@
 //     unit's standards; its targets are some of the unit's targets, and a
 //     target is tied to one objective at most. (Units from before 2026-12-07
 //     had one `objective` text; withObjectives turns it into a list.)
+//   materials, links: text, one per line. materialsDone: the material
+//     lines ticked off in Plans' checklists (classwork has these too).
+//   idea: the big idea, written on the folder's cover.
 //   basedOn: for a copy made for another grade, the master unit's id
 //     (see "Masters and copies")
 //
@@ -206,10 +209,10 @@ export const getItem = (id) => get("assignments", id);
 export const saveItem = (item, options) => put("assignments", item, options);
 export const deleteItem = (id) => deleteItems([id]);
 
-export function createItem({ unitId = null, type = "lesson", startDay = 1, days = 1, grade = "" } = {}) {
+export function createItem({ unitId = null, type = "lesson", startDay = 1, days = 1, grade = "", title = "" } = {}) {
   return saveItem({
     unitId,
-    title: "",
+    title,
     type,
     startDay,
     days,
@@ -289,7 +292,10 @@ export async function saveItems(items) {
 // Into a unit, standards and targets a copy covers that the unit doesn't
 // have yet are added to the unit, so its checkboxes show them.
 // Returns { copies, addedStandards, addedTargets } (counts for the last two).
-export async function copyItems(ids, unitId, { startDay = null } = {}) {
+// standards: "add" puts standards and targets the copies cover on the unit
+// too (the default); "drop" takes the ones the unit doesn't have off the
+// copies instead.
+export async function copyItems(ids, unitId, { startDay = null, standards = "add" } = {}) {
   const now = new Date().toISOString();
   return write(["assignments", "units"], async (tx) => {
     const store = tx.objectStore("assignments");
@@ -310,7 +316,13 @@ export async function copyItems(ids, unitId, { startDay = null } = {}) {
     if (unitId) {
       const units = tx.objectStore("units");
       const unit = await units.get(unitId);
-      if (unit) {
+      if (unit && standards === "drop") {
+        for (const c of copies) {
+          c.standardIds = c.standardIds.filter((x) => (unit.standardIds ?? []).includes(x));
+          c.targetIds = c.targetIds.filter((x) => (unit.targetIds ?? []).includes(x));
+          await store.put(c);
+        }
+      } else if (unit) {
         const std = new Set(unit.standardIds ?? []);
         const tgt = new Set(unit.targetIds ?? []);
         const before = [std.size, tgt.size];

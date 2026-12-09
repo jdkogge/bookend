@@ -746,7 +746,7 @@ function createView(showDetail) {
           h(
             "p",
             { class: "muted small" },
-            [classLabel(klass), task.date ? `due ${formatShort(task.date)}` : "no date", task.unit ? task.unit.title || "Untitled unit" : null, `${i + 1} of ${tasks.length} in ${period().label}`]
+            [classLabel(klass), task.date ? `due ${formatShort(task.date)}` : "no date", task.unit ? task.unit.title || "Untitled folder" : null, `${i + 1} of ${tasks.length} in ${period().label}`]
               .filter(Boolean)
               .join(" · "),
             overviewLink(),
@@ -934,7 +934,7 @@ function createView(showDetail) {
       { "aria-label": "Period to export" },
       periodChoices(data.schedule).map((p) => h("option", { value: p.id, selected: p.id === periodId || null }, p.label)),
     );
-    const unitSelect = h("select", { "aria-label": "Unit" });
+    const unitSelect = h("select", { "aria-label": "Folder" });
     const pickList = h("div", { class: "export-pick", role: "group", "aria-label": "Classwork to export" });
     const preview = h("p", { class: "small", role: "status" });
     const exportButton = h("button", { type: "button", class: "button-strong" }, "Export CSV");
@@ -949,7 +949,7 @@ function createView(showDetail) {
       fieldset(
         "Which work",
         radio("export-which", "all", "All graded work in ", true, periodSelect),
-        radio("export-which", "unit", "One unit: ", false, unitSelect),
+        radio("export-which", "unit", "One folder: ", false, unitSelect),
         radio("export-which", "pick", "Pick classwork", false),
         pickList,
       ),
@@ -998,8 +998,8 @@ function createView(showDetail) {
       fill(
         unitSelect,
         units.size
-          ? [...units.values()].sort((a, b) => (a.title ?? "").localeCompare(b.title ?? "")).map((u) => h("option", { value: u.id, selected: u.id === keepUnit || null }, u.title || "Untitled unit"))
-          : h("option", { value: "" }, "No units with graded work"),
+          ? [...units.values()].sort((a, b) => (a.title ?? "").localeCompare(b.title ?? "")).map((u) => h("option", { value: u.id, selected: u.id === keepUnit || null }, u.title || "Untitled folder"))
+          : h("option", { value: "" }, "No folders with graded work"),
       );
       // Classwork to pick from (each item once).
       const items = new Map();

@@ -1,11 +1,12 @@
 // A dialog for choosing several items from a long list, with search and
-// one optional filter (like grade level).
+// optional filters (like grade level) in one row at the top.
 //
 //   const ids = await openPickDialog({
 //     title: "Choose standards",
 //     items: [{ id, label, detail, group, searchText }],
 //     selected: ["id1"],
 //     filter: { label: "Grade", options: [{ value, label }], value, test: (item, value) => bool },
+//     // or several: filters: [{ label, options, value, test }, ...]
 //   });
 //   // ids is the new selection, or null if cancelled.
 //
@@ -15,20 +16,21 @@ import { h, fill } from "./dom.js";
 
 let count = 0;
 
-export function openPickDialog({ title, intro = null, items, selected = [], filter = null, searchPlaceholder = "Search", emptyText = "Nothing matches." }) {
+export function openPickDialog({ title, intro = null, items, selected = [], filter = null, filters = null, searchPlaceholder = "Search", emptyText = "Nothing matches." }) {
+  const allFilters = filters ?? (filter ? [filter] : []);
   return new Promise((resolve) => {
     const n = ++count;
     const chosen = new Set(selected);
     let result = null;
 
     const search = h("input", { type: "search", id: `pick-search-${n}`, placeholder: searchPlaceholder, autocomplete: "off" });
-    const filterSelect = filter
-      ? h(
-          "select",
-          { id: `pick-filter-${n}` },
-          filter.options.map((o) => h("option", { value: o.value, selected: o.value === filter.value }, o.label)),
-        )
-      : null;
+    const selects = allFilters.map((f, i) =>
+      h(
+        "select",
+        { id: i ? `pick-filter-${n}-${i}` : `pick-filter-${n}` },
+        f.options.map((o) => h("option", { value: o.value, selected: o.value === f.value }, o.label)),
+      ),
+    );
     const status = h("p", { class: "muted small", role: "status" });
     const list = h("div", { class: "pick-list" });
 
@@ -36,7 +38,7 @@ export function openPickDialog({ title, intro = null, items, selected = [], filt
       const words = search.value.trim().toLowerCase();
       const visible = items.filter(
         (item) =>
-          (!filter || filter.test(item, filterSelect.value)) &&
+          allFilters.every((f, i) => f.test(item, selects[i].value)) &&
           (!words || (item.searchText ?? `${item.label} ${item.detail ?? ""}`).toLowerCase().includes(words)),
       );
       status.textContent = `${chosen.size} chosen · ${visible.length} shown`;
@@ -80,7 +82,7 @@ export function openPickDialog({ title, intro = null, items, selected = [], filt
       );
     }
     search.addEventListener("input", render);
-    filterSelect?.addEventListener("change", render);
+    for (const select of selects) select.addEventListener("change", render);
 
     const cancel = h("button", { type: "button" }, "Cancel");
     const done = h("button", { type: "button", class: "button-strong" }, "Done");
@@ -92,7 +94,7 @@ export function openPickDialog({ title, intro = null, items, selected = [], filt
       h(
         "div",
         { class: "filter-row" },
-        filter ? h("label", { for: `pick-filter-${n}` }, `${filter.label} `, filterSelect) : null,
+        allFilters.map((f, i) => h("label", { for: selects[i].id }, `${f.label} `, selects[i])),
         h("label", { for: `pick-search-${n}` }, "Search ", search),
       ),
       status,

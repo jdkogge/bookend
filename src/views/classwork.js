@@ -8,14 +8,16 @@
 //   shelf  a grid of folder outlines; the left panel picks the shelf
 //   cover  one folder's cover (its info written on it), with its
 //          classwork sticking out to the right: click it to open
-//   open   the open folder: its timeline and classwork (the right panel
-//          edits the selected classwork)
+//   open   the open folder: its timeline, classwork sheets and materials
+//          (the right panel edits the selected classwork)
+//   page   one classwork full page, with every field
 // Esc steps back out one level; M goes straight back to the shelf. A path
 // line at the top (shelf ▸ folder ▸ classwork) shows where you are.
 // Classwork not in a folder opens on its own, one level in from the shelf.
 //
 // Everything saves as you type. Keys on this page:
-//   N new folder · Shift+N new classwork not in a folder · I add classwork
+//   N new folder · Shift+N new classwork not in a folder · I new classwork
+//   in the open folder · Shift+I add existing classwork · Enter full page
 //   ↑/↓ previous/next item · ←/→ move item a day · Shift+←/→ shorter/longer
 //   Delete remove the selected item · Esc back out · M back to the shelf
 
@@ -62,7 +64,8 @@ import {
 } from "../data/classwork.js";
 import { renderStandardsField } from "./parts/standards-field.js";
 import { renderTargetsField } from "./parts/targets-field.js";
-import { renderTimeline } from "./parts/timeline.js";
+import { renderFolderTimeline } from "./parts/folder-timeline.js";
+import { renderChecklist } from "./parts/checklist.js";
 import { openRubricEditor } from "./parts/rubric-editor.js";
 import { openScheduleDialog } from "./parts/schedule-dialog.js";
 import { openFormDialog } from "../ui/form-dialog.js";
@@ -98,7 +101,7 @@ let view = null; // the page on screen, for toolbar shortcuts
 let focusWhenBuilt = null; // id of a field to focus once the editor is drawn
 
 // Remembered selection: { unitId, itemId, level } or { itemId, level } for
-// classwork not in a folder. level: "shelf", "cover" or "open"; without
+// classwork not in a folder. level: "shelf", "cover", "open" or "page"; without
 // one (older saves, and new work) what's named is open.
 const SELECTION = "classworkSelection";
 
@@ -127,9 +130,6 @@ async function startNewStandalone() {
 
 const field = (id, label, control, hint) =>
   h("div", { class: "form-row" }, h("label", { for: id }, label, hint ? h("span", { class: "muted small" }, ` (${hint})`) : null), control);
-
-const section = (id, title, ...content) =>
-  h("section", { class: "panel builder-step", "aria-labelledby": id }, h("h2", { class: "label", id }, title), ...content);
 
 // Checkboxes for picking some of the unit's standards or targets.
 function subsetChecklist(idPrefix, options, chosenIds, onToggle) {
@@ -171,7 +171,7 @@ function createView(showDetail, setPanels) {
   let itemSave = null;
   let timelineBox = null;
   let itemEditor = null; // { element, syncPosition() }
-  // How far in: "shelf", "cover" or "open" (see the top of this file).
+  // How far in: "shelf", "cover", "open" or "page" (see the top of this file).
   let level = "shelf";
   let builtLevel = null;
   let cameFrom = null; // the folder just left, to put the keyboard back on it on the shelf
@@ -347,7 +347,7 @@ function createView(showDetail, setPanels) {
     if (!unit || !unitItems.length || !main.isConnected) return;
     if (!itemSel.size) itemSel.only(unitItems[0].id);
     const id = itemSel.list()[0];
-    main.querySelector(`.timeline-label[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+    timelineBox?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
   }
 
   // Nothing in the lists selected or highlighted (the open unit stays open
@@ -471,8 +471,6 @@ function createView(showDetail, setPanels) {
     dragging = null;
   }
   const classworkIds = (ids) => ids.filter((id) => allItems.some((i) => i.id === id));
-  // Onto the open unit's timeline: classwork from the left panel.
-  const canDropOnTimeline = () => dragging?.from === "list" && classworkIds(dragging.ids).length > 0;
   // Onto a unit in the left list: classwork from anywhere but that unit's own timeline.
   const canDropOnUnit = (unitId) => Boolean(dragging) && classworkIds(dragging.ids).length > 0 && !(dragging.from === "timeline" && dragging.unitId === unitId);
 
@@ -492,11 +490,39 @@ function createView(showDetail, setPanels) {
     unit.targetIds = [...new Set([...unit.targetIds, ...copies.flatMap((c) => c.targetIds)])];
   }
 
+  // Standards and targets the copies cover that the folder doesn't list
+  // yet. Asks once: put them on the cover, or leave them off the copies.
+  // Answers "add", "drop", or null (cancelled).
+  async function standardsChoice(ids, target) {
+    const sources = classworkIds(ids).map((id) => allItems.find((i) => i.id === id)).filter(Boolean);
+    const now = target.id === unit?.id ? unit : target;
+    const newStd = [...new Set(sources.flatMap((i) => i.standardIds ?? []))].filter((id) => !(now.standardIds ?? []).includes(id));
+    const newTgt = [...new Set(sources.flatMap((i) => i.targetIds ?? []))].filter((id) => !(now.targetIds ?? []).includes(id));
+    if (!newStd.length && !newTgt.length) return "add";
+    const what = [
+      newStd.length ? `${newStd.length} ${newStd.length === 1 ? "standard" : "standards"}` : "",
+      newTgt.length ? `${newTgt.length} learning ${newTgt.length === 1 ? "target" : "targets"}` : "",
+    ].filter(Boolean).join(" and ");
+    const named = [
+      ...newStd.map((id) => standards.find((x) => x.id === id)).filter(Boolean).map((x) => `${x.code} ${x.text}`),
+      ...newTgt.map((id) => targets.find((t) => t.id === id)).filter(Boolean).map((t) => t.text),
+    ];
+    const answer = await confirmAction({
+      title: `${copiedWords(ids)} ${sources.length === 1 ? "covers" : "cover"} ${what} that ${newStd.length + newTgt.length === 1 ? "isn’t" : "aren’t"} on the ${unitName(target)} cover`,
+      message: [h("ul", { class: "small muted" }, named.slice(0, 6).map((t) => h("li", {}, t)), named.length > 6 ? h("li", {}, `and ${named.length - 6} more`) : null)],
+      confirmLabel: "Add it to the cover",
+      alternative: { label: sources.length === 1 ? "Leave it off this classwork" : "Leave it off these classwork" },
+    });
+    return answer === true ? "add" : answer === "alternative" ? "drop" : null;
+  }
+
   async function copyOntoTimeline(ids, day) {
     ids = classworkIds(ids);
     if (!unit || !ids.length) return;
     await flushAll();
-    const result = await copyItems(ids, unit.id, { startDay: day });
+    const choice = await standardsChoice(ids, unit);
+    if (!choice) return;
+    const result = await copyItems(ids, unit.id, { startDay: day, standards: choice });
     patchOpenUnit(unit.id, result.copies);
     selectAfterLoad = result.copies[0]?.id ?? null;
     announce(`Copied ${copiedWords(ids)} onto day ${day}. The copy is separate: changing it leaves the original alone.${addedWords(result)}`);
@@ -506,10 +532,12 @@ function createView(showDetail, setPanels) {
     const ids = classworkIds(drag.ids);
     if (!ids.length) return;
     await flushAll();
+    const choice = await standardsChoice(ids, target);
+    if (!choice) return;
     // From a timeline: the same days. From the left panel: after the unit's last day.
     const theirs = allItems.filter((i) => i.unitId === target.id);
     const startDay = drag.from === "timeline" ? null : unitLength(theirs) + (theirs.length ? 1 : 0);
-    const result = await copyItems(ids, target.id, { startDay });
+    const result = await copyItems(ids, target.id, { startDay, standards: choice });
     patchOpenUnit(target.id, result.copies);
     const days = result.copies.map((c) => c.startDay);
     announce(`Copied ${copiedWords(ids)} into ${unitName(target)} (from day ${Math.min(...days)}).${addedWords(result)}`);
@@ -1088,8 +1116,17 @@ function createView(showDetail, setPanels) {
     const latest = (id) => (item?.id === id ? item : unitItems.find((i) => i.id === id));
     const picked = unit && itemSel.size ? itemSel.list().map(latest).filter(Boolean) : item ? [item] : [];
     const show = (id, on) => document.querySelector(`.toolbar [data-action="${id}"]`)?.toggleAttribute("hidden", !on);
-    show("classwork-print-slips", picked.some((i) => SLIP_TYPES.includes(i.type)));
-    show("classwork-edit-scoring", Boolean(item) && scoringFor(item).kind === "rubric");
+    // Each level shows its own buttons (their keys work everywhere and say
+    // what to do when they can't act).
+    const open = Boolean(unit) && level === "open";
+    show("classwork-new-unit", level === "shelf");
+    show("classwork-new-standalone", level === "shelf");
+    show("classwork-add-item", open);
+    show("classwork-add-existing", open);
+    show("classwork-add-to-folder", level === "shelf" || level === "cover" || (!unit && Boolean(item)));
+    show("classwork-schedule", level === "cover" || (!unit && Boolean(item)));
+    show("classwork-print-slips", level !== "shelf" && level !== "cover" && picked.some((i) => SLIP_TYPES.includes(i.type)));
+    show("classwork-edit-scoring", Boolean(item) && level !== "cover" && scoringFor(item).kind === "rubric");
   }
 
   function renderRight() {
@@ -1122,38 +1159,42 @@ function createView(showDetail, setPanels) {
       );
       return;
     }
-    if (unit && item) {
+    // The full page has the classwork itself (the right panel is off).
+    if (unit && level === "page") {
+      showDetail(h("p", { class: "muted" }, "The classwork is open full page."));
+      return;
+    }
+    if (unit && item && itemEditor) {
       showDetail(itemEditor.element);
       return;
     }
     if (unit) {
-      const chosen = standards.filter((s) => unit.standardIds.includes(s.id));
+      const items = itemsNow();
+      const chosen = standards.filter((x) => unit.standardIds.includes(x.id));
+      const uncovered = chosen.filter((x) => !items.some((i) => i.standardIds?.includes(x.id)));
       showDetail(
         h(
           "div",
           {},
+          h("p", { class: "label" }, "This folder"),
           h("h3", { class: "summary-title" }, unitName(unit)),
-          h(
-            "dl",
-            { class: "summary" },
-            h("dt", {}, "Grade"),
-            h("dd", {}, unit.grade ? gradeText(unit, bands) : "—"),
-            h("dt", {}, "Length"),
-            h("dd", { class: "num" }, `${unitLength(unitItems)} class ${unitLength(unitItems) === 1 ? "day" : "days"}`),
-            h("dt", {}, "Classwork"),
-            h("dd", { class: "num" }, String(unitItems.length)),
-            h("dt", {}, "Standards"),
-            h("dd", {}, chosen.length ? chosen.map((s) => s.code).join(", ") : "None"),
-          ),
-          unitScheduleSection(),
+          h("p", { class: "small num" }, `${days(unitLength(items))} · ${items.length ? countText(items) : "no classwork yet"}`),
           h(
             "div",
             { class: "scheduled-list" },
-            h("h4", { class: "label" }, "Shelves"),
-            h("p", { class: "small" }, folders.filter((f) => f.kind === "folder" && f.members?.includes(unit.id)).map((f) => f.name).join(", ") || h("span", { class: "muted" }, "None")),
-            h("button", { type: "button", class: "small-button", onclick: () => addToFolderFlow([unit.id]) }, "Shelves… ", keyCaps(keyFor("classwork-add-to-folder"))),
+            h("h4", { class: "label" }, "Standards"),
+            h(
+              "p",
+              { class: "small" },
+              !chosen.length
+                ? h("span", { class: "muted" }, "None on the cover yet.")
+                : uncovered.length
+                ? `Not covered by any classwork yet: ${uncovered.map((x) => x.code).join(", ")}.`
+                : "Every standard is covered.",
+            ),
           ),
-          h("p", { class: "muted small" }, "Select classwork on the timeline to edit it here."),
+          unitScheduleSection(),
+          h("p", { class: "muted small" }, "Click a classwork sheet or a timeline bar to see its details here."),
         ),
       );
       return;
@@ -1172,22 +1213,105 @@ function createView(showDetail, setPanels) {
     showDetail(h("p", { class: "muted" }, "Select a folder or classwork."));
   }
 
-  // ── Item editor ────────────────────────
-  // In a unit it lives in the right panel and picks from the unit's
-  // standards and targets; standalone, it fills the main view.
-  function buildItemEditor(standaloneMode) {
+  // ── Classwork editor ───────────────────
+  // Three forms of the same fields (2026-12-08):
+  //   "panel"       the right panel of an open folder: the everyday fields
+  //   "page"        the classwork full page in its folder: every field
+  //   "standalone"  classwork not in a folder (its own grade, standards
+  //                 and targets, and its own schedule)
+  function buildItemEditor(mode) {
+    const inFolder = mode !== "standalone";
+    const full = mode !== "panel";
     // Save this item specifically, even if another is selected by then.
     const record = item;
     itemSave = createAutosave(() => saveItem({ ...record }));
     const autosave = itemSave;
     const onEdit = (prop) => {
       if (prop === "title") {
-        heading.textContent = itemName(item);
         renderLeft();
+        renderPath();
         if (unit) refreshTimeline();
       }
     };
-    const heading = h(standaloneMode ? "h1" : "h3", { class: standaloneMode ? "" : "summary-title" }, itemName(item));
+
+    // ── Top: where it is, the title, then its type ──
+    const back = () => (inFolder ? goTo({ unitId: unit.id, itemId: item.id, level: "open" }) : goShelf());
+    const head =
+      mode === "panel"
+        ? h(
+            "div",
+            { class: "rp-head" },
+            h("p", { class: "label" }, "Selected classwork"),
+            h("button", { type: "button", class: "icon-button", title: "Open full page", "aria-label": "Open full page", onclick: () => openPage(item.id) }, h("span", { "aria-hidden": "true" }, "⤢")),
+          )
+        : h(
+            "div",
+            { class: "full-head" },
+            h("span", { class: "muted small" }, inFolder ? `in ${unitName(unit)}` : "Not in a folder"),
+            autosave.status,
+            h("span", { class: "spacer" }),
+            h(
+              "button",
+              { type: "button", class: "icon-button", title: inFolder ? "Back to the folder" : "Back to the shelf", "aria-label": inFolder ? "Back to the folder" : "Back to the shelf", onclick: back },
+              h("span", { "aria-hidden": "true" }, "✕"),
+            ),
+          );
+    const title = bindText(
+      h("input", { type: "text", id: "i-title", class: full ? "plans-page-title-input" : "plans-panel-title", autocomplete: "off", "aria-label": "Title", placeholder: `Untitled ${typeLabel(item.type).split(" /")[0].toLowerCase()}` }),
+      item,
+      "title",
+      { onEdit, autosave },
+    );
+
+    const typeSel = h("select", { id: "i-type", "aria-label": "Type" }, ITEM_TYPES.map((t) => h("option", { value: t.id, selected: t.id === item.type }, t.label)));
+    const prompt = field("i-prompt", "Question", bindText(h("textarea", { id: "i-prompt", rows: 2 }), item, "prompt", { onEdit, autosave }), "what students answer");
+    prompt.hidden = !isQuick(item.type);
+    typeSel.addEventListener("change", () => {
+      item.type = typeSel.value;
+      prompt.hidden = !isQuick(item.type);
+      title.placeholder = `Untitled ${typeLabel(item.type).split(" /")[0].toLowerCase()}`;
+      renderScoring(); // a type's default scoring may differ
+      renderFoot();
+      if (unit) refreshTimeline();
+      renderLeft();
+      renderPath();
+      autosave.save();
+    });
+
+    // In a folder: which class days (also moved on the timeline, or with ← →).
+    let startInput = null;
+    let daysInput = null;
+    if (inFolder) {
+      startInput = h("input", { type: "number", id: "i-start", min: 1, value: item.startDay, class: "num-input", "aria-label": "Starts on day" });
+      daysInput = h("input", { type: "number", id: "i-days", min: 1, value: item.days, class: "num-input", "aria-label": "Lasts (class days)" });
+      const onPosition = () => {
+        item.startDay = Math.max(1, Number(startInput.value) || 1);
+        item.days = Math.max(1, Number(daysInput.value) || 1);
+        refreshTimeline();
+        refreshDates();
+        autosave.changed();
+      };
+      startInput.addEventListener("input", onPosition);
+      daysInput.addEventListener("input", onPosition);
+      startInput.addEventListener("change", () => autosave.flush());
+      daysInput.addEventListener("change", () => autosave.flush());
+    }
+    const typeRow = h(
+      "div",
+      { class: "type-row" },
+      typeSel,
+      inFolder
+        ? h(
+            "span",
+            { class: "small days-fields" },
+            h("label", { for: "i-start" }, "Day "),
+            startInput,
+            h("label", { for: "i-days" }, " for "),
+            daysInput,
+            h("span", { class: "muted" }, " class days"),
+          )
+        : null,
+    );
 
     // Color labels: one toggle button per label (L, then its number).
     const labelsBox = h("div", { class: "item-labels" });
@@ -1215,68 +1339,24 @@ function createView(showDetail, setPanels) {
       );
     renderLabels();
 
-    const typeSel = h("select", { id: "i-type" }, ITEM_TYPES.map((t) => h("option", { value: t.id, selected: t.id === item.type }, t.label)));
-    const prompt = field("i-prompt", "Question", bindText(h("textarea", { id: "i-prompt", rows: 2 }), item, "prompt", { onEdit, autosave }), "what students answer");
-    prompt.hidden = !isQuick(item.type);
-    typeSel.addEventListener("change", () => {
-      item.type = typeSel.value;
-      prompt.hidden = !isQuick(item.type);
-      renderScoring(); // a type's default scoring may differ
-      heading.textContent = itemName(item);
-      if (unit) refreshTimeline();
-      renderLeft();
-      autosave.save();
-    });
+    const notes = field("i-notes", "Lesson notes", bindText(h("textarea", { id: "i-notes", rows: full ? 8 : 3 }), item, "notes", { onEdit, autosave }), full ? "what happens, for every class" : null);
 
-    const parts = [
-      h("div", {}, heading, autosave.status),
-      field("i-title", "Title", bindText(h("input", { type: "text", id: "i-title", class: "wide-input", autocomplete: "off" }), item, "title", { onEdit, autosave })),
-      field("i-type", "Type", typeSel),
-      prompt,
-      labelsBox,
-    ];
-
-    let startInput = null;
-    let daysInput = null;
-    if (!standaloneMode) {
-      startInput = h("input", { type: "number", id: "i-start", min: 1, value: item.startDay, class: "num-input" });
-      daysInput = h("input", { type: "number", id: "i-days", min: 1, value: item.days, class: "num-input" });
-      const onPosition = () => {
-        item.startDay = Math.max(1, Number(startInput.value) || 1);
-        item.days = Math.max(1, Number(daysInput.value) || 1);
-        refreshTimeline();
-        refreshDates();
-        autosave.changed();
-      };
-      startInput.addEventListener("input", onPosition);
-      daysInput.addEventListener("input", onPosition);
-      startInput.addEventListener("change", () => autosave.flush());
-      daysInput.addEventListener("change", () => autosave.flush());
-      parts.push(
-        h(
-          "div",
-          { class: "field-pair" },
-          field("i-start", "Starts on day", startInput),
-          field("i-days", "Lasts", daysInput, "class days"),
-        ),
-      );
-    }
-
-    parts.push(field("i-notes", "Lesson notes", bindText(h("textarea", { id: "i-notes", rows: 4 }), item, "notes", { onEdit, autosave }), "what happens, for every class"));
-    parts.push(field("i-materials", "Materials and prep", bindText(h("textarea", { id: "i-materials", rows: 2 }), item, "materials", { onEdit, autosave }), "for this classwork; shows on the Day view"));
-    parts.push(workJobsField(item.id, "classwork"));
+    // Materials for this classwork only (the folder's own are beside the sheets).
+    const materialsBox = h("div", {});
+    const renderMaterials = () =>
+      renderChecklist(materialsBox, { id: "i-mat", record: item, prop: "materials", doneProp: "materialsDone", addLabel: "Add material", onChange: () => autosave.save() });
+    if (full) renderMaterials();
 
     // ── Scoring: not graded, a quick scale, or a rubric ──
     const scoringBox = h("div", { class: "scoring-box" });
     // Targets this work covers (for new rubric criteria) and that criteria can link to.
     const coveredTargets = () => item.targetIds.map((id) => targets.find((t) => t.id === id)).filter(Boolean);
-    const linkableTargets = () =>
-      (unit ? unit.targetIds : item.targetIds).map((id) => targets.find((t) => t.id === id)).filter(Boolean);
+    const linkableTargets = () => (unit ? unit.targetIds : item.targetIds).map((id) => targets.find((t) => t.id === id)).filter(Boolean);
     const modeOf = (sc) => (sc.kind === "quick" ? `quick:${sc.preset}` : sc.kind);
     const editScoring = async () => {
       const sc = scoringFor(item, coveredTargets());
       if (sc.kind === "none") return cantDo("This classwork isn’t graded. Choose a rubric or quick scale under Scoring first.");
-      // A simple range is edited right in the panel: go to its first box.
+      // A simple range is edited right on the page: go to its first box.
       if (sc.preset === "range") return scoringBox.querySelector("#i-range-min")?.focus();
       const result = await openRubricEditor({
         title: `${sc.kind === "rubric" ? "Rubric" : "Scale"}: ${itemName(item)}`,
@@ -1287,11 +1367,12 @@ function createView(showDetail, setPanels) {
       item.scoring = result;
       autosave.save();
       renderScoring();
+      if (unit) refreshTimeline(); // a sheet shows "Rubric ✓"
     };
     function renderScoring() {
       const sc = scoringFor(item, coveredTargets());
       syncToolbar(); // the type or scoring may have just changed
-      const mode = h(
+      const select = h(
         "select",
         { id: "i-scoring" },
         [
@@ -1315,37 +1396,38 @@ function createView(showDetail, setPanels) {
         });
         return box;
       };
-      mode.addEventListener("change", () => {
-        const v = mode.value;
+      select.addEventListener("change", () => {
+        const v = select.value;
         item.scoring = v === "none" ? { kind: "none" } : v === "rubric" ? rubricScoring(coveredTargets()) : quickScoring(v.split(":")[1]);
         autosave.save();
         renderScoring();
+        if (unit) refreshTimeline();
       });
       fill(
         scoringBox,
-        field("i-scoring", "How it’s scored", mode),
+        h("label", { for: "i-scoring", class: "label" }, "Scoring"),
+        select,
         h("p", { class: "muted small scoring-summary" }, describeScoring(sc)),
         sc.preset === "range"
           ? h("p", { class: "range-row" }, "From ", rangeBox("min", "Lowest score"), " to ", rangeBox("max", "Highest score"))
           : sc.kind === "quick"
           ? h("p", { class: "small level-line num" }, sortLevels(sc.levels).map((l) => `${l.value} ${l.label}`).join(" · "))
           : null,
-        sc.kind === "rubric"
+        sc.kind === "rubric" && full
           ? h("ul", { class: "small criteria-line" }, sc.criteria.map((c) => h("li", {}, c.name, Number(c.weight) !== 1 ? h("span", { class: "muted" }, ` ×${c.weight}`) : null)))
           : null,
         sc.kind !== "none" && sc.preset !== "range"
-          ? h("button", { type: "button", onclick: editScoring }, sc.kind === "rubric" ? "Edit rubric… " : "Edit scale… ", keyCaps(keyFor("classwork-edit-scoring")))
+          ? h("button", { type: "button", class: "small-button", onclick: editScoring }, sc.kind === "rubric" ? "Edit rubric… " : "Edit scale… ", keyCaps(keyFor("classwork-edit-scoring")))
           : null,
       );
     }
     renderScoring();
-    parts.push(h("h4", { class: "label" }, "Scoring"), scoringBox);
 
-    // ── When: this item's dates for each class ──
+    // ── When: this classwork's dates for each class ──
     const datesBox = h("div", { class: "scheduled-list" });
     function refreshDates() {
       if (!schedule || !item) return;
-      if (standaloneMode) {
+      if (!inFolder) {
         const ps = itemPlacements(item.id).sort((a, b) => a.date.localeCompare(b.date));
         fill(
           datesBox,
@@ -1378,7 +1460,7 @@ function createView(showDetail, setPanels) {
                 }),
               )
             : h("p", { class: "muted small" }, "Not scheduled for any class yet."),
-          h("button", { type: "button", onclick: scheduleStandaloneFlow }, "Schedule… ", keyCaps(keyFor("classwork-schedule"))),
+          h("button", { type: "button", class: "small-button", onclick: scheduleStandaloneFlow }, "Schedule… ", keyCaps(keyFor("classwork-schedule"))),
         );
         return;
       }
@@ -1389,22 +1471,22 @@ function createView(showDetail, setPanels) {
         ps.length
           ? h(
               "ul",
-              { class: "plain-list" },
+              { class: "plain-list dates-list" },
               ps.map((p) => {
                 const info = unitDates(p, itemsNow(), schedule).items.get(item.id);
                 const dates = info?.dates ?? [];
                 const when = dates.length ? (dates.length > 1 ? formatRange(dates[0], dates[dates.length - 1]) : formatWithWeekday(dates[0])) : "No date";
-                const moved = info?.shift ? ` (moved ${Math.abs(info.shift)} ${Math.abs(info.shift) === 1 ? "day" : "days"} ${info.shift > 0 ? "later" : "earlier"} for this class)` : "";
+                const moved = info?.shift ? ` (${Math.abs(info.shift)} ${Math.abs(info.shift) === 1 ? "day" : "days"} ${info.shift > 0 ? "later" : "earlier"} for this class)` : "";
                 const name = classText(p.classId);
                 return h(
                   "li",
-                  { class: "scheduled-row" },
-                  h("p", {}, h("strong", {}, name), " · ", h("span", { class: "num" }, when), h("span", { class: "muted small" }, moved)),
+                  { class: "date-row small" },
+                  h("span", {}, h("strong", {}, name), " · ", h("span", { class: "num" }, when), h("span", { class: "muted" }, moved)),
                   h(
-                    "div",
-                    { class: "button-row" },
-                    h("button", { type: "button", class: "small-button", "aria-label": `Earlier for ${name}`, onclick: () => shiftItem(p, item.id, -1) }, "‹ Earlier"),
-                    h("button", { type: "button", class: "small-button", "aria-label": `Later for ${name}`, onclick: () => shiftItem(p, item.id, 1) }, "Later ›"),
+                    "span",
+                    { class: "nudges" },
+                    h("button", { type: "button", class: "small-button", "aria-label": `Earlier for ${name}`, onclick: () => shiftItem(p, item.id, -1) }, full ? "‹ Earlier" : "‹"),
+                    h("button", { type: "button", class: "small-button", "aria-label": `Later for ${name}`, onclick: () => shiftItem(p, item.id, 1) }, full ? "Later ›" : "›"),
                     info?.shift ? h("button", { type: "button", class: "small-button", "aria-label": `Reset for ${name}`, onclick: () => resetShift(p, item.id) }, "Reset") : null,
                   ),
                 );
@@ -1414,47 +1496,80 @@ function createView(showDetail, setPanels) {
       );
     }
     refreshDates();
-    parts.push(datesBox);
 
-    if (standaloneMode) {
-      const grade = gradeRangeControl("i-grade", item, () => {
-        autosave.save();
-        renderRight();
-      }, { blank: "Any grade" });
-      const stdBox = h("div", {});
-      const tgtBox = h("div", {});
-      const redraw = () => {
-        renderStandardsField(stdBox, { record: item, standards, packs, emptyText: "Optional.", onChange: () => { redraw(); autosave.save(); } });
-        renderTargetsField(tgtBox, { record: item, targets, standards, inputId: "i-new-target", onChange: () => { redraw(); autosave.save(); } });
-      };
-      redraw();
-      parts.push(field("i-grade", "Grade level", grade, "for the standards list"), h("h4", { class: "label" }, "Standards"), stdBox, h("h4", { class: "label" }, "Learning targets"), tgtBox);
-    } else {
+    // ── What it covers ──
+    let covers;
+    if (inFolder) {
       const unitStandards = unit.standardIds.map((id) => standards.find((s) => s.id === id)).filter(Boolean);
       const unitTargets = unit.targetIds.map((id) => targets.find((t) => t.id === id)).filter(Boolean);
       const toggle = (prop) => (id, on) => {
         item[prop] = on ? [...item[prop], id] : item[prop].filter((x) => x !== id);
         autosave.save();
+        refreshTimeline(); // a sheet shows how much it covers
       };
-      parts.push(
-        h("h4", { class: "label" }, "Standards it covers"),
-        subsetChecklist("i-std", unitStandards.map((s) => ({ id: s.id, label: `${s.code} ${s.text}` })), item.standardIds, toggle("standardIds")),
-        h("h4", { class: "label" }, "Targets it covers"),
-        subsetChecklist("i-tgt", unitTargets.map((t) => ({ id: t.id, label: t.text })), item.targetIds, toggle("targetIds")),
+      covers = h(
+        "div",
+        { class: "covers-box" },
+        h("h4", { class: "label" }, `Covers (from ${unitName(unit)})`),
+        unitStandards.length || unitTargets.length
+          ? [
+              unitStandards.length ? subsetChecklist("i-std", unitStandards.map((s) => ({ id: s.id, label: `${s.code} ${s.text}` })), item.standardIds, toggle("standardIds")) : null,
+              unitTargets.length ? subsetChecklist("i-tgt", unitTargets.map((t) => ({ id: t.id, label: t.text })), item.targetIds, toggle("targetIds")) : null,
+            ]
+          : h("p", { class: "muted small" }, "The folder has no standards or learning targets yet. Add them on its cover."),
       );
+    } else {
+      const grade = gradeRangeControl("i-grade", item, () => {
+        autosave.save();
+        redrawStandards();
+      }, { blank: "Any grade" });
+      const stdBox = h("div", {});
+      const tgtBox = h("div", {});
+      const redrawStandards = () => {
+        renderStandardsField(stdBox, { record: item, standards, packs, emptyText: "Optional.", onChange: () => { redrawStandards(); autosave.save(); } });
+        renderTargetsField(tgtBox, { record: item, targets, standards, inputId: "i-new-target", onChange: () => { redrawStandards(); autosave.save(); } });
+      };
+      redrawStandards();
+      covers = h("div", {}, field("i-grade", "Grade level", grade, "for the standards list"), h("h4", { class: "label" }, "Standards"), stdBox, h("h4", { class: "label" }, "Learning targets"), tgtBox);
     }
 
-    parts.push(
-      h(
-        "div",
-        { class: "button-row" },
-        h("button", { type: "button", onclick: () => duplicateSelected() }, "Duplicate"),
-        h("button", { type: "button", onclick: () => removeItems(standaloneMode ? [item.id] : itemSel.list()) }, "Delete ", keyCaps(keyFor("classwork-delete-item"))),
-      ),
-    );
-    if (!standaloneMode) parts.push(h("p", {}, h("button", { type: "button", class: "small-button", onclick: () => itemSel.clear() }, "‹ Back to folder summary")));
+    const jobs = h("div", { class: "jobs-box" }, h("h4", { class: "label" }, "Jobs"), workJobsField(item.id, "classwork", { bare: true }));
 
-    const element = h("div", { class: standaloneMode ? "" : "item-editor" }, ...parts);
+    // ── Buttons at the bottom ──
+    const foot = h("div", { class: "button-row full-foot" });
+    function renderFoot() {
+      if (mode === "panel") {
+        fill(foot, h("p", { class: "small muted" }, "Labels, materials and more: ", h("button", { type: "button", class: "small-button", onclick: () => openPage(item.id) }, "⤢ Full page")));
+        return;
+      }
+      fill(
+        foot,
+        h("button", { type: "button", onclick: () => duplicateSelected() }, "Duplicate"),
+        SLIP_TYPES.includes(item.type) ? h("button", { type: "button", onclick: () => view.printSlips() }, "Print slips… ", keyCaps(keyFor("classwork-print-slips"))) : null,
+        h("button", { type: "button", onclick: () => removeItems([item.id]) }, "Delete… ", keyCaps(keyFor("classwork-delete-item"))),
+      );
+    }
+    renderFoot();
+
+    let element;
+    if (mode === "panel") {
+      element = h("div", { class: "item-editor item-panel" }, head, title, typeRow, prompt, scoringBox, datesBox, covers, notes, jobs, foot);
+    } else {
+      element = h(
+        "div",
+        { class: "plans-full-page" },
+        head,
+        title,
+        typeRow,
+        h(
+          "div",
+          { class: "full-cols" },
+          h("div", {}, prompt, notes, h("h4", { class: "label" }, "Materials – this classwork only"), materialsBox, jobs),
+          h("div", {}, scoringBox, datesBox, covers, labelsBox),
+        ),
+        foot,
+      );
+    }
     return {
       element,
       editScoring,
@@ -1469,7 +1584,7 @@ function createView(showDetail, setPanels) {
 
   // ── Shelf, cover, path line ────────────
   // How far in each level is, for the zoom in/out motion.
-  const DEPTH = { shelf: 0, cover: 1, open: 2 };
+  const DEPTH = { shelf: 0, cover: 1, open: 2, page: 3 };
   const folderLabel = (u) => (masterOf(u, units) ? `${unitName(u)} · ${gradeText(u, bands)}` : unitName(u));
   const mainWork = (items) => {
     const sorted = [...items].sort(timelineOrder);
@@ -1490,6 +1605,8 @@ function createView(showDetail, setPanels) {
   }
   const goCover = (id) => goTo({ unitId: id, level: "cover" });
   const goOpen = (id) => goTo({ unitId: id, level: "open" });
+  // One classwork in the open folder, full page (double-click, Enter, ⤢).
+  const openPage = (id) => goTo({ unitId: unit.id, itemId: id, level: "page" });
   function goShelf() {
     cameFrom = unit?.id ?? item?.id ?? cameFrom;
     listSel.only(cameFrom, { silent: true });
@@ -1497,6 +1614,7 @@ function createView(showDetail, setPanels) {
   }
   // Esc: one step out (the selected classwork, then the cover, then the shelf).
   function zoomOut() {
+    if (level === "page" && unit) return goTo({ unitId: unit.id, itemId: item?.id ?? null, level: "open" });
     if (level === "open" && unit && itemSel.size) return itemSel.clear();
     if (level === "open" && unit) return goCover(unit.id);
     if (level !== "shelf") return goShelf();
@@ -1511,6 +1629,10 @@ function createView(showDetail, setPanels) {
   // Keys that work only inside an open folder say so elsewhere.
   function needOpen() {
     if (unit && level === "open") return true;
+    if (unit && level === "page") {
+      cantDo("This works on the folder’s timeline. Press {key:classwork-zoom-out} to go back to the open folder.");
+      return false;
+    }
     if (unit) cantDo(`${unitName(unit)} isn’t open. Click its classwork sticking out of the cover (or press {key:Enter}) to open it.`);
     else cantDo(NO_UNIT);
     return false;
@@ -1530,7 +1652,7 @@ function createView(showDetail, setPanels) {
   // right panel in an open folder (and on the shelf when several are
   // selected, for what to do with them).
   function applyPanels() {
-    setPanels?.({ left: level === "shelf", right: level === "open" || (level === "shelf" && listSel.size > 1) });
+    setPanels?.({ left: level === "shelf", right: (level === "open" && Boolean(unit)) || (level === "shelf" && listSel.size > 1) });
   }
 
   // The path line: Shelf ▸ Folder ▸ Classwork. Each step out is a link.
@@ -1545,7 +1667,8 @@ function createView(showDetail, setPanels) {
       steps.push(link(shelfName, goShelf), sep());
       if (unit) {
         steps.push(level === "cover" ? h("span", { "aria-current": "location" }, folderLabel(unit)) : link(folderLabel(unit), () => goCover(unit.id)));
-        if (level === "open" && item) steps.push(sep(), h("span", { "aria-current": "location" }, itemName(item)));
+        if (level === "open" && item) steps.push(sep(), link(itemName(item), () => openPage(item.id)));
+        if (level === "page" && item) steps.push(sep(), h("span", { "aria-current": "location" }, itemName(item)));
       } else if (item) steps.push(h("span", { "aria-current": "location" }, itemName(item)));
     }
     fill(
@@ -1656,8 +1779,8 @@ function createView(showDetail, setPanels) {
   }
 
   // ── The cover: the folder's info written on it ──
-  // Title, grade and big idea are typed on the cover; the rest is shown
-  // here and changed in the open folder (for now).
+  // Title, grade, big idea, objectives, standards and learning targets are
+  // all changed right on the cover. Its classwork sticks out to the right.
   let cover = null; // { refresh() }
   function buildCover() {
     const record = unit; // save this unit specifically
@@ -1671,6 +1794,16 @@ function createView(showDetail, setPanels) {
         renderPath();
       }
     };
+    const stdBox = h("div", {});
+    const tgtBox = h("div", {});
+    const objectives = objectivesField(unit, { onEdit, autosave, redraw: () => redraw() });
+    const redraw = () => {
+      renderStandardsField(stdBox, { record: unit, standards, packs, emptyText: "None yet", onChange: () => { redraw(); autosave.save(); } });
+      renderTargetsField(tgtBox, { record: unit, targets, standards, inputId: "u-new-target", onChange: () => { redraw(); autosave.save(); } });
+      objectives.render();
+    };
+    redrawUnitFields = redraw;
+    addObjective = objectives.add;
     const title = bindText(h("input", { type: "text", id: "u-title", class: "plans-cover-title", autocomplete: "off", "aria-label": "Title", placeholder: "Untitled folder" }), unit, "title", { onEdit, autosave });
     const grade = gradeRangeControl("u-grade", unit, () => {
       autosave.save();
@@ -1681,13 +1814,8 @@ function createView(showDetail, setPanels) {
     const lengthDd = h("dd", { class: "num" });
     const scheduledDd = h("dd", {});
     const shelvesDd = h("dd", {});
-    const objectivesDd = h("dd", {});
-    const standardsDd = h("dd", {});
-    const targetsDd = h("dd", {});
     const stackBox = h("div", { class: "plans-stack-box" });
     const wrap = h("div", { class: "plans-cover-wrap" });
-    const change = (sectionId) =>
-      h("button", { type: "button", class: "small-button", onclick: () => ((focusWhenBuilt = sectionId), goOpen(unit.id)) }, "Change in the open folder");
     const dt = (text, forId) => h("dt", { class: "label" }, forId ? h("label", { for: forId }, text) : text);
 
     function refreshCover() {
@@ -1704,12 +1832,6 @@ function createView(showDetail, setPanels) {
       );
       const on = folders.filter((f) => f.kind === "folder" && f.members?.includes(unit.id)).map((f) => f.name);
       fill(shelvesDd, on.length ? on.join(", ") : h("span", { class: "muted" }, "None yet"), " ", h("button", { type: "button", class: "small-button", onclick: () => addToFolderFlow([unit.id]) }, "Shelves… ", keyCaps(keyFor("classwork-add-to-folder"))));
-      const list = (texts, empty) => (texts.length ? h("ul", { class: "cover-list" }, texts.map((t) => h("li", {}, t))) : h("p", { class: "muted" }, empty));
-      fill(objectivesDd, list((unit.objectives ?? []).map((o) => o.text?.trim()).filter(Boolean), "None yet"));
-      const chosen = unit.standardIds.map((id) => standards.find((x) => x.id === id)).filter(Boolean);
-      fill(standardsDd, list(chosen.map((x) => `${x.code} ${x.text}`), "None yet"));
-      const tgts = unit.targetIds.map((id) => targets.find((t) => t.id === id)).filter(Boolean);
-      fill(targetsDd, list(tgts.map((t) => t.text), "None yet"), change("u-standards"));
       const stackHadFocus = stackBox.contains(document.activeElement);
       fill(stackBox, coverStack(items));
       if (stackHadFocus) stackBox.querySelector(".plans-stack")?.focus({ preventScroll: true });
@@ -1727,7 +1849,7 @@ function createView(showDetail, setPanels) {
           "div",
           { class: "plans-folder-body" },
           title,
-          copyNote(unit) ?? h("p", { class: "muted small unit-copy-note" }, "Type on the cover to change the title, grade or big idea."),
+          copyNote(unit) ?? h("p", { class: "muted small unit-copy-note" }, "Click anything written on the cover to change it."),
           h(
             "div",
             { class: "cover-written" },
@@ -1741,7 +1863,7 @@ function createView(showDetail, setPanels) {
               dt("Jobs"), h("dd", {}, workJobsField(unit.id, "folder", { bare: true })),
               dt("Shelves"), shelvesDd,
             ),
-            h("dl", {}, dt("Objectives"), objectivesDd, dt("Standards"), standardsDd, dt("Targets"), targetsDd),
+            h("dl", {}, dt("Objectives"), h("dd", { id: "u-objectives" }, objectives.element), dt("Standards"), h("dd", { id: "u-standards" }, stdBox), dt("Targets"), h("dd", { id: "u-targets" }, tgtBox)),
           ),
         ),
       ),
@@ -1759,6 +1881,7 @@ function createView(showDetail, setPanels) {
         h("button", { type: "button", onclick: () => removeUnit() }, "Delete folder…"),
       ),
     );
+    redraw();
     refreshCover();
     cover = { refresh: refreshCover };
     // Enter opens the folder: the keyboard starts on its classwork.
@@ -1799,79 +1922,187 @@ function createView(showDetail, setPanels) {
     return stack;
   }
 
-  // ── Unit editor ────────────────────────
-  // The whole Timeline section takes classwork dragged from the left
-  // panel (not just the grid, which is tiny or missing in a new unit): it
-  // lands on the day under the pointer, or after the last day.
-  let timelineDays = null; // { dayAt, markDay } from the latest drawing
-  function timelineDrops(el) {
-    const ours = (e) => e.dataTransfer.types.includes(CLASSWORK_TYPE) && canDropOnTimeline();
-    const mark = (day) => {
-      el.classList.toggle("drop-target", day !== null);
-      timelineDays?.markDay(day);
-    };
-    // Both dragenter and dragover must say yes, or some browsers (Safari) won't drop.
-    for (const type of ["dragenter", "dragover"]) {
-      el.addEventListener(type, (e) => {
-        if (!ours(e)) return;
-        e.preventDefault();
-        e.dataTransfer.dropEffect = "copy";
-        mark(timelineDays?.dayAt(e.clientX) ?? 1);
-      });
-    }
-    el.addEventListener("dragleave", (e) => {
-      if (!el.contains(e.relatedTarget)) mark(null);
-    });
-    el.addEventListener("drop", (e) => {
-      if (!ours(e)) return;
-      e.preventDefault();
-      const day = timelineDays?.dayAt(e.clientX) ?? 1;
-      mark(null);
-      copyOntoTimeline(dragging?.ids ?? [], day);
-    });
-  }
+  // ── The open folder ────────────────────
+  // Its timeline across the top, its classwork as sheets (with a blank
+  // "+ New classwork" sheet last), and its materials beside them. Close
+  // folder (Esc) at the bottom goes back to the cover.
+  let sheetsBox = null;
+  let headInfo = null;
+  let materialsBox = null;
+  let blankSheet = null; // the "+ New classwork" sheet, kept so typing in it survives redraws
+  let showQuick = localStorage.getItem("plansShowQuick") === "1";
+
+  const dayText = (i) => (i.days > 1 ? `Days ${i.startDay}–${i.startDay + i.days - 1}` : `Day ${i.startDay}`);
 
   function refreshTimeline() {
     if (!timelineBox) return;
-    const hadFocus = timelineBox.contains(document.activeElement);
-    const items = unitItems.map((i) => (i.id === item?.id ? item : i));
-    timelineDays = renderTimeline(timelineBox, {
+    const hadFocus = timelineBox.contains(document.activeElement) || sheetsBox?.contains(document.activeElement);
+    const focusedId = hadFocus ? document.activeElement.dataset.id : null;
+    const items = itemsNow();
+    renderFolderTimeline(timelineBox, {
       items,
-      length: unitLength(items),
       isSelected: (id) => itemSel.has(id),
       onClick: (id, event) => itemSel.click(id, event),
-      onOpen: (id) => editLarge(id),
-      dragIds: (id) => (itemSel.has(id) && itemSel.size > 1 ? itemSel.list() : [id]),
-      onDragStart: (ids) => startDrag({ ids, from: "timeline", unitId: unit?.id }),
-      onDragEnd: () => endDrag(),
-      reorder: {
-        // One row of this unit's timeline, dropped on another of its rows.
-        canDrop: (id) => dragging?.from === "timeline" && dragging.unitId === unit?.id && dragging.ids.length === 1 && dragging.ids[0] !== id,
-        drop: (id, after) => placeRow(dragging.ids[0], id, after),
-      },
+      onOpen: (id) => openPage(id),
+      onMove: (id, change) => moveItem(id, change),
       labels,
     });
-    if (hadFocus) restoreFocus(timelineBox, itemSel);
+    renderSheets(items);
+    if (headInfo) headInfo.textContent = `${unit.grade ? gradeText(unit, bands) : "No grade yet"} · ${days(unitLength(items))} · ${items.length ? countText(items) : "no classwork yet"}`;
+    if (focusedId) (timelineBox.querySelector(`[data-id="${CSS.escape(focusedId)}"]`) ?? sheetsBox?.querySelector(`[data-id="${CSS.escape(focusedId)}"]`))?.focus({ preventScroll: true });
   }
 
-  let redrawUnitFields = null; // redraws the unit's standards, objectives, and targets
-  let addObjective = null; // adds an objective to the open unit
-
-  // The unit's objectives, each with some of the unit's standards and
-  // targets ticked, and a box to write a new target for it. Each
-  // objective's parts are made once and kept, so typing in one is never
-  // lost to a redraw.
-  function objectivesField(u, { onEdit, autosave, redraw }) {
-    const list = h("div", { class: "objective-list" });
-    const untied = h("div", {});
-    const element = h(
-      "div",
-      {},
-      h("p", { class: "muted small" }, "What students will learn across the folder’s classwork. Tick the standards and learning targets each one covers; a target goes with one objective."),
-      list,
-      untied,
-      h("div", { class: "button-row" }, h("button", { type: "button", onclick: () => add() }, "+ Add objective ", keyCaps(keyFor("classwork-add-objective")))),
+  function renderSheets(items) {
+    if (!sheetsBox) return;
+    const sorted = [...items].sort(timelineOrder);
+    const quickCount = sorted.filter((i) => isQuick(i.type)).length;
+    const shown = sorted.filter((i) => showQuick || !isQuick(i.type) || itemSel.has(i.id));
+    const goal = [...unit.standardIds, ...unit.targetIds];
+    const sheet = (i) => {
+      const covered = goal.filter((id) => i.standardIds?.includes(id) || i.targetIds?.includes(id)).length;
+      const button = h(
+        "button",
+        {
+          type: "button",
+          class: `plans-page${itemSel.has(i.id) ? " is-selected" : ""}`,
+          "data-id": i.id,
+          "aria-pressed": String(itemSel.has(i.id)),
+          title: "Click to see it on the right; double-click (or Enter) to open it full page",
+          onclick: (event) => {
+            event.currentTarget.focus({ preventScroll: true });
+            itemSel.click(i.id, event);
+          },
+          ondblclick: () => openPage(i.id),
+          onkeydown: (event) => {
+            if (event.key !== "Enter" || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return;
+            event.preventDefault();
+            openPage(i.id);
+          },
+        },
+        h("span", { class: "plans-page-when num" }, `${dayText(i)} · ${typeLabel(i.type).split(" /")[0]}`),
+        h("span", { class: "plans-page-name" }, itemName(i), labelMarks(i, labels)),
+        scoringFor(i).kind === "rubric" ? h("span", { class: "plans-page-when" }, "Rubric ✓") : null,
+        goal.length ? h("span", { class: "plans-page-covers num" }, `Covers ${covered} of ${goal.length}`) : null,
+      );
+      return button;
+    };
+    const toggle = h("input", { type: "checkbox", id: "show-quick", checked: showQuick });
+    toggle.addEventListener("change", () => {
+      showQuick = toggle.checked;
+      localStorage.setItem("plansShowQuick", showQuick ? "1" : "0");
+      renderSheets(itemsNow());
+      sheetsBox.querySelector("#show-quick")?.focus();
+    });
+    const blankHadFocus = blankSheet?.contains(document.activeElement);
+    blankSheet.classList.toggle("is-first", !items.length);
+    fill(
+      sheetsBox,
+      quickCount ? h("div", { class: "pick-item sheets-head" }, toggle, h("label", { for: "show-quick" }, `Show quick checks (${quickCount})`)) : null,
+      h("div", { class: "plans-pages" }, shown.map(sheet), blankSheet),
     );
+    if (blankHadFocus) blankSheet.querySelector("input")?.focus();
+  }
+
+  function buildBlankSheet() {
+    const input = h("input", { type: "text", id: "new-classwork", autocomplete: "off", "aria-label": "New classwork title", placeholder: "+ New classwork" });
+    input.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.isComposing) return;
+      event.preventDefault();
+      const words = input.value.trim();
+      if (!words) return cantDo("Type a title for the new classwork first, then press {key:Enter}.");
+      input.value = "";
+      addNewClasswork(words);
+    });
+    blankSheet = h(
+      "div",
+      { class: "plans-page is-blank" },
+      h("p", { class: "small plans-first-ask" }, "What’s the first classwork in this folder?"),
+      input,
+      h("p", { class: "plans-page-when" }, keyed("Type a title, then {key:Enter}")),
+    );
+  }
+
+  // The folder's materials (a checklist), the selected classwork's own,
+  // and the folder's links.
+  function renderMaterials() {
+    if (!materialsBox) return;
+    const own = h("div", { class: "materials-group" });
+    const mainBox = h("div", { class: "materials-group" });
+    const linksBox = h("div", { class: "materials-group" });
+    const saveUnitNow = () => unitSave?.save();
+    renderChecklist(mainBox, { id: "u-mat", record: unit, prop: "materials", doneProp: "materialsDone", addLabel: "Add material", onChange: saveUnitNow });
+    renderChecklist(linksBox, { id: "u-link", record: unit, prop: "links", addLabel: "Add link", emptyText: "No links yet", onChange: saveUnitNow });
+    if (item) renderChecklist(own, { id: "i-mat", record: item, prop: "materials", doneProp: "materialsDone", addLabel: "Add material", onChange: () => itemSave?.save() });
+    fill(
+      materialsBox,
+      h("h3", { class: "label" }, "Main materials"),
+      mainBox,
+      item ? [h("h3", { class: "label" }, "Materials – this classwork only"), own] : null,
+      h("h3", { class: "label" }, "Links"),
+      linksBox,
+    );
+  }
+
+  function buildOpenFolder() {
+    const record = unit; // save this unit specifically
+    unitSave = createAutosave(() => saveUnit({ ...record }));
+    timelineBox = h("div", { class: "ftl-box" });
+    sheetsBox = h("div", { class: "plans-sheets" });
+    materialsBox = h("aside", { class: "plans-materials", "aria-label": "Materials and links" });
+    headInfo = h("span", { class: "small muted num" });
+    buildBlankSheet();
+    fill(
+      main,
+      newPathBox(),
+      h(
+        "div",
+        { class: "plans-folder plans-open" },
+        h("span", { class: "plans-folder-tab" }, folderLabel(unit), h("span", { class: "muted" }, " · open")),
+        h(
+          "div",
+          { class: "plans-folder-body" },
+          h("div", { class: "plans-open-head" }, h("h1", {}, unitName(unit)), headInfo, unitSave.status),
+          timelineBox,
+          h("div", { class: "plans-inside" }, sheetsBox, materialsBox),
+          // Back out to the cover, always in reach at the bottom.
+          h("button", { type: "button", class: "plans-close-strip", onclick: () => goCover(unit.id) }, "Close folder ", keyCaps(keyFor("classwork-zoom-out"))),
+        ),
+      ),
+    );
+    refreshTimeline();
+    renderMaterials();
+  }
+
+  // Dragged on the timeline: a new first day or length. One Undo step.
+  function moveItem(id, { startDay, days: length }) {
+    const r = currentOf(id);
+    if (!r) return;
+    if (r.startDay !== startDay) delete r.row; // its place among the new day's classwork goes back to class order
+    r.startDay = startDay;
+    r.days = length;
+    if (r === item) {
+      itemEditor?.syncPosition();
+      itemEditor?.refreshDates();
+      itemSave.save();
+    } else {
+      unitItems = unitItems.map((i) => (i.id === r.id ? r : i));
+      saveItems([r]);
+    }
+    if (!itemSel.has(id)) itemSel.only(id);
+    else refreshTimeline();
+  }
+
+  // ── The cover's objectives ─────────────
+  // Each objective is typed on the cover; "Covers…" ticks which of the
+  // folder's standards and learning targets it covers (a target goes with
+  // one objective). Each objective's box is made once and kept, so typing
+  // in one is never lost to a redraw.
+  let redrawUnitFields = null; // redraws the cover's standards, objectives and targets
+  let addObjective = null; // adds an objective on the cover
+
+  function objectivesField(u, { onEdit, autosave, redraw }) {
+    const list = h("ol", { class: "cover-objectives" });
+    const element = h("div", {}, list, h("button", { type: "button", class: "small-button", onclick: () => add() }, "+ Objective ", keyCaps(keyFor("classwork-add-objective"))));
     const parts = new Map(); // objective id → its parts
 
     const changed = () => {
@@ -1880,76 +2111,61 @@ function createView(showDetail, setPanels) {
     };
 
     function build(o) {
-      const label = h("label", { for: `u-obj-${o.id}` });
-      const text = bindText(h("textarea", { id: `u-obj-${o.id}`, rows: 2, placeholder: "Students will…" }), o, "text", { onEdit, autosave });
-      const std = h("div", {});
-      const tgt = h("div", {});
-      const input = h("input", { type: "text", id: `u-obj-${o.id}-new`, class: "wide-input", placeholder: "I can…", autocomplete: "off" });
-      input.addEventListener("keydown", async (event) => {
-        if (event.key !== "Enter") return;
-        event.preventDefault();
-        const words = input.value.trim();
-        if (!words) return;
-        input.value = "";
-        // Linked to the objective's standards (or the unit's, if it has none).
-        const saved = await saveTarget({ text: words, standardIds: [...(o.standardIds.length ? o.standardIds : u.standardIds)] });
-        if (!targets.some((t) => t.id === saved.id)) targets.push(saved);
-        if (!u.targetIds.includes(saved.id)) u.targetIds = [...u.targetIds, saved.id];
-        for (const other of u.objectives) other.targetIds = other.targetIds.filter((id) => id !== saved.id);
-        o.targetIds = [...o.targetIds, saved.id];
-        changed();
-      });
+      const text = bindText(h("textarea", { id: `u-obj-${o.id}`, rows: 2, placeholder: "Students will…", "aria-label": "Objective" }), o, "text", { onEdit, autosave });
+      const covers = h("span", { class: "muted small" });
       const el = h(
-        "div",
-        { class: "objective" },
-        h("div", { class: "form-row" }, label, text),
-        h("h4", {}, "Standards"),
-        std,
-        h("h4", {}, "Learning targets"),
-        tgt,
+        "li",
+        { class: "cover-objective" },
+        text,
         h(
-          "div",
-          { class: "form-row" },
-          h("label", { for: input.id }, "Write a new target for it", h("span", { class: "muted small" }, keyed(" (press {key:Enter}; saved to your library)"))),
-          input,
+          "p",
+          { class: "small cover-objective-covers" },
+          covers,
+          " ",
+          h("button", { type: "button", class: "small-button", onclick: () => chooseCovers(o) }, "Covers…"),
         ),
-        h("div", { class: "button-row" }, h("button", { type: "button", onclick: () => remove(o) }, "Remove objective…")),
+        h("button", { type: "button", class: "note-delete", "aria-label": "Remove objective", title: "Remove objective", onclick: () => remove(o) }, "×"),
       );
-      return { el, label, std, tgt };
+      return { el, covers };
+    }
+
+    async function chooseCovers(o) {
+      const unitStandards = u.standardIds.map((id) => standards.find((x) => x.id === id)).filter(Boolean);
+      const unitTargets = u.targetIds.map((id) => targets.find((t) => t.id === id)).filter(Boolean);
+      if (!unitStandards.length && !unitTargets.length) return cantDo("Choose the folder’s standards or learning targets first (on the cover, under Standards and Targets).");
+      const picked = await openPickDialog({
+        title: "What this objective covers",
+        intro: "From the folder’s standards and learning targets. A target goes with one objective, so ticking it here takes it off another.",
+        items: [
+          ...unitStandards.map((x) => ({ id: x.id, label: x.code, detail: x.text, group: "Standards" })),
+          ...unitTargets.map((t) => ({ id: t.id, label: t.text, group: "Learning targets" })),
+        ],
+        selected: [...o.standardIds, ...o.targetIds],
+      });
+      if (!picked) return;
+      o.standardIds = picked.filter((id) => u.standardIds.includes(id));
+      o.targetIds = picked.filter((id) => u.targetIds.includes(id));
+      for (const other of u.objectives) if (other !== o) other.targetIds = other.targetIds.filter((id) => !o.targetIds.includes(id));
+      changed();
     }
 
     function render() {
-      // Keep focus on the checkbox just ticked (the lists are rebuilt).
-      const focusedId = element.contains(document.activeElement) ? document.activeElement.id : null;
-      const unitStandards = u.standardIds.map((id) => standards.find((x) => x.id === id)).filter(Boolean);
-      const unitTargets = u.targetIds.map((id) => targets.find((t) => t.id === id)).filter(Boolean);
       for (const id of parts.keys()) if (!u.objectives.some((o) => o.id === id)) parts.delete(id);
-      u.objectives.forEach((o, i) => {
-        // A standard or target taken out of the unit leaves its objective too.
+      for (const o of u.objectives) {
+        // A standard or target taken off the folder leaves its objective too.
         o.standardIds = o.standardIds.filter((id) => u.standardIds.includes(id));
         o.targetIds = o.targetIds.filter((id) => u.targetIds.includes(id));
         if (!parts.has(o.id)) parts.set(o.id, build(o));
-        const p = parts.get(o.id);
-        p.label.textContent = `Objective ${i + 1}`;
-        const toggle = (key) => (id, on) => {
-          if (on && key === "targetIds") for (const other of u.objectives) other.targetIds = other.targetIds.filter((x) => x !== id);
-          o[key] = on ? [...o[key], id] : o[key].filter((x) => x !== id);
-          changed();
-        };
-        fill(p.std, subsetChecklist(`u-obj-${o.id}-std`, unitStandards.map((x) => ({ id: x.id, label: `${x.code} ${x.text}` })), o.standardIds, toggle("standardIds")));
-        // Targets tied to another objective aren't offered here.
-        const free = unitTargets.filter((t) => o.targetIds.includes(t.id) || !u.objectives.some((other) => other.targetIds.includes(t.id)));
-        fill(p.tgt, subsetChecklist(`u-obj-${o.id}-tgt`, free.map((t) => ({ id: t.id, label: t.text })), o.targetIds, toggle("targetIds")));
-      });
+        const codes = o.standardIds.map((id) => standards.find((x) => x.id === id)?.code).filter(Boolean);
+        const n = o.targetIds.length;
+        parts.get(o.id).covers.textContent = codes.length || n ? `Covers ${[codes.join(", "), n ? `${n} learning ${n === 1 ? "target" : "targets"}` : ""].filter(Boolean).join(" and ")}.` : "";
+      }
       // Only re-place the objectives when the list changed, so a box being
       // typed in keeps the cursor.
       const wanted = u.objectives.map((o) => parts.get(o.id).el);
       if (wanted.length !== list.children.length || wanted.some((el, i) => list.children[i] !== el)) {
-        fill(list, wanted.length ? wanted : h("p", { class: "muted" }, "No objectives yet."));
+        fill(list, wanted.length ? wanted : h("li", { class: "muted cover-none" }, "None yet"));
       }
-      const loose = u.objectives.length ? unitTargets.filter((t) => !u.objectives.some((o) => o.targetIds.includes(t.id))) : [];
-      fill(untied, loose.length ? [h("h4", {}, "Not tied to an objective"), h("ul", { class: "plain-list small" }, loose.map((t) => h("li", {}, t.text)))] : null);
-      if (focusedId && document.activeElement?.id !== focusedId) document.getElementById(focusedId)?.focus();
     }
 
     function add() {
@@ -1976,86 +2192,15 @@ function createView(showDetail, setPanels) {
     return { element, render, add };
   }
 
-  function buildUnitEditor() {
-    const record = unit; // save this unit specifically
-    unitSave = createAutosave(() => saveUnit({ ...record }));
-    const autosave = unitSave;
-    const heading = h("h1", {}, unitName(unit));
-    const onEdit = (prop) => {
-      if (prop === "title") {
-        heading.textContent = unitName(unit);
-        renderLeft();
-        renderPath();
-      }
-      if (!item) renderRight();
-    };
-    const grade = gradeRangeControl("u-grade", unit, () => {
-      autosave.save();
-      if (!item) renderRight();
-      renderLeft();
-    });
-    timelineBox = h("div", {});
-    attachListKeys(timelineBox, itemSel, { onDelete: (ids) => removeItems(ids) });
-    const timelineSection = section(
-      "u-timeline",
-      "Timeline",
-      h("p", { class: "muted small" }, "Plan in class days. When you schedule the folder for a class, day 1 becomes its start date and the rest follow that class’s meeting days."),
-      timelineBox,
-      h("div", { class: "button-row" }, h("button", { type: "button", onclick: () => addItem() }, "+ Add classwork ", keyCaps(keyFor("classwork-add-item")))),
-    );
-    timelineDrops(timelineSection);
-    const stdBox = h("div", {});
-    const tgtBox = h("div", {});
-    const objectives = objectivesField(unit, { onEdit, autosave, redraw: () => redraw() });
-    const redraw = () => {
-      renderStandardsField(stdBox, { record: unit, standards, packs, onChange: () => { redraw(); autosave.save(); if (!item) renderRight(); } });
-      renderTargetsField(tgtBox, { record: unit, targets, standards, inputId: "u-new-target", onChange: () => { redraw(); autosave.save(); } });
-      objectives.render();
-    };
-    redraw();
-    redrawUnitFields = redraw;
-    addObjective = objectives.add;
-
-    fill(main,
-      newPathBox(),
-      h("div", { class: "page-heading" }, h("div", {}, heading, autosave.status)),
-      copyNote(unit),
-      section(
-        "u-basics",
-        "Folder",
-        field("u-title", "Title", bindText(h("input", { type: "text", id: "u-title", class: "wide-input", autocomplete: "off" }), unit, "title", { onEdit, autosave })),
-        field("u-grade", "Grade level", grade, "for the standards list"),
-      ),
-      timelineSection,
-      section("u-standards", "Standards", stdBox),
-      section("u-objectives", "Objectives", objectives.element),
-      section("u-targets", "Learning targets", tgtBox),
-      section(
-        "u-materials",
-        "Materials and links",
-        field("u-materials-field", "Materials and prep", bindText(h("textarea", { id: "u-materials-field", rows: 3 }), unit, "materials", { onEdit, autosave })),
-        field("u-links", "Links", bindText(h("textarea", { id: "u-links", rows: 3 }), unit, "links", { onEdit, autosave }), "slides, videos; one per line"),
-      ),
-      section("u-jobs", "Jobs", workJobsField(unit.id, "folder")),
-      h(
-        "div",
-        { class: "button-row" },
-        h("button", { type: "button", onclick: () => reuseTheUnit() }, "Reuse for another grade… ", keyCaps(keyFor("classwork-reuse-unit"))),
-        h("button", { type: "button", onclick: () => duplicateTheUnit() }, "Duplicate folder"),
-        h("button", { type: "button", onclick: () => removeUnit() }, "Delete folder…"),
-      ),
-      // Back out to the cover, always in reach at the bottom.
-      h("button", { type: "button", class: "plans-close-strip", onclick: () => goCover(unit.id) }, "Close folder ", keyCaps(keyFor("classwork-zoom-out"))),
-    );
-    refreshTimeline();
-  }
-
   function buildMain() {
     const from = builtLevel;
     builtUnitId = unit?.id ?? null;
-    builtItemId = unit ? null : item?.id ?? null;
+    builtItemId = unit && level !== "page" ? null : item?.id ?? null;
     builtLevel = level;
     timelineBox = null;
+    sheetsBox = null;
+    materialsBox = null;
+    headInfo = null;
     shelfGrid = null;
     cover = null;
     pathBox = null;
@@ -2069,10 +2214,13 @@ function createView(showDetail, setPanels) {
     itemSave = null;
     if (unit && level === "cover") {
       buildCover();
+    } else if (unit && level === "page" && item) {
+      itemEditor = buildItemEditor("page");
+      fill(main, newPathBox(), itemEditor.element);
     } else if (unit) {
-      buildUnitEditor();
+      buildOpenFolder();
     } else if (item) {
-      itemEditor = buildItemEditor(true);
+      itemEditor = buildItemEditor("standalone");
       fill(main, newPathBox(), itemEditor.element);
     } else {
       buildShelf();
@@ -2085,7 +2233,7 @@ function createView(showDetail, setPanels) {
       queueMicrotask(() => {
         const el = document.getElementById(id);
         el?.focus();
-        el?.scrollIntoView?.({ block: "start" });
+        el?.scrollIntoView?.({ block: "nearest" });
       });
     }
   }
@@ -2116,7 +2264,7 @@ function createView(showDetail, setPanels) {
     itemSave?.flush(); // finishes in the background; switching happens now
     item = id ? { ...(unitItems.find((i) => i.id === id) ?? {}) } : null;
     if (item && !item.id) item = null;
-    itemEditor = item ? buildItemEditor(false) : null;
+    itemEditor = item ? buildItemEditor("panel") : null;
     if (!item) itemSave = null;
     if (focusWhenBuilt && item) {
       const fieldId = focusWhenBuilt;
@@ -2130,38 +2278,54 @@ function createView(showDetail, setPanels) {
     const id = ids.length === 1 ? ids[0] : null;
     if (id !== (item?.id ?? null)) openItemEditor(id);
     refreshTimeline();
+    renderMaterials();
     renderLeft();
     renderRight();
     remember();
   }
 
   // ── Actions ────────────────────────────
-  // + Add classwork (I): make new, or copy classwork that already exists
-  // (not in a unit, or in another unit). With nothing to copy, straight to new.
-  async function addItem() {
-    if (!unit) return cantDo(NO_UNIT);
-    const others = allItems.filter((i) => i.unitId !== unit.id);
-    if (!others.length) return makeNewItem();
-    const choice = await openFormDialog({
-      title: `Add classwork to ${unitName(unit)}`,
-      intro: "Make new classwork, or add a copy of classwork you already have (not in a folder, or in another folder).",
-      fields: [],
-      submitLabel: "Make new…",
-      extraButton: { id: "existing", label: "Add existing…" },
-      focusSubmit: true,
-    });
-    if (!choice) return;
-    if (choice.action === "existing") return addExisting(others);
-    return makeNewItem();
+  // I: the blank "+ New classwork" sheet, ready for a title. On the cover,
+  // the folder opens first.
+  function addItem() {
+    if (unit && level === "cover") {
+      focusWhenBuilt = "new-classwork";
+      return goOpen(unit.id);
+    }
+    if (unit && level === "page") return cantDo("Press {key:classwork-zoom-out} to go back to the open folder, then {key:classwork-add-item} for new classwork.");
+    if (!needOpen()) return;
+    const input = blankSheet?.querySelector("input");
+    input?.scrollIntoView({ block: "nearest" });
+    input?.focus();
   }
 
-  async function addExisting(others) {
+  // Typed on the blank sheet: new classwork after the folder's last day.
+  async function addNewClasswork(title) {
+    if (!unit) return;
+    await itemSave?.flush();
+    const last = unitItems.reduce((max, i) => Math.max(max, i.startDay + i.days - 1), 0);
+    const created = await createItem({ unitId: unit.id, startDay: last + 1 || 1, title });
+    selectAfterLoad = created.id;
+    announce(`Added “${title}” on day ${created.startDay}. Type the next title, or press {key:Escape} to leave the box.`);
+  }
+
+  // Shift+I: a copy of classwork you already have (not in a folder, or in
+  // another folder), found by search and filters, after the last day.
+  async function addExisting() {
+    if (unit && level === "cover") return cantDo("Open the folder first: click its classwork sticking out of the cover.");
+    if (!needOpen()) return;
+    const others = allItems.filter((i) => i.unitId !== unit.id);
+    if (!others.length) return cantDo("There’s no other classwork to copy yet. Type a title on the blank sheet ({key:classwork-add-item}) to make new classwork.");
     const unitTitle = (id) => unitName(units.find((u) => u.id === id) ?? {});
-    const typeOptions = [{ value: "", label: "Any type" }, ...ITEM_TYPES.map((t) => ({ value: t.id, label: t.label }))];
     const sorted = [...others].sort((a, b) => (a.unitId ? 1 : 0) - (b.unitId ? 1 : 0) || unitTitle(a.unitId).localeCompare(unitTitle(b.unitId)) || (a.startDay ?? 1) - (b.startDay ?? 1));
+    // Which classwork each shelf holds (on it, or in a folder on it).
+    const fields = ruleFields(ruleCtx());
+    const all = things();
+    const shelves = sources().filter((x) => x.id !== EVERYTHING.id);
+    const onShelf = new Map(shelves.map((x) => [x.id, new Set(contentsOf(x, all, fields).map((t) => t.record.id))]));
     const picked = await openPickDialog({
-      title: "Add existing classwork",
-      intro: "Each one you tick is copied onto the timeline after the last day. Copies are separate: changing one leaves the original alone.",
+      title: `Add existing classwork to ${unitName(unit)}`,
+      intro: "Each one you tick is copied after the folder’s last day. Copies are separate: changing one leaves the original alone.",
       items: sorted.map((i) => ({
         id: i.id,
         label: itemName(i),
@@ -2169,8 +2333,21 @@ function createView(showDetail, setPanels) {
         group: i.unitId ? unitTitle(i.unitId) : "Not in a folder",
         searchText: `${itemName(i)} ${typeLabel(i.type)} ${i.unitId ? unitTitle(i.unitId) : "no folder"}`,
         type: i.type,
+        grade: i.unitId ? units.find((u) => u.id === i.unitId)?.grade : i.grade,
+        record: i,
       })),
-      filter: { label: "Type", options: typeOptions, value: "", test: (it, value) => !value || it.type === value },
+      filters: [
+        { label: "Type", value: "", options: [{ value: "", label: "Any type" }, ...ITEM_TYPES.map((t) => ({ value: t.id, label: t.label }))], test: (it, value) => !value || it.type === value },
+        { label: "Grade", value: "", options: [{ value: "", label: "Any grade" }, ...GRADES.map((g) => ({ value: g.id, label: g.label }))], test: (it, value) => !value || it.grade === value },
+        shelves.length > 1
+          ? {
+              label: "Shelf",
+              value: "",
+              options: [{ value: "", label: "Any shelf" }, ...shelves.map((x) => ({ value: x.id, label: x.name }))],
+              test: (it, value) => !value || onShelf.get(value)?.has(it.id) || onShelf.get(value)?.has(it.record.unitId),
+            }
+          : null,
+      ].filter(Boolean),
       searchPlaceholder: "Search classwork",
     });
     if (!picked?.length) return;
@@ -2178,22 +2355,11 @@ function createView(showDetail, setPanels) {
     await copyOntoTimeline(picked, last + 1);
   }
 
-  async function makeNewItem() {
-    const last = unitItems.reduce((max, i) => Math.max(max, i.startDay + i.days - 1), 0);
-    await itemSave?.flush();
-    const created = await createItem({ unitId: unit.id, startDay: last + 1 || 1 });
-    const guide = guidesOn();
-    if (!guide) focusWhenBuilt = "i-title";
-    selectAfterLoad = created.id;
-    if (guide) openItemGuide(created.id);
-    await setSetting(SELECTION, { unitId: unit.id, itemId: created.id });
-  }
-
   async function duplicateSelected() {
     await itemSave?.flush();
     const copy = await duplicateItem(item);
     selectAfterLoad = copy.id;
-    await setSetting(SELECTION, { unitId: unit?.id ?? null, itemId: copy.id });
+    await setSetting(SELECTION, { unitId: unit?.id ?? null, itemId: copy.id, level: level === "page" ? "page" : "open" });
     announce("Duplicated. You’re now editing the copy.");
   }
 
@@ -2450,16 +2616,22 @@ function createView(showDetail, setPanels) {
     const onShelf = wanted.level === "shelf";
     const nextUnit = !onShelf && wanted.unitId ? units.find((u) => u.id === wanted.unitId) ?? null : null;
     const nextItem = !onShelf && !wanted.unitId && wanted.itemId ? standalone.find((i) => i.id === wanted.itemId) ?? null : null;
-    const nextLevel = nextUnit ? (wanted.level === "cover" ? "cover" : "open") : nextItem ? "open" : "shelf";
-
     unitItems = nextUnit ? await listItems(nextUnit.id) : [];
+    // A classwork full page, if that classwork is still in the folder.
+    const pageItem = nextUnit && wanted.level === "page" ? unitItems.find((i) => i.id === wanted.itemId) ?? null : null;
+    const nextLevel = nextUnit ? (wanted.level === "cover" ? "cover" : pageItem ? "page" : "open") : nextItem ? "open" : "shelf";
 
-    const mainChanged = forceRebuild || nextLevel !== builtLevel || (nextUnit?.id ?? null) !== builtUnitId || (!nextUnit && (nextItem?.id ?? null) !== builtItemId);
+    const mainChanged =
+      forceRebuild ||
+      nextLevel !== builtLevel ||
+      (nextUnit?.id ?? null) !== builtUnitId ||
+      (!nextUnit && (nextItem?.id ?? null) !== builtItemId) ||
+      (nextLevel === "page" && pageItem.id !== builtItemId);
     if (mainChanged) {
       level = nextLevel;
       unit = nextUnit ? { ...nextUnit } : null;
-      item = nextItem ? { ...nextItem } : null;
-      itemSel.only(null, { silent: true }); // a new unit starts with nothing selected
+      item = nextItem ? { ...nextItem } : pageItem ? { ...pageItem } : null;
+      itemSel.only(pageItem?.id ?? null, { silent: true }); // a new unit starts with nothing selected
       buildMain();
     }
     // Keep the left list's selection on what's open (unless several are selected).
@@ -2482,6 +2654,7 @@ function createView(showDetail, setPanels) {
         openItemEditor(null); // the open item was deleted
       }
       refreshTimeline();
+      renderMaterials();
     }
     if (!mainChanged) redrawUnitFields?.(); // e.g. a target just added
     cover?.refresh(); // e.g. just scheduled, or put on a shelf
@@ -2505,8 +2678,8 @@ function createView(showDetail, setPanels) {
     rebuildNext = true;
     refresh();
   });
-  // Double-click on the timeline (or Shift+E): every field of the classwork
-  // at once, in a big window. Saves what's typed in the side panel first.
+  // Shift+E: every field of the classwork (or the folder) at once, in the
+  // guide's big window. Saves what's typed in the side panel first.
   async function editLarge(id) {
     await flushAll();
     await openItemGuide(id, { allAtOnce: true });
@@ -2534,9 +2707,11 @@ function createView(showDetail, setPanels) {
       await startNewStandalone();
     },
     addItem,
+    addExisting: () => addExisting(),
     addObjective: () => {
       if (addObjective) return addObjective();
-      return cantDo(item ? "Objectives belong to folders; this classwork isn’t in one. Open a folder first." : "Open a folder first, or press {key:classwork-new-unit} to make one.");
+      if (unit) return cantDo("Objectives are written on the folder’s cover. Press {key:classwork-zoom-out} until you’re back at the cover.");
+      return cantDo(item ? "Objectives belong to folders; this classwork isn’t in one. Open a folder first." : "Go to a folder’s cover first (click the folder on the shelf), or press {key:classwork-new-unit} to make one.");
     },
     stepItem,
     nudge,
@@ -2561,6 +2736,11 @@ function createView(showDetail, setPanels) {
     toShelf,
     reuseUnit: () => reuseTheUnit(),
     editLarge: () => (item ? editLarge(item.id) : unit ? editUnitLarge(unit.id) : cantDo("Open a folder or classwork first (click it on the shelf or on the timeline).")),
+    openPage: () => {
+      if (level === "page") return cantDo("This classwork is open full page already. {key:classwork-zoom-out} goes back to the folder.");
+      if (unit && level === "open" && item) return openPage(item.id);
+      return cantDo(unit && level === "open" ? "Select classwork first: click a sheet or a bar on the timeline." : "Open a folder and select its classwork first.");
+    },
     editScoring: () => (itemEditor ? itemEditor.editScoring() : cantDo("Open a classwork item first (click it on the timeline or in the list).")),
     schedule: () => (unit ? scheduleUnitFlow() : item ? scheduleStandaloneFlow() : cantDo("Go to a folder’s cover or open classwork first.")),
     // Shift+P: one sheet (two slips) of each selected do-now or exit ticket.
@@ -2588,7 +2768,7 @@ export const classworkPage = {
     {
       title: "Shelves and folders",
       rows: [
-        { ids: ["classwork-zoom-out"], text: "Step back out: selected classwork, then the folder’s cover, then the shelf" },
+        { ids: ["classwork-zoom-out"], text: "Step back out: full page, selected classwork, the folder’s cover, then the shelf" },
         { ids: ["classwork-to-shelf"], text: "Straight back to the shelf" },
         { ids: ["classwork-add-to-folder"], text: "Put the folder (or selected classwork) on shelves" },
       ],
@@ -2597,8 +2777,9 @@ export const classworkPage = {
       title: "Making",
       rows: [
         { ids: ["classwork-new-unit"], text: "New folder" },
-        { ids: ["classwork-add-item"], text: "Add classwork to the folder" },
-        { ids: ["classwork-add-objective"], text: "Add an objective to the open folder" },
+        { ids: ["classwork-add-item"], text: "New classwork in the open folder (type its title on the blank sheet)" },
+        { ids: ["classwork-add-existing"], text: "Add a copy of classwork you already have" },
+        { ids: ["classwork-add-objective"], text: "Add an objective on the folder’s cover" },
         { ids: ["classwork-new-standalone"], text: "New classwork, not in a folder" },
         { ids: ["classwork-reuse-unit"], text: "Reuse the folder for another grade (a copy that remembers its original)" },
       ],
@@ -2606,7 +2787,8 @@ export const classworkPage = {
     {
       title: "The selected item",
       rows: [
-        { ids: ["classwork-edit-large"], text: "Edit everything at once, in a big window (or double-click it on the timeline)" },
+        { ids: ["classwork-open-page"], text: "Open the selected classwork full page (or double-click it)" },
+        { ids: ["classwork-edit-large"], text: "Edit everything at once, in the guide’s big window" },
         { ids: ["classwork-edit-scoring"], text: "Edit its rubric or scale" },
         { ids: ["classwork-schedule"], text: "Schedule it for classes" },
         { ids: ["classwork-print-slips"], text: "Print a do-now or exit ticket as slips (two half pages on a sheet)" },
@@ -2617,7 +2799,7 @@ export const classworkPage = {
     {
       title: "Timeline",
       rows: [
-        { ids: ["classwork-prev-item", "classwork-next-item"], text: "Previous / next item" },
+        { ids: ["classwork-prev-item", "classwork-next-item"], text: "Previous / next item (drag a bar to move it, its right edge to change its length)" },
         { ids: ["classwork-extend-up", "classwork-extend-down"], text: "Select the previous / next item too" },
         { ids: ["classwork-earlier", "classwork-later"], text: "Move a day earlier / later" },
         { ids: ["classwork-row-up", "classwork-row-down"], text: "Move up / down among classwork starting the same day" },
@@ -2631,9 +2813,11 @@ export const classworkPage = {
   shortcut: "p",
   actions: [
     { id: "classwork-new-unit", key: "n", label: "+ New folder", description: "New folder", run: () => view?.newUnit() },
-    { id: "classwork-add-item", key: "i", label: "+ Add classwork", description: "Add classwork to the folder", run: () => view?.addItem() },
+    { id: "classwork-add-item", key: "i", label: "+ New classwork", description: "New classwork in the open folder", run: () => view?.addItem() },
+    { id: "classwork-add-existing", key: "Shift+I", label: "+ Add existing…", description: "Add a copy of classwork you already have", run: () => view?.addExisting() },
+    { id: "classwork-open-page", key: "Shift+Enter", description: "Open the selected classwork full page", run: () => view?.openPage(), toolbar: false },
     { id: "classwork-add-objective", key: "o", label: "+ Add objective", description: "Add an objective to the open folder", run: () => view?.addObjective(), toolbar: false },
-    { id: "classwork-new-standalone", key: "Shift+N", label: "+ Classwork", description: "New classwork, not in a folder", run: () => view?.newStandalone() },
+    { id: "classwork-new-standalone", key: "Shift+N", label: "+ Classwork not in a folder", description: "New classwork, not in a folder", run: () => view?.newStandalone() },
     { id: "classwork-reuse-unit", key: "Shift+R", label: "Reuse for another grade…", description: "Copy the folder and its classwork for another grade", run: () => view?.reuseUnit(), toolbar: false },
     { id: "classwork-add-to-folder", key: "f", label: "Shelves…", description: "Put the selected (or open) folder or classwork on shelves", run: () => view?.addToFolder() },
     { id: "classwork-schedule", key: "Shift+S", label: "Schedule…", description: "Schedule the folder (or classwork) for classes", run: () => view?.schedule() },

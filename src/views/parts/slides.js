@@ -130,9 +130,9 @@ const EMPTY = {
   "do-now": "No do-now for this class on this day.",
   "exit-ticket": "No exit ticket for this class on this day.",
   jobs: "No jobs for this class on this day.",
-  standards: "No standards on this day’s classwork or unit.",
-  objectives: "No unit objectives. Write them in the unit on Plans.",
-  targets: "No learning targets on this day’s classwork or unit.",
+  standards: "No standards on this day’s classwork or folder.",
+  objectives: "No folder objectives. Write them on the folder’s cover in Plans.",
+  targets: "No learning targets on this day’s classwork or folder.",
   week: "This class doesn’t meet in the week ahead.",
 };
 

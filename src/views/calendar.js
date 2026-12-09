@@ -457,14 +457,14 @@ function createView(showDetail) {
   async function scheduleUnitHere(classId, date) {
     const options = units.filter((u) => !placements.some((p) => p.kind === "unit" && p.unitId === u.id && p.classId === classId));
     if (!options.length) {
-      cantDo("No unscheduled units for this class. Make one in Plans ({key:go-classwork}, then {key:classwork-new-unit}).");
+      cantDo("No unscheduled folders for this class. Make one in Plans ({key:go-classwork}, then {key:classwork-new-unit}).");
       return;
     }
     const grade = classOf(classId)?.grade;
     const picked = await openPickDialog({
-      title: `Start a unit for ${className(classId)} on ${formatWithWeekday(date)}`,
-      intro: "Choose the unit to start here (day 1).",
-      items: options.map((u) => ({ id: u.id, label: unitName(u), detail: coversGrade(u, grade) ? "this grade" : "", group: coversGrade(u, grade) ? "This grade" : "Other units" })),
+      title: `Start a folder for ${className(classId)} on ${formatWithWeekday(date)}`,
+      intro: "Choose the folder to start here (day 1).",
+      items: options.map((u) => ({ id: u.id, label: unitName(u), detail: coversGrade(u, grade) ? "this grade" : "", group: coversGrade(u, grade) ? "This grade" : "Other folders" })),
     });
     if (!picked?.length) return;
     await scheduleUnit(picked[0], [{ classId, date }]);
@@ -498,7 +498,7 @@ function createView(showDetail) {
             { class: "summary" },
             h("dt", {}, "Type"),
             h("dd", {}, typeLabel(item.type)),
-            unit ? [h("dt", {}, "Unit"), h("dd", {}, unitName(unit))] : null,
+            unit ? [h("dt", {}, "Folder"), h("dd", {}, unitName(unit))] : null,
             h("dt", {}, "Class"),
             h("dd", {}, className(classId)),
             h("dt", {}, "When"),
@@ -569,7 +569,7 @@ function createView(showDetail) {
           { class: "button-row" },
           h("button", { type: "button", class: "small-button", onclick: () => addQuick(classId, date, "do-now") }, "+ Do-now…"),
           h("button", { type: "button", class: "small-button", onclick: () => addQuick(classId, date, "exit-ticket") }, "+ Exit ticket…"),
-          h("button", { type: "button", class: "small-button", onclick: () => scheduleUnitHere(classId, date) }, "Start a unit here…"),
+          h("button", { type: "button", class: "small-button", onclick: () => scheduleUnitHere(classId, date) }, "Start a folder here…"),
           entry?.sub
             ? h("button", { type: "button", class: "small-button", onclick: () => editSubDay(entry.sub.absence) }, "Edit sub day…")
             : h("button", { type: "button", class: "small-button", onclick: () => editSubDay(null, { date }) }, "Sub day…"),
@@ -746,7 +746,7 @@ export const calendarPage = {
     {
       title: "Adding",
       rows: [
-        { ids: ["calendar-new-unit"], text: "New unit" },
+        { ids: ["calendar-new-unit"], text: "New folder (in Plans)" },
         { ids: ["calendar-sub-day"], text: "Sub day (you’re out)" },
       ],
     },
@@ -763,8 +763,8 @@ export const calendarPage = {
     {
       id: "calendar-new-unit",
       key: "n",
-      label: "+ New unit",
-      description: "New unit",
+      label: "+ New folder",
+      description: "New folder (in Plans)",
       run: async () => {
         await startNewUnit();
         goTo("classwork");

@@ -31,7 +31,7 @@ export function classBlock(c, date, { onOpen = null, labels = [] } = {}) {
     h(
       "dl",
       { class: "it-rows" },
-      c.units.length ? row("Unit", c.units.map((u) => `${unitName(u.unit)} · ${u.paused ? "paused" : `day ${u.day} of ${u.total}`}`).join("; ")) : null,
+      c.units.length ? row("Folder", c.units.map((u) => `${unitName(u.unit)} · ${u.paused ? "paused" : `day ${u.day} of ${u.total}`}`).join("; ")) : null,
       row(
         "Classwork",
         c.work.length

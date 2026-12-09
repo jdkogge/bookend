@@ -10,7 +10,7 @@ import { formatShort, formatWithWeekday } from "../../data/dates.js";
 const KIND = {
   classes: ["Class", "classes"],
   students: ["Student", "students"],
-  units: ["Unit", "units"],
+  units: ["Folder", "folders"],
   assignments: ["Classwork", "classwork items"],
   scheduled: ["Schedule", "schedule placements"],
   submissions: ["Grade", "grades"],
@@ -58,7 +58,7 @@ function describer(plan) {
   const student = (id) => find("students", id)?.name ?? "a student";
   const klass = (id) => find("classes", id)?.name ?? "a class";
   const item = (id) => find("assignments", id)?.title || "untitled classwork";
-  const unit = (id) => find("units", id)?.title || "untitled unit";
+  const unit = (id) => find("units", id)?.title || "untitled folder";
   return (store, r) => {
     const what = kindOne(store);
     switch (store) {

@@ -16,7 +16,7 @@ export function gradeBandsSection() {
     h(
       "p",
       { class: "small" },
-      "Optional names for groups of grades, like “Primary” for K–2nd or “Middle school” for 6th–8th. In Plans, pick a band in a unit’s grade level to fill in its grades. A grade can be in only one band.",
+      "Optional names for groups of grades, like “Primary” for K–2nd or “Middle school” for 6th–8th. In Plans, pick a band in a folder’s grade level to fill in its grades. A grade can be in only one band.",
     ),
     list,
     h("div", { class: "button-row" }, addButton),
@@ -97,7 +97,7 @@ export function gradeBandsSection() {
   // Nothing else changes (units keep their grades), so no confirm box.
   async function remove(band, label) {
     await deleteBand(band.id);
-    announce(`Deleted the grade band “${label}”. Units and classwork keep their grades. {key:undo} brings it back.`);
+    announce(`Deleted the grade band “${label}”. Folders and classwork keep their grades. {key:undo} brings it back.`);
   }
 
   whileConnected(section, "datachange", () => refresh());

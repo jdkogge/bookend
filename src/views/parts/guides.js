@@ -186,7 +186,7 @@ export async function openUnitGuide(unitId, { allAtOnce = false } = {}) {
   const steps = [
     {
       title: "Name and grade",
-      hint: "What’s the unit called, who is it for, and what will students learn across it?",
+      hint: "What’s the folder called, who is it for, and what will students learn across it?",
       render(box) {
         const title = h("input", { type: "text", id: "g-title", class: "wide-input", value: unit.title, autocomplete: "off", placeholder: "e.g. Coil pots" });
         const grade = gradeRangeControl("g-grade", unit, () => {});
@@ -197,10 +197,10 @@ export async function openUnitGuide(unitId, { allAtOnce = false } = {}) {
           if (!unit.objectives.length) unit.objectives.push(newObjective());
           unit.objectives[0].text = objective.value;
         });
-        box.append(row("g-title", "Title", title), row("g-grade", "Grade level", grade, "filters the standards"), row("g-objective", "Objective", objective, "add more on the unit page"));
+        box.append(row("g-title", "Title", title), row("g-grade", "Grade level", grade, "filters the standards"), row("g-objective", "Objective", objective, "add more on the folder’s cover"));
       },
       async leave({ check }) {
-        if (check && !unit.title.trim()) return "Give the unit a title.";
+        if (check && !unit.title.trim()) return "Give the folder a title.";
         // A box typed in and then emptied leaves no blank objective behind.
         const first = unit.objectives[0];
         if (first && !first.text.trim() && !first.standardIds.length && !first.targetIds.length) unit.objectives.shift();
@@ -209,7 +209,7 @@ export async function openUnitGuide(unitId, { allAtOnce = false } = {}) {
     },
     {
       title: "Standards and targets",
-      hint: "Pick the standards this unit addresses, then write “I can…” learning targets (or reuse ones from your library).",
+      hint: "Pick the standards this folder addresses, then write “I can…” learning targets (or reuse ones from your library).",
       render(box) {
         const std = h("div", {});
         const tgt = h("div", {});
@@ -323,7 +323,7 @@ export async function openUnitGuide(unitId, { allAtOnce = false } = {}) {
     },
     {
       title: "Rubrics",
-      hint: "How is each piece of graded work scored? Do-nows and exit tickets start on a quick scale; project work starts with a rubric built from the unit’s targets.",
+      hint: "How is each piece of graded work scored? Do-nows and exit tickets start on a quick scale; project work starts with a rubric built from the folder’s targets.",
       render(box) {
         const graded = rows.filter((r) => r.id && scoringFor(r).kind !== "none");
         const unitTargets = unit.targetIds.map((id) => targets.find((t) => t.id === id)).filter(Boolean);
@@ -339,7 +339,7 @@ export async function openUnitGuide(unitId, { allAtOnce = false } = {}) {
     },
     {
       title: "Schedule",
-      hint: "Which classes will do this unit, starting when? Day 1 is each class’s first meeting on or after its start date.",
+      hint: "Which classes will do this folder, starting when? Day 1 is each class’s first meeting on or after its start date.",
       render(box) {
         const list = h("div", {});
         async function draw() {
@@ -405,7 +405,7 @@ export async function openUnitGuide(unitId, { allAtOnce = false } = {}) {
   ];
 
   if (allAtOnce) await openAllSteps({ title: `Edit: ${unitName(unit)}`, steps: steps.filter((s) => s.title !== "Done") });
-  else await openWizard({ title: "New unit", steps, finishLabel: "Finish" });
+  else await openWizard({ title: "New folder", steps, finishLabel: "Finish" });
   announceEdited();
 }
 
@@ -469,7 +469,7 @@ export async function openItemGuide(itemId, { allAtOnce = false } = {}) {
     },
     {
       title: "Standards and targets",
-      hint: unit ? "Which of the unit’s standards and targets does this cover?" : "Optional for do-nows and exit tickets.",
+      hint: unit ? "Which of the folder’s standards and targets does this cover?" : "Optional for do-nows and exit tickets.",
       render(box) {
         if (unit) {
           const check = (prop, options, label) =>
@@ -479,7 +479,7 @@ export async function openItemGuide(itemId, { allAtOnce = false } = {}) {
                   box2.addEventListener("change", () => (item[prop] = box2.checked ? [...item[prop], o.id] : item[prop].filter((x) => x !== o.id)));
                   return h("label", { for: `gi-${prop}-${o.id}`, class: "check-label small" }, box2, " ", label(o));
                 })
-              : h("p", { class: "muted small" }, "None in the unit yet.");
+              : h("p", { class: "muted small" }, "None in the folder yet.");
           const unitStd = unit.standardIds.map((id) => standards.find((s) => s.id === id)).filter(Boolean);
           // (Each list goes in a div: append() would print a list as text.)
           box.append(

@@ -121,7 +121,7 @@ test("Esc leaves a text field so shortcuts work again", async ({ page }) => {
 test("the cheat sheet groups each page's shortcuts, with nothing left over", async ({ page }) => {
   for (const [path, groups] of [
     ["calendar", ["Moving around", "Adding"]],
-    ["classwork", ["Making", "The selected item", "Timeline"]],
+    ["classwork", ["Shelves and folders", "Making", "The selected item", "Timeline"]],
     ["classes", ["Students", "Classes"]],
     ["grades", ["Grading", "Moving around", "Naming pages", "Page tools", "Views and scans"]],
   ]) {

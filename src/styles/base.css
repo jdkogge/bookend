@@ -4675,3 +4675,557 @@ button.plans-stack:focus-visible {
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Plans: the open folder (2026-12-08) ──
+   Timeline across the top, classwork sheets with folded corners, the
+   materials column beside them, Close folder along the bottom. */
+.plans-open {
+  max-width: 72rem;
+}
+
+.plans-open > .plans-folder-body {
+  padding: var(--space-2) var(--space-3) 0;
+}
+
+.plans-open-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.plans-open-head h1 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: normal;
+}
+
+/* Timeline */
+.ftl-box {
+  overflow-x: auto;
+  margin-bottom: var(--space-3);
+}
+
+.ftl {
+  min-width: 28rem;
+  border: var(--border-width) solid var(--color-border);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ftl-weeks,
+.ftl-days,
+.ftl-track,
+.ftl-quick {
+  display: grid;
+}
+
+.ftl-name {
+  align-self: center;
+  padding: 0 var(--space-1);
+  font-size: var(--font-size-label);
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.ftl-weeks {
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.ftl-weeks span:not(.ftl-name) {
+  padding-left: var(--space-1);
+  font-size: var(--font-size-label);
+  line-height: 1.6;
+  color: var(--color-muted);
+  border-left: var(--border-width) solid var(--color-border-strong);
+}
+
+.ftl-days {
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.ftl-day {
+  font-size: var(--font-size-label);
+  line-height: 1.6;
+  text-align: center;
+  color: var(--color-muted);
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.ftl-day.is-week,
+.ftl-quick-day.is-week {
+  border-left-color: var(--color-border-strong);
+}
+
+.ftl-day.is-extra {
+  border-left-style: dashed;
+}
+
+.ftl-track {
+  grid-auto-rows: 1.4rem;
+  row-gap: 3px;
+  padding: 3px 0;
+}
+
+button.ftl-bar {
+  position: relative;
+  min-width: 0;
+  margin: 0 1px;
+  padding: 0 8px 0 3px;
+  font-size: var(--font-size-label);
+  line-height: calc(1.4rem - 2px);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: var(--border-width) solid var(--color-border-strong);
+  cursor: grab;
+  touch-action: none;
+  container-type: inline-size;
+}
+
+.ftl-full {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A bar too narrow for its title shows its first letter (and "…" if it fits). */
+.ftl-initial {
+  display: none;
+}
+
+@container (max-width: 56px) {
+  .ftl-full {
+    display: none;
+  }
+
+  .ftl-initial {
+    display: inline;
+  }
+}
+
+@container (max-width: 17px) {
+  .ftl-dots {
+    display: none;
+  }
+}
+
+.ftl-bar.is-selected,
+.ftl-square.is-selected {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.ftl-bar.is-dragging {
+  cursor: grabbing;
+  outline: 1px solid var(--color-accent);
+}
+
+.ftl-grip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: ew-resize;
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.ftl-bar.is-selected .ftl-grip {
+  border-left-color: var(--color-accent);
+}
+
+/* Quick checks: one thin row of lettered squares (D do-now, E exit ticket) */
+.ftl-quick {
+  padding: 3px 0;
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.ftl-quick-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  border-left: var(--border-width) solid transparent;
+}
+
+button.ftl-square {
+  box-sizing: border-box;
+  width: 1rem;
+  height: 1rem;
+  padding: 0;
+  font-size: 0.65rem;
+  line-height: calc(1rem - 2px);
+  text-align: center;
+  color: var(--color-muted);
+  background: var(--color-bg);
+  border: var(--border-width) solid var(--color-border-strong);
+}
+
+/* Sheets and materials, side by side */
+.plans-inside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 14rem;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.sheets-head {
+  margin-bottom: var(--space-1);
+  font-size: var(--font-size-small);
+}
+
+.plans-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: var(--space-2);
+  align-content: start;
+}
+
+/* A sheet of paper with its top right corner folded down */
+button.plans-page,
+.plans-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 5.6rem;
+  padding: var(--space-1) var(--space-3) var(--space-2) var(--space-2);
+  font: inherit;
+  text-align: left;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: var(--border-width) solid var(--color-border-strong);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%);
+  cursor: pointer;
+}
+
+.plans-page::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 12px;
+  height: 12px;
+  border-left: var(--border-width) solid var(--color-border-strong);
+  border-bottom: var(--border-width) solid var(--color-border-strong);
+}
+
+.plans-page::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: calc(100% - 11px);
+  width: 17px;
+  height: 2px;
+  background: var(--color-border-strong);
+  transform-origin: 0 0;
+  transform: rotate(45deg);
+}
+
+button.plans-page:hover {
+  background: var(--color-hover);
+}
+
+.plans-page.is-selected {
+  border-color: var(--color-accent);
+}
+
+.plans-page.is-selected::after {
+  border-color: var(--color-accent);
+}
+
+.plans-page.is-selected::before {
+  background: var(--color-accent);
+}
+
+/* The clipped corner would cut the focus ring off: draw it inside. */
+button.plans-page:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -4px;
+}
+
+.plans-page-when,
+.plans-page-covers {
+  font-size: var(--font-size-label);
+  color: var(--color-muted);
+}
+
+.plans-page-name {
+  font-size: var(--font-size-small);
+  line-height: 1.3;
+}
+
+.plans-page-covers {
+  margin-top: auto;
+}
+
+/* The blank "+ New classwork" sheet, always last */
+.plans-page.is-blank {
+  justify-content: center;
+  border-style: dashed;
+  clip-path: none;
+  cursor: default;
+  color: var(--color-muted);
+}
+
+.plans-page.is-blank::before,
+.plans-page.is-blank::after {
+  display: none;
+}
+
+.plans-page.is-blank input[type="text"] {
+  width: 100%;
+  font-size: var(--font-size-small);
+  max-width: none;
+  box-sizing: border-box;
+}
+
+.plans-first-ask {
+  display: none;
+  margin: 0 0 var(--space-2);
+  color: var(--color-text);
+}
+
+.plans-page.is-first {
+  min-height: 9rem;
+  max-width: 18rem;
+}
+
+.plans-page.is-first .plans-first-ask {
+  display: block;
+}
+
+.plans-materials {
+  min-width: 0;
+  padding-left: var(--space-3);
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.plans-materials .label {
+  margin: 0 0 2px;
+}
+
+.materials-group + .label {
+  margin-top: var(--space-3);
+}
+
+/* Checklists (materials) and plain lists (links) */
+.checklist {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-size-small);
+}
+
+.checklist-item {
+  position: relative;
+  padding-right: 1.25rem;
+}
+
+.checklist-item.pick-item {
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
+.checklist-item.done label {
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+
+.checklist-item:hover .checklist-remove,
+.checklist-item:focus-within .checklist-remove {
+  opacity: 1;
+}
+
+.checklist-remove {
+  top: 2px;
+}
+
+.checklist-item a {
+  overflow-wrap: anywhere;
+}
+
+input.checklist-add {
+  width: 100%;
+  font-size: var(--font-size-small);
+  border-color: var(--color-border);
+}
+
+/* Close folder, with the folder's outline running into it */
+.plans-open .plans-close-strip {
+  margin: 0 calc(-1 * var(--space-3));
+  width: calc(100% + 2 * var(--space-3));
+}
+
+/* ── The selected classwork: right panel and full page ── */
+.rp-head,
+.full-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.rp-head {
+  justify-content: space-between;
+}
+
+.rp-head .label {
+  margin: 0;
+}
+
+.full-head .spacer {
+  flex: 1;
+}
+
+.icon-button {
+  padding: 2px 6px;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+input.plans-panel-title,
+input.plans-page-title-input {
+  width: 100%;
+  margin: var(--space-1) 0 var(--space-2);
+  border-color: transparent;
+  padding-left: 0;
+}
+
+input.plans-panel-title {
+  font-size: 1rem;
+}
+
+input.plans-page-title-input {
+  font-size: 1.3rem;
+}
+
+input.plans-panel-title:hover,
+input.plans-panel-title:focus,
+input.plans-page-title-input:hover,
+input.plans-page-title-input:focus {
+  border-color: var(--color-border-strong);
+  padding-left: var(--space-2);
+}
+
+.type-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.type-row select {
+  max-width: 16rem;
+}
+
+.days-fields .num-input {
+  width: 3.5rem;
+}
+
+.item-panel h4.label,
+.item-panel .scoring-box > .label,
+.plans-full-page h4.label,
+.plans-full-page .scoring-box > .label {
+  display: block;
+  margin: var(--space-3) 0 var(--space-1);
+}
+
+.item-panel .scoring-box select {
+  width: 100%;
+}
+
+.dates-list .date-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px var(--space-2);
+  padding: 2px 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.nudges {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.full-foot {
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.item-panel .full-foot {
+  border-top: 0;
+  padding-top: 0;
+}
+
+/* The full page: one big sheet */
+.plans-full-page {
+  max-width: 64rem;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--color-border-strong);
+}
+
+.full-cols {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: var(--space-4);
+}
+
+.full-cols textarea {
+  width: 100%;
+}
+
+@media (max-width: 60rem) {
+  .plans-inside,
+  .full-cols {
+    grid-template-columns: 1fr;
+  }
+
+  .plans-materials {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+/* Objectives on the cover */
+.cover-objectives {
+  margin: 0 0 var(--space-1);
+  padding-left: 0;
+  list-style: none;
+}
+
+.cover-objective {
+  position: relative;
+  padding-right: 1.25rem;
+  margin-bottom: var(--space-1);
+}
+
+.cover-objective textarea {
+  width: 100%;
+  font-size: var(--font-size-small);
+  border-color: transparent;
+  resize: vertical;
+}
+
+.cover-objective textarea:hover,
+.cover-objective textarea:focus {
+  border-color: var(--color-border-strong);
+}
+
+.cover-objective:hover .note-delete,
+.cover-objective:focus-within .note-delete {
+  opacity: 1;
+}
+
+.cover-objective-covers {
+  margin: 0;
+}
+
+.cover-none {
+  padding-top: 3px;
+}

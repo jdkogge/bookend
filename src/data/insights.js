@@ -326,7 +326,7 @@ export function flagPatterns(data, students, results) {
         if (!r.sub?.flags?.includes(flag.id)) continue;
         total++;
         perStudent.set(r.studentId, (perStudent.get(r.studentId) ?? 0) + 1);
-        const unit = r.task.unit ? r.task.unit.title || "Untitled unit" : "Classwork not in a unit";
+        const unit = r.task.unit ? r.task.unit.title || "Untitled folder" : "Classwork not in a folder";
         perUnit.set(unit, (perUnit.get(unit) ?? 0) + 1);
       }
       return {
