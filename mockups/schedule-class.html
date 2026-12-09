@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Schedule → Class view</title>
+<!--
+  Step 10a of PLANS-REWORK.md: a clickable sketch for review, not app code.
+  Open this file in a browser. Colors and type are copied from
+  src/styles/theme.css (as in mockups/plans-folders.html). All names are made up.
+-->
+<style>
+:root {
+  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-size-small: 0.875rem;
+  --font-size-label: 0.75rem;
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 1rem; --space-4: 1.5rem; --space-5: 2rem;
+  --color-bg: #f7f5f0;
+  --color-text: #1a1a1a;
+  --color-muted: #595752;
+  --color-border: #b3b0a8;
+  --color-border-strong: #6b6964;
+  --color-accent: #1f4e8c;
+  --color-shade: #eceae4;
+  --color-hover: #e4e1da;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --color-bg: #141414;
+  --color-text: #ecebe6;
+  --color-muted: #a8a6a0;
+  --color-border: #4a4a48;
+  --color-border-strong: #8a8884;
+  --color-accent: #8fb3e8;
+  --color-shade: #1e1e1d;
+  --color-hover: #2a2a29;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); line-height: 1.5; }
+h1, h2, h3, h4, p, ul, ol, dl, dd { margin: 0; }
+ul.plain { list-style: none; padding: 0; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--color-muted); }
+.small { font-size: var(--font-size-small); }
+.label { font-size: var(--font-size-label); text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-muted); font-weight: normal; }
+kbd { display: inline-block; min-width: 1.6em; padding: 0 0.35em; font-family: var(--font-body); font-size: var(--font-size-label); line-height: 1.4; text-align: center; border: 1px solid var(--color-border-strong); color: var(--color-text); }
+button { font: inherit; font-size: var(--font-size-small); color: var(--color-text); background: transparent; border: 1px solid var(--color-border-strong); padding: 2px var(--space-2); cursor: pointer; white-space: nowrap; }
+button:hover { background: var(--color-hover); }
+button:disabled { color: var(--color-muted); border-color: var(--color-border); cursor: default; background: transparent; }
+button kbd { padding: 0 2px; line-height: 1.2; }
+.link-button { border: 0; padding: 0; background: none; color: var(--color-accent); text-decoration: underline; font-size: inherit; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none; flex: none; display: inline-grid; place-content: center;
+  width: 1.1rem; height: 1.1rem; margin: 0 0.4em 0 0; padding: 0; position: relative; top: 0.15em;
+  background: var(--color-bg); border: 1px solid var(--color-border-strong); cursor: pointer;
+}
+input[type="checkbox"]::before { content: ""; line-height: 1; color: var(--color-text); }
+input[type="checkbox"]:checked { border-color: var(--color-text); }
+input[type="checkbox"]:checked::before { content: "✓"; font-size: 0.9rem; font-weight: bold; }
+.check { display: flex; align-items: baseline; font-size: var(--font-size-small); }
+.check.done label { color: var(--color-muted); text-decoration: line-through; }
+
+/* ── Page around the prototype ── */
+.intro { padding: var(--space-4) var(--space-4) var(--space-3); max-width: 64rem; }
+.intro h1 { font-size: 1.35rem; font-weight: normal; margin-bottom: var(--space-2); }
+.intro p { margin-bottom: var(--space-2); max-width: 50rem; }
+.controls { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.controls .on { border-color: var(--color-accent); color: var(--color-accent); }
+.stage { padding: 0 var(--space-4) var(--space-4); }
+.below { padding: var(--space-4); border-top: 1px solid var(--color-border); max-width: 60rem; }
+.below h2 { margin-bottom: var(--space-2); }
+.below ol li, .below ul li { margin-bottom: var(--space-2); }
+.below section + section { margin-top: var(--space-4); }
+
+/* ── App frame ── */
+.app { border: 1px solid var(--color-border); display: flex; flex-direction: column; overflow: hidden; position: relative; }
+.app.small { width: 1093px; height: 520px; }   /* 1366×768 laptop, browser bars, 125% zoom */
+.app.full { width: 100%; height: calc(100vh - 2rem); min-height: 34rem; }
+.app-header { display: flex; gap: var(--space-4); align-items: baseline; padding: 4px var(--space-3); border-bottom: 1px solid var(--color-border); flex: none; }
+.app-header .brand { font-weight: bold; }
+.app-header .tab { color: var(--color-muted); }
+.app-header .tab.on { color: var(--color-accent); border-bottom: 1px solid var(--color-accent); }
+.app-header .spacer { flex: 1; }
+.bar-row { display: flex; align-items: center; gap: var(--space-2); padding: 4px var(--space-3); border-bottom: 1px solid var(--color-border); flex: none; min-height: 2.25rem; }
+.bar-row .spacer { flex: 1; }
+.bar-row .sep { width: 1px; align-self: stretch; background: var(--color-border); margin: 0 var(--space-1); }
+.seg button { margin-right: -1px; }
+.seg button.on { border-color: var(--color-accent); color: var(--color-accent); position: relative; z-index: 1; }
+.body-row { flex: 1; display: flex; min-height: 0; }
+.main { flex: 1; min-width: 0; overflow: auto; padding: var(--space-3) var(--space-4); }
+.right { width: 17rem; flex: none; padding: var(--space-3); background: var(--color-shade); border-left: 1px solid var(--color-border); overflow: auto; }
+.right section + section { margin-top: var(--space-3); }
+.right h3 { margin-bottom: var(--space-1); }
+
+/* ── Day view (slimmer) ── */
+.day-title { font-size: 1.1rem; font-weight: normal; margin-bottom: var(--space-3); }
+.day-list { list-style: none; padding: 0; border-top: 1px solid var(--color-border); }
+.day-row { display: grid; grid-template-columns: 7.5rem 13rem 1fr auto; gap: var(--space-3); align-items: baseline;
+  padding: var(--space-2) var(--space-1); border-bottom: 1px solid var(--color-border); font-size: var(--font-size-small); }
+.day-row { border-left: 3px solid transparent; }
+.day-row.now { border-left-color: var(--color-accent); }
+.day-row .cls { font-size: 1rem; }
+.day-row .work { color: var(--color-muted); }
+.day-row .work strong { color: var(--color-text); font-weight: normal; }
+
+/* ── Class view ── */
+.cv-head { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-1); }
+.cv-head h2 { font-size: 1.35rem; font-weight: normal; }
+.cv-sub { font-size: var(--font-size-small); color: var(--color-muted); margin-bottom: var(--space-3); }
+.cv-sub .folder-line { color: var(--color-text); }
+.daybar { display: inline-flex; gap: 2px; vertical-align: middle; margin-left: var(--space-2); }
+.daybar i { display: inline-block; width: 10px; height: 10px; border: 1px solid var(--color-border-strong); }
+.daybar i.past { background: var(--color-border); border-color: var(--color-border); }
+.daybar i.today { background: var(--color-accent); border-color: var(--color-accent); }
+.work-block { border: 1px solid var(--color-border-strong); padding: var(--space-2) var(--space-3); margin-bottom: var(--space-3); }
+.work-block .wb-head { display: flex; gap: var(--space-2); align-items: baseline; margin-bottom: var(--space-1); }
+.work-block .wb-head .type { font-weight: bold; }
+.work-block .wb-head .spacer { flex: 1; }
+.work-block .question { font-size: 1.05rem; margin: var(--space-1) 0 var(--space-2); }
+.criteria { list-style: none; padding: 0; }
+.criteria li { padding-left: 1.2rem; position: relative; }
+.criteria li::before { content: "○"; position: absolute; left: 0; color: var(--color-muted); }
+.quickcheck { font-size: var(--font-size-label); }
+.nothing { padding: var(--space-4) 0; }
+
+/* ── Projected slides ── */
+.project { position: absolute; inset: 0; background: #f7f5f0; color: #1a1a1a; display: flex; flex-direction: column; z-index: 10; }
+.project .p-head { display: flex; justify-content: space-between; padding: 1rem 2rem; border-bottom: 1px solid #b3b0a8; font-size: 1.1rem; }
+.project .p-body { flex: 1; padding: 1.5rem 3rem; overflow: hidden; }
+.project .p-title { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.1em; color: #595752; margin-bottom: 0.75rem; }
+.project .p-text { font-size: 2rem; line-height: 1.3; }
+.project .p-text li { margin-bottom: 0.5rem; }
+.project .p-foot { display: flex; justify-content: space-between; align-items: center; padding: 0.4rem 2rem; font-size: 0.8rem; color: #595752; border-top: 1px solid #b3b0a8; }
+.project .p-foot kbd { color: #1a1a1a; border-color: #6b6964; }
+.project .dots span { margin: 0 2px; }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Mockup: Schedule → Class (step 10a)</h1>
+  <p>One class on one day: the screen you keep open while teaching. Click inside the box, then try the keys:
+  <kbd>←</kbd>/<kbd>→</kbd> previous/next class today, <kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd> this class’s previous/next meeting,
+  <kbd>Esc</kbd> back to the Day view, <kbd>C</kbd> (or a class name) opens a class, <kbd>P</kbd> projects slides.</p>
+  <div class="controls">
+    <span class="label">Start on</span>
+    <button type="button" data-go="day">Day view</button>
+    <button type="button" data-go="class">Class view</button>
+    <button type="button" data-go="project">Projected slides</button>
+    <span class="label" style="margin-left:1rem">Size</span>
+    <button type="button" data-size="small" class="on">Small laptop (1093×520)</button>
+    <button type="button" data-size="full">Fill window</button>
+    <span class="label" style="margin-left:1rem">Theme</span>
+    <button type="button" id="theme">Light / dark</button>
+  </div>
+</div>
+
+<div class="stage">
+  <div class="app small" id="app" tabindex="-1">
+    <div class="app-header">
+      <span class="brand">Bookended</span>
+      <span class="tab on">Schedule</span><span class="tab">Plans</span><span class="tab">Classes</span><span class="tab">Grades</span><span class="tab">Data</span><span class="tab">Setup</span>
+      <span class="spacer"></span><span class="muted small">?</span>
+    </div>
+    <div class="bar-row" id="bar"></div>
+    <div class="body-row" id="body"></div>
+  </div>
+</div>
+
+<div class="below">
+  <section>
+    <h2 class="label">What changes</h2>
+    <ol>
+      <li><strong>Day view gets shorter.</strong> One line per class in bell order: time, class, folder and day, classwork titles (type first). The class going on now has an accent line on the left. Jobs, materials, questions, notes and check-ins move to the Class view. The printed Roadmap is unchanged (it still prints everything).</li>
+      <li><strong>Class view</strong> opens from a class name on the Day view, from <kbd>Enter</kbd> on a focused row, or with <kbd>C</kbd> (opens the class going on now, or the first class of the day). It is a fourth button next to Week / Month / Day, but <kbd>V</kbd> still cycles only Week / Month / Day.</li>
+      <li><strong>Middle:</strong> the folder line (“Coil pots · day 3 of 8” with a small row of day boxes), then each piece of that day’s classwork in class order (do-now first, exit ticket last) as an outlined box: type, title, the question (do-nows and exit tickets) and its success criteria. Each box has a disabled “Quick check” button as a placeholder for step 10b.</li>
+      <li><strong>Right panel:</strong> Materials (the same checklists as Plans; ticking here ticks there), Jobs, Day note, Check in. Check in is private and is never on slides.</li>
+      <li><strong>Keys:</strong> <kbd>←</kbd>/<kbd>→</kbd> previous/next class today in bell order; <kbd>Shift</kbd>+<kbd>←</kbd>/<kbd>→</kbd> this class’s previous/next meeting (skips days it doesn’t meet); <kbd>T</kbd> today; <kbd>Esc</kbd> back to the Day view; <kbd>P</kbd> Project; <kbd>Shift</kbd>+<kbd>P</kbd> Print… as now.</li>
+      <li><strong>Project (<kbd>P</kbd>)</strong> fills the screen with this class’s slides (the same ones Print… → Slides makes: Do-now, Jobs, Standards, Objectives, Success criteria, The week ahead, Exit ticket; only the ones that have something). Always light, big type. <kbd>←</kbd>/<kbd>→</kbd> or a click moves between slides; <kbd>Esc</kbd> goes back. Browser full screen where it’s allowed. Which slides show is the choice already remembered from Print… → Slides.</li>
+    </ol>
+  </section>
+  <section>
+    <h2 class="label">Questions for you</h2>
+    <ol>
+      <li>Day view: keep a short “2 to check in” count on each line, or leave check-ins only in the Class view?</li>
+      <li>Is <kbd>C</kbd> right for opening the Class view, and <kbd>P</kbd> for Project? (Both are free on the Schedule.)</li>
+      <li>Should the Class view remember itself, so the Schedule opens straight to it next time (like Week / Month / Day do now)?</li>
+      <li>Project: start on the Do-now slide, or on the slide that fits the time (Exit ticket near the end of class)?</li>
+    </ol>
+  </section>
+</div>
+
+<script>
+// ── Made-up data ──
+const DAYS = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11"];
+const dayName = (d) => new Date(d + "T12:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+const shortDay = (d) => new Date(d + "T12:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+
+const CLASSES = [
+  { id: "a", name: "Grade 6 – Room 12", period: "Period 1", time: "8:05–8:50", meets: DAYS },
+  { id: "b", name: "Grade 4 – Room 8", period: "Period 2", time: "8:55–9:40", meets: DAYS },
+  { id: "c", name: "Grade 7 – Room 15", period: "Period 4", time: "10:40–11:25", meets: ["2026-12-07", "2026-12-08", "2026-12-10"] },
+  { id: "d", name: "Kindergarten – Room 2", period: "Period 6", time: "12:50–1:25", meets: ["2026-12-08", "2026-12-09", "2026-12-11"] },
+];
+
+const crit = {
+  pinch: ["I can pinch an even wall about as thick as my pinky.", "I can keep my pot round by turning it as I pinch."],
+  coil: ["I can roll coils that are even and about pencil-thick.", "I can score and slip so my coils stay joined."],
+  color: ["I can mix a tint and a shade of one color.", "I can explain why I chose my colors."],
+  shape: ["I can name a circle, square and triangle in my picture."],
+};
+
+// What each class does on each day it meets.
+function dayFor(cls, date) {
+  const n = cls.meets.indexOf(date);
+  if (n < 0) return null;
+  if (cls.id === "a") return {
+    folder: { name: "Coil pots", day: n + 1, of: 8 },
+    work: [
+      { type: "Do-now", title: "Warm-up 3", q: n === 1 ? "What does “score and slip” mean?" : "What makes a coil even?", crit: [] },
+      { type: "Lesson", title: n < 2 ? "Building the base" : "Adding coils", crit: crit.coil },
+      { type: "Exit ticket", title: "Ticket 2", q: "Which join held best today, and why?", crit: [crit.coil[1]] },
+    ],
+    materials: [["Clay, 1 lb per student", true], ["Slip cups", false], ["Scoring tools", true], ["Plastic bags for drying", false]],
+    jobs: ["Table wiper: ● Reds at each table", "Clay passer: Ari, Jun", "Tool counter: Pia"],
+    note: n === 1 ? "Kiln loads after school." : "",
+    checkIns: [["Dev", "missing: Pinch pot reflection"], ["Lou", "absent last time"]],
+  };
+  if (cls.id === "b") return {
+    folder: { name: "Color mixing", day: n + 4, of: 10 },
+    work: [
+      { type: "Lesson", title: "Tints and shades", crit: crit.color },
+      { type: "Project work", title: "Color wheel poster", crit: [crit.color[0]] },
+    ],
+    materials: [["Tempera: red, yellow, blue, white, black", false], ["Paper plates for palettes", false]],
+    jobs: ["Brush washer: ● Blues at each table", "Paper passer: Mo"],
+    note: "",
+    checkIns: [["Ren", "note: asked about missing poster"]],
+  };
+  if (cls.id === "c") return {
+    folder: { name: "Pinch pots", day: n + 6, of: 8 },
+    work: [
+      { type: "Do-now", title: "Warm-up 6", q: "Sketch the pot you’ll finish today.", crit: [] },
+      { type: "Critique", title: "Gallery walk", crit: crit.pinch },
+    ],
+    materials: [["Sticky notes", true], ["Finished pots on the shelf", false]],
+    jobs: ["Table wiper: ● Greens at each table"],
+    note: "",
+    checkIns: [],
+  };
+  return {
+    folder: { name: "Shapes all around", day: n + 2, of: 5 },
+    work: [{ type: "Lesson", title: "Shape hunt collage", crit: crit.shape }],
+    materials: [["Precut paper shapes", false], ["Glue sticks", false]],
+    jobs: ["Line leader: Kai"],
+    note: "Short day: assembly at 1:00.",
+    checkIns: [],
+  };
+}
+
+// ── State ──
+let screen = "day";          // day | class | project
+let date = "2026-12-08";
+let classId = "a";
+let slide = 0;
+const app = document.getElementById("app");
+const bar = document.getElementById("bar");
+const body = document.getElementById("body");
+const today = () => CLASSES.filter((c) => c.meets.includes(date));
+const el = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content; };
+const key = (k) => `<kbd>${k}</kbd>`;
+let message = "";
+
+function toolbar() {
+  const seg = ["Week", "Month", "Day", "Class"].map((m) => `<button type="button" class="${(m === "Day" && screen === "day") || (m === "Class" && screen === "class") ? "on" : ""}" data-mode="${m}">${m}</button>`).join("");
+  const nav = screen === "class"
+    ? `<button type="button" data-act="prevClass">‹ Class ${key("←")}</button>
+       <button type="button" data-act="nextClass">Class › ${key("→")}</button>
+       <span class="sep" aria-hidden="true"></span>
+       <button type="button" data-act="prevMeet">‹ Meeting ${key("⇧←")}</button>
+       <button type="button" data-act="nextMeet">Meeting › ${key("⇧→")}</button>
+       <button type="button" data-act="back">Day ${key("Esc")}</button>`
+    : `<button type="button" data-act="prevDay">‹ ${key("←")}</button>
+       <button type="button" data-act="today">Today ${key("T")}</button>
+       <button type="button" data-act="nextDay">› ${key("→")}</button>`;
+  const right = screen === "class"
+    ? `<button type="button" data-act="project">▸ Project ${key("P")}</button><button type="button">Print… ${key("⇧P")}</button>`
+    : `<button type="button" data-act="openClass">Class ${key("C")}</button><button type="button">Print… ${key("⇧P")}</button>`;
+  bar.innerHTML = `<span class="seg">${seg}</span><span class="sep" aria-hidden="true"></span>${nav}<span class="spacer"></span><span class="muted small" role="status">${message}</span>${right}`;
+}
+
+function dayView() {
+  const rows = today().map((c) => {
+    const d = dayFor(c, date);
+    const work = d.work.map((w) => `<strong>${w.type}</strong>: ${w.title}`).join(" · ");
+    return `<li class="day-row${c.id === "a" && date === "2026-12-08" ? " now" : ""}">
+      <span class="num">${c.time}</span>
+      <span><button type="button" class="link-button cls" data-open="${c.id}">${c.name}</button> <span class="muted">· ${c.period}</span></span>
+      <span class="work">${d.folder.name} · day ${d.folder.day} of ${d.folder.of}<br>${work}</span>
+      <span class="muted">${d.checkIns.length ? `${d.checkIns.length} to check in` : ""}</span>
+    </li>`;
+  }).join("");
+  body.innerHTML = `<div class="main"><h2 class="day-title">${dayName(date)}</h2><ul class="day-list">${rows || '<li class="muted">No classes meet this day.</li>'}</ul></div>`;
+}
+
+function classView() {
+  const c = CLASSES.find((x) => x.id === classId);
+  const d = dayFor(c, date);
+  const list = today();
+  const i = list.indexOf(c);
+  const head = `<div class="cv-head"><h2>${c.name}</h2><span class="muted">${c.period} · <span class="num">${c.time}</span> · ${dayName(date)}</span>
+    <span class="muted small">(class ${i + 1} of ${list.length} today)</span></div>`;
+  if (!d) {
+    body.innerHTML = `<div class="main">${head}<p class="muted nothing">This class doesn’t meet on ${dayName(date)}.</p></div>`;
+    return;
+  }
+  const boxes = Array.from({ length: d.folder.of }, (_, k) => `<i class="${k + 1 < d.folder.day ? "past" : k + 1 === d.folder.day ? "today" : ""}"></i>`).join("");
+  const work = d.work.map((w) => `<section class="work-block">
+      <div class="wb-head"><span class="type">${w.type}</span><span>${w.title}</span><span class="spacer"></span>
+        <button type="button" class="quickcheck" disabled title="Step 10b">Quick check</button></div>
+      ${w.q ? `<p class="question">${w.q}</p>` : ""}
+      ${w.crit.length ? `<h3 class="label">Success criteria</h3><ul class="criteria">${w.crit.map((t) => `<li>${t}</li>`).join("")}</ul>` : ""}
+    </section>`).join("");
+  const mats = d.materials.map(([t, done], k) => `<div class="check${done ? " done" : ""}"><input type="checkbox" id="m${k}" ${done ? "checked" : ""}><label for="m${k}">${t}</label></div>`).join("");
+  body.innerHTML = `<div class="main">${head}
+      <p class="cv-sub"><span class="folder-line">${d.folder.name} · day ${d.folder.day} of ${d.folder.of}</span><span class="daybar" aria-hidden="true">${boxes}</span>
+        · <button type="button" class="link-button">Open folder in Plans</button></p>
+      ${work}
+    </div>
+    <aside class="right">
+      <section><h3 class="label">Materials</h3>${mats}</section>
+      <section><h3 class="label">Jobs</h3><ul class="plain small">${d.jobs.map((j) => `<li>${j}</li>`).join("")}</ul></section>
+      ${d.note ? `<section><h3 class="label">Note</h3><p class="small">${d.note}</p></section>` : ""}
+      <section><h3 class="label">Check in <span aria-hidden="true">·</span> private</h3>${d.checkIns.length
+        ? `<ul class="plain small">${d.checkIns.map(([n, why]) => `<li><strong>${n}</strong> <span class="muted">(${why})</span></li>`).join("")}</ul>`
+        : '<p class="muted small">No one today.</p>'}</section>
+    </aside>`;
+  body.querySelectorAll(".check input").forEach((b) => b.addEventListener("change", () => b.parentElement.classList.toggle("done", b.checked)));
+}
+
+function slidesFor(c, d) {
+  const out = [];
+  const doNow = d.work.find((w) => w.type === "Do-now");
+  if (doNow) out.push(["Do-now", `<p>${doNow.q}</p>`]);
+  out.push(["Jobs", `<ul>${d.jobs.map((j) => `<li>${j}</li>`).join("")}</ul>`]);
+  const crits = [...new Set(d.work.flatMap((w) => w.crit))];
+  if (crits.length) out.push(["Success criteria", `<ul>${crits.map((t) => `<li>${t}</li>`).join("")}</ul>`]);
+  const exit = d.work.find((w) => w.type === "Exit ticket");
+  if (exit) out.push(["Exit ticket", `<p>${exit.q}</p>`]);
+  return out;
+}
+
+function projectView() {
+  const c = CLASSES.find((x) => x.id === classId);
+  const d = dayFor(c, date);
+  const s = slidesFor(c, d);
+  slide = Math.max(0, Math.min(slide, s.length - 1));
+  const [title, text] = s[slide];
+  const dots = s.map((_, k) => `<span>${k === slide ? "●" : "○"}</span>`).join("");
+  const p = el(`<div class="project" id="project">
+      <div class="p-head"><span>${c.name}</span><span>${dayName(date)}</span></div>
+      <div class="p-body"><p class="p-title">${title}</p><div class="p-text">${text}</div></div>
+      <div class="p-foot"><span>${key("←")} ${key("→")} slides · ${key("Esc")} back</span><span class="dots" aria-hidden="true">${dots}</span><span>${slide + 1} of ${s.length}</span></div>
+    </div>`);
+  app.querySelector("#project")?.remove();
+  app.append(p);
+  app.querySelector("#project").addEventListener("click", () => { slide = (slide + 1) % s.length; projectView(); });
+}
+
+function render() {
+  app.querySelector("#project")?.remove();
+  toolbar();
+  (screen === "day" ? dayView : classView)();
+  message = "";
+  if (screen === "project") projectView(); // drawn over the Class view
+}
+
+// ── Actions ──
+function stepClass(dir) {
+  const list = today();
+  const i = list.findIndex((c) => c.id === classId);
+  const next = list[i + dir];
+  if (!next) { message = dir < 0 ? "That’s the first class today." : "That’s the last class today."; return; }
+  classId = next.id;
+}
+function stepMeeting(dir) {
+  const c = CLASSES.find((x) => x.id === classId);
+  const i = c.meets.indexOf(date);
+  const next = c.meets[i + dir];
+  if (!next) { message = "No more meetings this week in the mockup."; return; }
+  date = next;
+  message = `${shortDay(date)}`;
+}
+function openClass(id) {
+  const list = today();
+  classId = id ?? (list.find((c) => c.id === "a") ?? list[0]).id;
+  screen = "class";
+}
+function act(a) {
+  if (a === "prevClass") stepClass(-1);
+  if (a === "nextClass") stepClass(1);
+  if (a === "prevMeet") stepMeeting(-1);
+  if (a === "nextMeet") stepMeeting(1);
+  if (a === "back") screen = "day";
+  if (a === "project") { screen = "project"; slide = 0; }
+  if (a === "openClass") openClass();
+  if (a === "today") date = "2026-12-08";
+  if (a === "prevDay" || a === "nextDay") { const i = DAYS.indexOf(date) + (a === "prevDay" ? -1 : 1); if (DAYS[i]) date = DAYS[i]; }
+  render();
+}
+
+bar.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.act) act(b.dataset.act);
+  if (b.dataset.mode === "Day") { screen = "day"; render(); }
+  if (b.dataset.mode === "Class") { openClass(); render(); }
+});
+body.addEventListener("click", (e) => { const b = e.target.closest("[data-open]"); if (b) { openClass(b.dataset.open); render(); } });
+
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("input, textarea")) return;
+  if (screen === "project") {
+    const n = app.querySelectorAll("#project .dots span").length;
+    if (e.key === "Escape") { screen = "class"; render(); }
+    else if (e.key === "ArrowRight") { slide = Math.min(n - 1, slide + 1); projectView(); }
+    else if (e.key === "ArrowLeft") { slide = Math.max(0, slide - 1); projectView(); }
+    else return;
+    e.preventDefault(); return;
+  }
+  const map = screen === "class"
+    ? { ArrowLeft: e.shiftKey ? "prevMeet" : "prevClass", ArrowRight: e.shiftKey ? "nextMeet" : "nextClass", Escape: "back", p: "project", t: "today" }
+    : { ArrowLeft: "prevDay", ArrowRight: "nextDay", c: "openClass", t: "today" };
+  const a = map[e.key];
+  if (!a) return;
+  e.preventDefault();
+  act(a);
+});
+
+// Controls above the box.
+document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => {
+  date = "2026-12-08"; classId = "a"; slide = 0;
+  screen = b.dataset.go; render(); app.focus();
+}));
+document.querySelectorAll("[data-size]").forEach((b) => b.addEventListener("click", () => {
+  app.className = `app ${b.dataset.size}`;
+  document.querySelectorAll("[data-size]").forEach((x) => x.classList.toggle("on", x === b));
+}));
+document.getElementById("theme").addEventListener("click", () => {
+  const r = document.documentElement;
+  r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark";
+});
+if (matchMedia("(prefers-color-scheme: dark)").matches) document.documentElement.dataset.theme = "dark";
+render();
+</script>
+</body>
+</html>
