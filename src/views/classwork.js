@@ -32,6 +32,9 @@ import {
   createUnit,
   deleteUnit,
   duplicateUnit,
+  reuseUnit,
+  masterOf,
+  copiesOf,
   unitName,
   unitLength,
   listItems,
@@ -714,12 +717,16 @@ function createView(showDetail) {
       else selectOnClick(listSel, id)(event);
     };
     const unitButton = (t) => {
+      const master = masterOf(t.record, units);
+      const nested = master && listedIds.has(master.id);
       const button = draggable(
         h(
           "button",
-          { type: "button", class: `list-item${openParent(t.record.id) ? " open-parent" : ""}`, "data-id": t.record.id, "aria-pressed": pressed(t.record.id, t.record.id === unit?.id), onclick: clickOrOpen(t.record.id, editUnitLarge) },
-          h("span", {}, unitName(t.record)),
-          h("span", { class: "muted small list-detail" }, gradeText(t.record, bands)),
+          { type: "button", class: `list-item${nested ? " unit-copy" : ""}${openParent(t.record.id) ? " open-parent" : ""}`, "data-id": t.record.id, "aria-pressed": pressed(t.record.id, t.record.id === unit?.id), onclick: clickOrOpen(t.record.id, editUnitLarge) },
+          nested
+            ? h("span", {}, h("span", { "aria-hidden": "true" }, "└ "), h("span", { class: "visually-hidden" }, `${unitName(t.record)}: `), `${gradeText(t.record, bands)} copy`)
+            : h("span", {}, unitName(t.record)),
+          h("span", { class: "muted small list-detail" }, nested ? `copy of ${unitName(master)}` : master ? `${gradeText(t.record, bands)} · copy of ${unitName(master)}` : gradeText(t.record, bands)),
         ),
         t.record.id,
       );
@@ -756,7 +763,17 @@ function createView(showDetail) {
           t.record.id,
         ),
       );
-    const shownUnits = shown.filter((t) => t.kind === "unit");
+    // Units: masters, each followed by its copies for other grades
+    // (a copy whose master isn't listed stands on its own).
+    const unitsShown = shown.filter((t) => t.kind === "unit");
+    const listedIds = new Set(unitsShown.map((t) => t.record.id));
+    const nestedUnder = (t) => {
+      const master = masterOf(t.record, units);
+      return master && listedIds.has(master.id) ? master.id : null;
+    };
+    const shownUnits = unitsShown
+      .filter((t) => !nestedUnder(t))
+      .flatMap((t) => [t, ...unitsShown.filter((c) => nestedUnder(c) === t.record.id).sort((a, b) => (a.record.createdAt ?? "").localeCompare(b.record.createdAt ?? ""))]);
     // Classwork: not in a unit first (newest first), then each unit's in
     // the order of the Units list and its timeline.
     const unitRank = new Map(units.map((u, i) => [u.id, i]));
@@ -773,16 +790,16 @@ function createView(showDetail) {
     const filtered = words || Object.values(filters).some(Boolean);
     // A section shows only when it has something; if both are empty, one
     // line says so.
-    const section = (key, title, cls, list, button) =>
+    const section = (key, title, cls, list, button, count = list.length) =>
       list.length
         ? [
-            sectionHead(key, `${title} (${list.length})`),
+            sectionHead(key, `${title} (${count})`),
             isOpen(key) ? h("ul", { class: `plain-list assignment-list ${cls}` }, list.map(button)) : null,
           ]
         : null;
     fill(
       lists,
-      section("sec:units", "Units", "units-list", shownUnits, unitButton),
+      section("sec:units", "Units", "units-list", shownUnits, unitButton, shownUnits.filter((t) => !nestedUnder(t)).length),
       section("sec:standalone", "Classwork", "classwork-list", shownWork, (t) => (t.kind === "item" ? itemButton(t) : unitItemButton(t))),
       shownUnits.length || shownWork.length ? null : h("p", { class: "muted small" }, filtered ? "Nothing matches." : isUserFolder(currentSource()) && currentSource().kind === "folder" ? keyed("This folder is empty. Drag units onto it, or select them and press {key:classwork-add-to-folder}.") : "Nothing here yet."),
     );
@@ -1675,6 +1692,7 @@ function createView(showDetail) {
 
     fill(main,
       h("div", { class: "page-heading" }, h("div", {}, heading, autosave.status)),
+      copyNote(unit),
       section(
         "u-basics",
         "Unit",
@@ -1695,6 +1713,7 @@ function createView(showDetail) {
       h(
         "div",
         { class: "button-row" },
+        h("button", { type: "button", onclick: () => reuseTheUnit() }, "Reuse for another grade… ", keyCaps(keyFor("classwork-reuse-unit"))),
         h("button", { type: "button", onclick: () => duplicateTheUnit() }, "Duplicate unit"),
         h("button", { type: "button", onclick: () => removeUnit() }, "Delete unit…"),
       ),
@@ -1904,6 +1923,43 @@ function createView(showDetail) {
     itemSel.only(null, { silent: true });
     await setSetting(SELECTION, { unitId: unit?.id ?? null, itemId: null });
     announce(`Deleted ${name}.`);
+  }
+
+  // On a copy: what it was based on (a link to open it). On a master:
+  // its copies for other grades.
+  function copyNote(u) {
+    const open = (other) => h("button", { type: "button", class: "link-button", onclick: () => openUnit(other.id) }, `${unitName(other)} (${gradeText(other, bands)})`);
+    const master = masterOf(u, units);
+    if (master) return h("p", { class: "muted small unit-copy-note" }, "Copy of ", open(master), ". Changing it won’t change the original.");
+    const copies = copiesOf(u, units);
+    if (!copies.length) return null;
+    return h("p", { class: "muted small unit-copy-note" }, "Reused for other grades: ", copies.flatMap((c, i) => [i ? ", " : null, open(c)]), ".");
+  }
+
+  // A copy of the open unit and its classwork for another grade. The copy
+  // opens, ready to edit; it remembers what it was based on.
+  async function reuseTheUnit() {
+    if (!unit) return cantDo(NO_UNIT_TO_REUSE);
+    await flushAll();
+    const source = unit;
+    const values = await openFormDialog({
+      title: `Reuse ${unitName(source)} for another grade`,
+      intro: "This copies the unit and its classwork. Edit the copy for the new grade: its standards, objectives and targets are its own. The original stays as it is.",
+      fields: [{
+        name: "grade",
+        label: "Grade level",
+        type: "select",
+        required: true,
+        value: "",
+        options: [{ value: "", label: "Choose a grade level" }, ...GRADES.filter((g) => g.id !== source.grade || source.gradeTo).map((g) => ({ value: g.id, label: g.label }))],
+      }],
+      submitLabel: "Make the copy",
+      validate: (v) => (v.grade ? null : "Choose a grade level."),
+    });
+    if (!values) return;
+    const copy = await reuseUnit(source, { grade: values.grade });
+    await setSetting(SELECTION, { unitId: copy.id, itemId: null });
+    announce(`Made a ${gradeText(copy, bands)} copy. You’re editing it now.`);
   }
 
   async function duplicateTheUnit() {
@@ -2167,6 +2223,7 @@ function createView(showDetail) {
       if (item) return removeItems([item.id]);
       return cantDo("Select a unit or classwork first.");
     },
+    reuseUnit: () => reuseTheUnit(),
     editLarge: () => (item ? editLarge(item.id) : unit ? editUnitLarge(unit.id) : cantDo("Open a unit or classwork first (click it in the list or on the timeline).")),
     editScoring: () => (itemEditor ? itemEditor.editScoring() : cantDo("Open a classwork item first (click it on the timeline or in the list).")),
     schedule: () => (unit ? scheduleUnitFlow() : item ? scheduleStandaloneFlow() : cantDo("Open a unit or classwork first.")),
@@ -2186,6 +2243,7 @@ function createView(showDetail) {
   };
 }
 
+const NO_UNIT_TO_REUSE = "Open a unit first: click it in the Units list, then press {key:classwork-reuse-unit} to copy it for another grade.";
 const NO_UNIT = "Open a unit first (or {key:classwork-new-standalone} for classwork not in a unit).";
 
 export const classworkPage = {
@@ -2198,6 +2256,7 @@ export const classworkPage = {
         { ids: ["classwork-add-item"], text: "Add classwork to the open unit" },
         { ids: ["classwork-add-objective"], text: "Add an objective to the open unit" },
         { ids: ["classwork-new-standalone"], text: "New classwork, not in a unit" },
+        { ids: ["classwork-reuse-unit"], text: "Reuse the open unit for another grade (a copy that remembers its original)" },
       ],
     },
     {
@@ -2232,6 +2291,7 @@ export const classworkPage = {
     { id: "classwork-add-item", key: "i", label: "+ Add classwork", description: "Add classwork to the open unit", run: () => view?.addItem() },
     { id: "classwork-add-objective", key: "o", label: "+ Add objective", description: "Add an objective to the open unit", run: () => view?.addObjective(), toolbar: false },
     { id: "classwork-new-standalone", key: "Shift+N", label: "+ Classwork", description: "New classwork, not in a unit", run: () => view?.newStandalone() },
+    { id: "classwork-reuse-unit", key: "Shift+R", label: "Reuse for another grade…", description: "Copy the open unit and its classwork for another grade", run: () => view?.reuseUnit(), toolbar: false },
     { id: "classwork-add-to-folder", key: "f", label: "Add to folder…", description: "Add the selected (or open) unit or classwork to folders", run: () => view?.addToFolder() },
     { id: "classwork-schedule", key: "Shift+S", label: "Schedule…", description: "Schedule the open unit (or classwork) for classes", run: () => view?.schedule() },
     { id: "classwork-print-slips", key: "Shift+P", label: "Print slips…", description: "Print the selected do-now or exit ticket as half-page slips", run: () => view?.printSlips() },

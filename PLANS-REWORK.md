@@ -50,8 +50,9 @@ the unit, or drop them.
   panel. Jesse approves or adjusts before any building. No app code.
   (Approved 2026-12-08: mockups/plans-folders.html; details in DECISIONS.md.
   Old sorting folders are now shelves.)
-- [ ] 4. Data: "based on" link on copies, "Reuse unit for another grade…"
+- [x] 4. Data: "based on" link on copies, "Reuse unit for another grade…"
   (copies the unit and its pages), lists show masters only. Tests.
+  (Done 2026-12-08: Shift+R in today's Plans; details in DECISIONS.md.)
 - [ ] 5. Build the shelf view (folders grid; left panel with shelves and
   smart shelves, replacing sorting folders) and the folder cover (unit info,
   stack of sheets to open it), with the path line (Shelf ▸ Fiber art ▸

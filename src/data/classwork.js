@@ -1,13 +1,15 @@
 // Units and classwork.
 //
 // unit: { id, title, grade, objectives, standardIds, targetIds,
-//         materials, links, createdAt }
+//         materials, links, basedOn, createdAt }
 //   A unit of work, e.g. "Coil pots", planned once and used by any class.
 //   objectives: [{ id, text, standardIds, targetIds }]
 //     What students will learn. An objective's standards are some of the
 //     unit's standards; its targets are some of the unit's targets, and a
 //     target is tied to one objective at most. (Units from before 2026-12-07
 //     had one `objective` text; withObjectives turns it into a list.)
+//   basedOn: for a copy made for another grade, the master unit's id
+//     (see "Masters and copies")
 //
 // item: { id, unitId, title, type, startDay, days, prompt, notes,
 //         standardIds, targetIds, grade, createdAt }
@@ -15,6 +17,8 @@
 //   it starts on class day `startDay` (1 = the unit's first day) and lasts
 //   `days` class days. Items may overlap. A standalone item has
 //   unitId = null and its own grade (for choosing standards).
+//   basedOn: in a unit reused for another grade, the classwork it was
+//   copied from (see "Masters and copies")
 //   prompt: the question, for do-nows and exit tickets
 //   notes:  lesson notes ("Day 2: practice rolling coils")
 //
@@ -127,17 +131,52 @@ export function deleteUnit(unitId) {
   return deleteUnits([unitId]);
 }
 
-// Copies the unit and all its classwork.
-export async function duplicateUnit(unit) {
-  const items = await listItems(unit.id);
-  const { id, updatedAt, ...copy } = unit;
+// Copies the unit and all its classwork, in one Undo step.
+//   changes: fields the copy gets instead (title, grade...)
+//   link: the copy remembers what it was based on (see reuseUnit)
+async function copyUnit(unit, changes, { label, link = false }) {
   const now = new Date().toISOString();
-  const saved = await saveUnit({ ...copy, title: `${unit.title || "Untitled unit"} (copy)`, createdAt: now });
-  for (const item of items) {
-    const { id: itemId, updatedAt: u, ...itemCopy } = item;
-    await saveItem({ ...itemCopy, unitId: saved.id, createdAt: now });
-  }
-  return saved;
+  return write(["units", "assignments"], async (tx) => {
+    const items = await tx.objectStore("assignments").index("unitId").getAll(unit.id);
+    const { id, updatedAt, ...rest } = unit;
+    const copy = tidyObjectives(withObjectives({ ...rest, ...changes, id: newId(), createdAt: now, updatedAt: now }));
+    await tx.objectStore("units").put(copy);
+    for (const item of items) {
+      const { id: itemId, updatedAt: u, ...itemRest } = item;
+      const itemCopy = { ...itemRest, id: newId(), unitId: copy.id, createdAt: now, updatedAt: now };
+      if (link) itemCopy.basedOn = itemId;
+      await tx.objectStore("assignments").put(itemCopy);
+    }
+    return copy;
+  }, { label });
+}
+
+export function duplicateUnit(unit) {
+  return copyUnit(unit, { title: `${unit.title || "Untitled unit"} (copy)` }, { label: "Duplicate unit" });
+}
+
+// ── Masters and copies ─────────────────────
+// A unit can be reused for another grade (Fiber art for 5th grade, then
+// a copy for 3rd grade). The copy is edited freely; it only remembers what
+// it was based on: unit.basedOn is the master's id (and each copied
+// classwork's basedOn is the classwork it came from). Lists show masters,
+// with their copies under them. A copy of a copy points at the master, so
+// there is only ever one level. If the master is deleted, its copies stay
+// and are listed as masters themselves.
+
+// The unit's master, if it is a copy and the master still exists.
+export const masterOf = (unit, units) => (unit?.basedOn ? units.find((u) => u.id === unit.basedOn) ?? null : null);
+
+// Copies of this unit (oldest first).
+export const copiesOf = (unit, units) =>
+  units.filter((u) => u.basedOn === unit.id).sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? ""));
+
+// Copies the unit and its classwork for another grade (grade, gradeTo).
+// The copy keeps the title, standards, objectives and targets as a rough
+// start; the teacher edits them for the new grade.
+export async function reuseUnit(unit, { grade, gradeTo = "" }) {
+  const masterId = unit.basedOn && (await get("units", unit.basedOn)) ? unit.basedOn : unit.id;
+  return copyUnit(unit, { grade, gradeTo, basedOn: masterId }, { label: "Reuse unit for another grade", link: true });
 }
 
 export function unitName(u) {

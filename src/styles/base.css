@@ -1044,6 +1044,11 @@ textarea {
   display: block;
 }
 
+/* A unit's copy for another grade, listed under its master. */
+.list-item.unit-copy {
+  padding-left: var(--space-4);
+}
+
 .chip-list {
   list-style: none;
   margin: 0 0 var(--space-3);
