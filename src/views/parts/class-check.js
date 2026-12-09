@@ -154,20 +154,36 @@ export function openClassCheck({ classId, title, date, item, criteria, saved, ro
     const root = document.documentElement;
     const canFull = !!(root.requestFullscreen ?? root.webkitRequestFullscreen);
     if (!canFull) fullButton.hidden = true;
+    // Going in or out of full screen, some browsers (Safari) close the
+    // class check or bury it under the page. keepOpen tells the close
+    // handler below to open it again on top instead of saving.
+    let keepOpen = false;
+    let lastFocus = null;
+    dialog.addEventListener("focusin", (e) => (lastFocus = e.target));
     fullButton.addEventListener("click", () => {
+      keepOpen = true;
       const inFull = document.fullscreenElement || document.webkitFullscreenElement;
-      if (inFull) (document.exitFullscreen ?? document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
-      else {
-        try {
-          Promise.resolve((root.requestFullscreen ?? root.webkitRequestFullscreen).call(root)).catch(() => {});
-        } catch {
-          // fine: the window already fills the page
-        }
+      const leave = () => (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
+      const enter = () => (root.requestFullscreen ?? root.webkitRequestFullscreen).call(root);
+      try {
+        Promise.resolve(inFull ? leave() : enter()).catch(() => (keepOpen = false));
+      } catch {
+        keepOpen = false; // fine: the window already fills the page
       }
     });
     const onFull = () => {
       fullButton.textContent = document.fullscreenElement || document.webkitFullscreenElement ? "Leave full screen" : "Full screen";
+      // Put it back on top of the page (close + open again, not saved).
+      if (!dialog.isConnected) return;
+      keepOpen = true;
+      if (dialog.open) dialog.close();
+      else reopen();
     };
+    function reopen() {
+      keepOpen = false;
+      if (!dialog.open) dialog.showModal();
+      (lastFocus?.isConnected ? lastFocus : fullButton).focus();
+    }
     document.addEventListener("fullscreenchange", onFull);
     document.addEventListener("webkitfullscreenchange", onFull);
 
@@ -181,6 +197,7 @@ export function openClassCheck({ classId, title, date, item, criteria, saved, ro
     });
     done.addEventListener("click", () => dialog.close());
     dialog.addEventListener("close", async () => {
+      if (keepOpen) return reopen();
       document.removeEventListener("fullscreenchange", onFull);
       document.removeEventListener("webkitfullscreenchange", onFull);
       if (document.fullscreenElement === root || document.webkitFullscreenElement === root) {
