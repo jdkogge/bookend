@@ -15,6 +15,7 @@ import { clearUndo } from "../data/undo.js";
 import { guidesOn, setGuidesOn, pageKeysOn, setPageKeysOn } from "./parts/guides.js";
 import { APPEARANCE, getAppearance, setAppearance, resetAppearance } from "../ui/appearance.js";
 import { getThemeChoice, setThemeChoice } from "../ui/theme.js";
+import { orderedTabs, moveTab, resetTabOrder } from "../ui/page-order.js";
 
 // Appearance: changes show right away; saved for this computer.
 function appearanceSection() {
@@ -40,6 +41,7 @@ function appearanceSection() {
     h("h2", { class: "label", id: "appearance-heading" }, "Appearance"),
     h("p", { class: "muted small" }, "Changes show right away and are saved for this computer. Every color combination keeps text readable."),
     body,
+    pageOrderList(),
     h(
       "button",
       {
@@ -48,12 +50,46 @@ function appearanceSection() {
         onclick: () => {
           resetAppearance();
           setThemeChoice("system");
+          resetTabOrder();
           draw();
         },
       },
       "Back to the defaults",
     ),
   );
+}
+
+// The order of the page tabs, with ↑/↓ buttons (the same as dragging a
+// tab in the header, but from the keyboard).
+function pageOrderList() {
+  const list = h("ol", { class: "plain-list page-order", "aria-labelledby": "page-order-heading" });
+  function draw(focusId) {
+    const tabs = orderedTabs();
+    fill(
+      list,
+      tabs.map((page, i) =>
+        h(
+          "li",
+          { class: "page-order-row" },
+          h("span", { class: "tab-glyph", "aria-hidden": "true" }, page.glyph + "\uFE0E"),
+          h("span", { class: "page-order-name" }, page.title),
+          h("button", { type: "button", class: "small-button", id: `page-up-${page.path}`, "aria-label": `Move ${page.title} up`, disabled: i === 0, onclick: () => move(page, -1) }, "↑"),
+          h("button", { type: "button", class: "small-button", id: `page-down-${page.path}`, "aria-label": `Move ${page.title} down`, disabled: i === tabs.length - 1, onclick: () => move(page, 1) }, "↓"),
+        ),
+      ),
+    );
+    // Keep the keyboard on the page that moved (on the other button when
+    // this one just became disabled at the top or bottom).
+    const button = focusId && document.getElementById(focusId);
+    if (button) (button.disabled ? button.parentElement.querySelector("button:not([disabled])") : button)?.focus();
+  }
+  function move(page, direction) {
+    moveTab(page.path, direction);
+    draw(`page-${direction < 0 ? "up" : "down"}-${page.path}`);
+  }
+  draw();
+  document.addEventListener("taborderchange", () => list.isConnected && draw());
+  return h("div", { class: "page-order-box" }, h("h3", { class: "label", id: "page-order-heading" }, "Page order"), h("p", { class: "muted small" }, "The order of the tabs at the top. You can also drag a tab to move it."), list);
 }
 import { scheduleSections } from "./schedule-settings.js";
 import { makeCollapsible } from "../ui/collapsible.js";
@@ -530,7 +566,7 @@ const GROUPS = [
   {
     title: "This computer",
     sections: [
-      ["appearance", "◐", "Appearance", "Theme, font, and colors"],
+      ["appearance", "◐", "Appearance", "Theme, font, colors, and page order"],
       ["guides", "→", "Guides", "Step-by-step help for new plans"],
     ],
   },

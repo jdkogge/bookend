@@ -1,5 +1,5 @@
 // Appearance: font, background, highlight color, panel contrast, and
-// the order students are listed in on the Classes page.
+// the order students are listed in on the Students page.
 // A preference for this computer (like light/dark), kept in localStorage
 // and applied to <html> as data-* attributes that theme.css reads.
 // index.html applies the saved choices before the page draws.
@@ -51,7 +51,7 @@ export const APPEARANCE = [
   },
   {
     // Not a look, but a display preference for this computer: the order of
-    // students on the Classes page.
+    // students on the Students page.
     key: "nameOrder",
     label: "Sort students by",
     options: [

@@ -976,7 +976,7 @@ function createView(showDetail, setPanels) {
     if (!unit) return;
     await unitSave?.flush();
     if (!classes.length) {
-      cantDo("Add a class first (Classes tab).");
+      cantDo("Add a class first (Students tab).");
       return;
     }
     const entries = await openScheduleDialog({
@@ -997,7 +997,7 @@ function createView(showDetail, setPanels) {
   async function scheduleStandaloneFlow() {
     if (unit || !item) return;
     await itemSave?.flush();
-    if (!classes.length) return cantDo("Add a class first (Classes tab).");
+    if (!classes.length) return cantDo("Add a class first (Students tab).");
     const entries = await openScheduleDialog({
       title: `Schedule ${itemName(item)}`,
       intro: "Click classes to choose them (Shift-click for a range), then check each date.",

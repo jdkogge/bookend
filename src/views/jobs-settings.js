@@ -6,7 +6,7 @@
 // classwork. A job with nothing set sleeps: it stays here but shows
 // nowhere. Not by classwork type: not every lesson needs a table wiper.
 // Jobs move on to new students every week (or school day) by themselves,
-// and any class's week can be changed by hand on Classes.
+// and any class's week can be changed by hand on Students.
 
 import { h, fill, whileConnected } from "../ui/dom.js";
 import { confirmAction } from "../ui/confirm.js";
@@ -78,7 +78,7 @@ function jobListSection({ table }) {
     h("h2", { class: "label", id: `${id}-heading` }, table ? "Table jobs" : "Jobs"),
     table
       ? h("p", { class: "small" }, "Jobs done by one seat at every table, like “Reds get clay”. Students learn which seat is theirs, so no seating chart is needed. The seat moves on each time jobs rotate.")
-      : h("p", { class: "small" }, "Jobs for students, like Materials helper. See who has which job on the Classes tab."),
+      : h("p", { class: "small" }, "Jobs for students, like Materials helper. See who has which job on the Students tab."),
     h("p", { class: "small" }, "Use ", h("strong", {}, "Where used…"), ` to pick the classes or days for a job (${table ? "Clay getter" : "Clay collector"} on clay days), or for a whole group. Jobs used nowhere are dimmed and skipped.`),
     table ? h("p", {}, h("label", {}, "Seats are named by ", seatKind), " ", seatCount, " ", seatNames) : null,
     h(

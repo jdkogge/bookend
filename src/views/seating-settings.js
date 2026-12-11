@@ -22,7 +22,7 @@ export function seatingSection() {
 
   async function refresh() {
     const [classes, students, seats] = await Promise.all([listClasses(), getAll("students"), tableSeats()]);
-    if (!classes.length) return fill(list, h("li", { class: "muted small" }, "No classes yet. Add them on the Classes tab."));
+    if (!classes.length) return fill(list, h("li", { class: "muted small" }, "No classes yet. Add them on the Students tab."));
     fill(
       list,
       classes.map((klass) => {
@@ -30,7 +30,7 @@ export function seatingSection() {
         const placed = roster.filter((s) => Number.isInteger(s.table) && Number.isInteger(s.seat)).length;
         const status = klass.seated ? `Assigned seats · ${placed} of ${roster.length} placed` : "Students choose their seats";
         const open = () =>
-          roster.length ? openSeatingDialog(klass, roster, seats) : cantDo(`No students in ${klass.name} yet. Add them on the Classes tab first.`);
+          roster.length ? openSeatingDialog(klass, roster, seats) : cantDo(`No students in ${klass.name} yet. Add them on the Students tab first.`);
         return h(
           "li",
           { class: "flag-row" },

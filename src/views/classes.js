@@ -294,7 +294,7 @@ function createView(showDetail) {
     shownClassId = klass?.id ?? null;
     if (!klass) {
       fill(main,
-        h("h1", { class: "visually-hidden" }, "Classes"), // the tab already says it
+        h("h1", { class: "visually-hidden" }, "Students"), // the tab already says it
         h("p", {}, "No classes yet. Add your first class to start a roster."),
         h("button", { type: "button", onclick: () => classForm() }, "+ New class ", keyCaps(keyFor("classes-new"))),
       );
@@ -580,8 +580,12 @@ function createView(showDetail) {
   };
 }
 
+// The Students page (first called Classes; its path and file keep the old
+// name). All of it is about students, so the whole tab hides in student view.
 export const classesPage = {
   path: "classes",
+  aliases: ["students"],
+  private: true, // hidden in student view (src/ui/student-view.js)
   cheatSheet: [
     {
       title: "Students",
@@ -602,7 +606,7 @@ export const classesPage = {
       ],
     },
   ],
-  title: "Classes",
+  title: "Students",
   glyph: "☷",
   shortcut: "c",
   actions: [

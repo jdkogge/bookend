@@ -180,7 +180,7 @@ function createView(showDetail) {
 
   function renderLeft() {
     if (!data.classes.length) {
-      fill(left, h("p", { class: "muted small" }, "No classes yet. Add them in the Classes tab."));
+      fill(left, h("p", { class: "muted small" }, "No classes yet. Add them in the Students tab."));
       return;
     }
     const classSelect = h(
@@ -272,8 +272,8 @@ function createView(showDetail) {
   // ↑/↓ through "Class overview" and the roster. In the Assignment view
   // only through the roster, so the classwork stays in view.
   function step(by) {
-    if (!data?.classes?.length) return cantDo("No classes yet. Add them on the Classes tab.");
-    if (!students.length) return cantDo("This class has no students yet. Add them on the Classes tab.");
+    if (!data?.classes?.length) return cantDo("No classes yet. Add them on the Students tab.");
+    if (!students.length) return cantDo("This class has no students yet. Add them on the Students tab.");
     const ids = [...(mode === "assignment" ? [] : [null]), ...students.map((s) => s.id)];
     const i = ids.indexOf(chosenId());
     select(ids[Math.max(0, Math.min(ids.length - 1, i < 0 ? (by > 0 ? 0 : ids.length - 1) : i + by))]);
@@ -281,7 +281,7 @@ function createView(showDetail) {
 
   // V: Class overview → Student → Assignment → Class overview.
   function cycleView() {
-    if (!data?.classes?.length) return cantDo("No classes yet. Add them on the Classes tab.");
+    if (!data?.classes?.length) return cantDo("No classes yet. Add them on the Students tab.");
     // (Student view skips the Student view: class overview ⇄ assignment.)
     const views = isStudentView() ? VIEWS.filter((v) => v !== "student") : VIEWS;
     const next = views[(views.indexOf(mode) + 1) % views.length];
@@ -292,7 +292,7 @@ function createView(showDetail) {
   // ←/→ through the classwork (oldest to newest). From another view they
   // open the Assignment view first.
   function stepTask(by) {
-    if (!data?.classes?.length) return cantDo("No classes yet. Add them on the Classes tab.");
+    if (!data?.classes?.length) return cantDo("No classes yet. Add them on the Students tab.");
     if (!tasks.length) return cantDo("No graded work in this period yet. Grade some work, or choose a longer period.");
     if (mode !== "assignment") return setMode("assignment");
     const i = tasks.findIndex((t) => t.key === taskKey);
@@ -308,7 +308,7 @@ function createView(showDetail) {
   }
 
   function stepClass(by) {
-    if (!data?.classes?.length) return cantDo("No classes yet. Add them on the Classes tab.");
+    if (!data?.classes?.length) return cantDo("No classes yet. Add them on the Students tab.");
     if (data.classes.length === 1) return cantDo("This is your only class.");
     const i = data.classes.findIndex((k) => k.id === classId);
     const next = data.classes[Math.max(0, Math.min(data.classes.length - 1, i + by))];
@@ -1065,7 +1065,7 @@ function createView(showDetail) {
   // turned into plain text. The class overview prints sideways (landscape)
   // so more classwork fits across.
   function printView() {
-    if (!data?.classes?.length) return cantDo("No classes yet. Add them on the Classes tab.");
+    if (!data?.classes?.length) return cantDo("No classes yet. Add them on the Students tab.");
     const copy = main.cloneNode(true);
     for (const select of copy.querySelectorAll("select")) select.replaceWith(h("span", {}, select.selectedOptions[0]?.textContent ?? ""));
     for (const el of copy.querySelectorAll(".data-overview-link")) el.remove();

@@ -1,4 +1,4 @@
-// The notes part of a student's side panel on the Classes tab:
+// The notes part of a student's side panel on the Students tab:
 //   About   one always-visible note (seating, accommodations...), autosaved
 //   Notes   a dated log, newest first; a note can be marked "Check in",
 //           which lists the student on the Schedule's Day view until done.

@@ -383,7 +383,7 @@ export async function openUnitGuide(unitId, { allAtOnce = false } = {}) {
                   }
                 },
               },
-              classes.length ? "Choose classes…" : "Add classes first (Classes tab)",
+              classes.length ? "Choose classes…" : "Add classes first (Students tab)",
             ),
           );
         }
@@ -550,7 +550,7 @@ export async function openItemGuide(itemId, { allAtOnce = false } = {}) {
                         }
                       },
                     },
-                    classes.length ? "Choose classes…" : "Add classes first (Classes tab)",
+                    classes.length ? "Choose classes…" : "Add classes first (Students tab)",
                   ),
                 );
               }

@@ -115,7 +115,7 @@ function welcomeContent() {
         h("button", { type: "button", onclick: () => editScheduleSettings(settings) }, "Set school year and schedule"),
       ),
       item(periods.length > 0, "Bell schedule", "Your periods and their times.", link("#/settings/bell-schedule", "Add periods")),
-      item(classes.length > 0, "Classes", "Add each class you teach, then type or paste its roster.", link("#/classes", "Go to Classes")),
+      item(classes.length > 0, "Classes", "Add each class you teach, then type or paste its roster.", link("#/classes", "Go to Students")),
       item(
         groups.length > 0,
         words.groups,

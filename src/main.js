@@ -17,6 +17,7 @@ import { initTheme, toggleTheme } from "./ui/theme.js";
 import { initKeyboard, registerShortcut, setActiveScope } from "./ui/keyboard.js";
 import { openCheatSheet } from "./ui/cheatsheet.js";
 import { renderHeader, markCurrentPage } from "./ui/header.js";
+import { setTabPages } from "./ui/page-order.js";
 import { renderToolbar } from "./ui/toolbar.js";
 import { createWorkspace } from "./ui/layout.js";
 import { goTo, onNavigate } from "./ui/navigate.js";
@@ -45,6 +46,7 @@ import { setCheatSheetLayout, setEverywhereLayout } from "./ui/cheatsheet.js";
 const tabs = [calendarPage, classworkPage, classesPage, gradesPage, dataPage];
 const pages = [...tabs, settingsPage, welcomePage, aboutPage, licensesPage];
 const defaultPage = calendarPage;
+setTabPages(tabs); // the teacher can reorder them (ui/page-order.js)
 
 let workspace = null; // the current page's panels, if it has them
 let currentPath = null; // the page being shown
@@ -120,7 +122,7 @@ const toolbarSlot = h("div", { class: "toolbar-slot" });
 const main = h("main", { id: "main", tabindex: "-1" });
 document
   .getElementById("app")
-  .append(renderHeader(tabs, settingsPage), toolbarSlot, ...createProblemNotices(), createUpdateNotice(), createBackupReminder(), main);
+  .append(renderHeader(settingsPage), toolbarSlot, ...createProblemNotices(), createUpdateNotice(), createBackupReminder(), main);
 
 // Ask the browser not to clear our data when space is low.
 requestPersistentStorage().catch(() => {});

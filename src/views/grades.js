@@ -356,7 +356,7 @@ function createView(showDetail) {
 
     if (!students.length) {
       main.classList.remove("is-pages");
-      fill(main, head, h("p", { class: "muted" }, "This class has no students yet. Add them in the Classes tab."));
+      fill(main, head, h("p", { class: "muted" }, "This class has no students yet. Add them in the Students tab."));
       return;
     }
 
@@ -743,7 +743,7 @@ function createView(showDetail) {
   // Is there classwork open (with students)? If not, say what to do.
   function needTask() {
     if (!task) return cantDo(tasks.length ? "Choose classwork on the left first." : NO_TASKS);
-    if (!students.length) return cantDo("This class has no students yet. Add them on the Classes tab.");
+    if (!students.length) return cantDo("This class has no students yet. Add them on the Students tab.");
     return true;
   }
 

@@ -1,4 +1,4 @@
-// The Jobs box on the Classes tab: who has which job this week (or today,
+// The Jobs box on the Students tab: who has which job this week (or today,
 // when jobs rotate daily), with ← / → for other weeks or days and
 // "Change…" to set one by hand. Only the jobs this class needs then are
 // listed (sleeping jobs and jobs for other classes or other work aren't).

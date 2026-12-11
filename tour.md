@@ -26,7 +26,7 @@ Here are the main parts of Bookended. Press {key:ArrowRight} or {key:Enter} for 
 
 ## Your pages
 @ .app-tabs
-Schedule, Plans, Classes, Grades, and Data. Each tab has a key: {key:go-calendar} {key:go-classwork} {key:go-classes} {key:go-grades} {key:go-data}.
+Schedule, Plans, Students, Grades, and Data. Each tab has a key: {key:go-calendar} {key:go-classwork} {key:go-classes} {key:go-grades} {key:go-data}. Drag a tab to move it (or use Setup → Appearance).
 
 ## Actions and keys
 @ .toolbar
@@ -106,7 +106,7 @@ Every student’s scores, insights, and how the class is doing on each standard 
 @ .toolbar
 **Export grades…** ({key:data-export}) makes a CSV for your gradebook. **Print…** ({key:data-print}) prints what’s on screen, and in the Assignment view **Curve…** ({key:data-curve}) adjusts scores.
 
-# Classes
+# Students
 
 ## Your classes
 @ .side-panel-left
