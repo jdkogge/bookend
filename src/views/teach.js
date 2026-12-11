@@ -54,6 +54,7 @@ import {
   moveBlock,
   shorthand,
   jobAtStart,
+  jobToFinish,
   newLine,
   doneOn,
   setDone,
@@ -340,6 +341,20 @@ function createView(showDetail, setPanels) {
   // The lines of the step being changed, each a text box with its kind.
   function lineEditor() {
     const box = h("div", { class: "lines-edit" });
+    const c = current();
+    const jobs = extras.jobData.jobs;
+    // Under a Job line: who has the job it starts with, or the job Tab would finish.
+    const jobHint = (ln) => {
+      if (ln.kind !== "job") return "";
+      const found = jobAtStart(ln.text, jobs);
+      if (found) {
+        const row = c?.jobs.find((r) => r.job.id === found.job.id);
+        const who = row && !row.job.perTable ? row.students.map((x) => x.short ?? x.name).join(", ") : "";
+        return `✓ ${found.job.name.trim()}${who ? `: ${who}` : ""}`;
+      }
+      const next = jobToFinish(ln.text, jobs);
+      return next ? keyed(`{key:Tab} ${next.name.trim()}`) : "";
+    };
     const draw = (focusAt = null, caret = null) => {
       fill(box, draft.lines.map((ln, i) => lineRow(ln, i)));
       if (focusAt != null) {
@@ -359,6 +374,7 @@ function createView(showDetail, setPanels) {
       ta.addEventListener("input", () => {
         const sh = shorthand(ta.value);
         ln.text = sh ? sh.text : ta.value;
+        fill(hint, jobHint(ln));
         if (sh) {
           // "say:" typed at the start: the line becomes a Say line and the cursor stays put.
           ln.kind = sh.kind;
@@ -385,6 +401,11 @@ function createView(showDetail, setPanels) {
           prev.text += ta.value;
           draft.lines.splice(i, 1);
           draw(i - 1, caret);
+        } else if (e.key === "Tab" && !e.shiftKey && ln.kind === "job" && atEnd && jobToFinish(ln.text, jobs)) {
+          // Tab finishes a job's name.
+          e.preventDefault();
+          ln.text = `${jobToFinish(ln.text, jobs).name.trim()} `;
+          draw(i, ln.text.length);
         } else if (e.key === "Tab") {
           e.preventDefault();
           ln.indent = Math.max(0, Math.min(3, ln.indent + (e.shiftKey ? -1 : 1)));
@@ -398,7 +419,8 @@ function createView(showDetail, setPanels) {
         }
       });
       queueMicrotask(() => autoGrow(ta));
-      return h("div", { class: `line-edit kind-${ln.kind}`, style: `--indent:${ln.indent}` }, kind, ta);
+      const hint = h("span", { class: "job-hint muted small" }, jobHint(ln));
+      return h("div", { class: `line-edit kind-${ln.kind}`, style: `--indent:${ln.indent}` }, kind, ta, hint);
     };
     draw();
     return box;

@@ -232,14 +232,34 @@ export function shorthand(text) {
   return m ? { kind: m[1].toLowerCase(), text: text.slice(m[0].length) } : null;
 }
 
+// A job's name without a trailing "(s)": "Artwork manager(s)" → "Artwork manager".
+const jobBase = (name) => name.trim().replace(/\s*\(s\)$/i, "");
+
+// How much of t (lowercase) is this job's name: the name, or with "s" or
+// "(s)" after it ("Artwork managers pass out…"); 0 when it isn't there.
+function jobLength(t, job) {
+  const base = jobBase(job.name).toLowerCase();
+  if (!base) return 0;
+  for (const name of [`${base}(s)`, `${base}s`, base])
+    if (t.startsWith(name) && !/[a-z0-9]/i.test(t.charAt(name.length))) return name.length;
+  return 0;
+}
+
 // A Job line starting with a job's name: { job, rest }. jobs: [{ name }].
 // The longest name wins ("Line leader" over "Line").
 export function jobAtStart(text, jobs) {
+  const start = text.trimStart();
+  const t = start.toLowerCase();
+  const job = [...jobs].sort((a, b) => jobBase(b.name).length - jobBase(a.name).length).find((j) => jobLength(t, j));
+  return job ? { job, rest: start.slice(jobLength(t, job)) } : null;
+}
+
+// The job a Job line's first letters could be finished as with Tab
+// ("Art" → "Artwork manager(s)"), or null.
+export function jobToFinish(text, jobs) {
   const t = text.trimStart().toLowerCase();
-  const job = [...jobs]
-    .sort((a, b) => b.name.length - a.name.length)
-    .find((j) => j.name.trim() && t.startsWith(j.name.trim().toLowerCase()) && !/[a-z0-9]/i.test(t.charAt(j.name.trim().length)));
-  return job ? { job, rest: text.trimStart().slice(job.name.trim().length) } : null;
+  if (!t || jobAtStart(text, jobs)) return null;
+  return [...jobs].sort((a, b) => a.name.localeCompare(b.name)).find((j) => j.name.trim().toLowerCase().startsWith(t)) ?? null;
 }
 
 // ── Ticks (per class meeting) ─────────────

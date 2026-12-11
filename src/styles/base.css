@@ -4151,10 +4151,16 @@ select.flag-filter {
   color: var(--color-muted);
 }
 .job {
-  border-bottom: var(--border-width) solid var(--color-border-strong);
+  font-weight: bold;
 }
 .job small {
   color: var(--color-muted);
+}
+.job-hint {
+  grid-column: 2;
+}
+.job-hint:empty {
+  display: none;
 }
 .inline-act {
   margin-left: var(--space-1);
