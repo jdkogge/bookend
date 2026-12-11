@@ -92,6 +92,23 @@ export function unique(names) {
   });
 }
 
+// Material sets as names an Out or Away line can use, each standing for
+// every material in its set: "Clay set" always, and the set's own name
+// ("Glazing") too when no material has that name (a set "Clay" holding
+// clay: "clay" is the material, "clay set" the whole set).
+// Returns a Map: the name → the set's materials.
+export function setNames(materials, m = cache) {
+  const refs = new Map();
+  for (const s of m.sets) {
+    const name = String(s.name ?? "").trim();
+    const items = linesOf(s.items);
+    if (!name || !items.length) continue;
+    if (!/\bset$/i.test(name)) refs.set(`${name} set`, items);
+    if (!materials.some((x) => sameMaterial(x, name))) refs.set(name, items);
+  }
+  return refs;
+}
+
 // The materials named in a line of text ("Tool managers get pencils and
 // clay" → ["pencils", "clay"]), as known names. A longer name wins over
 // a shorter one inside it ("clay tools" over "clay").

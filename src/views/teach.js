@@ -10,7 +10,8 @@
 //              kind (Say, Cue, Do, CFU, Job, Out, Away, Pause, Note) in
 //              the margin. Out and Away lines say which materials go on
 //              or off the tables, so each section shows what's on the
-//              tables by its end, with a warning when two materials that
+//              tables by its end (a material set's name, or "Clay
+//              set", puts all its materials out), with a warning when two materials that
 //              aren't used together (Setup → Material sets) are out.
 //              A day with no script offers ways to start one.
 // Right panel: Documents and Preparation (the script's own lines, things
@@ -65,7 +66,7 @@ import {
   doneOn,
   setDone,
 } from "../data/scripts.js";
-import { loadMaterialSets, cachedMaterialSets, setMaterials, unique, baseName, sameMaterial, materialsIn, materialToFinish, clashes } from "../data/materials.js";
+import { loadMaterialSets, cachedMaterialSets, setMaterials, setNames, unique, baseName, sameMaterial, materialsIn, materialToFinish, clashes } from "../data/materials.js";
 
 let view = null;
 let pending = null; // { classId, date } to open next (from the Calendar)
@@ -85,12 +86,23 @@ const DEFAULT_LENGTH = 45; // a class with no period in the bell schedule
 const onTableKind = (kind) => kind === "out" || kind === "away";
 
 // The materials of a class's day (its classwork and folder), then every
-// material in Setup's sets and "not used together" pairs. Out and Away
-// lines know these names; Tab finishes them, the day's first.
-function knownMaterials(c) {
+// material in Setup's sets and "not used together" pairs, then the sets'
+// names (a set's name stands for all its materials). Out and Away lines
+// know these names; Tab finishes them, the day's first.
+function dayMaterials(c) {
   if (!c) return [];
   const day = [...c.work.flatMap((w) => linesOf(w.item.materials)), ...c.units.filter((u) => !u.paused).flatMap((u) => linesOf(u.unit.materials))];
   return unique([...day, ...setMaterials(), ...cachedMaterialSets().apart.flat()]);
+}
+function knownMaterials(c) {
+  const mats = dayMaterials(c);
+  return unique([...mats, ...setNames(mats).keys()]);
+}
+// The materials a line's names put on (or take off) the tables: a set's
+// name becomes every material in it.
+function expandSets(c, names) {
+  const sets = setNames(dayMaterials(c));
+  return unique(names.flatMap((n) => sets.get(n) ?? [n]));
 }
 
 // The known materials in a line shown in bold.
@@ -136,7 +148,8 @@ function createView(showDetail, setPanels) {
 
   // What's on the tables, from the Out and Away lines in order: by the end
   // of each section ({ on, clash }) and after each step ("s:t" → on).
-  function tablesOf(L, known) {
+  function tablesOf(L, c) {
+    const known = knownMaterials(c);
     const jobs = extras.jobData.jobs;
     let on = [];
     let any = false;
@@ -148,7 +161,7 @@ function createView(showDetail, setPanels) {
         for (const ln of st.lines) {
           if (!onTableKind(ln.kind)) continue;
           any = true;
-          const mats = materialsIn(jobAtStart(ln.text, jobs)?.rest ?? ln.text, known);
+          const mats = expandSets(c, materialsIn(jobAtStart(ln.text, jobs)?.rest ?? ln.text, known));
           on = ln.kind === "out" ? unique([...on, ...mats]) : on.filter((n) => !mats.some((m) => sameMaterial(m, n)));
           for (const [a, b] of clashes(on)) if (!clash.some(([x, y]) => x === a && y === b)) clash.push([a, b]);
         }
@@ -430,7 +443,8 @@ function createView(showDetail, setPanels) {
         parts.push(h("span", {}, `✓ ${found.job.name.trim()}`, who ? [": ", who] : null));
       }
       if (onTableKind(ln.kind)) {
-        const mats = materialsIn(found?.rest ?? ln.text, known);
+        const sets = setNames(dayMaterials(c));
+        const mats = materialsIn(found?.rest ?? ln.text, known).map((n) => (sets.has(n) ? `${n} (${sets.get(n).join(", ")})` : n));
         if (mats.length) parts.push(`${found ? "" : "✓ "}${mats.join(", ")}`);
       }
       const next = finishOf(ln, ln.text);
@@ -594,7 +608,7 @@ function createView(showDetail, setPanels) {
     const start = c.period ? toMinutes(c.period.start) : null;
     const at = (min) => (start == null ? `${min}′` : clockText(start + min));
     const items = new Map(c.work.map((w) => [w.item.id, w.item]));
-    const tables = tablesOf(L, knownMaterials(c));
+    const tables = tablesOf(L, c);
     const onTables = (on, clash) => [
       on.length ? `On tables: ${on.join(", ")}` : null,
       clash.map(([a, b]) => h("span", { class: "mat-clash" }, `⚠ ${a} and ${b} out together`)),

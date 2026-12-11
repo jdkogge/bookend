@@ -2,8 +2,8 @@ import { test, expect } from "@playwright/test";
 import { waitForPage, openPage } from "./helpers.js";
 
 // Thursday Dec 3, 2026, before school. Class 3A meets period 1 (8:00–8:46)
-// and does an exit ticket that needs pencils. Setup has a Clay set and
-// "pencils not with clay"; "Tool managers" is a table job.
+// and does an exit ticket that needs pencils. Setup has a Clay set, a
+// Glazing set and "pencils not with clay"; "Tool managers" is a table job.
 async function setup(page, sections) {
   await page.clock.install({ time: new Date("2026-12-03T07:00:00") });
   await page.goto("/#/calendar");
@@ -26,6 +26,8 @@ async function setup(page, sections) {
     await j.updateJob(job.id, { everyClass: true });
     const set = await m.addSet("Clay");
     await m.changeSet(set.id, { items: "Clay\nClay tools" });
+    const glazing = await m.addSet("Glazing");
+    await m.changeSet(glazing.id, { items: "Glaze\nBrushes" });
     await m.addApart("pencils", "clay");
     if (sections) {
       const script = sc.newScript(a.id, "2026-12-03", []);
@@ -70,6 +72,23 @@ test("Tab finishes a table job's name and a material on an Out line", async ({ p
   await expect(line).toHaveValue("Tool managers get the Clay ");
   await line.press("Escape");
   await expect(page.locator(".sec-tables")).toHaveText("On tables: Clay");
+});
+
+test("A material set's name on an Out or Away line puts all its materials out or away", async ({ page }) => {
+  await setup(page, [
+    { title: "Glaze", steps: [[["out", "Tool managers get the clay set"]], [["out", "Get glazing"]]] },
+    { title: "Clean up", steps: [[["away", "Put the glazing away"]]] },
+  ]);
+  const script = page.locator(".script");
+  // "clay" alone is the material; "clay set" is the whole Clay set.
+  await expect(script.locator(".line.kind-out").first().locator(".mat")).toHaveText("clay set");
+  const tables = script.locator(".sec-tables");
+  await expect(tables.nth(0)).toHaveText("On tables: Clay, Clay tools, Glaze, Brushes");
+  await expect(tables.nth(1)).toHaveText("On tables: Clay, Clay tools");
+  // While changing the line, the hint lists what the set holds.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".job-hint")).toContainText("Clay set (Clay, Clay tools)");
 });
 
 test("Setup → Material sets: a set is added to classwork in Plans in one go", async ({ page }) => {
