@@ -32,12 +32,24 @@ export function cantDo(message) {
 export function renderToolbar(allActions, runAction) {
   status.textContent = "";
   const actions = allActions.filter((action) => action.toolbar !== false);
-  const buttons = actions.map((action) => {
+  const button = (action) => {
     const key = keyFor(action.id);
     // Private actions (Export grades…) hide in student view (see student-view.js).
     return h("button", { type: "button", class: action.private ? "private" : null, "data-action": action.id, onclick: () => runAction(action.id) }, action.label, key ? [" ", keyCaps(key)] : null);
-  });
+  };
+  // Esc actions (Back) always sit at the far right of the row, in the
+  // same place on every page, so the way out is easy to find.
+  const isEscape = (action) => keyFor(action.id) === "Escape";
+  const main = actions.filter((action) => !isEscape(action)).map(button);
+  const escape = actions.filter(isEscape).map(button);
   // A page with no actions gets no toolbar row, but keeps the status
   // area so messages can still be announced.
-  return h("div", { class: actions.length ? "toolbar" : "toolbar toolbar-empty" }, h("div", { class: "toolbar-actions" }, buttons), status, typingHint());
+  return h(
+    "div",
+    { class: actions.length ? "toolbar" : "toolbar toolbar-empty" },
+    h("div", { class: "toolbar-actions" }, main),
+    status,
+    typingHint(),
+    escape.length ? h("div", { class: "toolbar-actions toolbar-escape" }, escape) : null,
+  );
 }
