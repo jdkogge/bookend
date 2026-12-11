@@ -313,7 +313,7 @@ test("quick checks are one day long and drag to another day on the timeline", as
   await expect(page.locator(".plans-stack")).toHaveClass(/is-quiet/);
   await expect(page.locator(".plans-stack")).toHaveClass(/is-peeking/); // the peek still plays
   await page.keyboard.press("Enter");
-  const square = page.locator(".ftl-square").first();
+  const square = page.locator(".ftl-check").first();
   await expect(square).toHaveAccessibleName(/Yarn warm-up, .*day 9/);
   // Drag it three days earlier.
   const dayWidth = (await page.locator(".ftl-day").first().boundingBox()).width;
@@ -323,9 +323,9 @@ test("quick checks are one day long and drag to another day on the timeline", as
   await page.mouse.move(box.x + box.width / 2 - dayWidth * 1.5, box.y + box.height / 2, { steps: 4 });
   await page.mouse.move(box.x + box.width / 2 - dayWidth * 3, box.y + box.height / 2, { steps: 4 });
   await page.mouse.up();
-  await expect(page.locator(".ftl-square").first()).toHaveAccessibleName(/Yarn warm-up, .*day 6/);
+  await expect(page.locator(".ftl-check").first()).toHaveAccessibleName(/Yarn warm-up, .*day 6/);
   // It can't be made longer, and says why.
-  await page.locator(".ftl-square").first().click();
+  await page.locator(".ftl-check").first().click();
   await page.keyboard.press("Shift+ArrowRight");
   await expect(page.locator(".toolbar-status")).toContainText("Quick checks are always one day long.");
   // The days box is hidden for it.

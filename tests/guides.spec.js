@@ -87,7 +87,7 @@ test("the new-folder guide walks through every step and saves it all", async ({ 
   await expect(page.locator(".plans-path-line")).toHaveText("All folders ▸ Fractions");
   const timeline = page.getByRole("group", { name: "Timeline" });
   await expect(timeline.locator(".ftl-bar")).toHaveCount(2);
-  await expect(timeline.locator(".ftl-square")).toHaveCount(1);
+  await expect(timeline.locator(".ftl-check")).toHaveCount(1);
   await expect(page.getByRole("complementary", { name: "Details" })).toContainText("Test Class 06");
   await page.keyboard.press("Escape"); // open folder → cover
   await expect(page.locator("#u-objectives textarea").first()).toHaveValue("Compare fractions.");

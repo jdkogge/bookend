@@ -1,12 +1,12 @@
 // An open folder's timeline (2026-12-08): a column per class day, with
 // "Week N" every 5 days. Main classwork are bars; bars that overlap stack
-// into lanes. Do-nows and exit tickets sit in their own thin row of
-// lettered squares, a do-now (D) at the left edge of its day and an exit
-// ticket (E) on the right, so a month of daily checks doesn't crowd the bars.
+// into lanes. Do-nows and exit tickets get their own rows below (do-nows,
+// then exit tickets), each check filling its day, so a month of daily
+// checks doesn't crowd the bars.
 // Classwork with no day yet isn't on the timeline (it waits in the folder).
 //
 // A bar is a button: click selects (Shift/⌘ for several), double-click or
-// Enter opens the classwork full page. Drag a bar (or a square) and a
+// Enter opens the classwork full page. Drag a bar (or a quick check) and a
 // ghost follows the pointer while a dashed outline shows the day it lands
 // on (2026-12-11). Hold Option/Alt to drop a copy there instead (a
 // repeat); drop it off the timeline to take it off (it stays in the
@@ -29,6 +29,7 @@ import { labelMarks } from "../../ui/label-mark.js";
 
 const WEEK = 5; // class days in a week, for the week lines
 const quickLetter = (type) => (type === "exit-ticket" ? "E" : "D");
+const quickPrefix = (type) => (type === "exit-ticket" ? "Exit ticket" : "Do-now");
 
 export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, onMove, onCopy, onUnplace, offZone = () => null, labels = [] }) {
   if (!items.length) {
@@ -92,42 +93,45 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
   }
   track.prepend(h("span", { class: "ftl-name", style: `grid-row: 1 / span ${Math.max(1, lanes.length)}` }, "Classwork"));
 
-  // Quick checks: a square per check on its day, do-nows on the left and
-  // exit tickets on the right. Shown while the folder has any
-  // (placed or not), so there's somewhere to drag one onto.
-  const square = (q) => {
+  // Quick checks: two rows under the bars, do-nows then exit tickets. Each
+  // check fills its whole day ("Do-now: title"), since it's what happens
+  // that day, not something that starts or ends partway through. A row
+  // shows while the folder has any of its kind (placed or not), so there's
+  // somewhere to drag one onto. Two on one day stack.
+  const check = (q, row) => {
+    const prefix = quickPrefix(q.type);
+    const title = q.title?.trim();
     const el = h(
       "button",
       {
         type: "button",
-        class: `ftl-square${isSelected(q.id) ? " is-selected" : ""}`,
+        class: `ftl-check${isSelected(q.id) ? " is-selected" : ""}`,
         "data-id": q.id,
         "aria-pressed": String(isSelected(q.id)),
         "aria-label": label(q),
-        title: `${itemName(q)}, ${when(q)}. Drag to another day (Option/Alt-drag for a copy, off the timeline to take it off).`,
+        title: `${prefix}: ${itemName(q)}, ${when(q)}. Drag to another day (Option/Alt-drag for a copy, off the timeline to take it off).`,
+        style: `grid-column: ${q.startDay + 1}; grid-row: ${row}`,
       },
-      quickLetter(q.type),
+      h("span", { class: "ftl-full" }, h("span", { class: "ftl-kind" }, title ? `${prefix}: ` : prefix), title || "", labelMarks(q, labels)),
+      h("span", { class: "ftl-initial", "aria-hidden": "true" }, quickLetter(q.type)),
     );
     wire(el, q);
-    dragBar(el, q, { square: true });
+    dragBar(el, q, { quick: true });
     return el;
   };
-  const quickRow = items.some((i) => isQuick(i.type))
-    ? h(
-        "div",
-        { class: "ftl-quick", style: `grid-template-columns: ${cols}` },
-        h("span", { class: "ftl-name" }, "Quick checks"),
-        Array.from({ length: days }, (_, d) => {
-          const onDay = quick.filter((q) => q.startDay === d + 1);
-          return h(
-            "div",
-            { class: `ftl-quick-day${newWeek(d + 1) ? " is-week" : ""}` },
-            h("span", { class: "ftl-quick-slot is-left" }, onDay.filter((q) => q.type !== "exit-ticket").map(square)),
-            h("span", { class: "ftl-quick-slot" }, onDay.filter((q) => q.type === "exit-ticket").map(square)),
-          );
-        }),
-      )
-    : null;
+  const quickRow = (type, name) => {
+    if (!items.some((i) => i.type === type)) return null;
+    const perDay = {};
+    const checks = quick.filter((q) => q.type === type).map((q) => check(q, (perDay[q.startDay] = (perDay[q.startDay] ?? 0) + 1)));
+    const rows = Math.max(1, ...Object.values(perDay));
+    return h(
+      "div",
+      { class: "ftl-quick", "data-type": type, style: `grid-template-columns: ${cols}` },
+      h("span", { class: "ftl-name", style: `grid-row: 1 / span ${rows}` }, name),
+      Array.from({ length: days }, (_, d) => h("span", { class: `ftl-quick-day${newWeek(d + 1) ? " is-week" : ""}`, style: `grid-column: ${d + 2}; grid-row: 1 / span ${rows}`, "aria-hidden": "true" })),
+      checks,
+    );
+  };
 
   const weeks = Math.ceil(length / WEEK);
   const grid = h(
@@ -148,17 +152,18 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
       Array.from({ length: days }, (_, d) => h("span", { class: `ftl-day${d === length ? " is-extra" : ""}${newWeek(d + 1) ? " is-week" : ""}` }, d === length ? "+" : String(d + 1))),
     ),
     track,
-    quickRow,
+    quickRow("do-now", "Do-nows"),
+    quickRow("exit-ticket", "Exit tickets"),
   );
   fill(box, grid);
 
   // Dragging with the pointer. Moving: a ghost follows the pointer and the
   // outline shows the landing day. Resizing (a bar's right edge): the bar
   // itself grows or shrinks by whole days.
-  function dragBar(bar, item, { square = false } = {}) {
+  function dragBar(bar, item, { quick = false } = {}) {
     bar.addEventListener("pointerdown", (event) => {
       if (event.button !== 0 || event.shiftKey || event.metaKey || event.ctrlKey) return;
-      if (!square && event.target.classList.contains("ftl-grip")) return resize(bar, item, event);
+      if (!quick && event.target.classList.contains("ftl-grip")) return resize(bar, item, event);
       const target = timelineTarget(box);
       const span = item.days ?? 1;
       // Where the pointer grabbed the bar, in days from its first day.
@@ -181,9 +186,9 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
             return;
           }
           lit(false);
-          const start = Math.max(1, Math.min(days, day - (square ? 0 : Math.max(0, grabbed))));
+          const start = Math.max(1, Math.min(days, day - (quick ? 0 : Math.max(0, grabbed))));
           drop = { day: start, copy: ev.altKey };
-          target.show(start, span, square, ev.altKey ? `Copy · day ${start}` : `Day ${start}`);
+          target.show(start, span, quick && item.type, ev.altKey ? `Copy · day ${start}` : `Day ${start}`);
         },
         onDrop: (ev) => {
           if (!drop) return;
@@ -245,14 +250,15 @@ export function timelineTarget(box) {
       return i === -1 ? cells.length : i + 1;
     },
     // A dashed outline over the days the drop would cover, on the bars'
-    // rows (or the quick-check row), with a short note in it.
+    // rows (or, for a quick check, its kind's row: quick is its type),
+    // with a short note in it.
     show(day, span, quick, text) {
       const g = grid();
       if (!g) return;
       const cells = [...g.querySelectorAll(".ftl-day")];
       const first = cells[day - 1];
       const last = cells[Math.min(cells.length, day + span - 1) - 1];
-      const row = g.querySelector(quick ? ".ftl-quick" : ".ftl-track");
+      const row = g.querySelector(quick ? `.ftl-quick[data-type="${quick}"]` : ".ftl-track");
       if (!first || !last || !row) return;
       const gr = g.getBoundingClientRect();
       const rr = row.getBoundingClientRect();

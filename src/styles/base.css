@@ -5179,13 +5179,13 @@ button.ftl-bar {
 }
 
 .ftl-bar.is-selected,
-.ftl-square.is-selected {
+.ftl-check.is-selected {
   color: var(--color-accent);
   border-color: var(--color-accent);
 }
 
 .ftl-bar.is-dragging,
-.ftl-square.is-dragging,
+.ftl-check.is-dragging,
 .plans-page.is-dragging {
   border-style: dashed;
   opacity: 0.6;
@@ -5205,38 +5205,51 @@ button.ftl-bar {
   border-left-color: var(--color-accent);
 }
 
-/* Quick checks: one thin row of lettered squares (D do-now, E exit ticket) */
+/* Quick checks: a row of do-nows, then a row of exit tickets. Each check
+   fills its whole day, since it's what happens that day. The day lines
+   show behind them. */
 .ftl-quick {
+  grid-auto-rows: 1.4rem;
+  row-gap: 3px;
   padding: 3px 0;
   border-top: var(--border-width) solid var(--color-border);
 }
 
-/* Each day: its do-now against the day's left edge (start of class),
-   its exit ticket against the right edge (end of class), so each kind
-   stays on its own side even on days without the other. A line between
-   days and a little space keep one day's exit ticket from looking paired
-   with the next day's do-now. */
 .ftl-quick-day {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1px;
   border-left: var(--border-width) solid var(--color-border);
 }
 
-.ftl-quick-slot {
-  display: flex;
-  justify-content: flex-end;
-  gap: 1px;
+button.ftl-check {
+  z-index: 1;
   min-width: 0;
+  margin: 0 2px;
   padding: 0 3px;
+  font-size: var(--font-size-label);
+  line-height: calc(1.4rem - 2px);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--color-text);
+  background: var(--color-bg);
+  border: var(--border-width) solid var(--color-border-strong);
+  cursor: grab;
+  touch-action: none;
+  container-type: inline-size;
 }
 
-.ftl-quick-slot.is-left {
-  justify-content: flex-start;
+.ftl-kind {
+  color: var(--color-muted);
 }
 
-.ftl-quick-day button.ftl-square {
-  width: min(1rem, 100%);
+.ftl-check.is-selected .ftl-kind {
+  color: inherit;
+}
+
+/* In a narrow day the title matters more; the row's name says the kind. */
+@container (max-width: 160px) {
+  .ftl-kind {
+    display: none;
+  }
 }
 
 /* Dragging: the timeline's outline shows where a drop lands. */
@@ -5308,21 +5321,6 @@ body.is-ghost-dragging {
 
 .plans-sheets.is-drop-off::after {
   background: var(--color-drop-over);
-}
-
-button.ftl-square {
-  box-sizing: border-box;
-  width: 1rem;
-  height: 1rem;
-  padding: 0;
-  font-size: 0.65rem;
-  line-height: calc(1rem - 2px);
-  text-align: center;
-  color: var(--color-muted);
-  background: var(--color-bg);
-  border: var(--border-width) solid var(--color-border-strong);
-  cursor: grab;
-  touch-action: none;
 }
 
 /* Sheets and materials, side by side */

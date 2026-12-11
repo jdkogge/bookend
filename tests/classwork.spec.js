@@ -9,7 +9,7 @@ const where = (page) => page.locator(".plans-path-line");
 const details = (page) => page.getByRole("complementary", { name: "Details" });
 const timeline = (page) => page.getByRole("group", { name: "Timeline" });
 const bars = (page) => timeline(page).locator(".ftl-bar");
-const squares = (page) => timeline(page).locator(".ftl-square");
+const squares = (page) => timeline(page).locator(".ftl-check");
 const saved = (page, at = page) => expect(at.getByRole("status").filter({ hasText: "Saved" }).first()).toBeVisible();
 
 async function loadStandards(page) {
@@ -71,7 +71,7 @@ test("a folder with a timeline of overlapping classwork", async ({ page }) => {
   await addItem(page, "Exit ticket: coils", { type: "Exit ticket", start: 3 });
   await addItem(page, "Build the pot", { type: "Project work", start: 4, days: 4 });
 
-  // Bars for the main classwork; the exit ticket is a lettered square.
+  // Bars for the main classwork; the exit ticket fills its day in the Exit tickets row.
   await expect(bars(page)).toHaveCount(3);
   await expect(squares(page)).toHaveCount(1);
   // Screen readers hear the days; the bars sit in the right columns.

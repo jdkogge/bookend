@@ -2065,7 +2065,7 @@ function createView(showDetail, setPanels) {
         onOver: (ev) => {
           day = target.dayAt(ev.clientX, ev.clientY);
           if (day === null) return target.hide();
-          target.show(day, span, quick, onTimeline(i) ? `Repeat · day ${day}` : `Day ${day}`);
+          target.show(day, span, quick && i.type, onTimeline(i) ? `Repeat · day ${day}` : `Day ${day}`);
         },
         onDrop: () => {
           if (day === null) return;
