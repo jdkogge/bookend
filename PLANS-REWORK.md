@@ -48,9 +48,9 @@ To start a step, clear the conversation (/clear) and say:
   again; with no folder, to that class and date. Steps and sections are
   added, changed, moved and resized with keys; growing pushes later blocks
   by default, with Shift it cuts into the next one.
-- [ ] 4a. Teach: blocks with the mouse. Blocks can be selected, dragged
-  and resized on the timeline and in the script; other blocks get pushed
-  by default; Shift-drag cuts over them, like clips on a video timeline.
+- [x] 4a. Dropped (Jesse, 2026-12-11): no dragging or resizing blocks
+  with the mouse. Typing each step's minutes with the number keys works
+  better, and minutes can be moved from one step to another by retyping.
 - [ ] 4b. Teach: on tables. Two new line kinds, Out and Away ("Out:
   pencils", "Away: pencils"), filled in with a table job like Job lines
   ("● Yellows put pencils away"). From them each section heading shows
