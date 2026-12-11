@@ -3402,7 +3402,7 @@ select.flag-filter {
   min-width: 16rem;
 }
 .data-check-low {
-  text-decoration: underline;
+  font-weight: bold;
 }
 .data-check-key {
   margin-top: var(--space-1);

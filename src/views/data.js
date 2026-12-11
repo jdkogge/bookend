@@ -709,7 +709,7 @@ function createView(showDetail) {
           ),
         );
       }),
-      h("p", { class: "muted small data-check-key" }, `Got it %: the share of hands that said Got it. Under ${LOW_GOT}% is underlined; – not checked that day.`),
+      h("p", { class: "muted small data-check-key" }, `Got it %: the share of hands that said Got it. Under ${LOW_GOT}% is in bold; – not checked that day.`),
     );
   }
 
