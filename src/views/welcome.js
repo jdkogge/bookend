@@ -28,7 +28,7 @@ function item(done, title, detail, action) {
 const link = (href, text) => h("a", { href }, text);
 
 // The welcome box: opens once on a computer where the app is empty (the
-// first visit, over Schedule, or after Start over). Remembered in localStorage
+// first visit, over Calendar, or after Start over). Remembered in localStorage
 // "welcomeSeen", which Start over removes.
 export async function maybeWelcome() {
   try {

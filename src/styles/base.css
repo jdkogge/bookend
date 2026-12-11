@@ -3759,7 +3759,7 @@ select.flag-filter {
   align-items: center;
 }
 
-/* Schedule → Day: the itinerary */
+/* Calendar → Day: the itinerary */
 .itinerary {
   max-width: 48rem;
 }
@@ -3843,7 +3843,7 @@ select.flag-filter {
   color: var(--color-text);
 }
 
-/* Schedule → Class: one class on one day */
+/* Calendar → Class: one class on one day */
 .class-view {
   max-width: 48rem;
 }
@@ -4392,7 +4392,7 @@ dialog.tour-box {
   min-width: 10em;
 }
 
-/* Schedule → Day → Print… → Slides (views/parts/slides.js) */
+/* Calendar → Day → Print… → Slides (views/parts/slides.js) */
 .slides-dialog { width: min(52rem, 94vw); max-width: min(52rem, 94vw); }
 .slides-list {
   display: grid;

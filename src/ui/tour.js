@@ -2,7 +2,7 @@
 // The words live in tour.md in the project folder (edit them there).
 //
 //   "# App" is the tour of the whole app (from the welcome box, or
-//   Setup → Guides). "# Schedule", "# Plans"... are each page's tour,
+//   Setup → Guides). "# Calendar", "# Plans"... are each page's tour,
 //   shown the first time that page opens on this computer.
 //
 // Popups whose target isn't on the page yet (no class added, say) are

@@ -420,7 +420,7 @@ function createView(showDetail, setPanels) {
 
     fill(
       main,
-      h("h1", { class: "visually-hidden" }, "Schedule"),
+      h("h1", { class: "visually-hidden" }, "Calendar"),
       h(
         "div",
         { class: "cal-title" },
@@ -485,7 +485,7 @@ function createView(showDetail, setPanels) {
         ),
       );
     }
-    fill(main, h("h1", { class: "visually-hidden" }, "Schedule"), h("div", { class: "cal-title" }, h("h2", {}, monthName)), grid);
+    fill(main, h("h1", { class: "visually-hidden" }, "Calendar"), h("div", { class: "cal-title" }, h("h2", {}, monthName)), grid);
   }
 
   // ── Right panel ────────────────────────
@@ -678,7 +678,7 @@ function createView(showDetail, setPanels) {
     else if (closed) body = h("p", { class: "muted" }, `No school: ${closed}`);
     else if (!c) body = h("p", { class: "muted" }, keyed(`${className(classId)} doesn’t meet ${dayWords(date)}. {key:calendar-next-meeting} goes to its next meeting.`));
     else body = classDayBody(c, date);
-    fill(main, h("h1", { class: "visually-hidden" }, "Schedule"), h("div", { class: "class-view" }, head, body));
+    fill(main, h("h1", { class: "visually-hidden" }, "Calendar"), h("div", { class: "class-view" }, head, body));
     renderClassPanel(c, date);
   }
 
@@ -873,7 +873,7 @@ function createView(showDetail, setPanels) {
     const date = anchor;
     fill(
       main,
-      h("h1", { class: "visually-hidden" }, "Schedule"),
+      h("h1", { class: "visually-hidden" }, "Calendar"),
       h(
         "div",
         { class: "cal-title" },
@@ -1036,9 +1036,9 @@ export const calendarPage = {
       ],
     },
   ],
-  title: "Schedule",
+  title: "Calendar",
   glyph: "▦",
-  shortcut: "s",
+  shortcut: "c",
   actions: [
     { id: "calendar-prev", key: "ArrowLeft", label: "‹ Previous", description: "Previous week or month", run: () => view?.step(-1) },
     { id: "calendar-today", key: "t", label: "Today", description: "Go to today", run: () => view?.today() },

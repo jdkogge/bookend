@@ -608,7 +608,7 @@ export const classesPage = {
   ],
   title: "Students",
   glyph: "☷",
-  shortcut: "c",
+  shortcut: "s",
   actions: [
     { id: "classes-new", key: "n", label: "+ New class", description: "New class", run: () => view?.newClass() },
     { id: "classes-edit", key: "e", label: "Edit class", description: "Edit the open class", run: () => view?.editClass() },

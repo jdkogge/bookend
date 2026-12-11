@@ -1,5 +1,5 @@
 // Settings section: color labels. The teacher's markers for classwork, like
-// "High rigor" or "Non-academic", shown on the Schedule and in Plans so the
+// "High rigor" or "Non-academic", shown on the Calendar and in Plans so the
 // mix of work is easy to see. In Plans, L then a label's number puts it on
 // (or takes it off) the selected classwork.
 
@@ -19,7 +19,7 @@ export function labelsSection() {
     h(
       "p",
       { class: "small" },
-      "Optional marks for classwork, like level of rigor or content focus. They show on the Schedule and in Plans, so you can see the mix at a glance (say, too many quizzes in a row). In Plans, select classwork and press ",
+      "Optional marks for classwork, like level of rigor or content focus. They show on the Calendar and in Plans, so you can see the mix at a glance (say, too many quizzes in a row). In Plans, select classwork and press ",
       h("kbd", {}, "L"),
       ", then the label’s number. Classwork can have several. Pick a color and a shape for each, so labels don’t depend on color alone.",
     ),

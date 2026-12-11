@@ -1,4 +1,4 @@
-// Schedule → Day: one school day as an itinerary, class by class in bell
+// Calendar → Day: one school day as an itinerary, class by class in bell
 // order. On screen each class is a short summary (time, folder and day,
 // classwork titles, how many to check in with); its name opens the Class
 // view with the rest. Printed (the Roadmap) it has everything: a full

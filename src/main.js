@@ -148,7 +148,7 @@ function showPage() {
   // "#/settings/bell-schedule" -> page "settings", section "bell-schedule"
   const [path, section] = location.hash.replace(/^#\/?/, "").split("/");
   let page = pages.find((p) => p.path === path || p.aliases?.includes(path)) ?? defaultPage;
-  // A private page (Grades) can't open in student view: Schedule instead.
+  // A private page (Grades) can't open in student view: Calendar instead.
   if (page.private && isStudentView()) {
     page = defaultPage;
     if (location.hash !== `#/${page.path}`) history.replaceState(null, "", `#/${page.path}`);
@@ -208,7 +208,7 @@ Promise.race([loadTargetWords(), new Promise((resolve) => setTimeout(resolve, 15
   .catch(() => {})
   .then(() => {
     showPage();
-    // A brand-new teacher (an empty app) gets the welcome box, over Schedule.
+    // A brand-new teacher (an empty app) gets the welcome box, over Calendar.
     // Not over About (someone sent its link wants to read it): its Open
     // Bookended button brings the welcome box. On a phone, it waits for the
     // phone page's Continue anyway.

@@ -25,7 +25,7 @@ export function flagsSection() {
     ),
     list,
     h("div", { class: "button-row" }, addButton),
-    h("p", { class: "muted small" }, "Check in: students with that flag on work from the last 4 weeks are listed under “Check in” on the Schedule’s Day view."),
+    h("p", { class: "muted small" }, "Check in: students with that flag on work from the last 4 weeks are listed under “Check in” on the Calendar’s Day view."),
   );
 
   let flags = [];

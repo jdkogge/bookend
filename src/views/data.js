@@ -645,7 +645,7 @@ function createView(showDetail) {
               ),
             ),
           )
-        : h("p", { class: "muted small" }, checks.length ? "Every criterion checked: half or more got it." : "No class checks in this period. Take one from Schedule → Class."),
+        : h("p", { class: "muted small" }, checks.length ? "Every criterion checked: half or more got it." : "No class checks in this period. Take one from Calendar → Class."),
     );
   }
 

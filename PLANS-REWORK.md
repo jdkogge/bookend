@@ -33,10 +33,10 @@ To start a step, clear the conversation (/clear) and say:
   remembered). Classes is renamed Students; the whole tab hides in student
   view. Also: make tests/helpers.js and move the repeated steps from the
   specs into it (the rename touches many specs anyway).
-- [ ] 2. Schedule printing. Print day… makes only the Roadmap (no slides or
+- [ ] 2. Calendar printing. Print day… makes only the Roadmap (no slides or
   slips; those move to Prepare). New Print week… and Print month… on full
   letter paper.
-- [ ] 3. Prepare: mockup. A new page that replaces the Schedule's Class
+- [ ] 3. Prepare: mockup. A new page that replaces the Calendar's Class
   view: a script for one class on one day, in vertical time blocks that
   fill the whole class length (transitions, discussions, who is talking,
   timing, checks for understanding, cues, goals, what the teacher says).

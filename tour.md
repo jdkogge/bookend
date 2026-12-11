@@ -26,7 +26,7 @@ Here are the main parts of Bookended. Press {key:ArrowRight} or {key:Enter} for 
 
 ## Your pages
 @ .app-tabs
-Schedule, Plans, Students, Grades, and Data. Each tab has a key: {key:go-calendar} {key:go-classwork} {key:go-classes} {key:go-grades} {key:go-data}. Drag a tab to move it (or use Setup → Appearance).
+Calendar, Plans, Students, Grades, and Data. Each tab has a key: {key:go-calendar} {key:go-classwork} {key:go-classes} {key:go-grades} {key:go-data}. Drag a tab to move it (or use Setup → Appearance).
 
 ## Actions and keys
 @ .toolbar
@@ -46,7 +46,7 @@ Any change can be undone ({key:undo}) until you close the tab.
 ## That’s it
 Each page has its own short tour the first time you open it. Turn tours off, or take this one again, in **Setup → Guides**.
 
-# Schedule
+# Calendar
 
 ## Your classes
 @ .side-panel-left
