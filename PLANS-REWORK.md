@@ -45,6 +45,13 @@ To start a step, clear the conversation (/clear) and say:
   when the folder is taught again. Blocks can be selected, dragged, and
   resized; other blocks get pushed by default; Shift-drag cuts over them,
   like clips on a video timeline.
+- [ ] 4b. Teach: on tables. Two new line kinds, Out and Away ("Out:
+  pencils", "Away: pencils"), filled in with a table job like Job lines
+  ("● Yellows put pencils away"). From them each section heading shows
+  what's on the tables ("On tables: artwork, sleeves"), and so does the
+  now step. A Preparation item can be marked "not with" another (pencils
+  not with clay); a section where both would be out gets a small warning
+  ("pencils still out"). No new mockup: shown in the script as it is.
 - [ ] 5. Teach: copy, print, slips, slides. Copy a script to another
   class and change its timing. Print the script (a "program" for the
   class). Make slides… and Print slips… move here, only for the class being
@@ -84,6 +91,7 @@ To start a step, clear the conversation (/clear) and say:
 - Step 4: a block fully covered by a Shift-drag is deleted, and the message
   line at the top (where Undo messages show) says so; Undo brings it back.
 - Step 3 mockup (approved, mockups/teach.html): timeline of sections only, in a foldable left panel; Documents and Preparation per class (ticks per meeting), Preparation merges Materials; student view shows the agenda, also a slide in step 5.
+- Step 4b (Jesse, 2026-12-11): track what's on the tables and warn on clashes, e.g. pencils put away while working with clay. Its own step after 4, since step 4 doesn't need it.
 - Step 5: copying to a class of a different length keeps the times. Print
   slips today shows too many choices in one view: use drop-down menus
   instead (no Shift-click to pick several).
