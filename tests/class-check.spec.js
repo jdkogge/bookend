@@ -10,7 +10,6 @@ async function setup(page) {
     const w = await import("/src/data/classwork.js");
     const s = await import("/src/data/scheduling.js");
     const sch = await import("/src/data/schedule.js");
-    const db = await import("/src/data/db.js");
     await sch.saveScheduleSettings({ kind: "regular", yearStart: "2026-08-24", yearEnd: "2027-06-10" });
     const p1 = await sch.savePeriod({ name: "Period 1", start: "08:00", end: "08:50" });
     const a = await c.saveClass({ name: "3A", grade: "3" });
@@ -21,18 +20,16 @@ async function setup(page) {
     const item = await w.createItem({ type: "exit-ticket", grade: "3" });
     await w.saveItem({ ...item, title: "Coil check", targetIds: [t1.id, t2.id] });
     await s.scheduleItem(item.id, [{ classId: a.id, date: "2026-12-03" }]);
-    await db.setSetting("calendarView", "class");
   });
-  await page.reload();
+  // Class checks start from Teach (the Calendar's Class view was retired in step 5).
+  await page.goto("/#/teach");
+  await expect(page.locator(".t-head")).toContainText("3A");
 }
 
 const checks = (page) => page.evaluate(async () => (await import("/src/data/class-checks.js")).listClassChecks());
 
 test("class check: count hands for each criterion, saved on close, reopened to change, undone in one step", async ({ page }) => {
   await setup(page);
-  const cv = page.locator(".class-view");
-  await expect(cv.getByRole("heading", { level: 2 })).toHaveText("3A");
-
   // K opens it on the classwork with criteria; the first box has focus.
   await page.keyboard.press("k");
   const dialog = page.locator("dialog.class-check");
@@ -68,10 +65,9 @@ test("class check: count hands for each criterion, saved on close, reopened to c
     ["I can join coils with slip.", 0, 2, 0],
     ["Clean-up", 3, 0, 0],
   ]);
-  await expect(cv.locator(".cv-check")).toContainText("Class check: 3 criteria");
 
-  // Reopening shows the counts; Done saves the change.
-  await cv.getByRole("button", { name: /Change class check/ }).click();
+  // Reopening (K again) shows the counts; Done saves the change.
+  await page.keyboard.press("k");
   await expect(dialog.getByRole("textbox", { name: "Got it: I can roll an even coil." })).toHaveValue("2");
   await dialog.getByRole("textbox", { name: "Not yet: I can roll an even coil." }).fill("1");
   await dialog.getByRole("button", { name: "Done" }).click();
@@ -83,21 +79,11 @@ test("class check: count hands for each criterion, saved on close, reopened to c
   await expect.poll(async () => (await checks(page))[0]?.rows[0].notYet).toBe(0);
 });
 
-test("class check: outside the Class view the key says where to go; nothing planned still gets one row", async ({ page }) => {
+test("class check: a day with nothing planned still gets one row", async ({ page }) => {
   await setup(page);
-  await expect(page.locator(".class-view h2")).toHaveText("3A");
-  await page.keyboard.press("v"); // Class → Week
-  await expect(page.locator(".cal-week")).toBeVisible();
-  await page.keyboard.press("k");
-  await expect(page.locator(".toolbar-status")).toContainText("Class checks start from the Class view");
-
-  // A day with nothing planned: one "Today's lesson" row; closing empty keeps nothing.
-  for (const next of [".cal-month", ".itinerary", ".class-view"]) {
-    await page.keyboard.press("v");
-    await expect(page.locator(next)).toBeVisible();
-  }
+  // Friday: 3A's next meeting, with nothing planned.
   await page.keyboard.press("Shift+ArrowRight");
-  await expect(page.locator(".class-view")).toContainText("Nothing planned");
+  await expect(page.locator(".t-head")).toContainText("Fri, Dec 4");
   await page.keyboard.press("k");
   const dialog = page.locator("dialog.class-check");
   await expect(dialog).toContainText("No classwork planned");

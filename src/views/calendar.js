@@ -1,53 +1,43 @@
-// Calendar: what every class has, day by day. Week, Month, Day or Class
-// (V cycles them; remembered).
+// Calendar: what every class has, day by day. Week, Month or Day (V
+// cycles them; remembered). One class's day opens in Teach (the Class
+// view was retired in PLANS-REWORK step 5).
 //
 // Week:  Mon–Fri across, your periods down. Each cell is one class on one
 //        day: its unit ("Coil pots · day 3 of 8"), that day's classwork,
 //        standalone do-nows and exit tickets, a day note, and sub days.
 // Month: a compact month; click a day to open its week.
-// Day:   one school day, a short line per class (views/parts/day-view.js).
-// Class: one class on one day, the screen kept open while teaching: its
-//        folder (day N of M), each piece of classwork with its question
-//        and success criteria; materials, jobs, day note and check-ins on
-//        the right.
+// Day:   one school day, a short line per class (views/parts/day-view.js);
+//        a class's name opens it in Teach.
 //
 // Left panel:  which classes to show.
 // Right panel: the selected day (for one class) or piece of classwork.
 // Drag classwork to another day of the same class to move it there.
 //
-// Keys: ←/→ previous/next week, month or day (Class: previous/next class
-//       that day, in bell order) · Shift+←/→ this class's previous/next
-//       meeting (Class only) · N today ("now") · V week/month/day/class ·
-//       Shift+D sub day · K class check (Class only;
-//       parts/class-check.js) · Esc clear the selection (Class: back to Day)
+// Keys: ←/→ previous/next week, month or day · N today ("now") ·
+//       V week/month/day · Shift+D sub day · Shift+P Print day… (the
+//       Roadmap) · Shift+W / Shift+M print the week / month · Esc clear
+//       the selection
 
-import { h, whileConnected, fill, keyed } from "../ui/dom.js";
+import { h, whileConnected, fill } from "../ui/dom.js";
 import { announce, cantDo } from "../ui/toolbar.js";
 import { goTo } from "../ui/navigate.js";
 import { openFormDialog } from "../ui/form-dialog.js";
 import { openPickDialog } from "../ui/pick-dialog.js";
 import { getSetting, setSetting } from "../data/db.js";
-import { addDays, mondayOf, todayIso, formatShort, formatWithWeekday, formatTime, toDate, isWeekend } from "../data/dates.js";
+import { addDays, mondayOf, todayIso, formatShort, formatWithWeekday, toDate, isWeekend } from "../data/dates.js";
 import { loadSchedule, rotationOn, scheduleWords } from "../data/schedule.js";
 import { listClasses, classLabel } from "../data/classes.js";
 import { gradeGroups, coversGrade } from "../data/grades.js";
-import { listUnits, listAllItems, onTimeline, unitName, itemName, typeLabel, isQuick, createItem, saveItem, saveUnit } from "../data/classwork.js";
+import { listUnits, listAllItems, onTimeline, unitName, itemName, typeLabel, isQuick, createItem, saveItem } from "../data/classwork.js";
 import { listPlacements, savePlacement, scheduleUnit, scheduleItem, shiftItem, meetingDays } from "../data/scheduling.js";
 import { dayEntries, listDayNotes, setDayNote } from "../data/calendar.js";
 import { editSubDay } from "./parts/sub-days.js";
 import { dayItinerary, printItinerary, choosePrint, classNow } from "./parts/day-view.js";
-import { renderChecklist, linesOf } from "./parts/checklist.js";
-import { seatMark } from "./parts/class-jobs.js";
-import { allSlipsForDay, slipLabel, sheetsFor, printSlips } from "./parts/slips.js";
-import { words as targetWords } from "../data/target-words.js";
-import { openSlides } from "./parts/slides.js";
 import { printGrid } from "./parts/grid-print.js";
 import { listLabels, labelsOf } from "../data/labels.js";
 import { labelMarks } from "../ui/label-mark.js";
 import { loadItineraryExtras, classDay, byPeriod } from "../data/itinerary.js";
 import { isSchoolDay } from "../data/schedule.js";
-import { listClassChecks, findCheck, handsIn } from "../data/class-checks.js";
-import { openClassCheck } from "./parts/class-check.js";
 import { openTeach } from "./teach.js";
 
 let view = null;
@@ -65,12 +55,10 @@ function createView(showDetail, setPanels) {
   let allItems = [];
   let placements = [];
   let dayNotes = [];
-  let classChecks = [];
   let labels = []; // color labels, shown as marks on classwork
 
   // What's shown
-  let mode = "week"; // or "month", "day" or "class"
-  let classId = null; // the Class view's class
+  let mode = "week"; // or "month" or "day"
   let extras = null; // for the Day view: grades, notes, jobs (see itinerary.js)
   let anchor = todayIso(); // a date in the week/month shown
   let onlyClassIds = null; // Set of class ids, or null for all
@@ -104,7 +92,6 @@ function createView(showDetail, setPanels) {
   }
 
   function step(direction) {
-    if (mode === "class") return stepClass(direction);
     if (mode === "day") anchor = schoolDay(addDays(anchor, direction), direction);
     else if (mode === "week") anchor = addDays(mondayOf(anchor), 7 * direction);
     else {
@@ -116,61 +103,13 @@ function createView(showDetail, setPanels) {
     render();
   }
   function today() {
-    anchor = mode === "day" || mode === "class" ? schoolDay(todayIso(), 1) : todayIso();
-    if (mode === "class") classId = pickClass(anchor);
+    anchor = mode === "day" ? schoolDay(todayIso(), 1) : todayIso();
     render();
   }
-  function toggleMode(to = { week: "month", month: "day", day: "class", class: "week" }[mode]) {
-    if ((to === "day" || to === "class") && mode !== "day" && mode !== "class")
-      anchor = schoolDay(anchor === todayIso() || mondayOf(anchor) !== mondayOf(todayIso()) ? anchor : todayIso(), 1);
-    if (to === "class") {
-      classId = pickClass(anchor);
-      selected = null;
-    }
+  function toggleMode(to = { week: "month", month: "day", day: "week" }[mode]) {
+    if (to === "day" && mode !== "day") anchor = schoolDay(anchor === todayIso() || mondayOf(anchor) !== mondayOf(todayIso()) ? anchor : todayIso(), 1);
     mode = to;
     setSetting("calendarView", mode);
-    render();
-  }
-
-  // ── Class view: which class ────────────
-  // The class going on now (or the next one today); on another day, the
-  // class already open if it meets, else the day's first class.
-  function pickClass(date) {
-    const list = classDaysOn(date);
-    if (!list.length) return classId;
-    const now = date === todayIso() ? classNow(list) : null;
-    if (now) return now.classId;
-    return list.some((c) => c.classId === classId) ? classId : list[0].classId;
-  }
-  function openClass(id) {
-    classId = id;
-    selected = null;
-    mode = "class";
-    setSetting("calendarView", mode);
-    render();
-  }
-  const dayWords = (date) => (date === todayIso() ? "today" : `on ${formatWithWeekday(date)}`);
-  // ←/→: the previous/next class that day, in bell order.
-  function stepClass(direction) {
-    const list = classDaysOn(anchor);
-    if (!list.length) return cantDo(`No classes meet ${dayWords(anchor)}. {key:calendar-next-meeting} goes to this class’s next meeting.`);
-    const i = list.findIndex((c) => c.classId === classId);
-    const next = i < 0 ? list[direction > 0 ? 0 : list.length - 1] : list[i + direction];
-    if (!next) return cantDo(`That’s the ${direction < 0 ? "first" : "last"} class ${dayWords(anchor)}. {key:calendar-${direction < 0 ? "prev" : "next"}-meeting} goes to this class’s ${direction < 0 ? "previous" : "next"} meeting.`);
-    classId = next.classId;
-    render();
-  }
-  // Shift+←/→: this class's previous/next meeting (skips days it doesn't meet).
-  function stepMeeting(direction) {
-    if (mode !== "class") return cantDo("This works in the Class view. Press {key:calendar-toggle} until Class shows.");
-    if (!classOf(classId)) return cantDo("Pick a class first: click its name on the Day view.");
-    const dates = [];
-    for (let i = 1; i <= 180; i++) dates.push(addDays(anchor, i * direction));
-    const found = dayEntries(dates, { ...ctx(), onlyClassIds: new Set([classId]) });
-    const next = dates.find((d) => isSchoolDay(d, schedule.closed) && found.get(d)?.length);
-    if (!next) return cantDo(`${className(classId)} has no ${direction < 0 ? "earlier" : "later"} meeting in the next six months.`);
-    anchor = next;
-    announce(`${className(classId)} · ${formatWithWeekday(next)}`);
     render();
   }
 
@@ -656,211 +595,19 @@ function createView(showDetail, setPanels) {
     ];
   }
 
-  // ── Class: one class on one day ────────
-  function renderClass() {
-    const date = anchor;
-    const list = classDaysOn(date);
-    if (!list.some((c) => c.classId === classId) && !classOf(classId)) classId = pickClass(date);
-    const c = classOf(classId) ? classDayOf(classId, date) : null;
-    const i = list.findIndex((x) => x.classId === classId);
-    const closed = schedule.closed.get(date) ?? null;
-    const when = [c?.period?.name, c?.period ? `${formatTime(c.period.start)}–${formatTime(c.period.end)}` : null, formatWithWeekday(date) + (date === todayIso() ? " (today)" : "")].filter(Boolean).join(" · ");
-    const head = classOf(classId)
-      ? h(
-          "div",
-          { class: "cv-head" },
-          h("h2", {}, className(classId)),
-          h("span", { class: "muted num" }, when),
-          i >= 0 ? h("span", { class: "muted small" }, `class ${i + 1} of ${list.length}`) : null,
-        )
-      : null;
-    let body;
-    if (!classes.length) body = h("p", {}, "Add classes and a schedule to see them here.");
-    else if (!head) body = h("p", { class: "muted" }, `No classes meet ${dayWords(date)}.`);
-    else if (closed) body = h("p", { class: "muted" }, `No school: ${closed}`);
-    else if (!c) body = h("p", { class: "muted" }, keyed(`${className(classId)} doesn’t meet ${dayWords(date)}. {key:calendar-next-meeting} goes to its next meeting.`));
-    else body = classDayBody(c, date);
-    fill(main, h("h1", { class: "visually-hidden" }, "Calendar"), h("div", { class: "class-view" }, head, body));
-    renderClassPanel(c, date);
-  }
-
-  // One class's day, worked out like the Day view's (itinerary.js).
-  function classDayOf(id, date) {
-    if (!extras) return null;
-    const c = { ...ctx(), onlyClassIds: new Set([id]) };
-    const entry = dayEntries([date], c).get(date)?.[0];
-    return entry ? classDay(entry, date, extras, c) : null;
-  }
-
-  function classDayBody(c, date) {
-    const targetById = new Map(extras.targets.map((t) => [t.id, t]));
-    const folders = c.units.map((u) =>
-      h(
-        "p",
-        { class: "cv-folder" },
-        h("span", { class: "cv-folder-name" }, unitName(u.unit)),
-        u.paused ? h("span", { class: "muted" }, " · paused by a sub day") : [` · day ${u.day} of ${u.total}`, dayBoxes(u.day, u.total)],
-        h("span", { class: "muted" }, " · "),
-        h("button", { type: "button", class: "link-button small", onclick: () => openInClasswork(u.unit.id, null) }, "Open folder in Plans"),
-      ),
-    );
-    const work = c.work.map((w) => {
-      const criteria = (w.item.targetIds ?? []).map((id) => targetById.get(id)?.text?.trim()).filter(Boolean);
-      return h(
-        "section",
-        { class: "cv-work", "aria-label": `${typeLabel(w.item.type)}: ${itemName(w.item)}` },
-        h(
-          "header",
-          { class: "cv-work-head" },
-          h("strong", {}, typeLabel(w.item.type)),
-          w.part ? h("span", { class: "muted" }, ` (${w.part})`) : null,
-          h("button", { type: "button", class: "link-button", title: "Open in Plans", onclick: () => openInClasswork(w.item.unitId, w.item.id) }, itemName(w.item)),
-          labelMarks(w.item, labels),
-        ),
-        w.item.prompt?.trim() ? h("p", { class: "cv-question" }, w.item.prompt.trim()) : null,
-        criteria.length ? [h("h3", { class: "label" }, targetWords().Many), h("ul", { class: "cv-criteria" }, criteria.map((t) => h("li", {}, t)))] : null,
-        checkLine(c.classId, date, w.item),
-      );
-    });
-    return [
-      c.sub ? h("p", { class: "cal-sub" }, c.sub.effect === "push" ? "Sub day: this class’s classwork waits for you." : "Sub day: the sub teaches the plan.") : null,
-      folders,
-      work.length ? work : [h("p", { class: "muted" }, "Nothing planned. Add a do-now, an exit ticket or a folder on the right."), checkLine(c.classId, date, null)],
-    ];
-  }
-
-  // ── Class check: a show of hands on the classwork's criteria ──
-  // A line under each piece of classwork: what was counted, and a button.
-  function checkLine(id, date, item) {
-    const saved = findCheck(classChecks, id, date, item?.id ?? null);
-    const summary = saved
-      ? `${saved.rows.length} ${saved.rows.length === 1 ? "criterion" : "criteria"} · ${Math.max(...saved.rows.map(handsIn))} hands`
-      : null;
-    return h(
-      "p",
-      { class: "cv-check small" },
-      summary ? h("span", { class: "muted" }, `Class check: ${summary} `) : null,
-      h(
-        "button",
-        { type: "button", class: "small-button", onclick: () => startCheck(id, date, item) },
-        saved ? "Change class check…" : "Class check…",
-        " ",
-        keyed("{key:calendar-class-check}"),
-      ),
-    );
-  }
-
-  function startCheck(id, date, item) {
-    const targetById = new Map(extras.targets.map((t) => [t.id, t]));
-    const criteria = (item?.targetIds ?? [])
-      .map((tid) => ({ targetId: tid, text: targetById.get(tid)?.text?.trim() }))
-      .filter((t) => t.text);
-    return openClassCheck({
-      classId: id,
-      title: className(id),
-      date,
-      item,
-      criteria,
-      saved: findCheck(classChecks, id, date, item?.id ?? null),
-      rosterSize: extras.grades.students.filter((s) => s.classId === id).length,
-    });
-  }
-
-  // The key: the first classwork with criteria (else the first classwork,
-  // else a check with nothing planned). Only in the Class view.
-  function classCheck() {
-    if (!extras) return cantDo("Still loading. Try again in a moment.");
-    if (mode !== "class") return cantDo("Class checks start from the Class view: press {key:calendar-toggle} until it shows one class.");
-    const c = classOf(classId) ? classDayOf(classId, anchor) : null;
-    if (!c) return cantDo("This class doesn’t meet that day. {key:calendar-next-meeting} goes to its next meeting.");
-    const work = c.work.map((w) => w.item);
-    const item = work.find((i) => i.targetIds?.length) ?? work[0] ?? null;
-    return startCheck(c.classId, anchor, item);
-  }
-
-  // A row of small boxes, one per day of the folder: done, today, to come.
-  function dayBoxes(day, total) {
-    if (total > 40) return null;
-    return h(
-      "span",
-      { class: "cv-days", "aria-hidden": "true" },
-      Array.from({ length: total }, (_, k) => h("i", { class: k + 1 < day ? "past" : k + 1 === day ? "today" : "" })),
-    );
-  }
-
-  // Right panel in the Class view: materials (the same checklists as
-  // Plans; ticking here ticks there), jobs, the day note, who to check in
-  // with (private: never on slides), and adding to the day.
-  function renderClassPanel(c, date) {
-    if (!c) {
-      showDetail(h("p", { class: "muted" }, "Nothing here for this day."));
-      return;
-    }
-    const groups = [];
-    for (const w of c.work)
-      if (linesOf(w.item.materials).length) groups.push({ id: `cv-mat-${w.item.id}`, label: `${typeLabel(w.item.type)}: ${itemName(w.item)}`, record: w.item, save: () => saveItem(w.item) });
-    for (const u of c.units)
-      if (!u.paused && linesOf(u.unit.materials).length) groups.push({ id: `cv-mat-${u.unit.id}`, label: `${unitName(u.unit)} (folder)`, record: u.unit, save: () => saveUnit(u.unit) });
-    const materials = groups.map((g) => {
-      const box = h("div", { class: "materials-group" });
-      renderChecklist(box, { id: g.id, record: g.record, prop: "materials", doneProp: "materialsDone", addLabel: "Add material", onChange: g.save });
-      return [groups.length > 1 ? h("p", { class: "small muted cv-mat-label" }, g.label) : null, box];
-    });
-    const entry = entryFor(c.classId, date);
-    showDetail(
-      h(
-        "div",
-        { class: "cv-panel" },
-        h("section", {}, h("h3", { class: "label" }, "Materials"), materials.length ? materials : h("p", { class: "muted small" }, "None listed. Add them in Plans.")),
-        c.jobs.length
-          ? h(
-              "section",
-              {},
-              h("h3", { class: "label" }, "Jobs"),
-              h(
-                "ul",
-                { class: "plain-list small" },
-                c.jobs.map((r) => h("li", {}, `${r.job.name}: `, r.job.perTable ? seatMark(r.seat, c.seats) : r.students.map((s) => s.short ?? s.name).join(", "))),
-              ),
-            )
-          : null,
-        h(
-          "section",
-          { class: "private" }, // hidden in student view
-          h("h3", { class: "label" }, "Check in · private"),
-          c.checkIns.length
-            ? h(
-                "ul",
-                { class: "plain-list small" },
-                c.checkIns.map((x) => h("li", {}, h("strong", {}, x.student.name), h("span", { class: "muted" }, ` (${x.reasons.join("; ")})`))),
-              )
-            : h("p", { class: "muted small" }, "No one today."),
-        ),
-        h("section", {}, noteField(c.classId, date, entry), addOnThisDay(c.classId, date, entry)),
-      ),
-    );
-  }
-
   // ── Drawing ────────────────────────────
   function render() {
     if (!schedule) return;
     renderLeft();
     showModeButtons();
-    if (mode === "class") return renderClass(); // draws its own right panel
     if (mode === "week") renderWeek();
     else if (mode === "month") renderMonth();
     else renderDay();
     renderRight();
   }
 
-  // Show only what applies: the meeting buttons in the Class view (where
-  // Sub day makes room for them; its key still works, and
-  // Sub day… is in its right panel), and no right panel on the Day view
-  // (a class's name opens the Class view instead).
+  // No right panel on the Day view (a class's name opens it in Teach).
   function showModeButtons() {
-    const show = (id, on) => document.querySelector(`.toolbar [data-action="${id}"]`)?.toggleAttribute("hidden", !on);
-    for (const id of ["calendar-prev-meeting", "calendar-next-meeting"]) show(id, mode === "class");
-    show("calendar-sub-day", mode !== "class");
     setPanels?.({ left: true, right: mode !== "day" });
   }
 
@@ -894,42 +641,22 @@ function createView(showDetail, setPanels) {
     );
   }
 
-  // Print the shown day (or the selected / today's day in Week and Month):
-  // the Roadmap (a full page, two school days as half pages, or receipt
-  // paper), Slides for each class (pictures to copy or save), or the
-  // day's slips (ticked from a list showing how many sheets each needs).
+  // Print day…: the shown day's Roadmap (or the selected / today's day in
+  // Week and Month): a full page, two school days as half pages, or
+  // receipt paper. Slides and slips are made in Teach, one class at a time.
   async function printDays() {
-    const first = mode === "day" || mode === "class" ? anchor : selected?.date ?? schoolDay(todayIso(), 1);
-    const saved = (await getSetting("itineraryPrint")) ?? "full";
-    // itineraryPrint is a roadmap layout, "slides" or "slips". ("slides"
-    // was once the jobs picture's layout; it now means Slides.)
-    const other = saved === "slides" || saved === "slips";
+    const first = mode === "day" ? anchor : selected?.date ?? schoolDay(todayIso(), 1);
+    const saved = await getSetting("itineraryLayout");
     if (!extras) extras = await loadItineraryExtras();
-    const slips = allSlipsForDay(classDaysOn(first), { students: extras.grades.students, standards: extras.standards, targets: extras.targets });
-    const choice = await choosePrint({
-      intro: `${formatWithWeekday(first)}: a roadmap of each class (time, classwork, materials, notes, jobs, who to check in with), slides to show the class, or slips (do-nows, exit tickets, Feedback worksheets, or ${targetWords().many} checklists).`,
+    const layout = await choosePrint({
+      intro: `${formatWithWeekday(first)}: a roadmap of each class (time, classwork, materials, notes, jobs, who to check in with). Slides and slips are made in Teach ({key:teach-print}), one class at a time.`,
       nextLabel: formatWithWeekday(schoolDay(addDays(first, 1), 1)),
-      kind: other ? saved : "roadmap",
-      layout: other ? (await getSetting("itineraryLayout")) ?? "full" : saved,
-      slides: (await getSetting("itinerarySlides")) ?? undefined,
-      slips: slips.map((s) => ({ key: s.key, label: slipLabel(s), classes: s.classes, students: s.students, sheets: sheetsFor(s) })),
+      layout: ["full", "half", "receipt"].includes(saved) ? saved : "full",
     });
-    if (!choice) return;
-    if (choice.kind === "slips") {
-      setSetting("itineraryPrint", "slips");
-      return printSlips(slips.filter((s) => choice.keys.includes(s.key)));
-    }
-    if (choice.kind === "slides") {
-      setSetting("itineraryPrint", "slides");
-      setSetting("itinerarySlides", choice.slides);
-      const list = classDaysOn(first);
-      if (!list.length) return cantDo(`No classes meet on ${formatWithWeekday(first)}.`);
-      return openSlides(first, list, choice.slides, { extras, weekFor: (c) => weekAhead(c.classId, first) });
-    }
-    setSetting("itineraryPrint", choice.layout);
-    setSetting("itineraryLayout", choice.layout);
-    const dates = choice.layout === "half" ? [first, schoolDay(addDays(first, 1), 1)] : [first];
-    printItinerary(dates.map((d) => [d, classDaysOn(d), schedule.closed.get(d) ?? null]), { layout: choice.layout, labels });
+    if (!layout) return;
+    setSetting("itineraryLayout", layout);
+    const dates = layout === "half" ? [first, schoolDay(addDays(first, 1), 1)] : [first];
+    printItinerary(dates.map((d) => [d, classDaysOn(d), schedule.closed.get(d) ?? null]), { layout, labels });
   }
 
   // Print week… / Print month…: classes × days on landscape letter
@@ -1004,7 +731,7 @@ function createView(showDetail, setPanels) {
   async function load() {
     let savedMode;
     let savedClasses;
-    [schedule, classes, units, allItems, placements, dayNotes, savedMode, savedClasses, labels, classChecks] = await Promise.all([
+    [schedule, classes, units, allItems, placements, dayNotes, savedMode, savedClasses, labels] = await Promise.all([
       loadSchedule(),
       listClasses(),
       listUnits(),
@@ -1014,9 +741,9 @@ function createView(showDetail, setPanels) {
       getSetting("calendarView"),
       getSetting("calendarClasses"),
       listLabels(),
-      listClassChecks(),
     ]);
-    if (savedMode) mode = savedMode;
+    // "class" was the Class view, retired for Teach.
+    if (savedMode) mode = savedMode === "class" ? "day" : savedMode;
     extras = await loadItineraryExtras();
     onlyClassIds = savedClasses ? new Set(savedClasses.filter((id) => classes.some((c) => c.id === id))) : null;
     // Don't redraw the day note while it's being typed in.
@@ -1049,10 +776,7 @@ function createView(showDetail, setPanels) {
     printDays,
     printWeek,
     printMonth,
-    stepMeeting,
-    classCheck,
-    // Esc: clear the selection; in the Class view, back to the Day view.
-    clear: () => (mode === "class" ? toggleMode("day") : select(null)),
+    clear: () => select(null),
   };
 }
 
@@ -1062,15 +786,13 @@ export const calendarPage = {
     {
       title: "Moving around",
       rows: [
-        { ids: ["calendar-prev", "calendar-next"], text: "Previous / next week, month, or day (Class view: previous / next class that day)" },
-        { ids: ["calendar-prev-meeting", "calendar-next-meeting"], text: "Class view: this class’s previous / next meeting" },
+        { ids: ["calendar-prev", "calendar-next"], text: "Previous / next week, month, or day" },
         { ids: ["calendar-today"], text: "Go to today" },
-        { ids: ["calendar-toggle"], text: "Week, month, day, or class view" },
-        { ids: ["calendar-class-check"], text: "Class view: class check (count hands for each criterion)" },
-        { ids: ["calendar-print"], text: "Print the day (full or half page), make slides, or print do-now and exit ticket slips" },
+        { ids: ["calendar-toggle"], text: "Week, month, or day view" },
+        { ids: ["calendar-print"], text: "Print the day’s Roadmap (full page, two half pages, or receipt paper)" },
         { ids: ["calendar-print-week"], text: "Print the week: classes × days, landscape" },
         { ids: ["calendar-print-month"], text: "Print the month, week by week: classes × days, landscape" },
-        { ids: ["calendar-clear"], text: "Clear the selection (Class view: back to the day)" },
+        { ids: ["calendar-clear"], text: "Clear the selection" },
       ],
     },
     {
@@ -1087,15 +809,12 @@ export const calendarPage = {
     { id: "calendar-prev", key: "ArrowLeft", label: "‹ Previous", description: "Previous week or month", run: () => view?.step(-1) },
     { id: "calendar-today", key: "n", label: "Today", description: "Go to today", run: () => view?.today() },
     { id: "calendar-next", key: "ArrowRight", label: "Next ›", description: "Next week or month", run: () => view?.step(1) },
-    { id: "calendar-prev-meeting", key: "Shift+ArrowLeft", label: "‹ Meeting", description: "Class view: this class’s previous meeting", run: () => view?.stepMeeting(-1) },
-    { id: "calendar-next-meeting", key: "Shift+ArrowRight", label: "Meeting ›", description: "Class view: this class’s next meeting", run: () => view?.stepMeeting(1) },
-    { id: "calendar-toggle", key: "v", label: "Week / Month / Day / Class", description: "Switch between week, month, day, and class", run: () => view?.toggleMode() },
-    { id: "calendar-class-check", key: "k", label: "Class check…", description: "Class view: count hands for each criterion", run: () => view?.classCheck(), toolbar: false },
-    { id: "calendar-print", key: "Shift+P", label: "Print day…", description: "Print the day’s itinerary", run: () => view?.printDays() },
+    { id: "calendar-toggle", key: "v", label: "Week / Month / Day", description: "Switch between week, month, and day", run: () => view?.toggleMode() },
+    { id: "calendar-print", key: "Shift+P", label: "Print day…", description: "Print the day’s Roadmap", run: () => view?.printDays() },
     { id: "calendar-print-week", key: "Shift+W", label: "Print week…", description: "Print the week as classes × days, landscape", run: () => view?.printWeek(), toolbar: false },
     { id: "calendar-print-month", key: "Shift+M", label: "Print month…", description: "Print the month week by week as classes × days, landscape", run: () => view?.printMonth(), toolbar: false },
     { id: "calendar-sub-day", key: "Shift+D", label: "+ Sub day", description: "Add a sub day (you’re out)", run: () => editSubDay() },
-    { id: "calendar-clear", key: "Escape", description: "Clear the selection (Class view: back to the day)", run: () => view?.clear(), toolbar: false },
+    { id: "calendar-clear", key: "Escape", description: "Clear the selection", run: () => view?.clear(), toolbar: false },
   ],
   render: ({ showDetail, setPanels }) => {
     view = createView(showDetail, setPanels);

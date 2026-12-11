@@ -111,23 +111,22 @@ test("a job can be for some classes only, and for days with one lesson in a fold
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(section).toContainText("Any class · only days with Coil pots");
 
-  // Class view (Thursday = folder day 2, Coil pots): K has Door holder, no
+  // Teach (Thursday = folder day 2, Coil pots): K has Door holder, no
   // Clay collector (no clay there); 8th grade has Clay collector, no Door holder.
-  await page.evaluate(async () => (await import("/src/data/db.js")).setSetting("calendarView", "class"));
-  await page.goto("/#/calendar");
-  const cv = page.locator(".class-view");
+  await page.goto("/#/teach");
+  const head = page.locator(".t-head");
   const panel = page.locator("#right-panel-body"); // jobs are in the right panel
-  await expect(cv.getByRole("heading", { level: 2 })).toHaveText("Test K");
+  await expect(head).toContainText("Test K");
   await expect(panel).toContainText("Door holder");
   await expect(panel).not.toContainText("Clay collector");
   await page.keyboard.press("ArrowRight"); // the next class today
-  await expect(cv.getByRole("heading", { level: 2 })).toHaveText("Test 8");
+  await expect(head).toContainText("Test 8");
   await expect(panel).toContainText("Clay collector");
   await expect(panel).not.toContainText("Door holder");
   // Friday: folder day 3, no Coil pots, so no Clay collector.
   await page.keyboard.press("Shift+ArrowRight"); // this class's next meeting
-  await expect(cv).toContainText("Fri");
-  await expect(cv.getByRole("heading", { level: 2 })).toHaveText("Test 8");
+  await expect(head).toContainText("Fri");
+  await expect(head).toContainText("Test 8");
   await expect(panel).not.toContainText("Clay collector");
 });
 
@@ -375,12 +374,11 @@ test("a table job is done by one seat at each table and rotates through the seat
   await expect(box(page)).toContainText("set by hand");
   expect(await seatOf("Clay getter")).toBe("Greens");
 
-  // The Schedule's Class view shows the seat too.
-  await page.evaluate(async () => (await import("/src/data/db.js")).setSetting("calendarView", "class"));
-  await page.goto("/#/calendar");
-  await page.locator(".class-view").waitFor();
-  if ((await page.locator(".class-view h2").textContent()) !== "Test 3") await page.keyboard.press("ArrowRight");
-  await expect(page.locator(".class-view h2")).toHaveText("Test 3");
+  // Teach's right panel shows the seat too.
+  await page.goto("/#/teach");
+  await page.locator(".t-head").waitFor();
+  if (!(await page.locator(".t-head").textContent()).includes("Test 3")) await page.keyboard.press("ArrowRight");
+  await expect(page.locator(".t-head")).toContainText("Test 3");
   await expect(page.locator("#right-panel-body")).toContainText("Clay getter: ● Greens");
 
   // Numbered seats instead of colors.

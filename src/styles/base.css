@@ -3843,80 +3843,9 @@ select.flag-filter {
   color: var(--color-text);
 }
 
-/* Calendar → Class: one class on one day */
-.class-view {
-  max-width: 48rem;
-}
-.cv-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-  margin: var(--space-2) 0 var(--space-1);
-}
-.cv-head h2 {
-  margin: 0;
-}
-.cv-folder {
-  margin: 0 0 var(--space-3);
-}
-.cv-days {
-  display: inline-flex;
-  gap: 2px;
-  margin-left: var(--space-2);
-}
-.cv-days i {
-  width: 10px;
-  height: 10px;
-  border: var(--border-width) solid var(--color-border-strong);
-}
-.cv-days i.past {
-  background: var(--color-border);
-  border-color: var(--color-border);
-}
-.cv-days i.today {
-  background: var(--color-accent);
-  border-color: var(--color-accent);
-}
-.cv-work {
-  border: var(--border-width) solid var(--color-border-strong);
-  padding: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-3);
-}
-.cv-work-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
-.cv-question {
-  font-size: 1.1rem;
-  margin: var(--space-1) 0 var(--space-2);
-}
-.cv-criteria {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-.cv-criteria li {
-  position: relative;
-  padding-left: 1.2rem;
-}
-.cv-criteria li::before {
-  content: "○";
-  position: absolute;
-  left: 0;
-  color: var(--color-muted);
-}
+/* Teach's right panel (the Calendar's Class view, retired, started it) */
 .cv-panel section + section {
   margin-top: var(--space-3);
-}
-.cv-mat-label {
-  margin: var(--space-1) 0 0;
-}
-/* Materials are added in Plans; here they're only ticked off. */
-.cv-panel .checklist-add {
-  display: none;
 }
 
 /* Teach: one class's script (views/teach.js) */
@@ -6486,9 +6415,6 @@ button.add-line:hover {
 }
 
 /* Class check: a show of hands, big enough to project (parts/class-check.js) */
-.cv-check {
-  margin: var(--space-2) 0 0;
-}
 dialog.class-check {
   width: 100vw;
   height: 100vh;
