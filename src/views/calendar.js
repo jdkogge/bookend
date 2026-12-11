@@ -17,8 +17,8 @@
 //
 // Keys: ←/→ previous/next week, month or day (Class: previous/next class
 //       that day, in bell order) · Shift+←/→ this class's previous/next
-//       meeting (Class only) · T today · V week/month/day/class ·
-//       N new folder · Shift+D sub day · K class check (Class only;
+//       meeting (Class only) · N today ("now") · V week/month/day/class ·
+//       Shift+D sub day · K class check (Class only;
 //       parts/class-check.js) · Esc clear the selection (Class: back to Day)
 
 import { h, whileConnected, fill, keyed } from "../ui/dom.js";
@@ -34,7 +34,6 @@ import { gradeGroups, coversGrade } from "../data/grades.js";
 import { listUnits, listAllItems, onTimeline, unitName, itemName, typeLabel, isQuick, createItem, saveItem, saveUnit } from "../data/classwork.js";
 import { listPlacements, savePlacement, scheduleUnit, scheduleItem, shiftItem, meetingDays } from "../data/scheduling.js";
 import { dayEntries, listDayNotes, setDayNote } from "../data/calendar.js";
-import { startNewUnit } from "./classwork.js";
 import { editSubDay } from "./parts/sub-days.js";
 import { dayItinerary, printItinerary, choosePrint, classNow } from "./parts/day-view.js";
 import { renderChecklist, linesOf } from "./parts/checklist.js";
@@ -852,13 +851,13 @@ function createView(showDetail, setPanels) {
   }
 
   // Show only what applies: the meeting buttons in the Class view (where
-  // New folder and Sub day make room for them; their keys still work, and
+  // Sub day makes room for them; its key still works, and
   // Sub day… is in its right panel), and no right panel on the Day view
   // (a class's name opens the Class view instead).
   function showModeButtons() {
     const show = (id, on) => document.querySelector(`.toolbar [data-action="${id}"]`)?.toggleAttribute("hidden", !on);
     for (const id of ["calendar-prev-meeting", "calendar-next-meeting"]) show(id, mode === "class");
-    for (const id of ["calendar-new-unit", "calendar-sub-day"]) show(id, mode !== "class");
+    show("calendar-sub-day", mode !== "class");
     setPanels?.({ left: true, right: mode !== "day" });
   }
 
@@ -1031,7 +1030,6 @@ export const calendarPage = {
     {
       title: "Adding",
       rows: [
-        { ids: ["calendar-new-unit"], text: "New folder (in Plans)" },
         { ids: ["calendar-sub-day"], text: "Sub day (you’re out)" },
       ],
     },
@@ -1041,23 +1039,13 @@ export const calendarPage = {
   shortcut: "c",
   actions: [
     { id: "calendar-prev", key: "ArrowLeft", label: "‹ Previous", description: "Previous week or month", run: () => view?.step(-1) },
-    { id: "calendar-today", key: "t", label: "Today", description: "Go to today", run: () => view?.today() },
+    { id: "calendar-today", key: "n", label: "Today", description: "Go to today", run: () => view?.today() },
     { id: "calendar-next", key: "ArrowRight", label: "Next ›", description: "Next week or month", run: () => view?.step(1) },
     { id: "calendar-prev-meeting", key: "Shift+ArrowLeft", label: "‹ Meeting", description: "Class view: this class’s previous meeting", run: () => view?.stepMeeting(-1) },
     { id: "calendar-next-meeting", key: "Shift+ArrowRight", label: "Meeting ›", description: "Class view: this class’s next meeting", run: () => view?.stepMeeting(1) },
     { id: "calendar-toggle", key: "v", label: "Week / Month / Day / Class", description: "Switch between week, month, day, and class", run: () => view?.toggleMode() },
     { id: "calendar-class-check", key: "k", label: "Class check…", description: "Class view: count hands for each criterion", run: () => view?.classCheck(), toolbar: false },
     { id: "calendar-print", key: "Shift+P", label: "Print day…", description: "Print the day’s itinerary", run: () => view?.printDays() },
-    {
-      id: "calendar-new-unit",
-      key: "n",
-      label: "+ New folder",
-      description: "New folder (in Plans)",
-      run: async () => {
-        await startNewUnit();
-        goTo("classwork");
-      },
-    },
     { id: "calendar-sub-day", key: "Shift+D", label: "+ Sub day", description: "Add a sub day (you’re out)", run: () => editSubDay() },
     { id: "calendar-clear", key: "Escape", description: "Clear the selection (Class view: back to the day)", run: () => view?.clear(), toolbar: false },
   ],

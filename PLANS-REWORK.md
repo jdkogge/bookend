@@ -34,18 +34,18 @@ To start a step, clear the conversation (/clear) and say:
   view. Also: make tests/helpers.js and move the repeated steps from the
   specs into it (the rename touches many specs anyway).
 - [ ] 2. Calendar printing. Print day… makes only the Roadmap (no slides or
-  slips; those move to Prepare). New Print week… and Print month… on full
+  slips; those move to Teach). New Print week… and Print month… on full
   letter paper.
-- [ ] 3. Prepare: mockup. A new page that replaces the Calendar's Class
+- [ ] 3. Teach: mockup. A new page (Teach, key T) that replaces the Calendar's Class
   view: a script for one class on one day, in vertical time blocks that
   fill the whole class length (transitions, discussions, who is talking,
   timing, checks for understanding, cues, goals, what the teacher says).
   Needs one of Jesse's real scripts as a model (made-up names in the mockup).
-- [ ] 4. Prepare: blocks. A script belongs to a folder day, so it comes back
+- [ ] 4. Teach: blocks. A script belongs to a folder day, so it comes back
   when the folder is taught again. Blocks can be selected, dragged, and
   resized; other blocks get pushed by default; Shift-drag cuts over them,
   like clips on a video timeline.
-- [ ] 5. Prepare: copy, print, slips, slides. Copy a script to another
+- [ ] 5. Teach: copy, print, slips, slides. Copy a script to another
   class and change its timing. Print the script (a "program" for the
   class). Make slides… and Print slips… move here, only for the class being
   prepared; the slips menu is reorganized to be simpler. The Class view is
@@ -76,7 +76,7 @@ To start a step, clear the conversation (/clear) and say:
     understanding (CFU), pauses, and jobs ("X will pass out artwork
     trays", "X will collect do-nows"). The X's could be filled in from
     that week's jobs.
-- Step 3: Prepare is also the screen kept open while teaching (a "now"
+- Step 3: Teach is also the screen kept open while teaching (a "now"
   line; class check, materials, jobs and check-in move here from the Class
   view), and any day can be opened ahead to prepare it.
 - Step 3/4: blocks come in two sizes: sections (big blocks, which may start
