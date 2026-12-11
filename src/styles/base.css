@@ -5664,6 +5664,17 @@ textarea.auto-grow {
   border-color: var(--color-border-strong);
 }
 
+/* Focus ring drawn over the box's own border, not 2px outside it: the
+   boxes sit close together, and the next one's background would cover a
+   ring outside (Jesse, 2026-12-11). Raised too, as a backstop. */
+.goals-tree textarea:focus-visible,
+textarea.chip-edit:focus-visible {
+  outline-offset: -2px;
+  border-color: var(--color-focus);
+  position: relative;
+  z-index: 1;
+}
+
 .goals-tree textarea.goals-new:not(:focus) {
   border-style: dashed;
 }
