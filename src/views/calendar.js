@@ -41,6 +41,7 @@ import { seatMark } from "./parts/class-jobs.js";
 import { allSlipsForDay, slipLabel, sheetsFor, printSlips } from "./parts/slips.js";
 import { words as targetWords } from "../data/target-words.js";
 import { openSlides } from "./parts/slides.js";
+import { printGrid } from "./parts/grid-print.js";
 import { listLabels, labelsOf } from "../data/labels.js";
 import { labelMarks } from "../ui/label-mark.js";
 import { loadItineraryExtras, classDay, byPeriod } from "../data/itinerary.js";
@@ -425,6 +426,7 @@ function createView(showDetail, setPanels) {
         { class: "cal-title" },
         h("h2", {}, `Week of ${formatShort(monday)}`),
         block ? h("span", { class: "muted" }, ` · ${words.block[0].toUpperCase() + words.block.slice(1)} ${block.number}`) : null,
+        h("button", { type: "button", class: "small-button it-print-button", onclick: () => printWeek() }, "Print week…"),
       ),
       classes.length ? h("div", { class: "table-wrap" }, grid) : h("p", {}, "Add classes and a schedule to see them here."),
     );
@@ -484,7 +486,7 @@ function createView(showDetail, setPanels) {
         ),
       );
     }
-    fill(main, h("h1", { class: "visually-hidden" }, "Calendar"), h("div", { class: "cal-title" }, h("h2", {}, monthName)), grid);
+    fill(main, h("h1", { class: "visually-hidden" }, "Calendar"), h("div", { class: "cal-title" }, h("h2", {}, monthName), h("button", { type: "button", class: "small-button it-print-button", onclick: () => printMonth() }, "Print month…")), grid);
   }
 
   // ── Right panel ────────────────────────
@@ -929,6 +931,45 @@ function createView(showDetail, setPanels) {
     printItinerary(dates.map((d) => [d, classDaysOn(d), schedule.closed.get(d) ?? null]), { layout: choice.layout, labels });
   }
 
+  // Print week… / Print month…: classes × days on landscape letter
+  // (views/parts/grid-print.js). The week or month shown; from the Month
+  // view, Print week… takes the selected day's week (else today's, else the
+  // month's first).
+  function shownDate() {
+    if (mode !== "month") return anchor;
+    if (selected?.date) return selected.date;
+    const today = todayIso();
+    return today.slice(0, 7) === anchor.slice(0, 7) ? today : anchor.slice(0, 8) + "01";
+  }
+  function weekOf(monday, month = null) {
+    return {
+      title: `Week of ${formatShort(monday)}`,
+      days: WEEKDAYS.map((_, i) => {
+        const date = addDays(monday, i);
+        return { date, closed: schedule.closed.get(date) ?? null, list: classDaysOn(date), outside: month ? date.slice(0, 7) !== month : false };
+      }),
+    };
+  }
+  async function printWeek() {
+    if (!schedule) return;
+    if (!classes.length) return cantDo("Add classes and a schedule first, then print the week.");
+    if (!extras) extras = await loadItineraryExtras();
+    printGrid([weekOf(mondayOf(shownDate()))]);
+  }
+  async function printMonth() {
+    if (!schedule) return;
+    if (!classes.length) return cantDo("Add classes and a schedule first, then print the month.");
+    if (!extras) extras = await loadItineraryExtras();
+    const month = shownDate().slice(0, 7);
+    const weeks = [];
+    // Every week with a weekday in the month (the first may start in the
+    // month before; its outside days print gray).
+    for (let monday = mondayOf(month + "-01"); monday.slice(0, 7) <= month; monday = addDays(monday, 7))
+      if (WEEKDAYS.some((_, i) => addDays(monday, i).slice(0, 7) === month)) weeks.push(weekOf(monday, month));
+    const heading = toDate(month + "-01").toLocaleDateString("en-US", { timeZone: "UTC", month: "long", year: "numeric" });
+    printGrid(weeks, { heading });
+  }
+
   // A class's meetings in the week ahead: the school days from date
   // through the next six days on which the class meets.
   function weekAhead(classId, date) {
@@ -1005,6 +1046,8 @@ function createView(showDetail, setPanels) {
     today,
     toggleMode,
     printDays,
+    printWeek,
+    printMonth,
     stepMeeting,
     classCheck,
     // Esc: clear the selection; in the Class view, back to the Day view.
@@ -1024,6 +1067,8 @@ export const calendarPage = {
         { ids: ["calendar-toggle"], text: "Week, month, day, or class view" },
         { ids: ["calendar-class-check"], text: "Class view: class check (count hands for each criterion)" },
         { ids: ["calendar-print"], text: "Print the day (full or half page), make slides, or print do-now and exit ticket slips" },
+        { ids: ["calendar-print-week"], text: "Print the week: classes × days, landscape" },
+        { ids: ["calendar-print-month"], text: "Print the month, week by week: classes × days, landscape" },
         { ids: ["calendar-clear"], text: "Clear the selection (Class view: back to the day)" },
       ],
     },
@@ -1046,6 +1091,8 @@ export const calendarPage = {
     { id: "calendar-toggle", key: "v", label: "Week / Month / Day / Class", description: "Switch between week, month, day, and class", run: () => view?.toggleMode() },
     { id: "calendar-class-check", key: "k", label: "Class check…", description: "Class view: count hands for each criterion", run: () => view?.classCheck(), toolbar: false },
     { id: "calendar-print", key: "Shift+P", label: "Print day…", description: "Print the day’s itinerary", run: () => view?.printDays() },
+    { id: "calendar-print-week", key: "Shift+W", label: "Print week…", description: "Print the week as classes × days, landscape", run: () => view?.printWeek(), toolbar: false },
+    { id: "calendar-print-month", key: "Shift+M", label: "Print month…", description: "Print the month week by week as classes × days, landscape", run: () => view?.printMonth(), toolbar: false },
     { id: "calendar-sub-day", key: "Shift+D", label: "+ Sub day", description: "Add a sub day (you’re out)", run: () => editSubDay() },
     { id: "calendar-clear", key: "Escape", description: "Clear the selection (Class view: back to the day)", run: () => view?.clear(), toolbar: false },
   ],

@@ -33,9 +33,9 @@ To start a step, clear the conversation (/clear) and say:
   remembered). Classes is renamed Students; the whole tab hides in student
   view. Also: make tests/helpers.js and move the repeated steps from the
   specs into it (the rename touches many specs anyway).
-- [ ] 2. Calendar printing. Print day… makes only the Roadmap (no slides or
-  slips; those move to Teach). New Print week… and Print month… on full
-  letter paper.
+- [x] 2. Calendar printing. New Print week… and Print month… on full
+  letter paper. (Print day… keeps Slides and Slips until step 5, when they
+  move to Teach; Jesse, 2026-12-11.)
 - [ ] 3. Teach: mockup. A new page (Teach, key T) that replaces the Calendar's Class
   view: a script for one class on one day, in vertical time blocks that
   fill the whole class length (transitions, discussions, who is talking,
@@ -49,7 +49,7 @@ To start a step, clear the conversation (/clear) and say:
   class and change its timing. Print the script (a "program" for the
   class). Make slides… and Print slips… move here, only for the class being
   prepared; the slips menu is reorganized to be simpler. The Class view is
-  retired.
+  retired, and Print day… then makes only the Roadmap.
 - [ ] 6. Students. Double-click a student to open their panel as a full
   page. Daily notes can track behavior by day, printable as a dated log to
   help fill in escalation forms (IEP, 504...). No district form built in.

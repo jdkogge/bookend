@@ -4026,6 +4026,86 @@ select.flag-filter {
   }
 }
 
+/* Calendar → Print week… / Print month…: classes × days on landscape
+   letter (views/parts/grid-print.js). Print only, always light. */
+@media print {
+  .grid-print {
+    font-size: 8.5pt;
+    line-height: 1.25;
+  }
+  .grid-print .gp-heading {
+    font-size: 14pt;
+    margin: 0 0 6pt;
+  }
+  .grid-print .gp-week {
+    break-inside: avoid;
+    margin-bottom: 12pt;
+  }
+  .grid-print .gp-title {
+    font-size: 11pt;
+    margin: 0 0 3pt;
+  }
+  .grid-print .gp-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  .grid-print th,
+  .grid-print td {
+    border: 1px solid #999;
+    padding: 3pt 4pt;
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+  }
+  .grid-print thead th {
+    font-size: 8pt;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .grid-print .gp-corner {
+    width: 13%;
+  }
+  .grid-print tbody th {
+    font-weight: bold;
+  }
+  .grid-print p,
+  .grid-print ul {
+    margin: 0;
+  }
+  .grid-print li {
+    padding: 0;
+  }
+  .grid-print .gp-time,
+  .grid-print .gp-muted,
+  .grid-print .gp-note {
+    color: #444;
+  }
+  .grid-print .gp-note {
+    font-style: italic;
+  }
+  .grid-print .gp-time {
+    font-weight: normal;
+  }
+  .grid-print .gp-folder {
+    margin-bottom: 1pt;
+  }
+  .grid-print .cal-sub {
+    font-weight: bold;
+  }
+  .grid-print .gp-closed {
+    background: #eee;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .grid-print .gp-outside {
+    color: #666;
+  }
+  .grid-print .num {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
 /* About (from about.md) and the phone page */
 .about-text {
   max-width: 60rem;

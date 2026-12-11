@@ -122,6 +122,38 @@ test("print: full page or two days as half pages", async ({ page }) => {
   expect((html.match(/it-page/g) ?? []).length).toBe(1);
 });
 
+test("print week and month: classes × days, landscape", async ({ page }) => {
+  await setup(page);
+  await page.evaluate(() => {
+    window.print = () => {
+      window.printed = [...document.querySelectorAll(".grid-print")].pop().outerHTML;
+      window.landscape = [...document.head.querySelectorAll("style")].some((s) => s.textContent.includes("landscape"));
+    };
+  });
+  // The week shown: classes down the side in bell order, Mon–Fri across.
+  await page.keyboard.press("Shift+W");
+  await expect.poll(() => page.evaluate(() => window.printed)).toContain("Week of Nov 30");
+  let html = await page.evaluate(() => window.printed);
+  expect(await page.evaluate(() => window.landscape)).toBe(true);
+  expect(html).toContain("Week of Nov 30");
+  expect(html.indexOf("3A")).toBeLessThan(html.indexOf("4B"));
+  expect(html).toContain("Exit ticket</strong>: Ticket 2");
+  expect((html.match(/<th scope="col"/g) ?? []).length).toBe(6);
+  // The month, week by week (Nov 30 – Dec 28: five weeks), Nov 30 grayed.
+  await page.evaluate(() => (window.printed = ""));
+  await page.keyboard.press("Shift+M");
+  await expect.poll(() => page.evaluate(() => window.printed)).toContain("December 2026");
+  html = await page.evaluate(() => window.printed);
+  expect((html.match(/class="gp-week"/g) ?? []).length).toBe(5);
+  expect(html).toContain("gp-outside");
+  // The Week and Month views have their own buttons (V: Day → Class → Week → Month).
+  await page.keyboard.press("v");
+  await page.keyboard.press("v");
+  await expect(page.getByRole("button", { name: "Print week…" })).toBeVisible();
+  await page.keyboard.press("v");
+  await expect(page.getByRole("button", { name: "Print month…" })).toBeVisible();
+});
+
 test("classwork is listed in class order (warm-up first, exit ticket last); receipt printing", async ({ page }) => {
   await setup(page);
   // A do-now added after the exit ticket still comes first.
