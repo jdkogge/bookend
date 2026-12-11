@@ -41,10 +41,16 @@ To start a step, clear the conversation (/clear) and say:
   fill the whole class length (transitions, discussions, who is talking,
   timing, checks for understanding, cues, goals, what the teacher says).
   Needs one of Jesse's real scripts as a model (made-up names in the mockup).
-- [ ] 4. Teach: blocks. A script belongs to a folder day, so it comes back
-  when the folder is taught again. Blocks can be selected, dragged, and
-  resized; other blocks get pushed by default; Shift-drag cuts over them,
-  like clips on a video timeline.
+- [ ] 4. Teach: the page, edited from the keyboard (split from 4a,
+  Jesse, 2026-12-11). Heading, timeline panel, script, now line, right
+  panel, student-view agenda, the no-script choices. A script belongs to
+  one class on a folder day, so it comes back when the folder is taught
+  again; with no folder, to that class and date. Steps and sections are
+  added, changed, moved and resized with keys; growing pushes later blocks
+  by default, with Shift it cuts into the next one.
+- [ ] 4a. Teach: blocks with the mouse. Blocks can be selected, dragged
+  and resized on the timeline and in the script; other blocks get pushed
+  by default; Shift-drag cuts over them, like clips on a video timeline.
 - [ ] 4b. Teach: on tables. Two new line kinds, Out and Away ("Out:
   pencils", "Away: pencils"), filled in with a table job like Job lines
   ("● Yellows put pencils away"). From them each section heading shows
@@ -91,6 +97,10 @@ To start a step, clear the conversation (/clear) and say:
 - Step 4: a block fully covered by a Shift-drag is deleted, and the message
   line at the top (where Undo messages show) says so; Undo brings it back.
 - Step 3 mockup (approved, mockups/teach.html): timeline of sections only, in a foldable left panel; Documents and Preparation per class (ticks per meeting), Preparation merges Materials; student view shows the agenda, also a slide in step 5.
+- Step 4 (Jesse, 2026-12-11): one script per class (7A and 7B can differ;
+  copy and adjust, e.g. longer independent work for a longer class). Line
+  kinds: the small word in the margin picks the kind; typing "say:" (etc.)
+  at the start of a line switches it.
 - Step 4b (Jesse, 2026-12-11): track what's on the tables and warn on clashes, e.g. pencils put away while working with clay. Its own step after 4, since step 4 doesn't need it.
 - Step 5: copying to a class of a different length keeps the times. Print
   slips today shows too many choices in one view: use drop-down menus

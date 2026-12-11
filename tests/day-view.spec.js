@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { waitForPage } from "./helpers.js";
 
 // Thursday Dec 3, 2026. Class 3A (period 1, 8:00) and 4B (period 2, 9:00)
 // meet every day. 3A has a unit with materials and an exit ticket today;
@@ -44,7 +45,7 @@ async function setup(page) {
   await page.reload();
 }
 
-test("the Day view lists each class in bell order; its name opens the Class view with work, materials, jobs and check-ins", async ({ page }) => {
+test("the Day view lists each class in bell order; its name opens Teach; the Class view has work, materials, jobs and check-ins", async ({ page }) => {
   await setup(page);
   const it = page.locator(".itinerary");
   await expect(it.getByRole("heading", { level: 2 })).toHaveText(/Thursday, December 3/);
@@ -60,8 +61,14 @@ test("the Day view lists each class in bell order; its name opens the Class view
   await expect(blocks.nth(1)).toContainText("4B");
   await expect(blocks.nth(1)).toContainText("Nothing planned");
 
-  // The class's name opens the Class view: the question, materials, jobs, check-ins.
+  // The class's name opens Teach on that class's day.
   await a.getByRole("button", { name: "3A" }).click();
+  await waitForPage(page, "teach");
+  await expect(page.locator(".t-head")).toContainText("3A · Period 1 · Thu, Dec 3");
+  // The Class view (until step 5): the question, materials, jobs, check-ins.
+  await page.keyboard.press("c");
+  await waitForPage(page, "calendar");
+  await page.keyboard.press("v");
   const cv = page.locator(".class-view");
   await expect(cv.getByRole("heading", { level: 2 })).toHaveText("3A");
   await expect(cv).toContainText("class 1 of 2");

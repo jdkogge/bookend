@@ -19,7 +19,8 @@ const DB_NAME = "grading-studio"; // the app's first name; kept so saved data is
 // 12: student notes, jobs. 13: deletions (so merging backups can tell
 // "deleted on that computer" from "added on this one").
 // 14: color labels for classwork. 15: class checks (a show of hands).
-const DB_VERSION = 15;
+// 16: scripts (Teach).
+const DB_VERSION = 16;
 
 // Stores for each kind of record. Add new ones here and bump DB_VERSION.
 export const RECORD_STORES = [
@@ -49,6 +50,7 @@ export const RECORD_STORES = [
   "studentNotes", // dated notes on a student, e.g. behavior; some marked "check in" (see student-notes.js)
   "jobs", // classroom jobs, like "Materials helper" (see jobs.js)
   "jobWeeks", // who has which job in one class for one week, when set by hand
+  "scripts", // what happens in one class, minute by minute, on a folder day or a date (see scripts.js)
   "classChecks", // a show of hands on one classwork's criteria, for one class on one day (see class-checks.js)
   "deletions", // what was deleted and when: { id: "store:recordId", store, recordId, deletedAt } (see merge.js)
 ];

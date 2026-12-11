@@ -1,0 +1,947 @@
+// Teach: the script for one class on one day, kept open while teaching.
+// Any day can be opened ahead to prepare it. (Scripts: data/scripts.js.)
+//
+// Left panel:  Timeline. The whole class always fits top to bottom:
+//              sections only, sized by their minutes, clock times every
+//              5 minutes, a now line during class. Click a section to go
+//              to it in the script.
+// Middle:      the day's title, the class and its time, then the script:
+//              sections holding steps, each step a box of lines with a
+//              kind (Say, Cue, Do, CFU, Job, Pause, Note) in the margin.
+//              A day with no script offers ways to start one.
+// Right panel: Documents and Preparation (ticks kept per class meeting),
+//              jobs this week, who to check in with (private), day note.
+// Student view: only the agenda, big.
+//
+// Keys: ←/→ previous/next class today · Shift+←/→ this class's other
+//       meetings · N now · ↑/↓ step, Shift+↑/↓ section · Enter change it
+//       (Esc done) · A new step, Shift+A new section · = longer, - shorter
+//       (later blocks move), + longer, cutting into the next block ·
+//       Alt+↑/↓ move · Backspace delete · K class check.
+
+import { h, fill, keyed, autoGrow, enterSaves, whileConnected } from "../ui/dom.js";
+import { announce, cantDo } from "../ui/toolbar.js";
+import { goTo } from "../ui/navigate.js";
+import { isStudentView } from "../ui/student-view.js";
+import { addDays, todayIso, formatWithWeekday, formatTime } from "../data/dates.js";
+import { isSchoolDay } from "../data/schedule.js";
+import { classLabel } from "../data/classes.js";
+import { unitName, itemName, typeLabel, isQuick } from "../data/classwork.js";
+import { dayEntries, loadCalendarContext, listDayNotes, setDayNote } from "../data/calendar.js";
+import { loadItineraryExtras, classDay, byPeriod } from "../data/itinerary.js";
+import { listClassChecks, findCheck } from "../data/class-checks.js";
+import { linesOf } from "./parts/checklist.js";
+import { seatMark } from "./parts/class-jobs.js";
+import { classNow } from "./parts/day-view.js";
+import { openClassCheck } from "./parts/class-check.js";
+import {
+  KINDS,
+  kindLabel,
+  listScripts,
+  saveScript,
+  findScript,
+  newScript,
+  layout,
+  totalMinutes,
+  sectionsFromWork,
+  blankSections,
+  stepPositions,
+  resizeStep,
+  addStep,
+  addSection,
+  removeBlock,
+  moveBlock,
+  shorthand,
+  jobAtStart,
+  newLine,
+  doneOn,
+  setDone,
+} from "../data/scripts.js";
+
+let view = null;
+let pending = null; // { classId, date } to open next (from the Calendar)
+
+// Open Teach on one class's day (a class name on the Calendar).
+export function openTeach(classId, date) {
+  pending = { classId, date };
+  goTo("teach");
+}
+
+const toMinutes = (hhmm) => {
+  const [hh, mm] = String(hhmm).split(":").map(Number);
+  return hh * 60 + mm;
+};
+const clockText = (min) => formatTime(`${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`);
+const DEFAULT_LENGTH = 45; // a class with no period in the bell schedule
+
+function createView(showDetail, setPanels) {
+  const left = h("div", { class: "tl-panel" });
+  const main = h("div", { class: "teach" });
+
+  let ctx = null;
+  let extras = null;
+  let scripts = [];
+  let classChecks = [];
+  let date = todayIso();
+  let classId = null;
+  let sel = null; // { s, t } (t null: a whole section)
+  let editing = null; // { s, t } being changed (t null: the section's title)
+  let draft = null; // the lines (or section) being changed
+  let lastNow = null; // the step the now line was in, to scroll only when it moves
+
+  const classOf = (id) => ctx?.classes.find((c) => c.id === id) ?? null;
+  const className = (id) => (classOf(id) ? classLabel(classOf(id)) : "A deleted class");
+  const dayWords = (d) => (d === todayIso() ? "today" : `on ${formatWithWeekday(d)}`);
+
+  // ── The day ────────────────────────────
+  function classDaysOn(d) {
+    if (!extras) return [];
+    const c = { ...ctx, onlyClassIds: null };
+    return (dayEntries([d], c).get(d) ?? []).map((e) => classDay(e, d, extras, c)).sort(byPeriod);
+  }
+  function current() {
+    if (!classId) return null;
+    const c = { ...ctx, onlyClassIds: new Set([classId]) };
+    const entry = dayEntries([date], c).get(date)?.[0];
+    return entry ? classDay(entry, date, extras, c) : null;
+  }
+  const lengthOf = (c) => (c?.period ? Math.max(1, toMinutes(c.period.end) - toMinutes(c.period.start)) : DEFAULT_LENGTH);
+  const scriptOf = (c) => (c ? findScript(scripts, c.classId, date, c.units) : null);
+
+  // Minutes into class right now, or null when it isn't going on.
+  function nowMinute(c) {
+    if (!c?.period || date !== todayIso()) return null;
+    const d = new Date();
+    const m = d.getHours() * 60 + d.getMinutes() + d.getSeconds() / 60 - toMinutes(c.period.start);
+    return m >= 0 && m < lengthOf(c) ? m : null;
+  }
+  function nowStep(L, m) {
+    if (m == null) return null;
+    for (const [s, sec] of L.entries())
+      for (const [t, st] of sec.steps.entries()) if (m >= st.at && m < st.at + st.min) return { s, t };
+    return null;
+  }
+
+  // ── Saving ─────────────────────────────
+  // Saves at once in memory (so quick key presses add up), then in the database.
+  function store(c, changes, label) {
+    const before = scriptOf(c) ?? newScript(c.classId, date, c.units);
+    const next = { ...before, ...changes };
+    scripts = [...scripts.filter((s) => s.id !== next.id), next];
+    saveScript(next, label);
+    return next;
+  }
+  function setSections(c, sections, label) {
+    store(c, { sections }, label);
+  }
+
+  // ── Opening ────────────────────────────
+  function schoolDay(from, direction) {
+    let d = from;
+    for (let i = 0; i < 30 && !isSchoolDay(d, ctx.schedule.closed); i++) d = addDays(d, direction);
+    return isSchoolDay(d, ctx.schedule.closed) ? d : from;
+  }
+  function pickClass(d) {
+    const list = classDaysOn(d);
+    if (!list.length) return classId;
+    const now = d === todayIso() ? classNow(list) : null;
+    if (now) return now.classId;
+    return list.some((c) => c.classId === classId) ? classId : list[0].classId;
+  }
+  function goToClass(id, d) {
+    finishEditing();
+    classId = id;
+    date = d;
+    sel = null;
+    lastNow = null;
+    render({ follow: true });
+  }
+
+  // ── Moving around ──────────────────────
+  function stepClass(direction) {
+    const list = classDaysOn(date);
+    if (!list.length) return cantDo(`No classes meet ${dayWords(date)}. {key:teach-next-meeting} goes to this class’s next meeting.`);
+    const i = list.findIndex((c) => c.classId === classId);
+    const next = i < 0 ? list[direction > 0 ? 0 : list.length - 1] : list[i + direction];
+    if (!next) return cantDo(`That’s the ${direction < 0 ? "first" : "last"} class ${dayWords(date)}. {key:teach-${direction < 0 ? "prev" : "next"}-meeting} goes to this class’s ${direction < 0 ? "previous" : "next"} meeting.`);
+    goToClass(next.classId, date);
+  }
+  function stepMeeting(direction) {
+    if (!classOf(classId)) return cantDo("No class to follow yet. Add classes and a schedule in Setup.");
+    const dates = [];
+    for (let i = 1; i <= 180; i++) dates.push(addDays(date, i * direction));
+    const found = dayEntries(dates, { ...ctx, onlyClassIds: new Set([classId]) });
+    const next = dates.find((d) => isSchoolDay(d, ctx.schedule.closed) && found.get(d)?.length);
+    if (!next) return cantDo(`${className(classId)} has no ${direction < 0 ? "earlier" : "later"} meeting in the next six months.`);
+    announce(`${className(classId)} · ${formatWithWeekday(next)}`);
+    goToClass(classId, next);
+  }
+  function goNow() {
+    const today = todayIso();
+    const list = classDaysOn(today);
+    const on = classNow(list, { onlyNow: true });
+    if (on) return goToClass(on.classId, today);
+    const next = classNow(list);
+    if (next) {
+      goToClass(next.classId, today);
+      return announce(`No class is going on right now. Next: ${className(next.classId)} at ${formatTime(next.period.start)}.`);
+    }
+    return cantDo(`No class is going on right now, and none later ${dayWords(today)}.`);
+  }
+
+  // ── Selecting ──────────────────────────
+  function sectionsNow() {
+    return scriptOf(current())?.sections ?? [];
+  }
+  function needScript() {
+    const c = current();
+    if (!c) return cantDo(`${className(classId)} doesn’t meet ${dayWords(date)}.`) && null;
+    if (!sectionsNow().length) return cantDo("No script for this day yet. Choose how to start it in the middle.") && null;
+    return c;
+  }
+  function select(next, { scroll = true } = {}) {
+    sel = next;
+    render();
+    if (scroll) scrollToSel();
+  }
+  function moveSel(by) {
+    if (!needScript()) return;
+    const list = stepPositions(sectionsNow());
+    let i = sel ? list.findIndex((p) => p.s === sel.s && p.t === sel.t) : -1;
+    if (i < 0 && sel) i = list.findIndex((p) => p.s === sel.s) - (by > 0 ? 1 : 0);
+    select(list[Math.max(0, Math.min(list.length - 1, i + by))]);
+  }
+  function moveSection(by) {
+    if (!needScript()) return;
+    const n = sectionsNow().length;
+    const s = sel ? (by < 0 && sel.t != null ? sel.s : sel.s + by) : by > 0 ? 0 : n - 1;
+    select({ s: Math.max(0, Math.min(n - 1, s)), t: null });
+  }
+  function scrollToSel() {
+    if (!sel) return;
+    const el = main.querySelector(sel.t == null ? `[data-sec="${sel.s}"]` : `.step[data-s="${sel.s}"][data-t="${sel.t}"]`);
+    el?.scrollIntoView({ block: "nearest" });
+  }
+
+  // ── Changing blocks ────────────────────
+  function resize(by, { cut = false } = {}) {
+    const c = needScript();
+    if (!c) return;
+    if (!sel) return cantDo("Select a step first ({key:teach-next-step}).");
+    const L = sectionsNow();
+    const pos = sel.t == null ? { s: sel.s, t: L[sel.s].steps.length - 1 } : sel;
+    const step = L[pos.s].steps[pos.t];
+    if (by < 0 && step.min <= 1) return cantDo("A step is at least 1 minute. {key:teach-delete} deletes it.");
+    const { sections, removed } = resizeStep(L, pos, by, { cut });
+    setSections(c, sections, by > 0 ? "Longer step" : "Shorter step");
+    if (removed.length) {
+      // Positions after a deleted block move up; keep the grown step selected.
+      const id = step.id;
+      sections.forEach((sec, s) => sec.steps.forEach((st, t) => st.id === id && (sel = sel.t == null ? { s, t: null } : { s, t })));
+      announce(`Cut ${removed.join(" and ")} (it was covered). {key:undo} brings it back.`);
+    }
+    render();
+  }
+  function add(kind) {
+    const c = current();
+    if (!c) return cantDo(`${className(classId)} doesn’t meet ${dayWords(date)}.`);
+    const L = sectionsNow();
+    const r = kind === "section" || !L.length ? addSection(L, sel?.s ?? null) : addStep(L, sel);
+    setSections(c, r.sections, kind === "section" ? "New section" : "New step");
+    sel = r.pos;
+    startEditing();
+  }
+  function move(dir) {
+    const c = needScript();
+    if (!c) return;
+    if (!sel) return cantDo("Select a step or section first ({key:teach-next-step}).");
+    const r = moveBlock(sectionsNow(), sel, dir);
+    if (!r) return cantDo(`Already the ${dir < 0 ? "first" : "last"}.`);
+    setSections(c, r.sections, sel.t == null ? "Move section" : "Move step");
+    select(r.pos);
+  }
+  function removeSelected() {
+    const c = needScript();
+    if (!c) return;
+    if (!sel) return cantDo("Select a step or section first ({key:teach-next-step}).");
+    const L = sectionsNow();
+    const whole = sel.t == null || L[sel.s].steps.length === 1;
+    setSections(c, removeBlock(L, sel), whole ? "Delete section" : "Delete step");
+    announce(`Deleted ${whole ? `the section “${L[sel.s].title}”` : "the step"}. {key:undo} brings it back.`);
+    const n = stepPositions(removeBlock(L, sel)).length;
+    sel = n ? (whole ? { s: Math.min(sel.s, L.length - 2), t: null } : { s: sel.s, t: Math.max(0, sel.t - 1) }) : null;
+    render();
+  }
+  function start(how) {
+    const c = current();
+    const len = lengthOf(c);
+    const sections = how === "work" ? sectionsFromWork(c.work, len) : blankSections(len);
+    setSections(c, sections, "Start script");
+    sel = { s: 0, t: 0 };
+    if (how === "work") announce(`Made ${sections.length} ${sections.length === 1 ? "section" : "sections"} from the day’s classwork. Change the minutes with {key:teach-longer} and {key:teach-shorter}.`);
+    render();
+  }
+
+  // ── Changing a step's words ────────────
+  function startEditing() {
+    if (!sel) {
+      if (!needScript()) return;
+      return cantDo("Select a step first ({key:teach-next-step}).");
+    }
+    const sec = sectionsNow()[sel.s];
+    if (!sec) return;
+    editing = { ...sel };
+    draft = sel.t == null ? { title: sec.title, transition: Boolean(sec.transition) } : { min: sec.steps[sel.t].min, lines: sec.steps[sel.t].lines.map((l) => ({ ...l })) };
+    if (draft.lines && !draft.lines.length) draft.lines.push(newLine());
+    announce("Changing this {0} · {key:Escape} done".replace("{0}", sel.t == null ? "section" : "step"));
+    render();
+    const first = main.querySelector(".editing input[type=text], .editing textarea");
+    first?.focus();
+    // A section's title is picked whole (so typing replaces "New section"); a step's cursor goes to the end.
+    if (first?.tagName === "INPUT") first.select();
+    else first?.setSelectionRange(first.value.length, first.value.length);
+  }
+  function finishEditing() {
+    if (!editing) return;
+    const c = current();
+    const L = sectionsNow();
+    const at = editing;
+    const d = draft;
+    editing = null;
+    draft = null;
+    if (!c || !L[at.s]) return render();
+    const next = L.map((sec) => ({ ...sec, steps: [...sec.steps] }));
+    if (at.t == null) {
+      next[at.s] = { ...next[at.s], title: d.title.trim() || "Untitled section", transition: d.transition };
+    } else {
+      const lines = d.lines.filter((l) => l.text.trim()).map((l) => ({ ...l, text: l.text.trim() }));
+      next[at.s].steps[at.t] = { ...next[at.s].steps[at.t], min: Math.max(1, Math.round(Number(d.min) || 1)), lines };
+    }
+    if (JSON.stringify(next) !== JSON.stringify(L)) setSections(c, next, at.t == null ? "Change section" : "Change step");
+    announce("");
+    render();
+  }
+
+  // The lines of the step being changed, each a text box with its kind.
+  function lineEditor() {
+    const box = h("div", { class: "lines-edit" });
+    const draw = (focusAt = null, caret = null) => {
+      fill(box, draft.lines.map((ln, i) => lineRow(ln, i)));
+      if (focusAt != null) {
+        const ta = box.querySelectorAll("textarea")[focusAt];
+        ta?.focus();
+        if (ta && caret != null) ta.setSelectionRange(caret, caret);
+      }
+    };
+    const lineRow = (ln, i) => {
+      const kind = h(
+        "select",
+        { class: "kind-pick", "aria-label": `Kind of line ${i + 1}` },
+        KINDS.map((k) => h("option", { value: k.id, selected: k.id === ln.kind, title: k.help }, k.label)),
+      );
+      kind.addEventListener("change", () => (ln.kind = kind.value) && draw(i));
+      const ta = h("textarea", { rows: 1, class: "line-text", "aria-label": `Line ${i + 1}`, placeholder: KINDS.find((k) => k.id === ln.kind)?.help }, ln.text);
+      ta.addEventListener("input", () => {
+        const sh = shorthand(ta.value);
+        ln.text = sh ? sh.text : ta.value;
+        if (sh) {
+          // "say:" typed at the start: the line becomes a Say line and the cursor stays put.
+          ln.kind = sh.kind;
+          draw(i, Math.max(0, ta.selectionStart - (ta.value.length - ln.text.length)));
+        }
+      });
+      ta.addEventListener("keydown", (e) => {
+        const at = ta.selectionStart;
+        const atEnd = at === ta.value.length && ta.selectionEnd === at;
+        if (e.key === "Escape") {
+          e.preventDefault();
+          finishEditing();
+        } else if (e.key === "Enter" && !e.shiftKey) {
+          // A new line after this one (the words after the cursor move to it).
+          e.preventDefault();
+          ln.text = ta.value.slice(0, at);
+          draft.lines.splice(i + 1, 0, newLine(ln.kind === "job" ? "job" : ln.kind === "say" ? "say" : "do", ta.value.slice(ta.selectionEnd), ln.indent));
+          draw(i + 1, 0);
+        } else if (e.key === "Backspace" && at === 0 && ta.selectionEnd === 0 && i > 0) {
+          // Joins this line to the one before.
+          e.preventDefault();
+          const prev = draft.lines[i - 1];
+          const caret = prev.text.length;
+          prev.text += ta.value;
+          draft.lines.splice(i, 1);
+          draw(i - 1, caret);
+        } else if (e.key === "Tab") {
+          e.preventDefault();
+          ln.indent = Math.max(0, Math.min(3, ln.indent + (e.shiftKey ? -1 : 1)));
+          draw(i, at);
+        } else if (e.key === "ArrowUp" && at === 0 && i > 0) {
+          e.preventDefault();
+          draw(i - 1, draft.lines[i - 1].text.length);
+        } else if (e.key === "ArrowDown" && atEnd && i < draft.lines.length - 1) {
+          e.preventDefault();
+          draw(i + 1, 0);
+        }
+      });
+      queueMicrotask(() => autoGrow(ta));
+      return h("div", { class: `line-edit kind-${ln.kind}`, style: `--indent:${ln.indent}` }, kind, ta);
+    };
+    draw();
+    return box;
+  }
+
+  // ── Drawing ────────────────────────────
+  function render({ follow = false } = {}) {
+    if (!ctx) return;
+    const c = current();
+    const sv = isStudentView();
+    setPanels?.({ left: !sv && Boolean(c), right: !sv });
+    if (sv) {
+      fill(left);
+      fill(main, h("h1", { class: "visually-hidden" }, "Teach"), agenda(c));
+      return;
+    }
+    const script = scriptOf(c);
+    const L = layout(script?.sections ?? []);
+    const m = nowMinute(c);
+    const ns = nowStep(L, m);
+    renderTimeline(c, L, m);
+    fill(main, h("h1", { class: "visually-hidden" }, "Teach"), heading(c, script, m), body(c, script, L, m, ns));
+    renderPanel(c, script);
+    // The script keeps the step going on now in view (when it moves on, or on N).
+    const key = ns ? `${classId}:${ns.s}:${ns.t}` : null;
+    if (ns && !editing && (follow || key !== lastNow)) main.querySelector(".step.now")?.scrollIntoView({ block: "center" });
+    lastNow = key;
+    if (editing) {
+      const el = main.querySelector(".editing");
+      if (el && !el.contains(document.activeElement)) el.querySelector("textarea, input[type=text]")?.focus();
+    }
+  }
+
+  function heading(c, script, m) {
+    if (!classOf(classId)) return h("div", { class: "t-head" }, h("h2", {}, "Teach"));
+    const u = c?.units.find((x) => !x.paused);
+    const len = lengthOf(c);
+    const title = h("input", {
+      type: "text",
+      class: "t-title",
+      value: script?.title ?? "",
+      placeholder: "Untitled day",
+      "aria-label": "The day’s title",
+      disabled: !c,
+    });
+    enterSaves(title, () => title.blur());
+    title.addEventListener("change", () => {
+      if (c && title.value.trim() !== (script?.title ?? "")) store(c, { title: title.value.trim() }, "Day title");
+    });
+    const when = [
+      className(classId),
+      c?.period?.name,
+      formatWithWeekday(date) + (date === todayIso() ? " (today)" : ""),
+      c?.period ? `${formatTime(c.period.start)}–${formatTime(c.period.end)}` : null,
+      c ? `${len} min` : null,
+    ].filter(Boolean);
+    return h(
+      "div",
+      { class: "t-head" },
+      h("div", { class: "t-title-row" }, title, m != null ? h("span", { class: "t-mode small" }, "● In class") : date > todayIso() ? h("span", { class: "t-mode small muted" }, "Preparing") : null),
+      h(
+        "p",
+        { class: "t-sub small" },
+        h("span", { class: "num" }, when.join(" · ")),
+        c
+          ? h(
+              "span",
+              { class: "muted", title: u ? "This script belongs to this folder day and comes back the next time this class is taught it" : "No folder runs this day, so this script is for this date only" },
+              ` · ${u ? `${unitName(u.unit)}, day ${u.day} of ${u.total}` : "this date only"}`,
+            )
+          : null,
+      ),
+    );
+  }
+
+  function body(c, script, L, m, ns) {
+    const closed = ctx.schedule.closed.get(date) ?? null;
+    if (!ctx.classes.length) return h("p", {}, "Add classes and a schedule in Setup to see them here.");
+    if (!classOf(classId)) return h("p", { class: "muted" }, `No classes meet ${dayWords(date)}.`);
+    if (closed) return h("p", { class: "muted" }, `No school: ${closed}`);
+    if (!c) return h("p", { class: "muted" }, keyed(`${className(classId)} doesn’t meet ${dayWords(date)}. {key:teach-next-meeting} goes to its next meeting.`));
+    if (!L.length) return emptyDay(c);
+    const start = c.period ? toMinutes(c.period.start) : null;
+    const at = (min) => (start == null ? `${min}′` : clockText(start + min));
+    const items = new Map(c.work.map((w) => [w.item.id, w.item]));
+    return h(
+      "div",
+      { class: "script" },
+      L.map((sec, s) => [
+        h(
+          "div",
+          {
+            class: `sec-head${sec.transition ? " transition" : ""}${sel?.s === s && sel.t == null ? " sel" : ""}${editing?.s === s && editing.t == null ? " editing" : ""}`,
+            "data-sec": s,
+            onclick: () => !editing && select({ s, t: null }, { scroll: false }),
+            ondblclick: () => {
+              sel = { s, t: null };
+              startEditing();
+            },
+          },
+          editing?.s === s && editing.t == null ? sectionEditor() : h("h3", {}, sec.title),
+          h("span", { class: "t num small" }, `${sec.min} min · ${at(sec.at)}–${at(sec.at + sec.min)}`),
+        ),
+        sec.itemId && items.has(sec.itemId) ? h("p", { class: "sec-from small muted" }, `from ${typeLabel(items.get(sec.itemId).type)}: ${itemName(items.get(sec.itemId))}`) : null,
+        sec.steps.map((st, t) => stepBox(c, sec, st, s, t, { m, ns, at })),
+      ]),
+    );
+  }
+
+  function sectionEditor() {
+    const title = h("input", { type: "text", value: draft.title, "aria-label": "Section title" });
+    title.addEventListener("input", () => (draft.title = title.value));
+    title.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" || e.key === "Enter") {
+        e.preventDefault();
+        finishEditing();
+      }
+    });
+    const tr = h("input", { type: "checkbox", id: "sec-transition", checked: draft.transition });
+    tr.addEventListener("change", () => (draft.transition = tr.checked));
+    return h("span", { class: "sec-edit" }, title, h("label", { class: "small" }, tr, " Transition"));
+  }
+
+  function stepBox(c, sec, st, s, t, { m, ns, at }) {
+    const isNow = ns?.s === s && ns.t === t;
+    const done = m != null && st.at + st.min <= m;
+    const isEditing = editing?.s === s && editing.t === t;
+    const time = isNow ? h("b", {}, `now · ${Math.ceil(st.at + st.min - m)} min left`) : `${st.min} min · ${at(st.at)}`;
+    let content;
+    if (isEditing) {
+      const min = h("input", { type: "number", min: 1, max: 300, value: draft.min, class: "step-min num", "aria-label": "Minutes" });
+      min.addEventListener("input", () => (draft.min = min.value));
+      min.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" || e.key === "Enter") {
+          e.preventDefault();
+          finishEditing();
+        }
+      });
+      content = [
+        h("div", { class: "st-time small" }, h("label", {}, min, " min"), h("span", { class: "muted" }, keyed(" · {key:Enter} new line · {key:Tab} indent · type “say:”, “cue:”, “cfu:”… to change a line’s kind · {key:Escape} done"))),
+        lineEditor(),
+      ];
+    } else {
+      content = [
+        h("span", { class: "st-time num small" }, time),
+        st.lines.some((ln) => ln.text.trim())
+          ? st.lines.filter((ln) => ln.text.trim()).map((ln) => lineView(c, ln))
+          : h("p", { class: "muted small step-empty" }, keyed("Empty: {key:teach-edit} or double-click to write it.")),
+      ];
+    }
+    const box = h(
+      "div",
+      {
+        class: `step${sel?.s === s && sel.t === t ? " sel" : ""}${isNow ? " now" : ""}${done ? " done" : ""}${isEditing ? " editing" : ""}`,
+        "data-s": s,
+        "data-t": t,
+        onclick: () => !isEditing && !editing && select({ s, t }, { scroll: false }),
+        ondblclick: () => {
+          if (isEditing) return;
+          finishEditing();
+          sel = { s, t };
+          startEditing();
+        },
+      },
+      content,
+    );
+    // Clicking away from the step finishes it (only this edit, not a later one).
+    if (isEditing) {
+      const mine = editing;
+      box.addEventListener("focusout", () =>
+        setTimeout(() => {
+          if (editing === mine && !box.contains(document.activeElement)) finishEditing();
+        }),
+      );
+    }
+    return box;
+  }
+
+  // One line of a step, as it reads while teaching.
+  function lineView(c, ln) {
+    let text = ln.text;
+    if (ln.kind === "say") text = `“${ln.text}”`;
+    if (ln.kind === "job") {
+      const found = jobAtStart(ln.text, extras.jobData.jobs);
+      if (found) {
+        const row = c.jobs.find((r) => r.job.id === found.job.id);
+        const who = row ? (row.job.perTable ? seatMark(row.seat, c.seats) : row.students.map((x) => x.short ?? x.name).join(", ")) : null;
+        text = [h("span", { class: "job" }, who ? [who, h("small", {}, ` · ${found.job.name.trim()}`)] : found.job.name.trim()), found.rest];
+      }
+    }
+    // A line about the class check gets its button.
+    const check = /class check/i.test(ln.text)
+      ? h("button", { type: "button", class: "small-button inline-act", onclick: (e) => (e.stopPropagation(), classCheck()) }, "Class check…")
+      : null;
+    return h(
+      "div",
+      { class: `line kind-${ln.kind}`, style: `--indent:${ln.indent}` },
+      h("span", { class: "k" }, kindLabel(ln.kind)),
+      h("span", { class: "x" }, text, check ? [" ", check] : null),
+    );
+  }
+
+  function emptyDay(c) {
+    const len = lengthOf(c);
+    const u = c.units.find((x) => !x.paused);
+    const work = c.work.map((w) => `${typeLabel(w.item.type)}: ${itemName(w.item)}`).join(" · ");
+    return h(
+      "div",
+      { class: "t-empty" },
+      h("p", {}, `No script for ${u ? `day ${u.day} of ${unitName(u.unit)}` : "this day"} yet. ${len} minutes to fill.`),
+      h(
+        "button",
+        { type: "button", class: "choice", disabled: !c.work.length, onclick: () => start("work") },
+        h("strong", {}, "Start from the day’s classwork"),
+        h("br"),
+        h("span", { class: "muted small" }, c.work.length ? `One section for each piece: ${work}. The minutes are split evenly; change them after.` : "No classwork this day."),
+      ),
+      h(
+        "button",
+        { type: "button", class: "choice", onclick: () => start("blank") },
+        h("strong", {}, "Start blank"),
+        h("br"),
+        h("span", { class: "muted small" }, `One section, “Class”, for the whole ${len} minutes.`),
+      ),
+      h("p", { class: "muted small" }, "Copying another day’s script comes later."),
+    );
+  }
+
+  // ── Left panel: the timeline ───────────
+  function renderTimeline(c, L, m) {
+    if (!c) return fill(left);
+    const len = lengthOf(c);
+    const total = L.reduce((sum, sec) => sum + sec.min, 0);
+    const span = Math.max(len, total);
+    const pct = (min) => `${(min / span) * 100}%`;
+    const start = c.period ? toMinutes(c.period.start) : null;
+    const ticks = [];
+    for (let k = 0; k <= len; k += 5)
+      ticks.push(h("div", { class: "tl-tick num", style: `top:${pct(k)}`, "aria-hidden": "true" }, start == null ? `${k}′` : clockText(start + k)));
+    const cur = m != null ? L.findIndex((sec) => m >= sec.at && m < sec.at + sec.min) : -1;
+    const blocks = L.map((sec, s) =>
+      h(
+        "button",
+        {
+          type: "button",
+          class: `tl-blk${sec.transition ? " transition" : ""}${cur === s ? " cur" : ""}${sel?.s === s ? " sel" : ""}${sec.min / span < 0.05 ? " thin" : ""}`,
+          style: `top:${pct(sec.at)};height:${pct(sec.min)}`,
+          title: `${sec.title} · ${sec.min} min`,
+          onclick: () => select({ s, t: null }),
+        },
+        h("span", { class: "n" }, sec.title),
+        h("span", { class: "m num" }, sec.min),
+      ),
+    );
+    const now = m != null ? [h("div", { class: "tl-past", style: `height:${pct(m)}`, "aria-hidden": "true" }), h("div", { class: "tl-now", style: `top:${pct(m)}`, "aria-hidden": "true" })] : null;
+    const off = total !== len;
+    fill(
+      left,
+      L.length ? h("div", { class: "tl", "aria-label": "Timeline" }, ticks, blocks, now) : h("p", { class: "muted small" }, "No script yet."),
+      L.length
+        ? h("p", { class: `tl-total label num${off ? " off" : ""}` }, `${total} of ${len} min ${off ? `· ${Math.abs(total - len)} ${total > len ? "over" : "left"}` : "✓"}`)
+        : null,
+    );
+  }
+
+  // ── Right panel ────────────────────────
+  // A checklist whose ticks are kept for this class meeting only.
+  // entries: [{ text, own }]; own lines (the script's) can be removed.
+  function tickList(c, script, id, entries, prop, addLabel) {
+    const done = doneOn(script, date);
+    const list = h(
+      "ul",
+      { class: "plain-list checklist" },
+      entries.map((e, i) => {
+        const boxId = `${id}-${i}`;
+        const check = h("input", { type: "checkbox", id: boxId, checked: done.has(e.text) });
+        check.addEventListener("change", () => {
+          store(c, setDone(scriptOf(c) ?? newScript(c.classId, date, c.units), date, e.text, check.checked), check.checked ? "Tick" : "Untick");
+          renderPanel(c, scriptOf(c));
+          document.getElementById(boxId)?.focus();
+        });
+        const remove = e.own
+          ? h(
+              "button",
+              {
+                type: "button",
+                class: "note-delete checklist-remove",
+                "aria-label": `Remove ${e.text}`,
+                title: "Remove",
+                onclick: () => {
+                  store(c, { [prop]: linesOf(scriptOf(c)?.[prop]).filter((x) => x !== e.text).join("\n") }, "Remove");
+                  renderPanel(c, scriptOf(c));
+                },
+              },
+              "×",
+            )
+          : null;
+        return h("li", { class: `checklist-item pick-item${done.has(e.text) ? " done" : ""}` }, check, h("label", { for: boxId }, e.text), remove);
+      }),
+    );
+    const input = h("input", { type: "text", id: `${id}-add`, class: "checklist-add", placeholder: `+ ${addLabel}`, "aria-label": addLabel, autocomplete: "off" });
+    enterSaves(input, () => {
+      const words = input.value.trim();
+      if (!words) return;
+      store(c, { [prop]: [...linesOf(scriptOf(c)?.[prop]), words].join("\n") }, addLabel);
+      renderPanel(c, scriptOf(c));
+      document.getElementById(`${id}-add`)?.focus();
+    });
+    return [entries.length ? list : h("p", { class: "muted small" }, "None yet."), input];
+  }
+
+  function renderPanel(c, script) {
+    if (!c) return showDetail(h("p", { class: "muted" }, "Nothing here for this day."));
+    const docs = [
+      ...c.work.filter((w) => isQuick(w.item.type)).map((w) => ({ text: `${typeLabel(w.item.type)} slip (${itemName(w.item)})` })),
+      ...linesOf(script?.docs).map((text) => ({ text, own: true })),
+    ];
+    const prep = [];
+    for (const w of c.work) for (const text of linesOf(w.item.materials)) prep.push({ text });
+    for (const u of c.units) if (!u.paused) for (const text of linesOf(u.unit.materials)) prep.push({ text });
+    for (const text of linesOf(script?.prep)) prep.push({ text, own: true });
+    const seen = new Set();
+    const prepList = prep.filter((e) => !seen.has(e.text) && seen.add(e.text));
+    const note = ctx.dayNotes.find((n) => n.classId === c.classId && n.date === date) ?? null;
+    const noteBox = h("textarea", { id: "day-note", rows: 3, placeholder: "Just for this class, this day" }, note?.text ?? "");
+    let timer = null;
+    const saveNote = () => {
+      clearTimeout(timer);
+      setDayNote(ctx.dayNotes.find((n) => n.classId === c.classId && n.date === date) ?? null, c.classId, date, noteBox.value);
+    };
+    noteBox.addEventListener("input", () => {
+      clearTimeout(timer);
+      timer = setTimeout(saveNote, 600);
+    });
+    noteBox.addEventListener("change", saveNote);
+    showDetail(
+      h(
+        "div",
+        { class: "cv-panel t-panel" },
+        h("section", {}, h("h3", { class: "label" }, `Documents · ${className(c.classId)}`), tickList(c, script, "t-docs", docs, "docs", "Add a document")),
+        h(
+          "section",
+          {},
+          h("h3", { class: "label" }, "Preparation"),
+          tickList(c, script, "t-prep", prepList, "prep", "Add preparation"),
+          h("p", { class: "muted small" }, "Materials come from Plans. Ticks are for this class meeting."),
+        ),
+        c.jobs.length
+          ? h(
+              "section",
+              {},
+              h("h3", { class: "label" }, "Jobs · this week"),
+              h(
+                "ul",
+                { class: "plain-list small" },
+                c.jobs.map((r) => h("li", {}, `${r.job.name}: `, r.job.perTable ? seatMark(r.seat, c.seats) : r.students.map((s) => s.short ?? s.name).join(", "))),
+              ),
+            )
+          : null,
+        h(
+          "section",
+          { class: "private" },
+          h("h3", { class: "label" }, "Check in · private"),
+          c.checkIns.length
+            ? h("ul", { class: "plain-list small" }, c.checkIns.map((x) => h("li", {}, h("strong", {}, x.student.name), h("span", { class: "muted" }, ` (${x.reasons.join("; ")})`))))
+            : h("p", { class: "muted small" }, "No one today."),
+        ),
+        h("section", {}, h("div", { class: "form-row" }, h("label", { for: "day-note" }, "Day note"), noteBox)),
+      ),
+    );
+  }
+
+  // ── Student view: the agenda ───────────
+  function agenda(c) {
+    const script = scriptOf(c);
+    const L = layout(script?.sections ?? []);
+    const m = nowMinute(c);
+    const start = c?.period ? toMinutes(c.period.start) : null;
+    return h(
+      "div",
+      { class: "t-agenda" },
+      h("h2", {}, script?.title || "Agenda"),
+      h("p", { class: "muted" }, c ? `${className(c.classId)} · ${formatWithWeekday(date)}` : `No class ${dayWords(date)}.`),
+      L.length
+        ? h(
+            "ol",
+            { class: "agenda" },
+            L.map((sec) => {
+              const past = m != null && sec.at + sec.min <= m;
+              const cur = m != null && m >= sec.at && m < sec.at + sec.min;
+              return h(
+                "li",
+                { class: `${sec.transition ? "transition" : ""}${past ? " past" : ""}${cur ? " cur" : ""}` },
+                h("span", { class: "mark", "aria-hidden": "true" }, cur ? "▸" : past ? "✓" : ""),
+                h("span", { class: "num" }, start == null ? "" : clockText(start + sec.at)),
+                h("span", { class: "n" }, sec.title, cur ? h("span", { class: "visually-hidden" }, " (now)") : null),
+                h("span", { class: "m num" }, `${sec.min} min`),
+              );
+            }),
+          )
+        : c
+          ? h("p", { class: "muted" }, "No agenda for this class yet.")
+          : null,
+    );
+  }
+
+  // ── Class check ────────────────────────
+  function classCheck() {
+    const c = current();
+    if (!c) return cantDo(`${className(classId)} doesn’t meet ${dayWords(date)}.`);
+    const work = c.work.map((w) => w.item);
+    const fromSel = sel ? work.find((i) => i.id === sectionsNow()[sel.s]?.itemId) : null;
+    const item = (fromSel?.targetIds?.length ? fromSel : null) ?? work.find((i) => i.targetIds?.length) ?? work[0] ?? null;
+    const targetById = new Map(extras.targets.map((t) => [t.id, t]));
+    const criteria = (item?.targetIds ?? []).map((tid) => ({ targetId: tid, text: targetById.get(tid)?.text?.trim() })).filter((t) => t.text);
+    return openClassCheck({
+      classId: c.classId,
+      title: className(c.classId),
+      date,
+      item,
+      criteria,
+      saved: findCheck(classChecks, c.classId, date, item?.id ?? null),
+      rosterSize: extras.grades.students.filter((s) => s.classId === c.classId).length,
+    });
+  }
+
+  // ── Loading ────────────────────────────
+  let loading = null;
+  let again = false;
+  function refresh() {
+    if (loading) {
+      again = true;
+      return loading;
+    }
+    loading = (async () => {
+      do {
+        again = false;
+        await load();
+      } while (again);
+      loading = null;
+    })();
+    return loading;
+  }
+  let first = true;
+  async function load() {
+    let dayNotes;
+    [ctx, extras, scripts, classChecks, dayNotes] = await Promise.all([loadCalendarContext(), loadItineraryExtras(), listScripts(), listClassChecks(), listDayNotes()]);
+    ctx.dayNotes = dayNotes;
+    if (first) {
+      first = false;
+      if (pending) ({ classId, date } = pending);
+      else {
+        date = schoolDay(todayIso(), 1);
+        classId = pickClass(date);
+      }
+      pending = null;
+      return render({ follow: true });
+    }
+    if (!classOf(classId)) classId = pickClass(date);
+    // Don't redraw what's being typed in (a step, the title, the day note, an add box).
+    const typing = editing || ["day-note", "t-docs-add", "t-prep-add"].includes(document.activeElement?.id) || document.activeElement?.classList.contains("t-title");
+    if (typing) return;
+    const focusId = document.activeElement?.id;
+    render();
+    if (focusId && document.activeElement === document.body) document.getElementById(focusId)?.focus();
+  }
+
+  whileConnected(main, "datachange", refresh);
+  whileConnected(main, "settingschange", (e) => {
+    if (e.detail?.name === "all") refresh();
+  });
+  // The now line moves on its own.
+  const timer = setInterval(() => {
+    if (!main.isConnected) return clearInterval(timer);
+    if (!editing && !main.contains(document.activeElement)) render();
+  }, 20000);
+
+  return {
+    left,
+    main,
+    refresh,
+    stepClass,
+    stepMeeting,
+    goNow,
+    moveSel,
+    moveSection,
+    edit: startEditing,
+    addStep: () => add("step"),
+    addSection: () => add("section"),
+    longer: () => resize(1),
+    shorter: () => resize(-1),
+    longerCut: () => resize(1, { cut: true }),
+    move,
+    removeSelected,
+    classCheck,
+  };
+}
+
+export const teachPage = {
+  path: "teach",
+  title: "Teach",
+  glyph: "▤",
+  shortcut: "t",
+  cheatSheet: [
+    {
+      title: "Moving around",
+      rows: [
+        { ids: ["teach-prev-class", "teach-next-class"], text: "Previous / next class today" },
+        { ids: ["teach-prev-meeting", "teach-next-meeting"], text: "This class’s previous / next meeting" },
+        { ids: ["teach-now"], text: "The class going on now" },
+        { ids: ["teach-prev-step", "teach-next-step"], text: "Previous / next step" },
+        { ids: ["teach-prev-section", "teach-next-section"], text: "Previous / next section" },
+      ],
+    },
+    {
+      title: "The script",
+      rows: [
+        { ids: ["teach-edit"], text: "Change the selected step or section (Esc: done)" },
+        { ids: ["teach-add-step"], text: "New step after the selected one" },
+        { ids: ["teach-add-section"], text: "New section" },
+        { ids: ["teach-longer", "teach-shorter"], text: "A minute longer / shorter (later blocks move)" },
+        { ids: ["teach-longer-cut"], text: "A minute longer, cutting into the next block" },
+        { ids: ["teach-move-up", "teach-move-down"], text: "Move the step or section up / down" },
+        { ids: ["teach-delete"], text: "Delete the step or section" },
+        { ids: ["teach-class-check"], text: "Class check (count hands for each criterion)" },
+      ],
+    },
+  ],
+  actions: [
+    { id: "teach-prev-class", key: "ArrowLeft", label: "‹ Class", description: "Previous class today", run: () => view?.stepClass(-1) },
+    { id: "teach-next-class", key: "ArrowRight", label: "Class ›", description: "Next class today", run: () => view?.stepClass(1) },
+    { id: "teach-prev-meeting", key: "Shift+ArrowLeft", label: "‹ Meeting", description: "This class’s previous meeting", run: () => view?.stepMeeting(-1) },
+    { id: "teach-next-meeting", key: "Shift+ArrowRight", label: "Meeting ›", description: "This class’s next meeting", run: () => view?.stepMeeting(1) },
+    { id: "teach-now", key: "n", label: "Now", description: "The class going on now", run: () => view?.goNow() },
+    { id: "teach-add-step", key: "a", label: "+ Step", description: "New step after the selected one", run: () => view?.addStep(), private: true },
+    { id: "teach-add-section", key: "Shift+A", label: "+ Section", description: "New section", run: () => view?.addSection(), private: true },
+    { id: "teach-class-check", key: "k", label: "Class check…", description: "Count hands for each criterion", run: () => view?.classCheck() },
+    { id: "teach-prev-step", key: "ArrowUp", description: "Previous step", run: () => view?.moveSel(-1), toolbar: false },
+    { id: "teach-next-step", key: "ArrowDown", description: "Next step", run: () => view?.moveSel(1), toolbar: false },
+    { id: "teach-prev-section", key: "Shift+ArrowUp", description: "Previous section", run: () => view?.moveSection(-1), toolbar: false },
+    { id: "teach-next-section", key: "Shift+ArrowDown", description: "Next section", run: () => view?.moveSection(1), toolbar: false },
+    { id: "teach-edit", key: "Enter", description: "Change the selected step or section", run: () => view?.edit(), toolbar: false, private: true },
+    { id: "teach-longer", key: "=", description: "A minute longer (later blocks move)", run: () => view?.longer(), toolbar: false, private: true },
+    { id: "teach-shorter", key: "-", description: "A minute shorter (later blocks move)", run: () => view?.shorter(), toolbar: false, private: true },
+    { id: "teach-longer-cut", key: "+", description: "A minute longer, cutting into the next block", run: () => view?.longerCut(), toolbar: false, private: true },
+    { id: "teach-move-up", key: "Alt+ArrowUp", description: "Move the step or section up", run: () => view?.move(-1), toolbar: false, private: true },
+    { id: "teach-move-down", key: "Alt+ArrowDown", description: "Move the step or section down", run: () => view?.move(1), toolbar: false, private: true },
+    { id: "teach-delete", key: "Backspace", description: "Delete the step or section", run: () => view?.removeSelected(), toolbar: false, private: true },
+  ],
+  render: ({ showDetail, setPanels }) => {
+    view = createView(showDetail, setPanels);
+    view.refresh();
+    return {
+      leftTitle: "Timeline",
+      left: view.left,
+      main: view.main,
+      rightTitle: "Class",
+      right: h("p", { class: "muted" }, "Loading…"),
+    };
+  },
+};

@@ -48,6 +48,7 @@ import { loadItineraryExtras, classDay, byPeriod } from "../data/itinerary.js";
 import { isSchoolDay } from "../data/schedule.js";
 import { listClassChecks, findCheck, handsIn } from "../data/class-checks.js";
 import { openClassCheck } from "./parts/class-check.js";
+import { openTeach } from "./teach.js";
 
 let view = null;
 
@@ -885,7 +886,7 @@ function createView(showDetail, setPanels) {
       classes.length
         ? dayItinerary(date, classDaysOn(date), {
             closed: schedule.closed.get(date) ?? null,
-            onOpen: (id) => openClass(id),
+            onOpen: (id) => openTeach(id, date),
             now: date === todayIso() ? classNow(classDaysOn(date), { onlyNow: true })?.classId : null,
             labels,
           })

@@ -33,6 +33,7 @@ import { initDropdowns } from "./ui/dropdown.js";
 import { isStudentView, toggleStudentView, hiddenInStudentView } from "./ui/student-view.js";
 import { calendarPage } from "./views/calendar.js";
 import { classworkPage } from "./views/classwork.js";
+import { teachPage } from "./views/teach.js";
 import { classesPage } from "./views/classes.js";
 import { gradesPage } from "./views/grades.js";
 import { dataPage } from "./views/data.js";
@@ -43,7 +44,7 @@ import { aboutPage, isPhone, showPhonePage } from "./views/about.js";
 import { licensesPage } from "./views/licenses.js";
 import { setCheatSheetLayout, setEverywhereLayout } from "./ui/cheatsheet.js";
 
-const tabs = [calendarPage, classworkPage, classesPage, gradesPage, dataPage];
+const tabs = [calendarPage, teachPage, classworkPage, classesPage, gradesPage, dataPage];
 const pages = [...tabs, settingsPage, welcomePage, aboutPage, licensesPage];
 const defaultPage = calendarPage;
 setTabPages(tabs); // the teacher can reorder them (ui/page-order.js)

@@ -15,7 +15,7 @@ const tour = (page) => page.locator("dialog.tour-box");
 test("tour.md has the app tour and one tour per page, each named like its tab", async ({ page }) => {
   await page.goto("/#/about");
   const names = await page.evaluate(async () => (await import("/src/ui/tour.js")).tourNames());
-  expect(names).toEqual(["App", "Calendar", "Plans", "Grades", "Data", "Students", "Setup"]);
+  expect(names).toEqual(["App", "Calendar", "Teach", "Plans", "Grades", "Data", "Students", "Setup"]);
 });
 
 test("a page's tour shows the first time it opens, once", async ({ page }) => {

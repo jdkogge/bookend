@@ -1,0 +1,246 @@
+// Scripts (Teach): what happens in one class, minute by minute.
+//
+// A script belongs to one class on one folder day ("Clay figures, day 6"
+// for 7A), so it comes back the next time that class is taught the folder.
+// On a day with no folder running, it belongs to that class and date.
+// Each class has its own script (7A and 7B can differ).
+//
+//   script:  { id, classId, unitId, day, date, title, sections,
+//              prep, docs, done }
+//            unitId + day on a folder day (date null), else date.
+//            prep, docs: the script's own Preparation and Documents lines
+//            (one per line, like Plans' materials).
+//            done: { [date]: [line text] } what was ticked at each class
+//            meeting, so ticks never carry over to the next meeting.
+//   section: { id, title, transition, itemId, steps }
+//            itemId: the classwork it was started from (or null).
+//   step:    { id, min, lines: [{ kind, text, indent }] }
+//
+// A section's minutes are the sum of its steps' minutes, so they always
+// add up. The pure functions below return changed copies; save() stores
+// a script as one Undo step.
+
+import { getAll, put, write, newId } from "./db.js";
+import { itemName } from "./classwork.js";
+
+export const STORE = "scripts";
+
+// The kinds of line, shown as a small word in the margin.
+export const KINDS = [
+  { id: "say", label: "Say", help: "what you say (shown in quotes)" },
+  { id: "cue", label: "Cue", help: "an attention getter, “when I say go”" },
+  { id: "do", label: "Do", help: "what happens" },
+  { id: "cfu", label: "CFU", help: "a check for understanding" },
+  { id: "job", label: "Job", help: "a classroom job: start with the job’s name" },
+  { id: "pause", label: "Pause", help: "a pause" },
+  { id: "note", label: "Note", help: "a reminder (in capitals)" },
+];
+export const kindLabel = (id) => KINDS.find((k) => k.id === id)?.label ?? "Do";
+
+export const listScripts = () => getAll(STORE);
+
+export const saveScript = (script, label = "Change script") => put(STORE, script, { label });
+
+export function deleteScript(script, label = "Delete script") {
+  return write([STORE], (tx) => tx.objectStore(STORE).delete(script.id), { label });
+}
+
+// The folder a class's day belongs to: the first one running (not paused).
+export const runningUnit = (units) => units.find((u) => !u.paused) ?? null;
+
+// This class's script for the day, or null. units: from classDay().
+export function findScript(scripts, classId, date, units) {
+  const u = runningUnit(units);
+  return (
+    scripts.find((s) =>
+      s.classId === classId && (u ? s.unitId === u.unit.id && s.day === u.day : !s.unitId && s.date === date),
+    ) ?? null
+  );
+}
+
+// An empty script for this class's day (not saved yet).
+export function newScript(classId, date, units) {
+  const u = runningUnit(units);
+  return {
+    id: newId(),
+    classId,
+    unitId: u ? u.unit.id : null,
+    day: u ? u.day : null,
+    date: u ? null : date,
+    title: "",
+    sections: [],
+    prep: "",
+    docs: "",
+    done: {},
+  };
+}
+
+export const newLine = (kind = "do", text = "", indent = 0) => ({ kind, text, indent });
+export const newStep = (min = 1, lines = [newLine()]) => ({ id: newId(), min, lines });
+export const newSection = (title = "New section", steps = [newStep(5)]) => ({ id: newId(), title, transition: false, itemId: null, steps });
+
+// ── Minutes ───────────────────────────────
+export const sectionMinutes = (sec) => sec.steps.reduce((sum, st) => sum + st.min, 0);
+export const totalMinutes = (sections) => sections.reduce((sum, sec) => sum + sectionMinutes(sec), 0);
+
+// When each section and step starts, in minutes from the start of class.
+export function layout(sections) {
+  let at = 0;
+  return sections.map((sec) => {
+    const start = at;
+    const steps = sec.steps.map((st) => {
+      const s = { ...st, at };
+      at += st.min;
+      return s;
+    });
+    return { ...sec, at: start, min: at - start, steps };
+  });
+}
+
+// ── Starting a script ─────────────────────
+// Whole minutes split as evenly as possible (the first ones get any extra).
+export function splitMinutes(total, parts) {
+  const base = Math.floor(total / parts);
+  return Array.from({ length: parts }, (_, i) => base + (i < total - base * parts ? 1 : 0));
+}
+
+// One section per piece of the day's classwork. work: [{ item }].
+export function sectionsFromWork(work, length) {
+  if (!work.length) return blankSections(length);
+  const mins = splitMinutes(length, work.length);
+  return work.map(({ item }, i) => ({
+    ...newSection(itemName(item), [newStep(Math.max(1, mins[i]), [newLine("do", item.prompt?.trim() ?? "")])]),
+    itemId: item.id,
+  }));
+}
+
+export const blankSections = (length) => [newSection("Class", [newStep(Math.max(1, length))])];
+
+// ── Changing blocks (pure: return new sections) ──
+const copy = (sections) => sections.map((sec) => ({ ...sec, steps: sec.steps.map((st) => ({ ...st, lines: [...st.lines] })) }));
+
+// Every step in order, as { s, t } positions.
+export function stepPositions(sections) {
+  const list = [];
+  sections.forEach((sec, s) => sec.steps.forEach((_, t) => list.push({ s, t })));
+  return list;
+}
+
+// Make a step longer or shorter by `by` minutes. Pushing (the default) moves
+// everything after it. With cut, a longer step takes its minutes from the
+// steps after it instead, like a clip dragged over the next one on a video
+// timeline: a step cut down to nothing is deleted (and so is its section if
+// that leaves it empty). Returns { sections, removed: [step/section titles] }.
+export function resizeStep(sections, pos, by, { cut = false } = {}) {
+  const next = copy(sections);
+  const step = next[pos.s]?.steps[pos.t];
+  if (!step) return { sections, removed: [] };
+  const min = Math.max(1, step.min + by);
+  const grew = min - step.min;
+  step.min = min;
+  const removed = [];
+  if (cut && grew > 0) {
+    let left = grew;
+    const after = stepPositions(next).filter((p) => p.s > pos.s || (p.s === pos.s && p.t > pos.t));
+    for (const p of after) {
+      if (!left) break;
+      const st = next[p.s].steps[p.t];
+      const take = Math.min(left, st.min);
+      st.min -= take;
+      left -= take;
+    }
+    for (const [s, sec] of next.entries()) {
+      const kept = sec.steps.filter((st) => st.min > 0);
+      if (kept.length < sec.steps.length) {
+        if (!kept.length) removed.push(`the section “${sec.title}”`);
+        else removed.push(sec.steps.length - kept.length === 1 ? `a step in “${sec.title}”` : `${sec.steps.length - kept.length} steps in “${sec.title}”`);
+      }
+      next[s] = { ...sec, steps: kept };
+    }
+  }
+  return { sections: next.filter((sec) => sec.steps.length), removed };
+}
+
+// Add a step after pos (or at the end of section s when t is null).
+export function addStep(sections, pos, min = 1) {
+  const next = copy(sections);
+  if (!next.length) return { sections: [newSection("Class", [newStep(min)])], pos: { s: 0, t: 0 } };
+  const s = Math.min(pos?.s ?? next.length - 1, next.length - 1);
+  const t = pos?.t == null ? next[s].steps.length : pos.t + 1;
+  next[s].steps.splice(t, 0, newStep(min));
+  return { sections: next, pos: { s, t } };
+}
+
+// Add a section after section s (or at the end).
+export function addSection(sections, s, min = 5) {
+  const next = copy(sections);
+  const at = s == null ? next.length : s + 1;
+  next.splice(at, 0, newSection("New section", [newStep(min)]));
+  return { sections: next, pos: { s: at, t: null } };
+}
+
+// Delete a step (its section too, when it was the only one), or a whole section.
+export function removeBlock(sections, pos) {
+  const next = copy(sections);
+  if (pos.t == null || next[pos.s].steps.length === 1) next.splice(pos.s, 1);
+  else next[pos.s].steps.splice(pos.t, 1);
+  return next;
+}
+
+// Move a step up or down one place; at the edge of its section it moves
+// into the section before or after. A section (t null) moves past its neighbor.
+export function moveBlock(sections, pos, dir) {
+  const next = copy(sections);
+  if (pos.t == null) {
+    const to = pos.s + dir;
+    if (to < 0 || to >= next.length) return null;
+    const [sec] = next.splice(pos.s, 1);
+    next.splice(to, 0, sec);
+    return { sections: next, pos: { s: to, t: null } };
+  }
+  const steps = next[pos.s].steps;
+  const to = pos.t + dir;
+  if (to >= 0 && to < steps.length) {
+    [steps[pos.t], steps[to]] = [steps[to], steps[pos.t]];
+    return { sections: next, pos: { s: pos.s, t: to } };
+  }
+  const s = pos.s + dir;
+  if (s < 0 || s >= next.length) return null;
+  const [step] = steps.splice(pos.t, 1);
+  const t = dir < 0 ? next[s].steps.length : 0;
+  next[s].steps.splice(t, 0, step);
+  // A section left with no steps goes.
+  if (!steps.length) {
+    next.splice(pos.s, 1);
+    return { sections: next, pos: { s: dir < 0 ? s : s - 1, t } };
+  }
+  return { sections: next, pos: { s, t } };
+}
+
+// ── Lines ─────────────────────────────────
+// "say: Good morning" → kind say, text "Good morning". A colon is needed,
+// so a line like "Do the warm-up" isn't mistaken for one.
+const SHORTHAND = new RegExp(`^\\s*(${KINDS.map((k) => k.id).join("|")})\\s*:\\s*`, "i");
+export function shorthand(text) {
+  const m = text.match(SHORTHAND);
+  return m ? { kind: m[1].toLowerCase(), text: text.slice(m[0].length) } : null;
+}
+
+// A Job line starting with a job's name: { job, rest }. jobs: [{ name }].
+// The longest name wins ("Line leader" over "Line").
+export function jobAtStart(text, jobs) {
+  const t = text.trimStart().toLowerCase();
+  const job = [...jobs]
+    .sort((a, b) => b.name.length - a.name.length)
+    .find((j) => j.name.trim() && t.startsWith(j.name.trim().toLowerCase()) && !/[a-z0-9]/i.test(t.charAt(j.name.trim().length)));
+  return job ? { job, rest: text.trimStart().slice(job.name.trim().length) } : null;
+}
+
+// ── Ticks (per class meeting) ─────────────
+export const doneOn = (script, date) => new Set(script?.done?.[date] ?? []);
+export function setDone(script, date, text, on) {
+  const set = doneOn(script, date);
+  if (on) set.add(text);
+  else set.delete(text);
+  return { ...script, done: { ...(script.done ?? {}), [date]: [...set] } };
+}

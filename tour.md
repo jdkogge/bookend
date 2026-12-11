@@ -60,6 +60,20 @@ Units run across each class’s real meeting days with that day’s classwork. D
 @ .side-panel-right
 Click a day or class to see its plan: notes, materials, check-ins and jobs. **Print day…** ({key:calendar-print}) prints a roadmap for the day.
 
+# Teach
+
+## The timeline
+@ .side-panel-left
+The whole class from top to bottom, one block per section, sized by its minutes. During class a line shows where you are. Click a section to go to it.
+
+## The script
+@ .workspace-center
+What happens in this class, step by step: what you say, cues, checks for understanding, jobs. {key:teach-add-step} adds a step, {key:teach-edit} changes the selected one, {key:teach-longer} and {key:teach-shorter} change its minutes. It belongs to this class's folder day, so it comes back the next time you teach it.
+
+## Getting ready
+@ .side-panel-right
+Documents and preparation to tick off for this class, its jobs this week, who to check in with, and a day note.
+
 # Plans
 
 ## Units and classwork
