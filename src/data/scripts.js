@@ -15,9 +15,11 @@
 //   section: { id, title, transition, itemId, steps }
 //            itemId: the classwork it was started from (or null).
 //   step:    { id, min, lines: [{ kind, text, indent }] }
+//            min: the teacher's estimate; 0 = not estimated yet.
 //
 // A section's minutes are the sum of its steps' minutes, so they always
-// add up. The pure functions below return changed copies; save() stores
+// add up. New steps start with no minutes: the teacher types each step's
+// estimate (number keys on Teach). The pure functions below return changed copies; save() stores
 // a script as one Undo step.
 
 import { getAll, put, write, newId } from "./db.js";
@@ -76,8 +78,8 @@ export function newScript(classId, date, units) {
 }
 
 export const newLine = (kind = "do", text = "", indent = 0) => ({ kind, text, indent });
-export const newStep = (min = 1, lines = [newLine()]) => ({ id: newId(), min, lines });
-export const newSection = (title = "New section", steps = [newStep(5)]) => ({ id: newId(), title, transition: false, itemId: null, steps });
+export const newStep = (min = 0, lines = [newLine()]) => ({ id: newId(), min, lines });
+export const newSection = (title = "New section", steps = [newStep()]) => ({ id: newId(), title, transition: false, itemId: null, steps });
 
 // ── Minutes ───────────────────────────────
 export const sectionMinutes = (sec) => sec.steps.reduce((sum, st) => sum + st.min, 0);
@@ -98,23 +100,25 @@ export function layout(sections) {
 }
 
 // ── Starting a script ─────────────────────
-// Whole minutes split as evenly as possible (the first ones get any extra).
-export function splitMinutes(total, parts) {
-  const base = Math.floor(total / parts);
-  return Array.from({ length: parts }, (_, i) => base + (i < total - base * parts ? 1 : 0));
-}
-
-// One section per piece of the day's classwork. work: [{ item }].
-export function sectionsFromWork(work, length) {
-  if (!work.length) return blankSections(length);
-  const mins = splitMinutes(length, work.length);
-  return work.map(({ item }, i) => ({
-    ...newSection(itemName(item), [newStep(Math.max(1, mins[i]), [newLine("do", item.prompt?.trim() ?? "")])]),
+// One section per piece of the day's classwork, its question as the first
+// line. No minutes yet. work: [{ item }].
+export function sectionsFromWork(work) {
+  if (!work.length) return blankSections();
+  return work.map(({ item }) => ({
+    ...newSection(itemName(item), [newStep(0, [newLine("do", item.prompt?.trim() ?? "")])]),
     itemId: item.id,
   }));
 }
 
-export const blankSections = (length) => [newSection("Class", [newStep(Math.max(1, length))])];
+export const blankSections = () => [newSection("Class")];
+
+// Set a step's minutes (0 = no estimate). Later steps move.
+export function setMinutes(sections, pos, min) {
+  const next = copy(sections);
+  const step = next[pos.s]?.steps[pos.t];
+  if (step) step.min = Math.max(0, Math.round(min));
+  return next;
+}
 
 // ── Changing blocks (pure: return new sections) ──
 const copy = (sections) => sections.map((sec) => ({ ...sec, steps: sec.steps.map((st) => ({ ...st, lines: [...st.lines] })) }));
@@ -135,12 +139,13 @@ export function resizeStep(sections, pos, by, { cut = false } = {}) {
   const next = copy(sections);
   const step = next[pos.s]?.steps[pos.t];
   if (!step) return { sections, removed: [] };
-  const min = Math.max(1, step.min + by);
+  const min = Math.max(0, step.min + by);
   const grew = min - step.min;
   step.min = min;
   const removed = [];
   if (cut && grew > 0) {
     let left = grew;
+    const cutDown = new Set(); // steps this cut took to nothing (not ones with no minutes yet)
     const after = stepPositions(next).filter((p) => p.s > pos.s || (p.s === pos.s && p.t > pos.t));
     for (const p of after) {
       if (!left) break;
@@ -148,9 +153,10 @@ export function resizeStep(sections, pos, by, { cut = false } = {}) {
       const take = Math.min(left, st.min);
       st.min -= take;
       left -= take;
+      if (take && !st.min) cutDown.add(st);
     }
     for (const [s, sec] of next.entries()) {
-      const kept = sec.steps.filter((st) => st.min > 0);
+      const kept = sec.steps.filter((st) => !cutDown.has(st));
       if (kept.length < sec.steps.length) {
         if (!kept.length) removed.push(`the section “${sec.title}”`);
         else removed.push(sec.steps.length - kept.length === 1 ? `a step in “${sec.title}”` : `${sec.steps.length - kept.length} steps in “${sec.title}”`);
@@ -162,7 +168,7 @@ export function resizeStep(sections, pos, by, { cut = false } = {}) {
 }
 
 // Add a step after pos (or at the end of section s when t is null).
-export function addStep(sections, pos, min = 1) {
+export function addStep(sections, pos, min = 0) {
   const next = copy(sections);
   if (!next.length) return { sections: [newSection("Class", [newStep(min)])], pos: { s: 0, t: 0 } };
   const s = Math.min(pos?.s ?? next.length - 1, next.length - 1);
@@ -172,7 +178,7 @@ export function addStep(sections, pos, min = 1) {
 }
 
 // Add a section after section s (or at the end).
-export function addSection(sections, s, min = 5) {
+export function addSection(sections, s, min = 0) {
   const next = copy(sections);
   const at = s == null ? next.length : s + 1;
   next.splice(at, 0, newSection("New section", [newStep(min)]));

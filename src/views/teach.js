@@ -47,6 +47,7 @@ import {
   blankSections,
   stepPositions,
   resizeStep,
+  setMinutes,
   addStep,
   addSection,
   removeBlock,
@@ -231,7 +232,7 @@ function createView(showDetail, setPanels) {
     const L = sectionsNow();
     const pos = sel.t == null ? { s: sel.s, t: L[sel.s].steps.length - 1 } : sel;
     const step = L[pos.s].steps[pos.t];
-    if (by < 0 && step.min <= 1) return cantDo("A step is at least 1 minute. {key:teach-delete} deletes it.");
+    if (by < 0 && step.min <= 0) return cantDo("This step has no minutes yet.");
     const { sections, removed } = resizeStep(L, pos, by, { cut });
     setSections(c, sections, by > 0 ? "Longer step" : "Shorter step");
     if (removed.length) {
@@ -240,6 +241,21 @@ function createView(showDetail, setPanels) {
       sections.forEach((sec, s) => sec.steps.forEach((st, t) => st.id === id && (sel = sel.t == null ? { s, t: null } : { s, t })));
       announce(`Cut ${removed.join(" and ")} (it was covered). {key:undo} brings it back.`);
     }
+    render();
+  }
+  // Number keys type the selected step's minutes: 1 then 2 quickly makes 12.
+  let typed = null; // { id, value, at }
+  function typeMinute(digit) {
+    const c = needScript();
+    if (!c) return;
+    if (!sel || sel.t == null) return cantDo("Select a step first ({key:teach-next-step}), then type its minutes.");
+    const L = sectionsNow();
+    const step = L[sel.s].steps[sel.t];
+    const now = Date.now();
+    const more = typed && typed.id === step.id && now - typed.at < 1200 && typed.value * 10 + digit <= 300;
+    const value = more ? typed.value * 10 + digit : digit;
+    typed = { id: step.id, value, at: now };
+    setSections(c, setMinutes(L, sel, value), "Step minutes");
     render();
   }
   function add(kind) {
@@ -274,11 +290,10 @@ function createView(showDetail, setPanels) {
   }
   function start(how) {
     const c = current();
-    const len = lengthOf(c);
-    const sections = how === "work" ? sectionsFromWork(c.work, len) : blankSections(len);
+    const sections = how === "work" ? sectionsFromWork(c.work) : blankSections();
     setSections(c, sections, "Start script");
     sel = { s: 0, t: 0 };
-    if (how === "work") announce(`Made ${sections.length} ${sections.length === 1 ? "section" : "sections"} from the day’s classwork. Change the minutes with {key:teach-longer} and {key:teach-shorter}.`);
+    announce(`${how === "work" ? `Made ${sections.length} ${sections.length === 1 ? "section" : "sections"} from the day’s classwork. ` : ""}Select a step and type its minutes; each section adds them up.`);
     render();
   }
 
@@ -315,7 +330,7 @@ function createView(showDetail, setPanels) {
       next[at.s] = { ...next[at.s], title: d.title.trim() || "Untitled section", transition: d.transition };
     } else {
       const lines = d.lines.filter((l) => l.text.trim()).map((l) => ({ ...l, text: l.text.trim() }));
-      next[at.s].steps[at.t] = { ...next[at.s].steps[at.t], min: Math.max(1, Math.round(Number(d.min) || 1)), lines };
+      next[at.s].steps[at.t] = { ...next[at.s].steps[at.t], min: Math.max(0, Math.round(Number(d.min) || 0)), lines };
     }
     if (JSON.stringify(next) !== JSON.stringify(L)) setSections(c, next, at.t == null ? "Change section" : "Change step");
     announce("");
@@ -485,7 +500,7 @@ function createView(showDetail, setPanels) {
             },
           },
           editing?.s === s && editing.t == null ? sectionEditor() : h("h3", {}, sec.title),
-          h("span", { class: "t num small" }, `${sec.min} min · ${at(sec.at)}–${at(sec.at + sec.min)}`),
+          h("span", { class: "t num small" }, sec.min ? `${sec.min} min · ${at(sec.at)}–${at(sec.at + sec.min)}` : "no minutes yet"),
         ),
         sec.itemId && items.has(sec.itemId) ? h("p", { class: "sec-from small muted" }, `from ${typeLabel(items.get(sec.itemId).type)}: ${itemName(items.get(sec.itemId))}`) : null,
         sec.steps.map((st, t) => stepBox(c, sec, st, s, t, { m, ns, at })),
@@ -511,10 +526,14 @@ function createView(showDetail, setPanels) {
     const isNow = ns?.s === s && ns.t === t;
     const done = m != null && st.at + st.min <= m;
     const isEditing = editing?.s === s && editing.t === t;
-    const time = isNow ? h("b", {}, `now · ${Math.ceil(st.at + st.min - m)} min left`) : `${st.min} min · ${at(st.at)}`;
+    const time = isNow
+      ? h("b", {}, `now · ${Math.ceil(st.at + st.min - m)} min left`)
+      : st.min
+        ? `${st.min} min · ${at(st.at)}`
+        : h("span", { title: "Select the step and type its minutes" }, "– min");
     let content;
     if (isEditing) {
-      const min = h("input", { type: "number", min: 1, max: 300, value: draft.min, class: "step-min num", "aria-label": "Minutes" });
+      const min = h("input", { type: "number", min: 0, max: 300, value: draft.min, class: "step-min num", "aria-label": "Minutes" });
       min.addEventListener("input", () => (draft.min = min.value));
       min.addEventListener("keydown", (e) => {
         if (e.key === "Escape" || e.key === "Enter") {
@@ -599,14 +618,14 @@ function createView(showDetail, setPanels) {
         { type: "button", class: "choice", disabled: !c.work.length, onclick: () => start("work") },
         h("strong", {}, "Start from the day’s classwork"),
         h("br"),
-        h("span", { class: "muted small" }, c.work.length ? `One section for each piece: ${work}. The minutes are split evenly; change them after.` : "No classwork this day."),
+        h("span", { class: "muted small" }, c.work.length ? `One section for each piece: ${work}. Then type each step’s minutes.` : "No classwork this day."),
       ),
       h(
         "button",
         { type: "button", class: "choice", onclick: () => start("blank") },
         h("strong", {}, "Start blank"),
         h("br"),
-        h("span", { class: "muted small" }, `One section, “Class”, for the whole ${len} minutes.`),
+        h("span", { class: "muted small" }, "One section, “Class”, to fill in."),
       ),
       h("p", { class: "muted small" }, "Copying another day’s script comes later."),
     );
@@ -876,6 +895,7 @@ function createView(showDetail, setPanels) {
     longer: () => resize(1),
     shorter: () => resize(-1),
     longerCut: () => resize(1, { cut: true }),
+    typeMinute,
     move,
     removeSelected,
     classCheck,
@@ -904,6 +924,7 @@ export const teachPage = {
         { ids: ["teach-edit"], text: "Change the selected step or section (Esc: done)" },
         { ids: ["teach-add-step"], text: "New step after the selected one" },
         { ids: ["teach-add-section"], text: "New section" },
+        { ids: ["teach-min-0", "teach-min-9"], text: "Type the selected step’s minutes (0 to 9; two numbers quickly for 10 or more)" },
         { ids: ["teach-longer", "teach-shorter"], text: "A minute longer / shorter (later blocks move)" },
         { ids: ["teach-longer-cut"], text: "A minute longer, cutting into the next block" },
         { ids: ["teach-move-up", "teach-move-down"], text: "Move the step or section up / down" },
@@ -926,6 +947,15 @@ export const teachPage = {
     { id: "teach-prev-section", key: "Shift+ArrowUp", description: "Previous section", run: () => view?.moveSection(-1), toolbar: false },
     { id: "teach-next-section", key: "Shift+ArrowDown", description: "Next section", run: () => view?.moveSection(1), toolbar: false },
     { id: "teach-edit", key: "Enter", description: "Change the selected step or section", run: () => view?.edit(), toolbar: false, private: true },
+    ...Array.from({ length: 10 }, (_, d) => ({
+      id: `teach-min-${d}`,
+      key: String(d),
+      description: `Step minutes: ${d}`,
+      run: () => view?.typeMinute(d),
+      toolbar: false,
+      private: true,
+      hidden: d !== 0 && d !== 9,
+    })),
     { id: "teach-longer", key: "=", description: "A minute longer (later blocks move)", run: () => view?.longer(), toolbar: false, private: true },
     { id: "teach-shorter", key: "-", description: "A minute shorter (later blocks move)", run: () => view?.shorter(), toolbar: false, private: true },
     { id: "teach-longer-cut", key: "+", description: "A minute longer, cutting into the next block", run: () => view?.longerCut(), toolbar: false, private: true },
