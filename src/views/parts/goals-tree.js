@@ -95,6 +95,11 @@ export function goalsTree({ unit, standards, packs, targets, autosave }) {
       const t = tgt(box.dataset.target);
       if (t && box !== document.activeElement && box.value !== textOf(t)) box.value = textOf(t);
     }
+    // "Put under" menus name objectives by their wording, which may have changed.
+    for (const option of element.querySelectorAll("select[data-move] option[value]:not([value=''])")) {
+      const o = unit.objectives.find((x) => x.id === option.value);
+      if (o) option.textContent = short(o.text) || `Objective ${option.index}`;
+    }
   }
 
   function standardBranch(s, loose) {
@@ -212,7 +217,7 @@ export function goalsTree({ unit, standards, packs, targets, autosave }) {
     if (!options.length) return h("p", { class: "small muted goals-place" }, home ? `Add an objective for ${std(home)?.code} to put it under.` : "Add an objective to put it under.");
     const select = h(
       "select",
-      { id },
+      { id, "data-move": t.id },
       h("option", { value: "" }, "Choose…"),
       options.map((o, i) => h("option", { value: o.id }, short(o.text) || `Objective ${i + 1}`)),
     );

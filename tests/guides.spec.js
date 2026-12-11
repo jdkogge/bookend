@@ -5,6 +5,8 @@ const SETUP = path.join(import.meta.dirname, "fixtures", "sample-setup.json");
 const STANDARDS = path.join(import.meta.dirname, "fixtures", "sample-standards.json");
 const wizard = (page) => page.locator("dialog.wizard");
 const nextKey = (page) => page.keyboard.press("ControlOrMeta+Enter");
+// What's typed in each of these boxes, in order.
+const values = (boxes) => boxes.evaluateAll((els) => els.map((el) => el.value));
 const stepTitle = (page) => wizard(page).locator(".wizard-step-title");
 
 // Guides are on for these tests (they're off for the rest).
@@ -90,7 +92,8 @@ test("the new-folder guide walks through every step and saves it all", async ({ 
   await expect(timeline.locator(".ftl-check")).toHaveCount(1);
   await expect(page.getByRole("complementary", { name: "Details" })).toContainText("Test Class 06");
   await page.keyboard.press("Escape"); // open folder → cover
-  await expect(page.locator("#u-objectives textarea").first()).toHaveValue("Compare fractions.");
+  // The guide's objective has no standard yet, so it waits under "Not placed yet".
+  await expect.poll(() => values(page.locator("#u-goals .goals-unplaced textarea[data-objective]"))).toEqual(["Compare fractions."]);
 });
 
 test("Skip the guide keeps what was entered; a title is required to go on", async ({ page }) => {

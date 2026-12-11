@@ -40,9 +40,12 @@ test("timeline: Shift-click a range, move it, then delete it", async ({ page }) 
   await page.keyboard.press("Shift+ArrowRight"); // and gets a day longer
   await expect(row(page, "B")).toHaveAccessibleName("B, Lesson / work day, days 3 to 4");
 
+  // ⌫ takes them off the timeline (they stay in the folder); again, it asks to delete them.
   await page.keyboard.press("Backspace");
-  await page.getByRole("dialog", { name: "Delete 3 items?" }).getByRole("button", { name: "Delete" }).click();
   await expect(timelineRows(page)).toHaveCount(1);
+  await page.keyboard.press("Backspace");
+  await page.getByRole("dialog", { name: /^Delete 3/ }).getByRole("button", { name: "Delete" }).click();
+  await expect.poll(() => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listAllItems()).length)).toBe(1);
   await page.reload();
   await expect(timelineRows(page)).toHaveCount(1);
 });
@@ -63,12 +66,19 @@ test("timeline: ⌘-click adds and removes, Shift+↓ extends, Esc clears", asyn
   await expect(details(page)).toContainText("This folder");
 });
 
+// Classwork not in a folder keeps its standards as chips (a folder's are in
+// its Learning goals tree, with a × each).
 test("chosen standards: select several and remove them together", async ({ page }) => {
   await page.goto("/#/settings");
   await page.locator('#backup input[type="file"]').setInputFiles(FIXTURE);
   await page.getByRole("button", { name: "Add setup" }).click();
-  await folderWithItems(page, "cover");
-  const box = page.locator("#u-standards");
+  await expect(page.getByText(/Added 1 standards pack/)).toBeVisible();
+  await page.goto("/#/classwork");
+  await expect(page.locator(".plans-path-line")).toHaveText("All folders");
+  await page.keyboard.press("Shift+N");
+  await expect(page.locator("#i-title")).toBeFocused();
+  await page.keyboard.type("Warm-up");
+  const box = page.locator("main");
   await box.getByRole("button", { name: "Choose standards…" }).click();
   const picker = page.getByRole("dialog", { name: "Choose standards" });
   await picker.getByLabel("Grade").selectOption({ label: "All grades" });
