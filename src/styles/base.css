@@ -5579,8 +5579,8 @@ input.plans-page-title-input:focus {
   max-width: 16rem;
 }
 
-.days-fields .num-input {
-  width: 3.5rem;
+.days-fields {
+  color: var(--color-muted);
 }
 
 .item-panel h4.label,

@@ -1242,8 +1242,7 @@ function createView(showDetail, setPanels) {
       item.type = typeSel.value;
       prompt.hidden = !isQuick(item.type);
       if (isQuick(item.type)) item.days = 1; // a quick check is always one day
-      if (daysInput) daysInput.value = item.days;
-      if (daysBox) daysBox.hidden = isQuick(item.type);
+      if (daysLine) daysLine.textContent = whenText();
       title.placeholder = `Untitled ${typeLabel(item.type).split(" /")[0].toLowerCase()}`;
       renderScoring(); // a type's default scoring may differ
       renderFoot();
@@ -1253,41 +1252,17 @@ function createView(showDetail, setPanels) {
       autosave.save();
     });
 
-    // In a folder: which class days (also moved on the timeline, or with ← →).
-    let startInput = null;
-    let daysInput = null;
-    let daysBox = null; // "for N class days", hidden for quick checks (always one day)
-    if (inFolder) {
-      // Blank: no day yet (it waits in the folder, off the timeline).
-      startInput = h("input", { type: "number", id: "i-start", min: 1, value: item.startDay ?? "", placeholder: "–", class: "num-input", "aria-label": "Starts on day (blank: no day yet)" });
-      daysInput = h("input", { type: "number", id: "i-days", min: 1, value: item.days, class: "num-input", "aria-label": "Lasts (class days)" });
-      const onPosition = () => {
-        item.startDay = startInput.value.trim() === "" ? null : Math.max(1, Number(startInput.value) || 1);
-        if (item.startDay === null) delete item.row;
-        item.days = isQuick(item.type) ? 1 : Math.max(1, Number(daysInput.value) || 1);
-        refreshTimeline();
-        refreshDates();
-        autosave.changed();
-      };
-      startInput.addEventListener("input", onPosition);
-      daysInput.addEventListener("input", onPosition);
-      startInput.addEventListener("change", () => autosave.flush());
-      daysInput.addEventListener("change", () => autosave.flush());
-    }
-    const typeRow = h(
-      "div",
-      { class: "type-row" },
-      typeSel,
-      inFolder
-        ? h(
-            "span",
-            { class: "small days-fields" },
-            h("label", { for: "i-start" }, "Day "),
-            startInput,
-            (daysBox = h("span", { hidden: isQuick(item.type) }, h("label", { for: "i-days" }, " for "), daysInput, h("span", { class: "muted" }, " class days"))),
-          )
-        : null,
-    );
+    // In a folder: which class days it's on, shown but not typed here
+    // (2026-12-11). It changes on the timeline (drag, or drag the right
+    // edge) or with the keys there, and this line follows.
+    const whenText = () => {
+      if (item.startDay == null) return "No day yet";
+      const n = isQuick(item.type) ? 1 : item.days ?? 1;
+      if (isQuick(item.type)) return `Day ${item.startDay}`;
+      return n > 1 ? `Days ${item.startDay}–${item.startDay + n - 1} · ${n} class days` : `Day ${item.startDay} · 1 class day`;
+    };
+    const daysLine = inFolder ? h("span", { class: "small days-fields num" }, whenText()) : null;
+    const typeRow = h("div", { class: "type-row" }, typeSel, daysLine);
 
     // Color labels: one toggle button per label (L, then its number).
     const labelsBox = h("div", { class: "item-labels" });
@@ -1574,8 +1549,7 @@ function createView(showDetail, setPanels) {
       refreshDates,
       renderLabels,
       syncPosition() {
-        if (startInput) startInput.value = item.startDay ?? "";
-        if (daysInput) daysInput.value = item.days;
+        if (daysLine) daysLine.textContent = whenText();
       },
     };
   }
