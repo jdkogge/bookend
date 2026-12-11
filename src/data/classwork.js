@@ -355,6 +355,7 @@ export async function deleteUnits(ids) {
   await write(["units", "assignments", "scheduled", "submissions", "scans", "scanFiles", "classChecks", "scripts"], async (tx) => {
     const scripts = tx.objectStore("scripts");
     for (const s of await scripts.getAll()) if (ids.includes(s.unitId)) await scripts.delete(s.id);
+    await removeChecksWhere(tx, (c) => ids.includes(c.unitId)); // the folder's class checks
     const items = tx.objectStore("assignments");
     for (const unitId of ids) {
       const itemIds = await items.index("unitId").getAllKeys(unitId);

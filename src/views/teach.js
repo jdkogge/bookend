@@ -43,7 +43,8 @@ import { classLabel } from "../data/classes.js";
 import { unitName, itemName, typeLabel, isQuick } from "../data/classwork.js";
 import { dayEntries, loadCalendarContext, listDayNotes, setDayNote } from "../data/calendar.js";
 import { loadItineraryExtras, classDay, byPeriod } from "../data/itinerary.js";
-import { listClassChecks, findCheck } from "../data/class-checks.js";
+import { listClassChecks, findCheck, folderTargetIds } from "../data/class-checks.js";
+import { words as targetWords } from "../data/target-words.js";
 import { linesOf } from "./parts/checklist.js";
 import { seatMark } from "./parts/class-jobs.js";
 import { classNow } from "./parts/day-view.js";
@@ -937,8 +938,9 @@ function createView(showDetail, setPanels) {
       const words = onTableKind(ln.kind) ? markMaterials(rest, knownMaterials(c)) : rest;
       text = found ? [jobMark(c, found.job), words] : words;
     }
-    // A line about the class check gets its button.
-    const check = /class check/i.test(ln.text)
+    // A line about the class check gets its button (only when a folder
+    // is running: a day with no folder has no class check).
+    const check = /class check/i.test(ln.text) && c.units.some((u) => !u.paused)
       ? h("button", { type: "button", class: "small-button inline-act", onclick: (e) => (e.stopPropagation(), classCheck()) }, "Class check…")
       : null;
     return h(
@@ -1168,21 +1170,30 @@ function createView(showDetail, setPanels) {
   }
 
   // ── Class check ────────────────────────
+  // One check covers the whole folder running that day (its learning
+  // targets); a day with no folder running has none.
   function classCheck() {
     const c = current();
     if (!c) return cantDo(`${className(classId)} doesn’t meet ${dayWords(date)}.`);
-    const work = c.work.map((w) => w.item);
-    const fromSel = sel ? work.find((i) => i.id === sectionsNow()[sel.s]?.itemId) : null;
-    const item = (fromSel?.targetIds?.length ? fromSel : null) ?? work.find((i) => i.targetIds?.length) ?? work[0] ?? null;
+    const running = c.units.filter((u) => !u.paused);
+    if (!running.length) return cantDo(`No folder is running for ${className(c.classId)} ${dayWords(date)}, so there’s nothing to check.`);
     const targetById = new Map(extras.targets.map((t) => [t.id, t]));
-    const criteria = (item?.targetIds ?? []).map((tid) => ({ targetId: tid, text: targetById.get(tid)?.text?.trim() })).filter((t) => t.text);
+    const folders = running
+      .map(({ unit }) => ({
+        unit,
+        criteria: folderTargetIds(unit).map((tid) => ({ targetId: tid, text: targetById.get(tid)?.text?.trim() })).filter((t) => t.text),
+        saved: findCheck(classChecks, c.classId, date, unit.id),
+      }))
+      .filter((f) => f.criteria.length || f.saved);
+    if (!folders.length) {
+      const names = running.map((u) => unitName(u.unit)).join(" and ");
+      return cantDo(`${names} ${running.length > 1 ? "have" : "has"} no ${targetWords().many} yet. Add them under Learning goals on the folder’s cover in Plans.`);
+    }
     return openClassCheck({
       classId: c.classId,
       title: className(c.classId),
       date,
-      item,
-      criteria,
-      saved: findCheck(classChecks, c.classId, date, item?.id ?? null),
+      folders,
       rosterSize: extras.grades.students.filter((s) => s.classId === c.classId).length,
     });
   }
@@ -1289,7 +1300,7 @@ export const teachPage = {
         { ids: ["teach-longer-cut"], text: "A minute longer, cutting into the next block" },
         { ids: ["teach-move-up", "teach-move-down"], text: "Move the step or section up / down" },
         { ids: ["teach-delete"], text: "Delete the step or section" },
-        { ids: ["teach-class-check"], text: "Class check (count hands for each criterion)" },
+        { ids: ["teach-class-check"], text: "Class check (count hands for each of the folder’s targets)" },
         { ids: ["teach-copy"], text: "Copy this script to other classes" },
         { ids: ["teach-print"], text: "Print the script, make slides, or print slips for this class" },
       ],
@@ -1305,7 +1316,7 @@ export const teachPage = {
     { id: "teach-add-section", key: "Shift+A", label: "+ Section", description: "New section", run: () => view?.addSection(), private: true },
     { id: "teach-copy", key: "Shift+C", label: "Copy to…", description: "Copy this script to other classes", run: () => view?.copyTo(), private: true, toolbar: false },
     { id: "teach-print", key: "Shift+P", label: "Print…", description: "Print the script, make slides, or print slips", run: () => view?.print(), private: true, toolbar: false },
-    { id: "teach-class-check", key: "k", label: "Class check…", description: "Count hands for each criterion", run: () => view?.classCheck() },
+    { id: "teach-class-check", key: "k", label: "Class check…", description: "Count hands for each of the folder’s targets", run: () => view?.classCheck() },
     { id: "teach-prev-step", key: "ArrowUp", description: "Previous step", run: () => view?.moveSel(-1), toolbar: false },
     { id: "teach-next-step", key: "ArrowDown", description: "Next step", run: () => view?.moveSel(1), toolbar: false },
     { id: "teach-prev-section", key: "Shift+ArrowUp", description: "Previous section", run: () => view?.moveSection(-1), toolbar: false },

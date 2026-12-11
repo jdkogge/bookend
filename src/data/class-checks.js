@@ -1,13 +1,16 @@
-// Class checks: a quick show of hands for the whole class on one piece of
-// classwork's learning targets / success criteria. For each one the
-// teacher counts hands for "got it", "almost" and "not yet".
+// Class checks: a quick show of hands for the whole class on a folder's
+// learning targets / success criteria (Jesse, 2026-12-11: one check covers
+// the whole folder, so a day's check shows where the class is on all of
+// it). For each target the teacher counts hands for "got it", "almost"
+// and "not yet". A day with no folder running has no class check.
 //
-// One record per class, date and classwork (itemId null when nothing was
-// planned that day):
-//   { id, classId, date, itemId, rows: [{ targetId, text, got, almost, notYet }] }
-// Each row keeps the criterion's text as it read that day, so results still
-// make sense if the target is edited or deleted later. Rows typed on the
-// spot have targetId null and are saved with this check only.
+// One record per class, date and folder:
+//   { id, classId, date, unitId, rows: [{ targetId, text, got, almost, notYet }] }
+// Each row keeps the target's text as it read that day, so results still
+// make sense if the target is edited or deleted later.
+// Older checks (before 2026-12-11) belong to one piece of classwork
+// ({ itemId } instead of unitId) and may have rows typed on the spot
+// (targetId null). They are kept and still count in the results.
 //
 // No names are kept: only counts.
 
@@ -23,9 +26,20 @@ export const COUNTS = [
 
 export const listClassChecks = () => getAll(STORE);
 
-// The saved check for this class, date and classwork, or null.
-export function findCheck(checks, classId, date, itemId) {
-  return checks.find((c) => c.classId === classId && c.date === date && (c.itemId ?? null) === (itemId ?? null)) ?? null;
+// The saved check for this class, date and folder, or null.
+export function findCheck(checks, classId, date, unitId) {
+  return checks.find((c) => c.classId === classId && c.date === date && c.unitId === unitId) ?? null;
+}
+
+// A folder's targets in the order its Learning goals tree shows them:
+// standard by standard, each objective's targets, then the rest.
+export function folderTargetIds(unit) {
+  const objectives = unit.objectives ?? [];
+  const ordered = [
+    ...(unit.standardIds ?? []).flatMap((sid) => objectives.filter((o) => o.standardIds?.[0] === sid)),
+    ...objectives.filter((o) => !(unit.standardIds ?? []).includes(o.standardIds?.[0])),
+  ];
+  return [...new Set([...ordered.flatMap((o) => o.targetIds ?? []), ...(unit.targetIds ?? [])])];
 }
 
 // Hands counted in one row.
@@ -34,24 +48,33 @@ export const handsIn = (row) => COUNTS.reduce((sum, { key }) => sum + (Number(ro
 // Anything worth keeping? (A row with a count, or a typed criterion.)
 const hasCounts = (row) => handsIn(row) > 0;
 
-// Save (or, when every count is empty, delete) one class check. One Undo step.
-export async function saveClassCheck(check) {
-  const rows = check.rows.map((r) => ({
-    targetId: r.targetId ?? null,
-    text: (r.text ?? "").trim(),
-    got: Number(r.got) || 0,
-    almost: Number(r.almost) || 0,
-    notYet: Number(r.notYet) || 0,
-  })).filter((r) => r.text || hasCounts(r));
-  const keep = rows.some(hasCounts);
-  if (!keep && !check.id) return null;
-  const record = { ...check, id: check.id ?? newId(), itemId: check.itemId ?? null, rows, updatedAt: new Date().toISOString() };
+// Save several class checks (one per folder) as one Undo step. A check
+// with every count empty isn't kept (a saved one is deleted). Returns the
+// checks kept.
+export async function saveClassChecks(checks) {
+  const now = new Date().toISOString();
+  const plan = checks.map((check) => {
+    const rows = check.rows.map((r) => ({
+      targetId: r.targetId ?? null,
+      text: (r.text ?? "").trim(),
+      got: Number(r.got) || 0,
+      almost: Number(r.almost) || 0,
+      notYet: Number(r.notYet) || 0,
+    })).filter((r) => r.text || hasCounts(r));
+    const keep = rows.some(hasCounts);
+    return { keep, saved: !!check.id, record: { ...check, id: check.id ?? newId(), rows, updatedAt: now } };
+  }).filter((x) => x.keep || x.saved); // an empty one never saved: nothing to do
+  if (!plan.length) return [];
+  const kept = plan.filter((x) => x.keep).map((x) => x.record);
   await write([STORE], async (tx) => {
-    if (keep) await tx.objectStore(STORE).put(record);
-    else await tx.objectStore(STORE).delete(check.id);
-  }, { label: keep ? "Class check" : "Clear class check" });
-  return keep ? record : null;
+    for (const { keep, record } of plan) {
+      if (keep) await tx.objectStore(STORE).put(record);
+      else await tx.objectStore(STORE).delete(record.id);
+    }
+  }, { label: kept.length ? "Class check" : "Clear class check" });
+  return kept;
 }
+export const saveClassCheck = async (check) => (await saveClassChecks([check]))[0] ?? null;
 
 // Delete the checks that match (used inside another write(), so deleting a
 // class or classwork deletes its checks in the same Undo step).
