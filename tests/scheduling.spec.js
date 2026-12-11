@@ -106,17 +106,17 @@ test("schedule a unit for classes, shift one item for one class, change a start,
   await expect(rows.nth(1)).toContainText("Test Class 10");
 
   // Shift "Coil practice" a day later for Test Class 06 only.
-  await page.getByRole("region", { name: "Timeline" }).getByRole("button", { name: /^Coil practice,/ }).click();
+  await page.getByRole("group", { name: "Timeline" }).getByRole("button", { name: /^Coil practice,/ }).click();
   await panel.getByRole("button", { name: "Later for Test Class 06" }).click();
-  const row06 = panel.locator(".scheduled-row", { hasText: "Test Class 06" });
+  const row06 = panel.locator(".date-row", { hasText: "Test Class 06" });
   await expect(row06).toContainText("Dec 1 – Dec 2");
-  await expect(row06).toContainText("moved 1 day later for this class");
-  await expect(panel.locator(".scheduled-row", { hasText: "Test Class 10" })).not.toContainText("moved");
+  await expect(row06).toContainText("1 day later for this class");
+  await expect(panel.locator(".date-row", { hasText: "Test Class 10" })).not.toContainText("later");
   await panel.getByRole("button", { name: "Reset for Test Class 06" }).click();
   await expect(row06).toContainText("Nov 30 – Dec 1");
 
-  // Back to the unit summary: change a start date, then unschedule.
-  await panel.getByRole("button", { name: "‹ Back to folder summary" }).click();
+  // Back to the folder summary (Esc lets go of the classwork): change a start date, then unschedule.
+  await page.keyboard.press("Escape");
   await rows.nth(1).getByRole("button", { name: "Change start…" }).click();
   await page.getByRole("dialog").getByLabel("Start date").fill("2027-01-11");
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
@@ -129,7 +129,7 @@ test("schedule a unit for classes, shift one item for one class, change a start,
 test("standalone classwork is scheduled on a date; deleting it removes the schedule", async ({ page }) => {
   await withSchedule(page);
   await page.goto("/#/classwork");
-  await expect(page.getByRole("navigation", { name: "Views and folders" })).toBeVisible();
+  await expect(page.locator("[data-action=classwork-new-unit]")).toBeVisible();
   await page.keyboard.press("Shift+N");
   await expect(page.getByLabel("Title")).toBeFocused();
   await page.keyboard.type("Friday warm-up");

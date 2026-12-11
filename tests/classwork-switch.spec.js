@@ -25,10 +25,16 @@ test("switching units while classwork is open doesn't crash", async ({ page }) =
     }
   });
   await page.goto("/#/classwork");
-  await page.getByRole("button", { name: "Alpha 5th grade" }).click();
-  await page.getByRole("button", { name: /^Alpha work,/ }).click();
+  const path = page.getByRole("navigation", { name: "Where you are in Plans" });
+  await page.getByRole("button", { name: /^Alpha, 5th grade/ }).click(); // its cover
+  await expect(path).toHaveText("All folders ▸ Alpha");
+  await page.keyboard.press("Enter"); // open the folder
+  await page.getByRole("group", { name: "Timeline" }).getByRole("button", { name: /^Alpha work,/ }).click();
   await expect(page.locator("#i-title")).toHaveValue("Alpha work");
-  await page.getByRole("button", { name: "Beta 5th grade" }).click();
+  // Straight to the shelf and on to the other folder.
+  await path.getByRole("button", { name: "All folders" }).click();
+  await page.getByRole("button", { name: /^Beta, 5th grade/ }).click();
+  await expect(path).toHaveText("All folders ▸ Beta");
   await page.waitForTimeout(800);
   expect(errors).toEqual([]);
 });

@@ -72,10 +72,8 @@ test("Plans: L then a number puts a label on the selected classwork, or takes it
   await page.keyboard.press("l");
   await page.keyboard.press("1");
   await expect.poll(() => savedLabels(page)).toEqual({ Intro: ["High rigor"], "Clay quiz": [] });
-  // The timeline row shows it, and so do the editor's buttons.
+  // The timeline bar shows it.
   await expect(page.getByRole("button", { name: "Intro, Lesson / work day, day 1, High rigor" })).toBeVisible();
-  const editor = page.getByRole("group", { name: "Color labels" });
-  await expect(editor.getByRole("button", { name: /High rigor/ })).toHaveAttribute("aria-pressed", "true");
 
   // Several selected: on for all unless all have it, then off for all.
   await page.getByRole("button", { name: /^Intro,/ }).focus();
@@ -87,16 +85,19 @@ test("Plans: L then a number puts a label on the selected classwork, or takes it
   await page.keyboard.press("1");
   await expect.poll(() => savedLabels(page)).toEqual({ Intro: [], "Clay quiz": [] });
 
-  // Clicking a label button in the editor works too.
-  await page.getByRole("button", { name: /^Clay quiz,/ }).click();
-  await editor.getByRole("button", { name: /Non-academic/ }).click();
-  await expect.poll(() => savedLabels(page)).toEqual({ Intro: [], "Clay quiz": ["Non-academic"] });
-
   // A number with no label, and L after something else, say why.
-  await page.getByRole("button", { name: /^Clay quiz,/ }).focus();
+  await page.getByRole("button", { name: /^Clay quiz,/ }).click();
   await page.keyboard.press("l");
   await page.keyboard.press("7");
   await expect(status(page)).toHaveText("There’s no color label 7. They’re numbered 1–2 (Setup → Color labels).");
+
+  // The classwork's full page has a button for each label.
+  await page.getByRole("button", { name: /^Clay quiz,/ }).dblclick();
+  const editor = page.getByRole("group", { name: "Color labels" });
+  await editor.getByRole("button", { name: /Non-academic/ }).click();
+  await expect.poll(() => savedLabels(page)).toEqual({ Intro: [], "Clay quiz": ["Non-academic"] });
+  await expect(editor.getByRole("button", { name: /Non-academic/ })).toHaveAttribute("aria-pressed", "true");
+  await expect(editor.getByRole("button", { name: /High rigor/ })).toHaveAttribute("aria-pressed", "false");
 });
 
 test("Plans: L says why when there are no labels or nothing is selected", async ({ page }) => {
@@ -135,8 +136,7 @@ test("Plans filter and the Schedule show color labels", async ({ page }) => {
   await page.goto("/#/classwork");
   const left = page.getByRole("complementary", { name: "Plans" });
   await expect(left.getByRole("button", { name: /Free draw/ })).toBeVisible();
-  await left.getByRole("button", { name: "Filter" }).click();
-  await left.getByLabel("Label").selectOption({ label: "● High rigor" });
+  await left.getByLabel("Filter by color label").selectOption({ label: "● High rigor" });
   await expect(left.getByRole("button", { name: /Free draw/ })).toHaveCount(0);
   await expect(left.getByRole("button", { name: /Glaze quiz/ })).toContainText("●");
 
