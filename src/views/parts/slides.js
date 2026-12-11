@@ -1,6 +1,6 @@
-// Schedule → Day → Print… → Slides: plain 16:9 pictures (1920×1080 PNG)
+// Teach → Print… → Slides: plain 16:9 pictures (1920×1080 PNG)
 // of one class's day, to copy or save and put in a slide deck. Which
-// slides is up to the teacher: Do-now, Jobs (drawn in jobs-image.js),
+// slides is up to the teacher: Agenda (the Teach script's sections), Do-now, Jobs (drawn in jobs-image.js),
 // Standards, Objectives, Learning targets, The week ahead, and Exit ticket. Always light, like
 // printing, with the same heading on every slide. Nothing private (check-
 // ins, notes) is ever on a slide.
@@ -15,6 +15,7 @@ import { W, H, PAD, INK, MUTED, fontFamily, wrap, startSlide, drawJobsImage, job
 
 // The slides, in the order they're made.
 export const SLIDES = [
+  { id: "agenda", label: "Agenda" },
   { id: "do-now", label: "Do-now" },
   { id: "jobs", label: "Jobs" },
   { id: "standards", label: "Standards" },
@@ -102,7 +103,9 @@ function workLine(w) {
 // The rows for each kind of slide, or [] when there's nothing to show.
 // week: [{ date, day }] the class's meetings in the week ahead (day from
 // data/itinerary.js classDay).
-function rowsFor(kind, c, extras, week) {
+// agenda: [{ time, title, min }] the class's Teach script, in order.
+function rowsFor(kind, c, extras, week, agenda) {
+  if (kind === "agenda") return agenda.map((a) => ({ lead: a.time || null, text: `${a.title} · ${a.min} min` }));
   const content = slideContent(c, extras);
   if (kind === "standards") return content.standards.map((s) => ({ lead: s.code, text: s.text }));
   if (kind === "targets") return content.targets.map((t) => ({ text: t }));
@@ -128,6 +131,7 @@ function rowsFor(kind, c, extras, week) {
 }
 
 const EMPTY = {
+  agenda: "No script for this class on this day. Write one on Teach.",
   "do-now": "No do-now for this class on this day.",
   "exit-ticket": "No exit ticket for this class on this day.",
   jobs: "No jobs for this class on this day.",
@@ -138,11 +142,11 @@ const EMPTY = {
 };
 
 // One slide for one class: { kind, title, canvas, alt } or { kind, title, empty }.
-export function makeSlide(kind, c, date, { extras, week = [] }) {
+export function makeSlide(kind, c, date, { extras, week = [], agenda = [] }) {
   const title = SLIDES.find((s) => s.id === kind).label;
   const name = c.klass ? classLabel(c.klass) : "A deleted class";
   if (kind === "jobs") return c.jobs.length ? { kind, title, canvas: drawJobsImage(c, date), alt: jobsImageText(c, date) } : { kind, title, empty: EMPTY.jobs };
-  const rows = rowsFor(kind, c, extras, week);
+  const rows = rowsFor(kind, c, extras, week, agenda);
   if (!rows.length) return { kind, title, empty: EMPTY[kind] };
   const words = rows.map((r) => [r.lead, Array.isArray(r.text) ? r.text.join("; ") : r.text].filter(Boolean).join(": "));
   return { kind, title, canvas: drawRows(title, c, date, rows), alt: `${title} for ${name}, ${formatWithWeekday(date)}. ${words.join(". ")}.` };
@@ -163,7 +167,7 @@ function download(blob, name) {
 // The dialog: pick a class, see its slides, copy or save each (or Save all).
 // classDays: the day's classes (at least one). kinds: slide ids, in order.
 // weekFor(c): the class's week ahead, [{ date, day }].
-export function openSlides(date, classDays, kinds, { extras, weekFor }) {
+export function openSlides(date, classDays, kinds, { extras, weekFor, agendaFor = () => [] }) {
   let current = classDays[0];
   let slides = [];
   const list = h("div", { class: "slides-list" });
@@ -172,7 +176,7 @@ export function openSlides(date, classDays, kinds, { extras, weekFor }) {
   const ordered = SLIDES.map((s) => s.id).filter((id) => kinds.includes(id));
 
   function draw() {
-    slides = ordered.map((kind) => makeSlide(kind, current, date, { extras, week: weekFor(current) }));
+    slides = ordered.map((kind) => makeSlide(kind, current, date, { extras, week: weekFor(current), agenda: agendaFor(current) }));
     status.textContent = "";
     fill(
       list,

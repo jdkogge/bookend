@@ -3931,6 +3931,11 @@ select.flag-filter {
   align-items: baseline;
   gap: var(--space-2);
 }
+.t-head-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex: none;
+}
 .t-title {
   flex: 1;
   min-width: 0;
@@ -6623,4 +6628,168 @@ dialog.class-check::backdrop {
 .checklist-set {
   display: block;
   margin-top: var(--space-1);
+}
+
+/* Teach → Print… → The script: the class's program on portrait letter
+   (views/parts/teach-print.js). Print only, always light. */
+@media print {
+  .script-print {
+    font-size: 10.5pt;
+    line-height: 1.35;
+    color: #1a1a1a;
+  }
+  .script-print .num {
+    font-variant-numeric: tabular-nums;
+  }
+  .script-print .sp-title {
+    font-size: 18pt;
+    font-weight: normal;
+    line-height: 1.15;
+    margin: 0;
+  }
+  .script-print .sp-sub,
+  .script-print .sp-muted,
+  .script-print .sp-tables,
+  .script-print .sp-sec-head .t,
+  .script-print .sp-step .when,
+  .script-print .sp-line .k,
+  .script-print .sp-ov td.t {
+    color: #595752;
+  }
+  .script-print .sp-sub {
+    margin: 2px 0 8px;
+  }
+  .script-print .sp-top {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr 1fr;
+    gap: 0 14px;
+    border-top: 1px solid #1a1a1a;
+    border-bottom: 1px solid #b3b0a8;
+    padding: 6px 0 8px;
+    margin-bottom: 10px;
+    break-inside: avoid;
+  }
+  .script-print .sp-top h3 {
+    font-size: 7.5pt;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #595752;
+    font-weight: normal;
+    margin: 0 0 2px;
+  }
+  .script-print .sp-top h3.sp-jobs {
+    margin-top: 6px;
+  }
+  .script-print .sp-ov {
+    border-collapse: collapse;
+    width: 100%;
+  }
+  .script-print .sp-ov td {
+    padding: 0 4px 0 0;
+    vertical-align: top;
+  }
+  .script-print .sp-ov td.m {
+    text-align: right;
+    white-space: nowrap;
+  }
+  .script-print .sp-ov tr.tr td.n {
+    font-style: italic;
+  }
+  .script-print .sp-ov tr.total td {
+    border-top: 1px solid #b3b0a8;
+  }
+  .script-print .sp-box {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .script-print .sp-box li {
+    padding-left: 1.3em;
+    position: relative;
+  }
+  .script-print .sp-box li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.22em;
+    width: 0.8em;
+    height: 0.8em;
+    border: 1px solid #1a1a1a;
+  }
+  .script-print .sp-box li.done::before {
+    content: "✓";
+    font-size: 0.75em;
+    line-height: 0.95em;
+    text-align: center;
+  }
+  .script-print .sp-sec {
+    margin-top: 9px;
+  }
+  .script-print .sp-sec-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    border-bottom: 1px solid #1a1a1a;
+    break-after: avoid;
+  }
+  .script-print .sp-sec-head h2 {
+    font-size: 11.5pt;
+    margin: 0;
+    font-weight: bold;
+  }
+  .script-print .sp-sec-head.tr h2 {
+    font-style: italic;
+    font-weight: normal;
+  }
+  .script-print .sp-sec-head .t {
+    margin-left: auto;
+  }
+  .script-print .sp-tables {
+    font-size: 8.5pt;
+    margin: 1px 0 0;
+    break-after: avoid;
+  }
+  .script-print .sp-step {
+    display: grid;
+    grid-template-columns: 3.6em 1fr;
+    gap: 0 6px;
+    padding: 3px 0;
+    border-bottom: 1px solid #dcd9d2;
+    break-inside: avoid;
+  }
+  .script-print.with-notes .sp-step {
+    grid-template-columns: 3.6em 1fr 1.6in;
+  }
+  .script-print .sp-notes {
+    border-left: 1px dashed #b3b0a8;
+  }
+  .script-print .sp-step .when {
+    font-size: 8.5pt;
+    line-height: 1.5;
+  }
+  .script-print .sp-step .when b {
+    display: block;
+    color: #1a1a1a;
+    font-size: 10pt;
+    line-height: 1.2;
+  }
+  .script-print .sp-line {
+    display: grid;
+    grid-template-columns: 3em 1fr;
+  }
+  .script-print .sp-line .k {
+    font-size: 7pt;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding-top: 0.25em;
+  }
+  .script-print .kind-note .x {
+    text-transform: uppercase;
+  }
+  .script-print .kind-pause .x {
+    font-style: italic;
+  }
+  .script-print .sp-who {
+    font-weight: bold;
+  }
 }

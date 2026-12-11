@@ -33,6 +33,10 @@ import { isStudentView } from "../ui/student-view.js";
 import { addDays, todayIso, formatWithWeekday, formatShort, formatTime } from "../data/dates.js";
 import { unitDates, meetsOn, nextMeeting } from "../data/scheduling.js";
 import { openPickDialog } from "../ui/pick-dialog.js";
+import { getSetting, setSetting } from "../data/db.js";
+import { chooseTeachPrint, printScript } from "./parts/teach-print.js";
+import { allSlipsForDay, slipLabel, sheetsFor, printSlips } from "./parts/slips.js";
+import { openSlides } from "./parts/slides.js";
 import { confirmAction } from "../ui/confirm.js";
 import { isSchoolDay } from "../data/schedule.js";
 import { classLabel } from "../data/classes.js";
@@ -484,6 +488,92 @@ function createView(showDetail, setPanels) {
     render();
   }
 
+  // ── Printing ───────────────────────────
+  // The class's meetings in the week ahead (for the Week ahead slide).
+  function weekAhead(id) {
+    const week = [];
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(date, i);
+      if (!isSchoolDay(d, ctx.schedule.closed)) continue;
+      const day = classDaysOn(d).find((x) => x.classId === id);
+      if (day) week.push({ date: d, day });
+    }
+    return week;
+  }
+  function agendaOf(c) {
+    const start = c.period ? toMinutes(c.period.start) : null;
+    return layout(scriptOf(c)?.sections ?? []).map((sec) => ({ time: start == null ? "" : clockText(start + sec.at), title: sec.title, min: sec.min }));
+  }
+  // A line's words as printed: a Say line in quotes, a Job line's holder in bold.
+  function printParts(c, ln) {
+    if (ln.kind === "say") return `“${ln.text}”`;
+    if (ln.kind !== "job" && !onTableKind(ln.kind)) return ln.text;
+    const found = jobAtStart(ln.text, extras.jobData.jobs);
+    if (!found) return ln.text;
+    const who = whoHas(c, found.job);
+    return who ? [h("span", { class: "sp-who" }, who), ` (${found.job.name.trim()})`, found.rest] : [h("span", { class: "sp-who" }, found.job.name.trim()), found.rest];
+  }
+  function programOf(c, script) {
+    const L = layout(script.sections);
+    const start = c.period ? toMinutes(c.period.start) : null;
+    const at = (min) => (start == null ? `${min}′` : clockText(start + min));
+    const u = runningUnit(c.units);
+    const done = doneOn(script, date);
+    const tables = tablesOf(L, c);
+    const docs = [...c.work.filter((w) => isQuick(w.item.type)).map((w) => `${typeLabel(w.item.type)} slip (${itemName(w.item)})`), ...linesOf(script.docs)];
+    return {
+      title: script.title || "Untitled day",
+      sub: [className(c.classId), c.period?.name, formatWithWeekday(date), c.period ? `${formatTime(c.period.start)}–${formatTime(c.period.end)}` : null, `${lengthOf(c)} min`, u ? `${unitName(u.unit)}, day ${u.day} of ${u.total}` : null]
+        .filter(Boolean)
+        .join(" · "),
+      overview: L.map((sec) => ({ time: at(sec.at), title: sec.title, min: sec.min, transition: sec.transition })),
+      total: totalMinutes(L),
+      docs: docs.map((text) => ({ text, done: done.has(text) })),
+      prep: unique(linesOf(script.prep)).map((text) => ({ text, done: done.has(text) })),
+      jobs: c.jobs.map((r) => ({ name: r.job.name.trim(), who: whoHas(c, r.job) })),
+      sections: L.map((sec, s) => ({
+        title: sec.title,
+        transition: sec.transition,
+        when: sec.min ? `${sec.min} min · ${at(sec.at)}–${at(sec.at + sec.min)}` : "no minutes yet",
+        // "nothing" only once something has been put away
+        tables:
+          tables.secs[s].on.length || tables.secs[s].clash.length || tables.secs.slice(0, s).some((x) => x.on.length)
+            ? [`On tables: ${tables.secs[s].on.join(", ") || "nothing"}`, ...tables.secs[s].clash.map(([a, b]) => `⚠ ${a} and ${b} out together`)].join(" · ")
+            : null,
+        steps: sec.steps.map((st) => ({
+          time: st.min || sec.steps.length > 1 ? at(st.at) : null,
+          min: st.min,
+          lines: st.lines.filter((ln) => ln.text.trim()).map((ln) => ({ kind: ln.kind, label: kindLabel(ln.kind), indent: ln.indent, parts: printParts(c, ln) })),
+        })),
+      })),
+    };
+  }
+  async function print() {
+    if (!extras) return cantDo("Still loading. Try again in a moment.");
+    const c = current();
+    if (!c) return cantDo(`${className(classId)} doesn’t meet ${dayWords(date)}. {key:teach-next-meeting} goes to its next meeting.`);
+    finishEditing();
+    const script = scriptOf(c);
+    const slips = allSlipsForDay([c], { students: extras.grades.students, standards: extras.standards, targets: extras.targets });
+    const saved = (await getSetting("teachPrint")) ?? {};
+    const choice = await chooseTeachPrint({
+      heading: `${className(c.classId)} · ${formatShort(date)}`,
+      kind: saved.kind ?? "script",
+      notes: Boolean(saved.notes),
+      slides: (await getSetting("itinerarySlides")) ?? undefined,
+      slips: slips.map((sl) => ({ key: sl.key, label: slipLabel(sl), students: sl.students, sheets: sheetsFor(sl) })),
+    });
+    if (!choice) return;
+    setSetting("teachPrint", { kind: choice.kind, notes: choice.kind === "script" ? choice.notes : Boolean(saved.notes) });
+    if (choice.kind === "slip") return printSlips(slips.filter((sl) => sl.key === choice.key));
+    if (choice.kind === "slides") {
+      setSetting("itinerarySlides", choice.slides);
+      return openSlides(date, [c], choice.slides, { extras, weekFor: (x) => weekAhead(x.classId), agendaFor: agendaOf });
+    }
+    if (!script?.sections.length) return cantDo("No script for this day yet. Start one in the middle, then print it.");
+    printScript(programOf(c, script), { notes: choice.notes });
+  }
+
   // ── Changing a step's words ────────────
   function startEditing() {
     if (!sel) {
@@ -691,7 +781,21 @@ function createView(showDetail, setPanels) {
     return h(
       "div",
       { class: "t-head" },
-      h("div", { class: "t-title-row" }, title, m != null ? h("span", { class: "t-mode small" }, "● In class") : date > todayIso() ? h("span", { class: "t-mode small muted" }, "Preparing") : null),
+      h(
+        "div",
+        { class: "t-title-row" },
+        title,
+        m != null ? h("span", { class: "t-mode small" }, "● In class") : date > todayIso() ? h("span", { class: "t-mode small muted" }, "Preparing") : null,
+        // By the title, not on the toolbar (it is full at 1093×520). Private: not in student view.
+        c
+          ? h(
+              "span",
+              { class: "t-head-actions private" },
+              script?.sections.length ? h("button", { type: "button", class: "small-button", onclick: () => copyTo() }, "Copy to… ", keyed("{key:teach-copy}")) : null,
+              h("button", { type: "button", class: "small-button", onclick: () => print() }, "Print… ", keyed("{key:teach-print}")),
+            )
+          : null,
+      ),
       h(
         "p",
         { class: "t-sub small" },
@@ -1154,6 +1258,7 @@ function createView(showDetail, setPanels) {
     removeSelected,
     classCheck,
     copyTo,
+    print,
   };
 }
 
@@ -1186,6 +1291,7 @@ export const teachPage = {
         { ids: ["teach-delete"], text: "Delete the step or section" },
         { ids: ["teach-class-check"], text: "Class check (count hands for each criterion)" },
         { ids: ["teach-copy"], text: "Copy this script to other classes" },
+        { ids: ["teach-print"], text: "Print the script, make slides, or print a slip for this class" },
       ],
     },
   ],
@@ -1197,7 +1303,8 @@ export const teachPage = {
     { id: "teach-now", key: "n", label: "Now", description: "The class going on now", run: () => view?.goNow() },
     { id: "teach-add-step", key: "a", label: "+ Step", description: "New step after the selected one", run: () => view?.addStep(), private: true },
     { id: "teach-add-section", key: "Shift+A", label: "+ Section", description: "New section", run: () => view?.addSection(), private: true },
-    { id: "teach-copy", key: "Shift+C", label: "Copy to…", description: "Copy this script to other classes", run: () => view?.copyTo(), private: true },
+    { id: "teach-copy", key: "Shift+C", label: "Copy to…", description: "Copy this script to other classes", run: () => view?.copyTo(), private: true, toolbar: false },
+    { id: "teach-print", key: "Shift+P", label: "Print…", description: "Print the script, make slides, or print a slip", run: () => view?.print(), private: true, toolbar: false },
     { id: "teach-class-check", key: "k", label: "Class check…", description: "Count hands for each criterion", run: () => view?.classCheck() },
     { id: "teach-prev-step", key: "ArrowUp", description: "Previous step", run: () => view?.moveSel(-1), toolbar: false },
     { id: "teach-next-step", key: "ArrowDown", description: "Next step", run: () => view?.moveSel(1), toolbar: false },
