@@ -58,7 +58,7 @@ button:hover { background: var(--color-hover); }
 .ov { border-collapse: collapse; width: 100%; }
 .ov td { padding: 0 4px 0 0; vertical-align: top; }
 .ov td.t { color: #595752; width: 3.2em; }
-.ov td.m { text-align: right; width: 2em; }
+.ov td.m { text-align: right; white-space: nowrap; }
 .ov tr.tr td.n { font-style: italic; }
 .ov tr.total td { border-top: 1px solid #b3b0a8; padding-top: 1px; }
 .box { list-style: none; padding: 0; }
@@ -207,8 +207,8 @@ function program() {
     <h1 class="p-title">Glow, grow, change</h1>
     <p class="p-sub num">Grade 7 – Room 15 · Period 3 · Wednesday, December 9 · 9:00–9:46 · 46 min · Clay figures, day 6 of 8</p>
     <div class="p-top">
-      <div><h3>Overview</h3><table class="ov num">${L.map((s) => `<tr class="${s.transition ? "tr" : ""}"><td class="t">${fmt(START + s.at)}</td><td class="n">${s.title}</td><td class="m">${s.min}</td></tr>`).join("")}
-        <tr class="total"><td></td><td>Total</td><td class="m">${total}</td></tr></table></div>
+      <div><h3>Overview</h3><table class="ov num">${L.map((s) => `<tr class="${s.transition ? "tr" : ""}"><td class="t">${fmt(START + s.at)}</td><td class="n">${s.title}</td><td class="m">${s.min} min</td></tr>`).join("")}
+        <tr class="total"><td></td><td>Total</td><td class="m">${total} min</td></tr></table></div>
       <div><h3>Documents</h3><ul class="box"><li class="done">Do-now slip (Warm-up 6)</li><li>Success criteria slip</li><li>Feedback slip</li></ul>
         <div class="p-jobs"><h3>Jobs this week</h3>${Object.entries(JOBS).map(([j, n]) => `${j}: ${n || "<span class='muted'>nobody</span>"}`).join("<br>")}</div></div>
       <div><h3>Preparation</h3><ul class="box"><li class="done">Artwork trays</li><li>Clear sleeves, one each</li><li>Plastic bags for drying</li><li>Colors on tables</li><li class="done">Slides with jobs and flow</li><li>Schedule on the whiteboard, with times</li><li>Example slips and sleeves up front</li></ul></div>
