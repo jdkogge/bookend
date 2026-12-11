@@ -110,6 +110,7 @@ import { labelsSection } from "./labels-settings.js";
 import { categoriesSection } from "./categories-settings.js";
 import { gradeBandsSection } from "./grade-bands-settings.js";
 import { jobsSection, tableJobsSection } from "./jobs-settings.js";
+import { materialSetsSection } from "./material-sets-settings.js";
 import { seatingSection } from "./seating-settings.js";
 
 const COUNT_LABELS = [
@@ -601,6 +602,7 @@ const GROUPS = [
       ["jobs", "☐", "Jobs", "Classroom jobs that rotate each week"],
       ["table-jobs", "▣", "Table jobs", "One seat at every table, like “Reds get clay”"],
       ["seating", "⊞", "Seating charts", "Optional: who sits where"],
+      ["material-sets", "◫", "Material sets", "Optional: materials for clay, drawing… and what can’t mix"],
     ],
   },
 ];
@@ -613,7 +615,7 @@ export const settingsPage = {
   // Settings is a single page with no side panels: every section in
   // groups, each one line (symbol, name, description) until opened.
   render: () => {
-    const built = [appearanceSection(), guidesSection(), backupSection(), storageSection(), ...scheduleSections(), standardsSection(), gradingSection(), categoriesSection(), flagsSection(), labelsSection(), gradeBandsSection(), jobsSection(), tableJobsSection(), seatingSection()];
+    const built = [appearanceSection(), guidesSection(), backupSection(), storageSection(), ...scheduleSections(), standardsSection(), gradingSection(), categoriesSection(), flagsSection(), labelsSection(), gradeBandsSection(), jobsSection(), tableJobsSection(), seatingSection(), materialSetsSection()];
     const byId = new Map(built.map((el) => [el.id, el]));
     const all = [];
 

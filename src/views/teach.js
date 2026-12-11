@@ -7,9 +7,15 @@
 //              to it in the script.
 // Middle:      the day's title, the class and its time, then the script:
 //              sections holding steps, each step a box of lines with a
-//              kind (Say, Cue, Do, CFU, Job, Pause, Note) in the margin.
+//              kind (Say, Cue, Do, CFU, Job, Out, Away, Pause, Note) in
+//              the margin. Out and Away lines say which materials go on
+//              or off the tables, so each section shows what's on the
+//              tables by its end, with a warning when two materials that
+//              aren't used together (Setup → Material sets) are out.
 //              A day with no script offers ways to start one.
-// Right panel: Documents and Preparation (ticks kept per class meeting),
+// Right panel: Documents and Preparation (the script's own lines, things
+//              to do ahead; ticks kept per class meeting; materials stay
+//              in Plans and Setup),
 //              jobs this week, who to check in with (private), day note.
 // Student view: only the agenda, big.
 //
@@ -59,6 +65,7 @@ import {
   doneOn,
   setDone,
 } from "../data/scripts.js";
+import { loadMaterialSets, cachedMaterialSets, setMaterials, unique, baseName, sameMaterial, materialsIn, materialToFinish, clashes } from "../data/materials.js";
 
 let view = null;
 let pending = null; // { classId, date } to open next (from the Calendar)
@@ -75,6 +82,29 @@ const toMinutes = (hhmm) => {
 };
 const clockText = (min) => formatTime(`${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`);
 const DEFAULT_LENGTH = 45; // a class with no period in the bell schedule
+const onTableKind = (kind) => kind === "out" || kind === "away";
+
+// The materials of a class's day (its classwork and folder), then every
+// material in Setup's sets and "not used together" pairs. Out and Away
+// lines know these names; Tab finishes them, the day's first.
+function knownMaterials(c) {
+  if (!c) return [];
+  const day = [...c.work.flatMap((w) => linesOf(w.item.materials)), ...c.units.filter((u) => !u.paused).flatMap((u) => linesOf(u.unit.materials))];
+  return unique([...day, ...setMaterials(), ...cachedMaterialSets().apart.flat()]);
+}
+
+// The known materials in a line shown in bold.
+function markMaterials(text, names) {
+  const forms = names
+    .flatMap((n) => {
+      const b = baseName(n);
+      return b ? [`${b}es`, `${b}s`, b] : [];
+    })
+    .sort((a, b) => b.length - a.length)
+    .map((f) => f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!forms.length) return text;
+  return text.split(new RegExp(`\\b(${forms.join("|")})\\b`, "gi")).map((part, i) => (i % 2 ? h("strong", { class: "mat" }, part) : part));
+}
 
 function createView(showDetail, setPanels) {
   const left = h("div", { class: "tl-panel" });
@@ -94,6 +124,40 @@ function createView(showDetail, setPanels) {
   const classOf = (id) => ctx?.classes.find((c) => c.id === id) ?? null;
   const className = (id) => (classOf(id) ? classLabel(classOf(id)) : "A deleted class");
   const dayWords = (d) => (d === todayIso() ? "today" : `on ${formatWithWeekday(d)}`);
+  // Who has a job this week: students' names, or a table job's seat; null when nobody.
+  const whoHas = (c, job) => {
+    const row = c?.jobs.find((r) => r.job.id === job.id);
+    return row ? (row.job.perTable ? seatMark(row.seat, c.seats) : row.students.map((x) => x.short ?? x.name).join(", ")) : null;
+  };
+  const jobMark = (c, job) => {
+    const who = whoHas(c, job);
+    return h("span", { class: "job" }, who ? [who, h("small", {}, ` · ${job.name.trim()}`)] : job.name.trim());
+  };
+
+  // What's on the tables, from the Out and Away lines in order: by the end
+  // of each section ({ on, clash }) and after each step ("s:t" → on).
+  function tablesOf(L, known) {
+    const jobs = extras.jobData.jobs;
+    let on = [];
+    let any = false;
+    const secs = [];
+    const steps = new Map();
+    L.forEach((sec, s) => {
+      const clash = [];
+      sec.steps.forEach((st, t) => {
+        for (const ln of st.lines) {
+          if (!onTableKind(ln.kind)) continue;
+          any = true;
+          const mats = materialsIn(jobAtStart(ln.text, jobs)?.rest ?? ln.text, known);
+          on = ln.kind === "out" ? unique([...on, ...mats]) : on.filter((n) => !mats.some((m) => sameMaterial(m, n)));
+          for (const [a, b] of clashes(on)) if (!clash.some(([x, y]) => x === a && y === b)) clash.push([a, b]);
+        }
+        steps.set(`${s}:${t}`, on);
+      });
+      secs.push({ on, clash });
+    });
+    return { secs, steps, any };
+  }
 
   // ── The day ────────────────────────────
   function classDaysOn(d) {
@@ -343,17 +407,36 @@ function createView(showDetail, setPanels) {
     const box = h("div", { class: "lines-edit" });
     const c = current();
     const jobs = extras.jobData.jobs;
-    // Under a Job line: who has the job it starts with, or the job Tab would finish.
+    const known = knownMaterials(c);
+    // What Tab finishes from the words before the cursor: a job's name at
+    // the start (Job, Out and Away lines), or a material (Out and Away).
+    // { from, text }: the words from `from` on become `text`.
+    const finishOf = (ln, before) => {
+      if (ln.kind !== "job" && !onTableKind(ln.kind)) return null;
+      const job = jobToFinish(before, jobs);
+      if (job) return { from: before.length - before.trimStart().length, text: job.name.trim() };
+      if (!onTableKind(ln.kind)) return null;
+      const mat = materialToFinish(before, known);
+      return mat ? { from: mat.from, text: mat.name } : null;
+    };
+    // Under a Job, Out or Away line: what it recognized (the job and who
+    // has it, the materials), or what Tab would finish.
     const jobHint = (ln) => {
-      if (ln.kind !== "job") return "";
+      if (ln.kind !== "job" && !onTableKind(ln.kind)) return "";
       const found = jobAtStart(ln.text, jobs);
+      const parts = [];
       if (found) {
-        const row = c?.jobs.find((r) => r.job.id === found.job.id);
-        const who = row && !row.job.perTable ? row.students.map((x) => x.short ?? x.name).join(", ") : "";
-        return `✓ ${found.job.name.trim()}${who ? `: ${who}` : ""}`;
+        const who = whoHas(c, found.job);
+        parts.push(h("span", {}, `✓ ${found.job.name.trim()}`, who ? [": ", who] : null));
       }
-      const next = jobToFinish(ln.text, jobs);
-      return next ? keyed(`{key:Tab} ${next.name.trim()}`) : "";
+      if (onTableKind(ln.kind)) {
+        const mats = materialsIn(found?.rest ?? ln.text, known);
+        if (mats.length) parts.push(`${found ? "" : "✓ "}${mats.join(", ")}`);
+      }
+      const next = finishOf(ln, ln.text);
+      if (next) parts.push(keyed(`{key:Tab} ${next.text}`));
+      else if (onTableKind(ln.kind) && ln.text.trim() && !materialsIn(ln.text, known).length) parts.push("No material recognized: add it in Plans or Setup → Material sets");
+      return parts.flatMap((p, i) => (i ? [" · ", p] : [p]));
     };
     const draw = (focusAt = null, caret = null) => {
       fill(box, draft.lines.map((ln, i) => lineRow(ln, i)));
@@ -372,6 +455,8 @@ function createView(showDetail, setPanels) {
       kind.addEventListener("change", () => (ln.kind = kind.value) && draw(i));
       const ta = h("textarea", { rows: 1, class: "line-text", "aria-label": `Line ${i + 1}`, placeholder: KINDS.find((k) => k.id === ln.kind)?.help }, ln.text);
       ta.addEventListener("input", () => {
+        // The space typed after "say:" (once the kind has switched) isn't kept.
+        if (!ln.text && !ta.value.trim()) ta.value = "";
         const sh = shorthand(ta.value);
         ln.text = sh ? sh.text : ta.value;
         fill(hint, jobHint(ln));
@@ -391,7 +476,7 @@ function createView(showDetail, setPanels) {
           // A new line after this one (the words after the cursor move to it).
           e.preventDefault();
           ln.text = ta.value.slice(0, at);
-          draft.lines.splice(i + 1, 0, newLine(ln.kind === "job" ? "job" : ln.kind === "say" ? "say" : "do", ta.value.slice(ta.selectionEnd), ln.indent));
+          draft.lines.splice(i + 1, 0, newLine(["job", "say", "out", "away"].includes(ln.kind) ? ln.kind : "do", ta.value.slice(ta.selectionEnd), ln.indent));
           draw(i + 1, 0);
         } else if (e.key === "Backspace" && at === 0 && ta.selectionEnd === 0 && i > 0) {
           // Joins this line to the one before.
@@ -401,11 +486,14 @@ function createView(showDetail, setPanels) {
           prev.text += ta.value;
           draft.lines.splice(i, 1);
           draw(i - 1, caret);
-        } else if (e.key === "Tab" && !e.shiftKey && ln.kind === "job" && atEnd && jobToFinish(ln.text, jobs)) {
-          // Tab finishes a job's name.
+        } else if (e.key === "Tab" && !e.shiftKey && ta.selectionEnd === at && /^(\s|$)/.test(ta.value.slice(at)) && finishOf(ln, ta.value.slice(0, at))) {
+          // Tab finishes a job's name or a material.
           e.preventDefault();
-          ln.text = `${jobToFinish(ln.text, jobs).name.trim()} `;
-          draw(i, ln.text.length);
+          const f = finishOf(ln, ta.value.slice(0, at));
+          const after = ta.value.slice(at);
+          const head = ta.value.slice(0, f.from) + f.text + (after ? "" : " ");
+          ln.text = head + after;
+          draw(i, head.length);
         } else if (e.key === "Tab") {
           e.preventDefault();
           ln.indent = Math.max(0, Math.min(3, ln.indent + (e.shiftKey ? -1 : 1)));
@@ -506,6 +594,11 @@ function createView(showDetail, setPanels) {
     const start = c.period ? toMinutes(c.period.start) : null;
     const at = (min) => (start == null ? `${min}′` : clockText(start + min));
     const items = new Map(c.work.map((w) => [w.item.id, w.item]));
+    const tables = tablesOf(L, knownMaterials(c));
+    const onTables = (on, clash) => [
+      on.length ? `On tables: ${on.join(", ")}` : null,
+      clash.map(([a, b]) => h("span", { class: "mat-clash" }, `⚠ ${a} and ${b} out together`)),
+    ];
     return h(
       "div",
       { class: "script" },
@@ -525,7 +618,10 @@ function createView(showDetail, setPanels) {
           h("span", { class: "t num small" }, sec.min ? `${sec.min} min · ${at(sec.at)}–${at(sec.at + sec.min)}` : "no minutes yet"),
         ),
         sec.itemId && items.has(sec.itemId) ? h("p", { class: "sec-from small muted" }, `from ${typeLabel(items.get(sec.itemId).type)}: ${itemName(items.get(sec.itemId))}`) : null,
-        sec.steps.map((st, t) => stepBox(c, sec, st, s, t, { m, ns, at })),
+        tables.any && (tables.secs[s].on.length || tables.secs[s].clash.length)
+          ? h("p", { class: "sec-tables small", title: "What’s on the tables by the end of this section (from the Out and Away lines)" }, onTables(tables.secs[s].on, tables.secs[s].clash))
+          : null,
+        sec.steps.map((st, t) => stepBox(c, sec, st, s, t, { m, ns, at, onTable: tables.any ? tables.steps.get(`${s}:${t}`) : null })),
       ]),
     );
   }
@@ -544,7 +640,7 @@ function createView(showDetail, setPanels) {
     return h("span", { class: "sec-edit" }, title, h("label", { class: "small" }, tr, " Transition"));
   }
 
-  function stepBox(c, sec, st, s, t, { m, ns, at }) {
+  function stepBox(c, sec, st, s, t, { m, ns, at, onTable }) {
     const isNow = ns?.s === s && ns.t === t;
     const done = m != null && st.at + st.min <= m;
     const isEditing = editing?.s === s && editing.t === t;
@@ -573,6 +669,7 @@ function createView(showDetail, setPanels) {
         st.lines.some((ln) => ln.text.trim())
           ? st.lines.filter((ln) => ln.text.trim()).map((ln) => lineView(c, ln))
           : h("p", { class: "muted small step-empty" }, keyed("Empty: {key:teach-edit} or double-click to write it.")),
+        isNow && onTable?.length ? h("p", { class: "step-tables small muted" }, `On tables: ${onTable.join(", ")}`) : null,
       ];
     }
     const box = h(
@@ -607,13 +704,11 @@ function createView(showDetail, setPanels) {
   function lineView(c, ln) {
     let text = ln.text;
     if (ln.kind === "say") text = `“${ln.text}”`;
-    if (ln.kind === "job") {
+    if (ln.kind === "job" || onTableKind(ln.kind)) {
       const found = jobAtStart(ln.text, extras.jobData.jobs);
-      if (found) {
-        const row = c.jobs.find((r) => r.job.id === found.job.id);
-        const who = row ? (row.job.perTable ? seatMark(row.seat, c.seats) : row.students.map((x) => x.short ?? x.name).join(", ")) : null;
-        text = [h("span", { class: "job" }, who ? [who, h("small", {}, ` · ${found.job.name.trim()}`)] : found.job.name.trim()), found.rest];
-      }
+      const rest = found ? found.rest : ln.text;
+      const words = onTableKind(ln.kind) ? markMaterials(rest, knownMaterials(c)) : rest;
+      text = found ? [jobMark(c, found.job), words] : words;
     }
     // A line about the class check gets its button.
     const check = /class check/i.test(ln.text)
@@ -742,12 +837,8 @@ function createView(showDetail, setPanels) {
       ...c.work.filter((w) => isQuick(w.item.type)).map((w) => ({ text: `${typeLabel(w.item.type)} slip (${itemName(w.item)})` })),
       ...linesOf(script?.docs).map((text) => ({ text, own: true })),
     ];
-    const prep = [];
-    for (const w of c.work) for (const text of linesOf(w.item.materials)) prep.push({ text });
-    for (const u of c.units) if (!u.paused) for (const text of linesOf(u.unit.materials)) prep.push({ text });
-    for (const text of linesOf(script?.prep)) prep.push({ text, own: true });
-    const seen = new Set();
-    const prepList = prep.filter((e) => !seen.has(e.text) && seen.add(e.text));
+    // Things to do ahead (lay out the trays…). Materials stay in Plans and Setup.
+    const prepList = unique(linesOf(script?.prep)).map((text) => ({ text, own: true }));
     const note = ctx.dayNotes.find((n) => n.classId === c.classId && n.date === date) ?? null;
     const noteBox = h("textarea", { id: "day-note", rows: 3, placeholder: "Just for this class, this day" }, note?.text ?? "");
     let timer = null;
@@ -770,7 +861,7 @@ function createView(showDetail, setPanels) {
           {},
           h("h3", { class: "label" }, "Preparation"),
           tickList(c, script, "t-prep", prepList, "prep", "Add preparation"),
-          h("p", { class: "muted small" }, "Materials come from Plans. Ticks are for this class meeting."),
+          h("p", { class: "muted small" }, "What to do before class. Ticks are for this class meeting."),
         ),
         c.jobs.length
           ? h(
@@ -871,7 +962,7 @@ function createView(showDetail, setPanels) {
   let first = true;
   async function load() {
     let dayNotes;
-    [ctx, extras, scripts, classChecks, dayNotes] = await Promise.all([loadCalendarContext(), loadItineraryExtras(), listScripts(), listClassChecks(), listDayNotes()]);
+    [ctx, extras, scripts, classChecks, dayNotes] = await Promise.all([loadCalendarContext(), loadItineraryExtras(), listScripts(), listClassChecks(), listDayNotes(), loadMaterialSets()]);
     ctx.dayNotes = dayNotes;
     if (first) {
       first = false;
@@ -894,7 +985,7 @@ function createView(showDetail, setPanels) {
 
   whileConnected(main, "datachange", refresh);
   whileConnected(main, "settingschange", (e) => {
-    if (e.detail?.name === "all") refresh();
+    if (["all", "materialSets"].includes(e.detail?.name)) refresh();
   });
   // The now line moves on its own.
   const timer = setInterval(() => {

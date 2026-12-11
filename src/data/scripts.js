@@ -34,6 +34,8 @@ export const KINDS = [
   { id: "do", label: "Do", help: "what happens" },
   { id: "cfu", label: "CFU", help: "a check for understanding" },
   { id: "job", label: "Job", help: "a classroom job: start with the job’s name" },
+  { id: "out", label: "Out", help: "materials put on the tables: “Tool managers get pencils”" },
+  { id: "away", label: "Away", help: "materials put away: “Tool managers put pencils away”" },
   { id: "pause", label: "Pause", help: "a pause" },
   { id: "note", label: "Note", help: "a reminder (in capitals)" },
 ];

@@ -1295,7 +1295,7 @@ function createView(showDetail, setPanels) {
     // Materials for this classwork only (the folder's own are beside the sheets).
     const materialsBox = h("div", {});
     const renderMaterials = () =>
-      renderChecklist(materialsBox, { id: "i-mat", record: item, prop: "materials", doneProp: "materialsDone", addLabel: "Add material", onChange: () => autosave.save() });
+      renderChecklist(materialsBox, { id: "i-mat", record: item, prop: "materials", doneProp: "materialsDone", addLabel: "Add material", sets: true, onChange: () => autosave.save() });
     if (full) renderMaterials();
 
     // ── Scoring: not graded, a quick scale, or a rubric ──
@@ -2079,9 +2079,9 @@ function createView(showDetail, setPanels) {
     const mainBox = h("div", { class: "materials-group" });
     const linksBox = h("div", { class: "materials-group" });
     const saveUnitNow = () => unitSave?.save();
-    renderChecklist(mainBox, { id: "u-mat", record: unit, prop: "materials", doneProp: "materialsDone", addLabel: "Add material", onChange: saveUnitNow });
+    renderChecklist(mainBox, { id: "u-mat", record: unit, prop: "materials", doneProp: "materialsDone", addLabel: "Add material", sets: true, onChange: saveUnitNow });
     renderChecklist(linksBox, { id: "u-link", record: unit, prop: "links", addLabel: "Add link", emptyText: "No links yet", onChange: saveUnitNow });
-    if (item) renderChecklist(own, { id: "i-mat", record: item, prop: "materials", doneProp: "materialsDone", addLabel: "Add material", onChange: () => itemSave?.save() });
+    if (item) renderChecklist(own, { id: "i-mat", record: item, prop: "materials", doneProp: "materialsDone", addLabel: "Add material", sets: true, onChange: () => itemSave?.save() });
     fill(
       materialsBox,
       h("h3", { class: "label" }, "Main materials"),

@@ -9,8 +9,13 @@
 // doneProp: null makes a plain list (links): no checkboxes. Lines that
 // hold a web address show it as a link. Each entry has a × (on hover or
 // focus) to take it off; "+ Add" saves on Enter.
+//
+// sets: true (materials) adds a menu to add a whole material set from
+// Setup (data/materials.js), shown once a set exists.
 
 import { h, fill, enterSaves } from "../../ui/dom.js";
+import { announce } from "../../ui/toolbar.js";
+import { cachedMaterialSets, sameMaterial } from "../../data/materials.js";
 
 export const linesOf = (text) =>
   String(text ?? "")
@@ -28,14 +33,14 @@ function withLinks(line) {
   );
 }
 
-export function renderChecklist(box, { id, record, prop, doneProp = null, onChange, addLabel = "Add", emptyText = "None yet" }) {
+export function renderChecklist(box, { id, record, prop, doneProp = null, onChange, addLabel = "Add", emptyText = "None yet", sets = false }) {
   const lines = linesOf(record[prop]);
   const done = new Set(doneProp ? record[doneProp] ?? [] : []);
   const save = (nextLines, nextDone = done) => {
     record[prop] = nextLines.join("\n");
     if (doneProp) record[doneProp] = [...nextDone].filter((line) => nextLines.includes(line));
     onChange();
-    renderChecklist(box, { id, record, prop, doneProp, onChange, addLabel, emptyText });
+    renderChecklist(box, { id, record, prop, doneProp, onChange, addLabel, emptyText, sets });
   };
   // Keep the add box (and what's typed in it) across redraws.
   const input = box.checklistInput ?? h("input", { type: "text", id: `${id}-add`, class: "checklist-add", placeholder: `+ ${addLabel}`, "aria-label": addLabel, autocomplete: "off" });
@@ -76,6 +81,27 @@ export function renderChecklist(box, { id, record, prop, doneProp = null, onChan
     box,
     lines.length ? h("ul", { class: "plain-list checklist" }, lines.map(entry)) : h("p", { class: "muted small" }, emptyText),
     input,
+    sets ? setPicker(id, lines, save) : null,
   );
   if (hadFocus) input.focus();
+}
+
+// "+ Add a set…": adds a material set's materials not listed yet.
+function setPicker(id, lines, save) {
+  const list = cachedMaterialSets().sets.filter((s) => linesOf(s.items).length);
+  if (!list.length) return null;
+  const pick = h(
+    "select",
+    { id: `${id}-set`, class: "checklist-set small", "aria-label": "Add a material set" },
+    h("option", { value: "" }, "+ Add a set…"),
+    list.map((s) => h("option", { value: s.id }, s.name)),
+  );
+  pick.addEventListener("change", () => {
+    const set = list.find((s) => s.id === pick.value);
+    if (!set) return;
+    const added = linesOf(set.items).filter((m) => !lines.some((l) => sameMaterial(l, m)));
+    save([...lines, ...added]);
+    announce(added.length ? `Added ${added.length} from “${set.name}”.` : `Everything in “${set.name}” is already listed.`);
+  });
+  return pick;
 }

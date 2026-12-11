@@ -4159,6 +4159,23 @@ select.flag-filter {
 .job-hint {
   grid-column: 2;
 }
+/* What's on the tables (Out and Away lines). The warning is text and a
+   ⚠, not color alone. */
+.sec-tables {
+  margin: 0 0 var(--space-1);
+  color: var(--color-muted);
+}
+.mat-clash {
+  margin-left: var(--space-2);
+  color: var(--color-text);
+  font-weight: bold;
+}
+.sec-tables .mat-clash:first-child {
+  margin-left: 0;
+}
+.step-tables {
+  margin: var(--space-1) 0 0;
+}
 .job-hint:empty {
   display: none;
 }
@@ -6571,4 +6588,27 @@ dialog.class-check::backdrop {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
+}
+
+/* Setup → Material sets */
+.mat-set {
+  display: grid;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+}
+.mat-set textarea {
+  width: 100%;
+  max-width: 28rem;
+  font: inherit;
+}
+.mat-apart-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+/* Plans: "+ Add a set…" under a materials list */
+.checklist-set {
+  display: block;
+  margin-top: var(--space-1);
 }

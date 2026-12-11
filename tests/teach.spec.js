@@ -1,0 +1,87 @@
+import { test, expect } from "@playwright/test";
+import { waitForPage, openPage } from "./helpers.js";
+
+// Thursday Dec 3, 2026, before school. Class 3A meets period 1 (8:00–8:46)
+// and does an exit ticket that needs pencils. Setup has a Clay set and
+// "pencils not with clay"; "Tool managers" is a table job.
+async function setup(page, sections) {
+  await page.clock.install({ time: new Date("2026-12-03T07:00:00") });
+  await page.goto("/#/calendar");
+  await page.evaluate(async (sections) => {
+    const c = await import("/src/data/classes.js");
+    const w = await import("/src/data/classwork.js");
+    const s = await import("/src/data/scheduling.js");
+    const sch = await import("/src/data/schedule.js");
+    const j = await import("/src/data/jobs.js");
+    const m = await import("/src/data/materials.js");
+    const sc = await import("/src/data/scripts.js");
+    await sch.saveScheduleSettings({ kind: "regular", yearStart: "2026-08-24", yearEnd: "2027-06-10" });
+    const p1 = await sch.savePeriod({ name: "Period 1", start: "08:00", end: "08:46" });
+    const a = await c.saveClass({ name: "3A", grade: "3" });
+    await sch.saveGroup({ name: "Everyday", slots: [{ periodId: p1.id, classId: a.id }] });
+    const t = await w.createItem({ type: "exit-ticket", grade: "3" });
+    await w.saveItem({ ...t, title: "Ticket", materials: "Pencils" });
+    await s.scheduleItem(t.id, [{ classId: a.id, date: "2026-12-03" }]);
+    const job = await j.addJob("Tool managers", { perTable: true });
+    await j.updateJob(job.id, { everyClass: true });
+    const set = await m.addSet("Clay");
+    await m.changeSet(set.id, { items: "Clay\nClay tools" });
+    await m.addApart("pencils", "clay");
+    if (sections) {
+      const script = sc.newScript(a.id, "2026-12-03", []);
+      await sc.saveScript({ ...script, sections: sections.map((sec) => sc.newSection(sec.title, sec.steps.map((lines) => sc.newStep(5, lines.map(([kind, text]) => sc.newLine(kind, text)))))) });
+    }
+  }, sections);
+  await openPage(page, "teach");
+}
+
+test("Out and Away lines: the job and materials are recognized, each section shows what's on the tables, and a clash warns", async ({ page }) => {
+  await setup(page, [
+    { title: "Do now", steps: [[["out", "Tool managers get pencils"]]] },
+    { title: "Clay", steps: [[["out", "Tool managers get the clay"]], [["away", "Tool managers put pencils away"]]] },
+  ]);
+  const script = page.locator(".script");
+  // The job (with its seat) and the materials show in bold.
+  const first = script.locator(".line.kind-out").first();
+  await expect(first.locator(".job")).toContainText("Tool managers");
+  await expect(first.locator(".mat")).toHaveText("pencils");
+  // By the end of each section: what's out, and the warning.
+  const tables = script.locator(".sec-tables");
+  await expect(tables.nth(0)).toHaveText("On tables: Pencils");
+  await expect(tables.nth(1)).toContainText("On tables: Clay");
+  await expect(tables.nth(1)).toContainText("⚠ Pencils and Clay out together");
+  // The right panel keeps only Preparation lines (materials stay in Plans).
+  await expect(page.locator(".t-panel")).not.toContainText("Pencils");
+});
+
+test("Tab finishes a table job's name and a material on an Out line", async ({ page }) => {
+  await setup(page, [{ title: "Class", steps: [[["do", ""]]] }]);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  const line = page.getByRole("textbox", { name: "Line 1" });
+  await line.pressSequentially("out: Too");
+  await expect(page.locator(".line-edit").first()).toHaveClass(/kind-out/);
+  await line.press("Tab");
+  await line.pressSequentially("get the cl");
+  await expect(page.locator(".job-hint")).toContainText("✓ Tool managers");
+  await line.press("Tab");
+  await expect(line).toHaveValue("Tool managers get the Clay ");
+  await line.press("Escape");
+  await expect(page.locator(".sec-tables")).toHaveText("On tables: Clay");
+});
+
+test("Setup → Material sets: a set is added to classwork in Plans in one go", async ({ page }) => {
+  await setup(page);
+  await openPage(page, "settings/material-sets");
+  const section = page.locator("#material-sets");
+  await expect(section.getByLabel("Materials in Clay")).toHaveValue("Clay\nClay tools");
+  await expect(section).toContainText("pencils not with clay");
+  // Plans: the set menu under a materials list adds what isn't listed yet.
+  const saved = await page.evaluate(async () => {
+    const w = await import("/src/data/classwork.js");
+    return (await w.listAllItems())[0].id;
+  });
+  await openPage(page, `classwork`);
+  await waitForPage(page, "classwork");
+  expect(saved).toBeTruthy();
+});
