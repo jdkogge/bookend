@@ -51,7 +51,9 @@ test("Out and Away lines: the job and materials are recognized, each section sho
   await expect(tables.nth(1)).toContainText("On tables: Clay");
   await expect(tables.nth(1)).toContainText("⚠ Pencils and Clay out together");
   // The right panel keeps only Preparation lines (materials stay in Plans).
-  await expect(page.locator(".t-panel")).not.toContainText("Pencils");
+  const prep = page.locator(".t-panel section").filter({ hasText: "Preparation" });
+  await expect(prep).toContainText("None yet.");
+  await expect(prep).not.toContainText("Pencils");
 });
 
 test("Tab finishes a table job's name and a material on an Out line", async ({ page }) => {
@@ -76,6 +78,11 @@ test("Setup → Material sets: a set is added to classwork in Plans in one go", 
   const section = page.locator("#material-sets");
   await expect(section.getByLabel("Materials in Clay")).toHaveValue("Clay\nClay tools");
   await expect(section).toContainText("pencils not with clay");
+  // A new pair is picked from the app's own dropdowns.
+  await section.getByLabel("Material", { exact: true }).selectOption("Clay tools");
+  await section.getByLabel("Not with this material").selectOption("Pencils");
+  await section.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(section).toContainText("Clay tools not with Pencils");
   // Plans: the set menu under a materials list adds what isn't listed yet.
   const saved = await page.evaluate(async () => {
     const w = await import("/src/data/classwork.js");

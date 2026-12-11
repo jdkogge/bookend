@@ -12,18 +12,24 @@ import { loadMaterialSets, addSet, changeSet, moveSet, deleteSet, addApart, dele
 export function materialSetsSection() {
   const list = h("ol", { class: "plain-list mat-sets", "aria-label": "Material sets" });
   const apartList = h("ul", { class: "plain-list mat-apart", "aria-label": "Materials not used together" });
-  const names = h("datalist", { id: "mat-names" });
-  const first = h("input", { type: "text", id: "mat-apart-a", list: "mat-names", placeholder: "pencils", "aria-label": "Material", autocomplete: "off" });
-  const second = h("input", { type: "text", id: "mat-apart-b", list: "mat-names", placeholder: "clay", "aria-label": "Not with this material", autocomplete: "off" });
+  // Menus of the materials in the sets and in Plans (the names Teach knows).
+  const first = h("select", { id: "mat-apart-a", "aria-label": "Material" });
+  const second = h("select", { id: "mat-apart-b", "aria-label": "Not with this material" });
+  let known = [];
+  const fillMenus = () => {
+    for (const [menu, words] of [[first, "Pick a material"], [second, "Pick another"]]) {
+      const was = menu.value;
+      fill(menu, h("option", { value: "" }, known.length ? words : "No materials yet"), known.map((n) => h("option", { value: n, selected: n === was }, n)));
+    }
+  };
   const addPair = async () => {
-    if (!first.value.trim() || !second.value.trim()) return announce("Type both materials.");
+    if (!first.value || !second.value) return announce("Pick both materials.");
+    if (first.value === second.value) return announce("Pick two different materials.");
     await addApart(first.value, second.value);
     first.value = "";
     second.value = "";
     first.focus();
   };
-  enterSaves(first, () => second.focus());
-  enterSaves(second, addPair);
   const section = h(
     "section",
     { class: "panel", id: "material-sets", "aria-labelledby": "material-sets-heading" },
@@ -36,10 +42,9 @@ export function materialSetsSection() {
     list,
     h("div", { class: "button-row" }, h("button", { type: "button", class: "small-button", onclick: () => add() }, "+ Add material set")),
     h("h3", { class: "label" }, "Not used together"),
-    h("p", { class: "small" }, "Materials that shouldn’t be on the tables at the same time. Teach warns when a script has both out."),
+    h("p", { class: "small" }, "Materials that shouldn’t be on the tables at the same time. Teach warns when a script has both out. The menus list the materials in your sets and in Plans."),
     apartList,
     h("div", { class: "mat-apart-add" }, first, h("span", { class: "small" }, "not with"), second, h("button", { type: "button", class: "small-button", onclick: addPair }, "Add")),
-    names,
   );
 
   let data = { sets: [], apart: [] };
@@ -48,7 +53,8 @@ export function materialSetsSection() {
   async function refresh() {
     data = await loadMaterialSets();
     const plans = [...(await getAll("units")), ...(await getAll("assignments"))].flatMap((r) => linesOf(r.materials));
-    fill(names, unique([...setMaterials(data), ...plans]).map((n) => h("option", { value: n })));
+    known = unique([...setMaterials(data), ...plans]).sort((a, b) => a.localeCompare(b));
+    fillMenus();
     // Never rebuilt while something is being typed (it saves when you leave the box).
     if (list.contains(document.activeElement) && ["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
     draw();
