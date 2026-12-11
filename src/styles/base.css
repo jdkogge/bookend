@@ -3386,35 +3386,26 @@ select.flag-filter {
   height: 100%;
   background: var(--color-text);
 }
-/* Data: a class check's Got it / Almost / Not yet per criterion */
+/* Data: class checks by folder (targets down, check dates across) */
 .data-check + .data-check {
-  margin-top: var(--space-3);
+  margin-top: var(--space-4);
 }
-.data-check > p {
+.data-check-title {
   margin: 0 0 var(--space-1);
+  font-size: 1em;
+}
+.data-check-scroll {
+  overflow-x: auto; /* many check dates scroll sideways */
 }
 .data-check-table th[scope="row"] {
   font-weight: normal;
+  min-width: 16rem;
 }
-.data-check-share {
-  display: flex;
-  min-width: 9rem;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-.check-bar {
-  display: flex;
-  width: 6rem;
-}
-.data-check-pct {
-  min-width: 2.5em;
+.data-check-low {
+  text-decoration: underline;
 }
 .data-check-key {
   margin-top: var(--space-1);
-}
-.check-bar .is-almost {
-  background: var(--color-muted);
 }
 .data-notes li {
   padding: var(--space-2) 0;
@@ -6090,7 +6081,12 @@ textarea.auto-grow {
 }
 
 .goals-target .goals-row {
-  grid-template-columns: 1rem minmax(0, 1fr) auto;
+  grid-template-columns: 1rem minmax(0, 1fr) auto auto;
+}
+/* A target's newest class check, "60% · Dec 9" (Got it) */
+.goals-got {
+  white-space: nowrap;
+  padding-top: var(--space-1);
 }
 
 .goals-row p {

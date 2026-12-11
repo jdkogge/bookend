@@ -81,7 +81,7 @@ export function openClassCheck({ classId, title, date, folders, rosterSize }) {
         h(
           "div",
           { class: "cc-row cc-labels", "aria-hidden": "true" },
-          h("span", { class: "label" }, words().Short),
+          h("span", { class: "label" }, words().One),
           COUNTS.map((c) => h("span", { class: "label" }, c.label)),
           h("span", { class: "label" }, "Counted"),
         ),

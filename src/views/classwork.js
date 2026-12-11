@@ -88,7 +88,7 @@ import { listBands, gradeText, bandRangeText } from "../data/grade-bands.js";
 import { labelMark, labelMarks, labelKeys, waitForDigit } from "../ui/label-mark.js";
 import { loadSchedule } from "../data/schedule.js";
 import { formatRange, formatWithWeekday, formatShort } from "../data/dates.js";
-import { listClassChecks, latestCheckOn, checkGotPercent } from "../data/class-checks.js";
+import { listClassChecks, checksForFolder, latestOnTarget } from "../data/class-checks.js";
 import {
   listPlacements,
   savePlacement,
@@ -171,7 +171,7 @@ function createView(showDetail, setPanels) {
   let labels = []; // color labels (Setup → Color labels)
   let categories = { list: [], byType: {} }; // gradebook categories (Setup → Gradebook categories)
   let bands = []; // grade bands (Setup → Grade bands)
-  let classChecks = []; // class checks (Schedule → Class), for "Checked" on a sheet
+  let classChecks = []; // class checks (Teach), for Got it % beside the folder's targets
   let classes = [];
   let schedule = null; // bell schedule, rotations, no-school days...
   let placements = []; // where units and classwork are scheduled
@@ -1958,15 +1958,6 @@ function createView(showDetail, setPanels) {
     if (focusedId) (timelineBox.querySelector(`[data-id="${CSS.escape(focusedId)}"]`) ?? sheetsBox?.querySelector(`[data-id="${CSS.escape(focusedId)}"]`))?.focus({ preventScroll: true });
   }
 
-  // The newest class check on this classwork (any class): "Got it 60% · Dec 9"
-  // (the share of all hands that said Got it).
-  function checkedLine(i) {
-    const check = latestCheckOn(classChecks, i.id);
-    const got = check ? checkGotPercent(check) : null;
-    if (got === null) return null;
-    return h("span", { class: "plans-page-when num", title: `Last class check: ${classText(check.classId)}, ${formatShort(check.date)} (more in Data)` }, `Got it ${Math.round(got)}% · ${formatShort(check.date)}`);
-  }
-
   function renderSheets(items) {
     if (!sheetsBox) return;
     const sorted = [...items].sort(timelineOrder);
@@ -2001,7 +1992,6 @@ function createView(showDetail, setPanels) {
         h("span", { class: `plans-page-when num${onTimeline(i) ? "" : " is-unplaced"}` }, `${dayText(i)} · ${typeLabel(i.type).split(" /")[0]}`),
         h("span", { class: "plans-page-name" }, itemName(i), labelMarks(i, labels)),
         scoringFor(i).kind === "rubric" ? h("span", { class: "plans-page-when" }, "Rubric ✓") : null,
-        checkedLine(i),
         goal.length ? h("span", { class: "plans-page-covers num" }, `Covers ${covered} of ${goal.length}`) : null,
       );
       dragSheet(button, i);
@@ -2202,12 +2192,24 @@ function createView(showDetail, setPanels) {
   }
 
   // ── Learning goals: standards → objectives → targets ──
+  // Beside each target, its newest class check (any class): "60% · Dec 9",
+  // the share of hands that said Got it.
+  function checkFor(targetId) {
+    const found = latestOnTarget(checksForFolder(classChecks, unit, allItems), targetId);
+    if (!found || found.percent === null) return null;
+    const { percent, check } = found;
+    return {
+      text: `${Math.round(percent)}% · ${formatShort(check.date)}`,
+      title: `Got it ${Math.round(percent)}% in the last class check: ${classText(check.classId)}, ${formatShort(check.date)} (more in Data)`,
+    };
+  }
+
   // The same tree (views/parts/goals-tree.js) is on the cover and on the
   // folder's Learning goals page.
   let redrawUnitFields = null; // redraws the tree after a background refresh
   let addObjective = null; // adds an objective (O)
   function makeGoalsTree(autosave) {
-    const tree = goalsTree({ unit, standards, packs, targets, autosave });
+    const tree = goalsTree({ unit, standards, packs, targets, autosave, checkFor });
     goalsTreeNow = tree;
     redrawUnitFields = tree.render;
     addObjective = tree.addObjective;

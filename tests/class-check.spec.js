@@ -14,6 +14,8 @@ async function setup(page) {
     const s = await import("/src/data/scheduling.js");
     const sch = await import("/src/data/schedule.js");
     const sc = await import("/src/data/scripts.js");
+    const st = await import("/src/data/standards.js");
+    await st.saveStandard({ id: "s1", code: "VA:Cr1.1.3", text: "Make art with care.", grades: ["3"] });
     await sch.saveScheduleSettings({ kind: "regular", yearStart: "2026-08-24", yearEnd: "2027-06-10" });
     const p1 = await sch.savePeriod({ name: "Period 1", start: "08:00", end: "08:50" });
     const a = await c.saveClass({ name: "3A", grade: "3" });
@@ -165,4 +167,52 @@ test("deleting a folder deletes its class checks; deleting classwork deletes old
     await w.deleteItems([loose.id]);
   });
   expect(await checks(page)).toEqual([]);
+});
+
+// Two checks on the folder (Dec 1 and today), plus an older one on its
+// classwork (before checks covered the folder), which still counts.
+async function saveSomeChecks(page) {
+  await page.evaluate(async () => {
+    const cc = await import("/src/data/class-checks.js");
+    const w = await import("/src/data/classwork.js");
+    const c = await import("/src/data/classes.js");
+    const [a] = await c.listClasses();
+    const [u] = await w.listUnits();
+    const roll = "I can roll an even coil.";
+    const join = "I can join coils with slip.";
+    const targets = await (await import("/src/data/db.js")).getAll("targets");
+    const id = (text) => targets.find((t) => t.text === text).id;
+    const item = (await w.listAllItems()).find((i) => i.unitId === u.id);
+    await cc.saveClassCheck({ classId: a.id, date: "2026-11-30", itemId: item.id, rows: [{ targetId: id(roll), text: roll, got: 1, almost: 1, notYet: 2 }] });
+    await cc.saveClassCheck({ classId: a.id, date: "2026-12-01", unitId: u.id, rows: [{ targetId: id(join), text: join, got: 1, almost: 2, notYet: 0 }, { targetId: id(roll), text: roll, got: 2, almost: 1, notYet: 1 }] });
+    await cc.saveClassCheck({ classId: a.id, date: "2026-12-03", unitId: u.id, rows: [{ targetId: id(join), text: join, got: 3, almost: 0, notYet: 0 }] });
+  });
+}
+
+test("Data → Class overview: the folder's targets by check date, Got it % in each cell", async ({ page }) => {
+  await setup(page);
+  await saveSomeChecks(page);
+  await page.goto("/#/data");
+  const box = page.getByRole("region", { name: "Class checks by folder" });
+  await expect(box).toContainText("Coil pots");
+  const table = box.getByRole("table", { name: "Class checks: Coil pots" });
+  await expect(table.locator("thead th")).toHaveText(["Learning target", "Nov 30", "Dec 1", "Dec 3"]);
+  await expect(table.locator("tbody tr").nth(0)).toHaveText(/I can join coils with slip.\s*–\s*33%\s*100%/);
+  await expect(table.locator("tbody tr").nth(1)).toHaveText(/I can roll an even coil.\s*25%\s*50%\s*–/);
+  await expect(table.locator("td.data-check-low")).toHaveCount(2); // 33% and 25%
+  // The Assignment view no longer has a class check section.
+  await expect(page.getByRole("region", { name: "Class check", exact: true })).toHaveCount(0);
+});
+
+test("Plans: the folder's cover shows each target's newest Got it %", async ({ page }) => {
+  await setup(page);
+  await saveSomeChecks(page);
+  await page.goto("/#/classwork");
+  await page.locator(".units-list .list-row", { hasText: /^Coil pots/ }).click();
+  const gots = page.locator(".goals-target .goals-got");
+  await expect(gots).toHaveCount(2);
+  // Tree order: join (under the objective), then roll.
+  await expect(gots.nth(0)).toHaveText("Got it 100% · Dec 3");
+  await expect(gots.nth(1)).toHaveText("Got it 50% · Dec 1");
+  await expect(gots.nth(0)).toHaveAttribute("title", /last class check: 3A, Dec 3/);
 });

@@ -83,16 +83,10 @@ export async function removeChecksWhere(tx, test) {
   for (const c of await store.getAll()) if (test(c)) await store.delete(c.id);
 }
 
-// ── Results (Data and Plans) ───────────────
+// ── Results (Data and the folder's cover in Plans) ───────────────
 
 // Share of a row's hands that said "got it" (0-100), or null with no hands.
 export const gotPercent = (row) => (handsIn(row) ? (100 * (Number(row.got) || 0)) / handsIn(row) : null);
-
-// The same for a whole check: all "got it" hands ÷ all hands.
-export function checkGotPercent(check) {
-  const hands = check.rows.reduce((sum, r) => sum + handsIn(r), 0);
-  return hands ? (100 * check.rows.reduce((sum, r) => sum + (Number(r.got) || 0), 0)) / hands : null;
-}
 
 // A class's checks in a period ({ start, end }, either may be null), newest first.
 export function classChecksIn(checks, classId, period) {
@@ -113,7 +107,52 @@ export function notThereYet(checks) {
   );
 }
 
-// The newest check on one piece of classwork, in any class, or null.
-export function latestCheckOn(checks, itemId) {
-  return checks.filter((c) => c.itemId === itemId).sort((a, b) => b.date.localeCompare(a.date) || (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""))[0] ?? null;
+// A folder's checks: its own, plus older checks on its classwork (before
+// 2026-12-11 a check went with one piece of classwork). items: every
+// piece of classwork (to find which are in the folder).
+export function checksForFolder(checks, unit, items) {
+  const inFolder = new Set(items.filter((i) => i.unitId === unit.id).map((i) => i.id));
+  return checks.filter((c) => c.unitId === unit.id || (!c.unitId && inFolder.has(c.itemId)));
+}
+
+// A folder's targets down the side, one column per check date (oldest
+// first, so change reads left to right), Got it % in each cell:
+//   { dates: ["2026-12-01", …], hands: [27, …],
+//     rows: [{ text, cells: [percent or null, …] }] }
+// Checks on the same date are added together. Rows: the folder's targets
+// in tree order, then any other rows the checks have (targets taken off
+// the folder since, rows typed on older checks), by their saved text.
+// targets: the library (for current wording).
+export function folderCheckTable(checks, unit, targets) {
+  const dates = [...new Set(checks.map((c) => c.date))].sort();
+  const byId = new Map(targets.map((t) => [t.id, t]));
+  const rows = new Map(); // key → { text, counts: Map(date → { got, almost, notYet }) }
+  const keyOf = (r) => r.targetId ?? `text:${r.text}`;
+  for (const id of folderTargetIds(unit)) if (byId.get(id)?.text?.trim()) rows.set(id, { text: byId.get(id).text.trim(), counts: new Map() });
+  for (const check of checks) {
+    for (const r of check.rows) {
+      if (!handsIn(r)) continue;
+      const key = keyOf(r);
+      if (!rows.has(key)) rows.set(key, { text: r.text || "Untitled", counts: new Map() });
+      const sum = rows.get(key).counts.get(check.date) ?? { got: 0, almost: 0, notYet: 0 };
+      for (const { key: k } of COUNTS) sum[k] += Number(r[k]) || 0;
+      rows.get(key).counts.set(check.date, sum);
+    }
+  }
+  return {
+    dates,
+    hands: dates.map((d) => Math.max(0, ...checks.filter((c) => c.date === d).flatMap((c) => c.rows.map(handsIn)))),
+    rows: [...rows.values()].map((row) => ({ text: row.text, cells: dates.map((d) => (row.counts.has(d) ? gotPercent(row.counts.get(d)) : null)) })),
+  };
+}
+
+// The newest count on one target among these checks (any class):
+// { percent, check } or null.
+export function latestOnTarget(checks, targetId) {
+  const newest = [...checks].sort((a, b) => b.date.localeCompare(a.date) || (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+  for (const check of newest) {
+    const row = check.rows.find((r) => r.targetId === targetId && handsIn(r));
+    if (row) return { percent: gotPercent(row), check };
+  }
+  return null;
 }

@@ -16,11 +16,11 @@
 //
 // How grades add up is in data/insights.js.
 
-import { h, fill, whileConnected } from "../ui/dom.js";
+import { h, fill, keyed, whileConnected } from "../ui/dom.js";
 import { words } from "../data/target-words.js";
 import { getSetting, setSetting } from "../data/db.js";
 import { classLabel } from "../data/classes.js";
-import { itemName } from "../data/classwork.js";
+import { itemName, unitName } from "../data/classwork.js";
 import { itemScoring } from "../data/scores.js";
 import { categoryScores, categoriesUsed } from "../data/categories.js";
 import { formatShort, formatLong } from "../data/dates.js";
@@ -51,7 +51,7 @@ import { announce, cantDo } from "../ui/toolbar.js";
 import { flagMark } from "../ui/flag-mark.js";
 import { curveFor, curveWords, saveCurve } from "../data/grading.js";
 import { openCurveDialog } from "./parts/curve-dialog.js";
-import { COUNTS, handsIn, gotPercent, classChecksIn, notThereYet, LOW_GOT } from "../data/class-checks.js";
+import { classChecksIn, notThereYet, checksForFolder, folderCheckTable, LOW_GOT } from "../data/class-checks.js";
 import { taskKey as keyOf } from "../data/scores.js";
 import { isStudentView } from "../ui/student-view.js";
 
@@ -353,7 +353,7 @@ function createView(showDetail) {
     if (!students.length || !tasks.length) {
       // Class checks need no grades, so they still show.
       const onlyChecks = checks.length
-        ? h("section", { class: "data-insights", "aria-label": "Insights" }, h("h2", { class: "label" }, "Insights"), h("div", { class: "insight-grid" }, checkInsight()), checkNote())
+        ? [h("section", { class: "data-insights", "aria-label": "Insights" }, h("h2", { class: "label" }, "Insights"), h("div", { class: "insight-grid" }, checkInsight()), checkNote()), folderChecksSection()]
         : null;
       fill(main, head, h("p", { class: "muted" }, !students.length ? "This class has no students yet." : "No graded work in this period yet."), onlyChecks);
       return;
@@ -432,6 +432,7 @@ function createView(showDetail) {
         absent ? [" · ", h("span", { class: "num" }, String(absent)), " absent"] : null,
       ),
       insightsSection(all),
+      folderChecksSection(),
       h("h2", { class: "label data-grid-title" }, isStudentView() ? "Class average by classwork" : "Every student"),
       h("div", { class: "grade-grid-wrap" }, table),
       h(
@@ -612,9 +613,14 @@ function createView(showDetail) {
 
   // ── Class checks ─────────────────────────
 
-  // The classwork a check went with: a link to the Assignment view when
-  // it's graded, plain text when it isn't (a lesson, say).
+  // What a check went with: its folder, or (older checks) the classwork,
+  // a link to the Assignment view when it's graded, plain text when it
+  // isn't (a lesson, say).
   function checkWork(check) {
+    if (check.unitId) {
+      const unit = data.units.find((u) => u.id === check.unitId);
+      return unit ? shorten(unitName(unit), 30) : "deleted folder";
+    }
     if (!check.itemId) return "nothing planned";
     const item = data.items.find((i) => i.id === check.itemId);
     if (!item) return "deleted classwork";
@@ -639,79 +645,71 @@ function createView(showDetail) {
               h(
                 "li",
                 { title: row.text },
-                shorten(row.text || "Untitled criterion"),
+                shorten(row.text || "Untitled"),
                 h("span", { class: "muted small num" }, ` ${pct(percent)} got it · ${formatShort(check.date)} · `),
                 h("span", { class: "muted small" }, checkWork(check)),
               ),
             ),
           )
-        : h("p", { class: "muted small" }, checks.length ? "Every criterion checked: half or more got it." : "No class checks in this period. Take one from Calendar → Class."),
+        : h("p", { class: "muted small" }, checks.length ? `Every ${words().short} checked: half or more got it.` : keyed("No class checks in this period. Take one in Teach with {key:teach-class-check}.")),
     );
   }
 
-  const checkNoteText = () => `Class checks: criteria where under ${LOW_GOT}% of the hands said Got it.`;
+  const checkNoteText = () => `Class checks: ${words().shorts} where under ${LOW_GOT}% of the hands said Got it.`;
   const checkNote = () => h("ul", { class: "plain-list muted small insight-notes" }, h("li", {}, checkNoteText()));
 
-  // Got it / Almost / Not yet for each criterion of each check on one
-  // piece of classwork (newest first).
-  function checkSection(task) {
-    const mine = checks.filter((c) => c.itemId === task.itemId);
-    if (!mine.length) return null;
+  // Each folder this class was checked on (in the period): its targets
+  // down the side, each check's date across (oldest first), Got it % in
+  // each cell, so the class's progress through the folder reads left to
+  // right. Newest folder first. Checks on no folder (older ones on
+  // classwork not in a folder) only count in the insight above.
+  function folderChecksSection() {
+    const folders = data.units
+      .map((unit) => ({ unit, mine: checksForFolder(checks, unit, data.items) }))
+      .filter((f) => f.mine.length)
+      .sort((a, b) => b.mine[0].date.localeCompare(a.mine[0].date)); // checks are newest first
+    if (!folders.length) return null;
     return section(
-      "Class check",
-      mine.map((check) => {
-        const hands = Math.max(0, ...check.rows.map(handsIn));
+      "Class checks by folder",
+      folders.map(({ unit, mine }) => {
+        const t = folderCheckTable(mine, unit, data.targets);
         return h(
           "div",
           { class: "data-check" },
-          h("p", { class: "small muted num" }, `${formatShort(check.date)} · ${hands} ${hands === 1 ? "hand" : "hands"} of ${students.length}`),
+          h("h3", { class: "data-check-title" }, unitName(unit)),
           h(
-            "table",
-            { class: "data-table data-check-table", "aria-label": `Class check, ${formatShort(check.date)}` },
+            "div",
+            { class: "data-check-scroll" },
             h(
-              "thead",
-              {},
+              "table",
+              { class: "data-table data-check-table", "aria-label": `Class checks: ${unitName(unit)}` },
               h(
-                "tr",
+                "thead",
                 {},
-                h("th", { scope: "col" }, "Criterion"),
-                COUNTS.map(({ label }) => h("th", { scope: "col", class: "num" }, label)),
-                h("th", { scope: "col", class: "num" }, "Got it %"),
-              ),
-            ),
-            h(
-              "tbody",
-              {},
-              check.rows.map((row) => {
-                const all = handsIn(row);
-                const share = (key) => (all ? (100 * (Number(row[key]) || 0)) / all : 0);
-                return h(
+                h(
                   "tr",
                   {},
-                  h("th", { scope: "row" }, row.text || "Untitled criterion"),
-                  COUNTS.map(({ key }) => h("td", { class: "num" }, String(Number(row[key]) || 0))),
+                  h("th", { scope: "col" }, words().One),
+                  t.dates.map((d, i) => h("th", { scope: "col", class: "num", title: `${t.hands[i]} ${t.hands[i] === 1 ? "hand" : "hands"} of ${students.length}` }, formatShort(d))),
+                ),
+              ),
+              h(
+                "tbody",
+                {},
+                t.rows.map((row) =>
                   h(
-                    "td",
-                    { class: "num" },
-                    h(
-                      "span",
-                      { class: "data-check-share" },
-                      h(
-                        "span",
-                        { class: "bar-track check-bar", "aria-hidden": "true" },
-                        h("span", { class: "bar-fill", style: `width: ${share("got")}%` }),
-                        h("span", { class: "bar-fill is-almost", style: `width: ${share("almost")}%` }),
-                      ),
-                      h("span", { class: "data-check-pct" }, pct(gotPercent(row))),
-                    ),
+                    "tr",
+                    {},
+                    h("th", { scope: "row" }, row.text),
+                    row.cells.map((p) => h("td", { class: `num${p !== null && p < LOW_GOT ? " data-check-low" : ""}` }, p === null ? "–" : pct(p))),
                   ),
-                );
-              }),
+                ),
+              ),
             ),
           ),
         );
       }),
-      h("p", { class: "muted small data-check-key" }, "Bar: Got it (dark), Almost (light), Not yet (empty)."),
+      h("p", { class: "muted small data-check-key" }, `Got it %: the share of hands that said Got it. Under ${LOW_GOT}% is underlined; – not checked that day.`),
     );
   }
 
@@ -966,7 +964,6 @@ function createView(showDetail) {
       ),
       section("Spread of scores", scored.length ? bars(spreadRows(scoring, scored), "Spread of scores") : h("p", { class: "muted small" }, "No one is fully scored yet.")),
       rubric ? section("By criterion", bars(criterionRows(scoring, results), "Criteria")) : null,
-      checkSection(task),
       isStudentView()
         ? null
         : section(

@@ -114,6 +114,11 @@ To start a step, clear the conversation (/clear) and say:
 - Step 5 change (Jesse, 2026-12-11): Teach's Print… slips are a checklist
   after all, not a drop-down: it lists only the class shown on that day, so
   it stays short.
+- Class check change (Jesse, 2026-12-11): a class check covers the folder
+  running that day (all its learning targets, no objective rows), not one
+  piece of classwork, so a day's check shows where the class is on the
+  whole folder; no folder, no class check. Results by folder target in
+  Data → Class overview and beside each target on the folder's cover.
 - Step 6: behavior notes are the existing daily notes, changed so that all
   of one student's notes can be seen together and exported (a date range).
 - Step 7: two graph modes. (a) Tick objectives → one line per criterion in

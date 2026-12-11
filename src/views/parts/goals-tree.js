@@ -31,8 +31,9 @@ import { chooseTargets } from "./target-library.js";
 
 // unit: the folder (changed in place). standards, packs, targets: lists
 // (targets is the library, kept up to date by the page). autosave: the
-// folder's. Returns { element, render, addObjective }.
-export function goalsTree({ unit, standards, packs, targets, autosave }) {
+// folder's. checkFor(targetId): the newest class check on a target,
+// { text, title } or null, shown beside it. Returns { element, render, addObjective }.
+export function goalsTree({ unit, standards, packs, targets, autosave, checkFor = () => null }) {
   const element = h("div", { class: "goals-tree" });
   const pending = new Map(); // target id → wording typed but not saved yet
   const timers = new Map();
@@ -62,7 +63,7 @@ export function goalsTree({ unit, standards, packs, targets, autosave }) {
   // only refreshes the wording of boxes not being typed in, so the cursor
   // stays put.
   function render() {
-    const key = JSON.stringify([unit.standardIds, unit.targetIds, unit.objectives.map((o) => [o.id, o.standardIds, o.targetIds]), unit.targetIds.map((id) => Boolean(tgt(id)))]);
+    const key = JSON.stringify([unit.standardIds, unit.targetIds, unit.objectives.map((o) => [o.id, o.standardIds, o.targetIds]), unit.targetIds.map((id) => Boolean(tgt(id))), unit.targetIds.map((id) => checkFor(id)?.text ?? "")]);
     if (key === shapeKey) return refreshText();
     shapeKey = key;
     const active = document.activeElement;
@@ -146,6 +147,12 @@ export function goalsTree({ unit, standards, packs, targets, autosave }) {
     );
   }
 
+  // The newest class check on a target: "60% · Dec 9" (Got it).
+  function checked(t) {
+    const c = checkFor(t.id);
+    return c ? h("span", { class: "goals-got num muted small", title: c.title }, h("span", { class: "visually-hidden" }, "Got it "), c.text) : null;
+  }
+
   function targetLeaf(t, o) {
     const box = autoGrow(h("textarea", { id: `goal-tgt-${o?.id ?? "loose"}-${t.id}`, rows: 1, "data-target": t.id, "aria-label": words().One }));
     box.value = textOf(t);
@@ -165,7 +172,14 @@ export function goalsTree({ unit, standards, packs, targets, autosave }) {
     return h(
       "li",
       { class: "goals-target" },
-      h("div", { class: "goals-row" }, h("span", { class: "goals-check", "aria-hidden": "true" }, "✓"), box, removeButton(`Remove ${words().short} from this folder`, () => removeTarget(t))),
+      h(
+        "div",
+        { class: "goals-row" },
+        h("span", { class: "goals-check", "aria-hidden": "true" }, "✓"),
+        box,
+        checked(t),
+        removeButton(`Remove ${words().short} from this folder`, () => removeTarget(t)),
+      ),
       o ? null : moveMenu(t),
     );
   }
