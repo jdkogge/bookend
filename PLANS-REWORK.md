@@ -57,21 +57,42 @@ To start a step, clear the conversation (/clear) and say:
   climbing graph (keep "weakest"), plus more views: what the class did well
   and where it needs growth, to show students.
 
-## Open questions (answer before the step that needs them)
+## Answers so far (Jesse, 2026-12-11)
 
-- Step 2: what a printed week or month shows (classes × days grid, or a box
-  per day), portrait or landscape.
-- Step 3: is Prepare also the screen kept open while teaching (a "now" line;
-  class check, materials, jobs, check-in move here), or only for planning
-  and printing? Do the day's classwork pieces appear as starting blocks?
-- Step 4: Shift-drag fully covering a block: delete it, or keep it at zero
-  minutes?
-- Step 5: copying to a class of a different length: stretch blocks to fit,
-  or keep times? What feels overwhelming in Print slips now?
-- Step 6: behavior notes as a tag on the existing daily notes, with
-  "Print log…" for a date range?
-- Step 7: graph from class checks, rubric scores on criteria, or both? Per
-  class, per student, or both? Class-wide strengths visible in student view?
+- Step 2: Print week and Print month are a classes × days grid, landscape.
+- Step 3, the model script: setup/sample-class-script.pdf (git-ignored,
+  personal; the mockup uses made-up names). How it's built:
+  - Heading: the day's title, the class(es) and total minutes (46).
+  - An overview: each section with its minutes (Do now 7, Artwork
+    transition 4, Success criteria check-in 7, Group check-in 8, Feedback
+    transition 4, Feedback 14, Conclusion 2). Transitions are in italics.
+  - Two checklists: Documents (do-now slip, success criteria slip,
+    feedback slip) and Preparation (colors on tables, slides, schedule on
+    the board...), ticked as they're done.
+  - Then each section (a big block) holds smaller steps (small blocks),
+    nested in bullets. Many steps carry their own minutes, and they add up
+    to the section's minutes. The steps are a mix of what the teacher says
+    (in quotes), cues ("Attention getter", "When I say go"), checks for
+    understanding (CFU), pauses, and jobs ("X will pass out artwork
+    trays", "X will collect do-nows"). The X's could be filled in from
+    that week's jobs.
+- Step 3: Prepare is also the screen kept open while teaching (a "now"
+  line; class check, materials, jobs and check-in move here from the Class
+  view), and any day can be opened ahead to prepare it.
+- Step 3/4: blocks come in two sizes: sections (big blocks, which may start
+  from the day's classwork) filled with steps (small blocks).
+- Step 4: a block fully covered by a Shift-drag is deleted, and the message
+  line at the top (where Undo messages show) says so; Undo brings it back.
+- Step 5: copying to a class of a different length keeps the times. Print
+  slips today shows too many choices in one view: use drop-down menus
+  instead (no Shift-click to pick several).
+- Step 6: behavior notes are the existing daily notes, changed so that all
+  of one student's notes can be seen together and exported (a date range).
+- Step 7: two graph modes. (a) Tick objectives → one line per criterion in
+  them. (b) Tick criteria → one line per level (got it / almost / not yet).
+  Class-wide only (class checks are a class tally, never per student), and
+  visible in student view. A short note on the page: hand-raise tallies can
+  be skewed when students raise hands twice or not at all.
 
 ## Later
 
