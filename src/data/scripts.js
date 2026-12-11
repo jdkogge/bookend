@@ -22,7 +22,7 @@
 // estimate (number keys on Teach). The pure functions below return changed copies; save() stores
 // a script as one Undo step.
 
-import { getAll, put, write, newId } from "./db.js";
+import { getAll, put, putMany, write, newId } from "./db.js";
 import { itemName } from "./classwork.js";
 
 export const STORE = "scripts";
@@ -78,6 +78,23 @@ export function newScript(classId, date, units) {
     done: {},
   };
 }
+
+// A copy of a script's plan (title, sections, Documents, Preparation) on
+// another class's day: target is that day's script or newScript(). Ticks
+// are never copied; times stay as they are (Jesse, 2026-12-11).
+export function copyScript(source, target) {
+  return {
+    ...target,
+    title: source.title ?? "",
+    sections: source.sections.map((sec) => ({ ...sec, id: newId(), steps: sec.steps.map((st) => ({ ...st, id: newId(), lines: st.lines.map((l) => ({ ...l })) })) })),
+    prep: source.prep ?? "",
+    docs: source.docs ?? "",
+    done: {},
+  };
+}
+
+// Several scripts saved as one Undo step (Copy to…).
+export const saveScripts = (list, label = "Copy script") => putMany(STORE, list, { label });
 
 export const newLine = (kind = "do", text = "", indent = 0) => ({ kind, text, indent });
 export const newStep = (min = 0, lines = [newLine()]) => ({ id: newId(), min, lines });

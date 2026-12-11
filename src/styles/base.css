@@ -4209,6 +4209,18 @@ select.flag-filter {
   text-align: left;
   padding: var(--space-2) var(--space-3);
 }
+.t-empty .copy-from {
+  border: 1px solid var(--color-border-strong);
+}
+.copy-from-row {
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-1) 0;
+}
+.copy-from-row select {
+  flex: 1;
+  min-width: 0;
+}
 .t-panel .checklist-add {
   display: block;
 }

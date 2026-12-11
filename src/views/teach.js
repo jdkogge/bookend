@@ -30,7 +30,10 @@ import { h, fill, keyed, autoGrow, enterSaves, whileConnected } from "../ui/dom.
 import { announce, cantDo } from "../ui/toolbar.js";
 import { goTo } from "../ui/navigate.js";
 import { isStudentView } from "../ui/student-view.js";
-import { addDays, todayIso, formatWithWeekday, formatTime } from "../data/dates.js";
+import { addDays, todayIso, formatWithWeekday, formatShort, formatTime } from "../data/dates.js";
+import { unitDates, meetsOn, nextMeeting } from "../data/scheduling.js";
+import { openPickDialog } from "../ui/pick-dialog.js";
+import { confirmAction } from "../ui/confirm.js";
 import { isSchoolDay } from "../data/schedule.js";
 import { classLabel } from "../data/classes.js";
 import { unitName, itemName, typeLabel, isQuick } from "../data/classwork.js";
@@ -65,6 +68,9 @@ import {
   newLine,
   doneOn,
   setDone,
+  runningUnit,
+  copyScript,
+  saveScripts,
 } from "../data/scripts.js";
 import { loadMaterialSets, cachedMaterialSets, setMaterials, setNames, unique, baseName, sameMaterial, materialsIn, materialToFinish, clashes } from "../data/materials.js";
 
@@ -372,6 +378,109 @@ function createView(showDetail, setPanels) {
     setSections(c, sections, "Start script");
     sel = { s: 0, t: 0 };
     announce(`${how === "work" ? `Made ${sections.length} ${sections.length === 1 ? "section" : "sections"} from the day’s classwork. ` : ""}Select a step and type its minutes; each section adds them up.`);
+    render();
+  }
+
+  // ── Copying ────────────────────────────
+  // A class's day: { date, c (classDay), script (or null) }.
+  function dayOf(id, d) {
+    const entry = dayEntries([d], { ...ctx, onlyClassIds: new Set([id]) }).get(d)?.[0];
+    const c = entry ? classDay(entry, d, extras, { ...ctx, onlyClassIds: new Set([id]) }) : null;
+    return c ? { date: d, c, script: findScript(scripts, id, d, c.units) } : null;
+  }
+  // Where a copy for another class lands: that class's day of the same
+  // folder (when it has the folder), else its meeting on this date (or
+  // the next one). { date, c, script, noFolder } or null.
+  function landing(id, u) {
+    const p = u ? ctx.placements.find((x) => x.kind === "unit" && x.unitId === u.unit.id && x.classId === id) : null;
+    if (p) {
+      const d = unitDates(p, ctx.itemsByUnit.get(u.unit.id) ?? [], ctx.schedule).days[u.day - 1];
+      const found = d ? dayOf(id, d) : null;
+      if (found) return found;
+    }
+    const d = meetsOn(id, date, ctx.schedule) ? date : nextMeeting(id, date, ctx.schedule);
+    const found = d ? dayOf(id, d) : null;
+    return found ? { ...found, noFolder: Boolean(u) } : null;
+  }
+  const dayName = (c, d) => {
+    const u = runningUnit(c.units);
+    return u ? `${unitName(u.unit)}, day ${u.day} · ${formatShort(d)}` : `${formatShort(d)} only`;
+  };
+  const fitWords = (len, total) => (len === total ? `${len} min` : `${len} min, so ${Math.abs(len - total)} ${total > len ? "over" : "left"}`);
+
+  async function copyTo() {
+    const c = needScript();
+    if (!c) return;
+    const source = scriptOf(c);
+    const u = runningUnit(c.units);
+    const total = totalMinutes(source.sections);
+    const spots = new Map();
+    for (const k of ctx.classes) {
+      if (k.id === c.classId) continue;
+      const at = landing(k.id, u);
+      if (at) spots.set(k.id, at);
+    }
+    if (!spots.size) return cantDo("No other class has a meeting to copy this script to. Add classes and a schedule in Setup.");
+    const ids = await openPickDialog({
+      title: "Copy this script to…",
+      intro: `${source.title || "Untitled day"} · ${u ? `${unitName(u.unit)}, day ${u.day}` : formatShort(date)} · ${total} min. Copies keep their times; ticks aren’t copied.`,
+      items: [...spots].map(([id, at]) => ({
+        id,
+        label: className(id),
+        detail: [at.noFolder ? "doesn’t have this folder" : null, dayName(at.c, at.date), fitWords(lengthOf(at.c), total), at.script?.sections.length ? "has a script: it will be replaced" : null]
+          .filter(Boolean)
+          .join(" · "),
+      })),
+      searchPlaceholder: "Search classes",
+    });
+    if (!ids?.length) return;
+    const chosen = ids.map((id) => ({ id, ...spots.get(id) }));
+    const replacing = chosen.filter((x) => x.script?.sections.length);
+    if (replacing.length) {
+      const ok = await confirmAction({
+        title: "Replace scripts?",
+        message: `${replacing.map((x) => className(x.id)).join(", ")} already ${replacing.length === 1 ? "has a script" : "have scripts"} for that day. Replace ${replacing.length === 1 ? "it" : "them"} with this one? {key:undo} brings ${replacing.length === 1 ? "it" : "them"} back.`,
+        confirmLabel: "Replace",
+      });
+      if (!ok) return;
+    }
+    const copies = chosen.map((x) => copyScript(source, x.script ?? newScript(x.id, x.date, x.c.units)));
+    scripts = [...scripts.filter((sc) => !copies.some((k) => k.id === sc.id)), ...copies];
+    await saveScripts(copies, copies.length === 1 ? "Copy script" : "Copy scripts");
+    announce(`Copied to ${chosen.map((x) => className(x.id)).join(", ")}. {key:undo} takes it back.`);
+  }
+
+  // Scripts that could start this empty day, the likeliest first: the same
+  // folder day in other classes, this class's other days, then the rest.
+  function copySources(c) {
+    const u = runningUnit(c.units);
+    const groups = [
+      { label: "Same folder day, other classes", list: [] },
+      { label: "This class, other days", list: [] },
+      { label: "Other classes, other days", list: [] },
+    ];
+    const recent = (a, b) => (b.date ?? "").localeCompare(a.date ?? "") || (a.unitId ?? "").localeCompare(b.unitId ?? "") || (b.day ?? 0) - (a.day ?? 0);
+    for (const sc of [...scripts].sort(recent)) {
+      if (!sc.sections?.length || !classOf(sc.classId)) continue;
+      const sameDay = u && sc.unitId === u.unit.id && sc.day === u.day;
+      if (sc.classId === c.classId && (sameDay || (!u && sc.date === date))) continue; // this day itself
+      groups[sameDay ? 0 : sc.classId === c.classId ? 1 : 2].list.push(sc);
+    }
+    const unitById = new Map(ctx.units.map((x) => [x.id, x]));
+    const where = (sc) => (sc.unitId ? `${unitById.has(sc.unitId) ? unitName(unitById.get(sc.unitId)) : "A folder"}, day ${sc.day}` : formatShort(sc.date));
+    return groups
+      .filter((g) => g.list.length)
+      .map((g, i) => ({
+        label: g.label,
+        options: g.list.map((sc) => ({ id: sc.id, text: [g.label.startsWith("This class") ? null : className(sc.classId), where(sc), sc.title || null, `${totalMinutes(sc.sections)} min`].filter(Boolean).join(" · ") })),
+      }));
+  }
+  function copyFrom(c, id) {
+    const source = scripts.find((sc) => sc.id === id);
+    if (!source) return cantDo("Choose a script to copy first.");
+    store(c, copyScript(source, scriptOf(c) ?? newScript(c.classId, date, c.units)), "Copy script");
+    sel = { s: 0, t: 0 };
+    announce(`Copied from ${className(source.classId)}. The times stay as they were; select a step and type its minutes to change them.`);
     render();
   }
 
@@ -758,7 +867,25 @@ function createView(showDetail, setPanels) {
         h("br"),
         h("span", { class: "muted small" }, "One section, “Class”, to fill in."),
       ),
-      h("p", { class: "muted small" }, "Copying another day’s script comes later."),
+      copyFromChoice(c),
+    );
+  }
+
+  function copyFromChoice(c) {
+    const groups = copySources(c);
+    if (!groups.length)
+      return h("div", { class: "choice copy-from" }, h("strong", {}, "Copy from…"), h("br"), h("span", { class: "muted small" }, "No other scripts yet. Once one class has a script, it can be copied here."));
+    const pick = h(
+      "select",
+      { id: "t-copy-from", "aria-label": "Script to copy" },
+      groups.map((g) => h("optgroup", { label: g.label }, g.options.map((o) => h("option", { value: o.id }, o.text)))),
+    );
+    return h(
+      "div",
+      { class: "choice copy-from" },
+      h("label", { for: "t-copy-from" }, h("strong", {}, "Copy from…")),
+      h("div", { class: "copy-from-row" }, pick, h("button", { type: "button", class: "small-button", onclick: () => copyFrom(c, pick.value) }, "Copy")),
+      h("span", { class: "muted small" }, "The likeliest first. The copy keeps its times; ticks aren’t copied."),
     );
   }
 
@@ -1026,6 +1153,7 @@ function createView(showDetail, setPanels) {
     move,
     removeSelected,
     classCheck,
+    copyTo,
   };
 }
 
@@ -1057,6 +1185,7 @@ export const teachPage = {
         { ids: ["teach-move-up", "teach-move-down"], text: "Move the step or section up / down" },
         { ids: ["teach-delete"], text: "Delete the step or section" },
         { ids: ["teach-class-check"], text: "Class check (count hands for each criterion)" },
+        { ids: ["teach-copy"], text: "Copy this script to other classes" },
       ],
     },
   ],
@@ -1068,6 +1197,7 @@ export const teachPage = {
     { id: "teach-now", key: "n", label: "Now", description: "The class going on now", run: () => view?.goNow() },
     { id: "teach-add-step", key: "a", label: "+ Step", description: "New step after the selected one", run: () => view?.addStep(), private: true },
     { id: "teach-add-section", key: "Shift+A", label: "+ Section", description: "New section", run: () => view?.addSection(), private: true },
+    { id: "teach-copy", key: "Shift+C", label: "Copy to…", description: "Copy this script to other classes", run: () => view?.copyTo(), private: true },
     { id: "teach-class-check", key: "k", label: "Class check…", description: "Count hands for each criterion", run: () => view?.classCheck() },
     { id: "teach-prev-step", key: "ArrowUp", description: "Previous step", run: () => view?.moveSel(-1), toolbar: false },
     { id: "teach-next-step", key: "ArrowDown", description: "Next step", run: () => view?.moveSel(1), toolbar: false },
