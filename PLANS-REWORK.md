@@ -105,6 +105,12 @@ To start a step, clear the conversation (/clear) and say:
 - Step 5: copying to a class of a different length keeps the times. Print
   slips today shows too many choices in one view: use drop-down menus
   instead (no Shift-click to pick several).
+- Step 5 (Jesse, 2026-12-11): copy both ways: "Copy to…" from a script
+  (ticked classes; same folder day, else that class's meeting on the date;
+  replacing asks) and "Copy from…" on a day with no script. Teach's Print…
+  slips: one drop-down, one slip at a time with its sheet count. The Class
+  view's "Add on this day" buttons are not kept (the Day view and Plans add
+  those). The printed program: mockup first (mockups/teach-print.html).
 - Step 6: behavior notes are the existing daily notes, changed so that all
   of one student's notes can be seen together and exported (a date range).
 - Step 7: two graph modes. (a) Tick objectives → one line per criterion in

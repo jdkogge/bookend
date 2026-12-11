@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Teach printing and copying</title>
+<!--
+  Step 5 of PLANS-REWORK.md: a sketch for review, not app code.
+  Open this file in a browser. Colors and type are copied from
+  src/styles/theme.css (as in the other mockups). All names are made up.
+-->
+<style>
+:root {
+  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-size-small: 0.875rem;
+  --font-size-label: 0.75rem;
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 1rem; --space-4: 1.5rem; --space-5: 2rem;
+  --color-bg: #f7f5f0;
+  --color-text: #1a1a1a;
+  --color-muted: #595752;
+  --color-border: #b3b0a8;
+  --color-border-strong: #6b6964;
+  --color-accent: #1f4e8c;
+  --color-hover: #e4e1da;
+  --color-surround: #8a8884;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); line-height: 1.5; }
+h1, h2, h3, h4, p, ul, ol, dl, dd { margin: 0; }
+ul.plain { list-style: none; padding: 0; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--color-muted); }
+.small { font-size: var(--font-size-small); }
+.label { font-size: var(--font-size-label); text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-muted); font-weight: normal; }
+kbd { display: inline-block; min-width: 1.6em; padding: 0 0.35em; font-family: var(--font-body); font-size: var(--font-size-label); line-height: 1.4; text-align: center; border: 1px solid var(--color-border-strong); }
+button, select { font: inherit; font-size: var(--font-size-small); color: var(--color-text); background: transparent; border: 1px solid var(--color-border-strong); padding: 2px var(--space-2); cursor: pointer; }
+button:hover { background: var(--color-hover); }
+.strong { border-color: var(--color-text); font-weight: bold; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+.intro { padding: var(--space-4) var(--space-4) var(--space-3); max-width: 62rem; }
+.intro h1 { font-size: 1.35rem; font-weight: normal; margin-bottom: var(--space-2); }
+.intro p { margin-bottom: var(--space-2); }
+.tabs { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-2); }
+.tabs .on { border-color: var(--color-accent); color: var(--color-accent); }
+.below { padding: var(--space-4); border-top: 1px solid var(--color-border); max-width: 62rem; }
+.below h2 { margin-bottom: var(--space-2); font-size: 1.1rem; font-weight: normal; }
+.below li { margin-bottom: var(--space-2); }
+
+/* ── Paper: always light, on a gray surround ── */
+.surround { background: var(--color-surround); padding: var(--space-4); display: flex; flex-wrap: wrap; gap: var(--space-4); justify-content: center; }
+.paper { background: #fff; color: #1a1a1a; width: 8.5in; height: 11in; padding: 0.55in 0.6in 0.5in; position: relative; font-size: 10.5pt; line-height: 1.35; overflow: hidden; flex: none; }
+.paper .foot { position: absolute; left: 0.6in; right: 0.6in; bottom: 0.3in; display: flex; justify-content: space-between; font-size: 8pt; color: #595752; border-top: 1px solid #b3b0a8; padding-top: 3px; }
+.p-title { font-size: 18pt; font-weight: normal; line-height: 1.15; }
+.p-sub { color: #595752; margin: 2px 0 8px; }
+.p-top { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 0 14px; border-top: 1px solid #1a1a1a; border-bottom: 1px solid #b3b0a8; padding: 6px 0 8px; margin-bottom: 10px; }
+.p-top h3 { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.08em; color: #595752; font-weight: normal; margin-bottom: 2px; }
+.ov { border-collapse: collapse; width: 100%; }
+.ov td { padding: 0 4px 0 0; vertical-align: top; }
+.ov td.t { color: #595752; width: 3.2em; }
+.ov td.m { text-align: right; width: 2em; }
+.ov tr.tr td.n { font-style: italic; }
+.ov tr.total td { border-top: 1px solid #b3b0a8; padding-top: 1px; }
+.box { list-style: none; padding: 0; }
+.box li { padding-left: 1.3em; position: relative; }
+.box li::before { content: ""; position: absolute; left: 0; top: 0.22em; width: 0.8em; height: 0.8em; border: 1px solid #1a1a1a; }
+.box li.done::before { content: "✓"; font-size: 0.75em; line-height: 0.95em; text-align: center; }
+.p-jobs { margin-top: 6px; }
+
+.p-sec { margin-top: 9px; break-inside: avoid; }
+.p-sec-head { display: flex; align-items: baseline; gap: 8px; border-bottom: 1px solid #1a1a1a; padding-bottom: 1px; }
+.p-sec-head h2 { font-size: 11.5pt; font-weight: bold; }
+.p-sec-head.tr h2 { font-style: italic; font-weight: normal; }
+.p-sec-head .t { color: #595752; margin-left: auto; }
+.p-tables { font-size: 8.5pt; color: #595752; margin: 1px 0 0; }
+.p-step { display: grid; grid-template-columns: 3.6em 1fr; gap: 0 6px; padding: 3px 0; border-bottom: 1px solid #dcd9d2; break-inside: avoid; }
+.p-step .when { color: #595752; font-size: 8.5pt; line-height: 1.5; }
+.p-step .when b { color: #1a1a1a; font-weight: bold; font-size: 10pt; display: block; line-height: 1.2; }
+.p-line { display: grid; grid-template-columns: 3em 1fr; }
+.p-line .k { font-size: 7pt; text-transform: uppercase; letter-spacing: 0.06em; color: #595752; padding-top: 0.25em; }
+.p-line.say .x::before { content: "“"; } .p-line.say .x::after { content: "”"; }
+.p-line.note .x { text-transform: uppercase; }
+.p-line.pause .x { font-style: italic; }
+.p-line .job { font-weight: bold; }
+.notes .p-step { grid-template-columns: 3.6em 1fr 1.6in; }
+.notes .p-step::after { content: ""; border-left: 1px dashed #b3b0a8; }
+.notes .p-sec-head { margin-right: 0; }
+
+/* ── Dialog sketches ── */
+.stage { padding: var(--space-4); display: flex; gap: var(--space-4); flex-wrap: wrap; align-items: flex-start; }
+.dlg { border: 1px solid var(--color-border-strong); background: var(--color-bg); padding: var(--space-3) var(--space-4); width: 34rem; max-width: 100%; }
+.dlg h2 { font-size: 1.1rem; font-weight: normal; margin-bottom: var(--space-2); }
+.dlg fieldset { border: 1px solid var(--color-border); margin: var(--space-2) 0; padding: var(--space-2) var(--space-3); }
+.dlg legend { padding: 0 var(--space-1); }
+.dlg label.row { display: block; margin: 2px 0; }
+.dlg .actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-3); }
+.dlg select { width: 100%; padding: 3px var(--space-1); }
+.dlg .note { margin-top: var(--space-1); }
+.dlg table { border-collapse: collapse; width: 100%; font-size: var(--font-size-small); }
+.dlg td { padding: 3px var(--space-2) 3px 0; border-top: 1px solid var(--color-border); vertical-align: top; }
+.empty { border: 1px solid var(--color-border); padding: var(--space-3); width: 34rem; max-width: 100%; }
+.empty .choice { display: block; width: 100%; text-align: left; padding: var(--space-2) var(--space-3); margin-top: var(--space-2); }
+.empty .choice select { width: auto; margin-top: var(--space-1); }
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>Mockup: Teach printing and copying (rework step 5)</h1>
+  <p>Teach gets <b>Print…</b> <kbd>⇧P</kbd> for the class shown: its script as a printed "program", its slides, or its slips. A script can be <b>copied to</b> other classes, or <b>copied from</b> another class or day on a day with no script. The Calendar's Class view goes away, and the Calendar's Print day… makes only the Roadmap.</p>
+  <div class="tabs" role="tablist">
+    <button type="button" data-tab="program" class="on">Printed program</button>
+    <button type="button" data-tab="print">Print… box</button>
+    <button type="button" data-tab="copy">Copy to… / Copy from…</button>
+  </div>
+</div>
+<div id="view"></div>
+
+<div class="below">
+  <h2>What to look at</h2>
+  <ol>
+    <li><b>The program</b> follows your sample script: heading, then an overview of the sections with their minutes (transitions in italics), the Documents and Preparation checklists with tick boxes (ones already ticked in Teach print with a ✓), and this week's jobs. Then each section with its clock times, what's on the tables, and its steps: start time and minutes on the left, each line with its kind in the margin. Job lines name the student who has the job. Check-ins and the day note are left off; the script is often left on a desk or given to a sub.</li>
+    <li><b>Room for notes</b> (the "Notes column" button above the pages) adds an empty column on the right for writing during or after class. Should it be a choice in the Print… box, always on, or not there at all?</li>
+    <li><b>Print…</b> lists only this class's things. Slips are picked from one drop-down, which says how many sheets to copy, so the print window's Copies number is always right. Slides gain <b>Agenda</b> (the script's sections and times).</li>
+    <li><b>Copy to…</b> <kbd>⇧C</kbd> sends this script to the classes you tick. Each copy lands on that class's day of the same folder, or on its meeting that date when there's no folder. Times stay as they are (a longer class shows "4 left" in its timeline). Replacing a class's script asks first. Ticks on Documents and Preparation don't copy.</li>
+  </ol>
+</div>
+
+<script>
+const JOBS = { Collector: "Leo T.", Trays: "Maya R.", Papers: "Priya S.", "Line leader": "" };
+const S = (kind, text, indent = 0) => ({ kind, text, indent });
+const SECTIONS = [
+  { title: "Do now", tables: "pencils", steps: [
+    { min: 2, lines: [S("do", "Find seats"), S("cue", "Attention getter"), S("say", "Good morning! Today we give each other feedback.")] },
+    { min: 2, lines: [S("job", "{Papers} passes out do-nows"), S("do", "Pencils on the table, countdown from 10")] },
+    { min: 1, lines: [S("say", "Read the question on your do-now. Write in full sentences.")] },
+    { min: 2, lines: [S("do", "Do-now writing time")] },
+  ] },
+  { title: "Artwork transition", transition: true, tables: "pencils, artwork, sleeves", steps: [
+    { min: 2, lines: [S("cue", "Attention getter: please keep pencils out"), S("say", "Now we’ll move into our jobs. When I say go,"),
+      S("job", "{Collector} collects do-nows from the front table", 1), S("job", "{Trays} passes out artwork trays", 1), S("job", "{Papers} passes out success criteria and clear sleeves", 1)] },
+    { min: 2, lines: [S("say", "While that’s happening, turn and talk to your feedback partner about your answer.")] },
+  ] },
+  { title: "Success criteria check-in", tables: "pencils, artwork, sleeves", steps: [
+    { min: 2, lines: [S("cue", "Attention getter"), S("say", "You should have three things in front of you: a pencil, your success criteria in a sleeve, and your artwork."),
+      S("cfu", "What should you have in front of you?"), S("note", "Artwork stays in front of you all class", 1)] },
+    { min: 1, lines: [S("say", "If you’ve restarted a few times, I’ll check in with you today. Be ready with an idea you can talk about.")] },
+    { min: 2, lines: [S("pause", "Pause"), S("cue", "Attention getter"),
+      S("say", "When I say go, spend two minutes looking closely at your work and the success criteria. If you can check a box, go for it. Half a check is fine too. I should see every pencil moving.", 1),
+      S("cfu", "What are you doing for the next two minutes?", 1)] },
+    { min: 2, lines: [S("do", "Students check their success criteria")] },
+  ] },
+  { title: "Class check-in", tables: "pencils, artwork, sleeves", steps: [
+    { min: 2, lines: [S("say", "Now something more fun: I’m going to show you some data on how you think you’re doing."), S("do", "Open the class check and explain it")] },
+    { min: 1, lines: [S("say", "Please close your eyes. I’ll wait until everyone’s eyes are closed.")] },
+    { min: 3, lines: [S("do", "Read each criterion and count hands: got it, almost, not yet")] },
+    { min: 2, lines: [S("say", "I see we need to go over…"), S("do", "Talk through the lowest criterion")] },
+  ] },
+  { title: "Feedback transition", transition: true, tables: "pencils, artwork, sleeves, feedback slips", steps: [
+    { min: 2, lines: [S("say", "Now you’ll talk with each other: glow, grow, change. Work with the person directly across from you."),
+      S("do", "Walk around; pair anyone missing a partner"), S("job", "{Papers} passes out feedback slips", 1),
+      S("cfu", "What do you write first on your slip? (your name and your partner’s)", 1)] },
+    { min: 2, lines: [S("do", "Partners choose who is A and who is B")] },
+  ] },
+  { title: "Feedback", tables: "pencils, artwork, sleeves, feedback slips", steps: [
+    { min: 1, lines: [S("say", "On your sheet you should have:"), S("do", "Your name and class at the top", 1), S("do", "Partner A and partner B clearly labeled", 1),
+      S("cfu", "Thumbs up if you have this", 1), S("say", "Just like usual, let’s begin with glow.")] },
+    { min: 13, lines: [S("do", "Run the routine: 1 minute for each step, 1 minute between (1 minute spare)"), S("do", "Conclude feedback")] },
+  ] },
+  { title: "Conclusion", tables: "nothing", steps: [
+    { min: 1, lines: [S("say", "Thank you for your hard work today. Let’s get our tables ready."), S("cue", "When I say go:"),
+      S("do", "5 seconds: success criteria out of sleeves, in a stack facing the same way", 1),
+      S("do", "5 seconds: stack feedback slips the same way", 1), S("do", "5 seconds: pencils and materials away", 1)] },
+    { min: 1, lines: [S("cue", "When I say go:"), S("job", "{Collector} collects feedback slips", 1), S("job", "{Papers} collects success criteria and sleeves", 1),
+      S("job", "{Trays} puts artwork in the plastic bags", 1), S("cue", "Go!"), S("job", "{Line leader} calls tables to line up when they’re ready")] },
+  ] },
+];
+const KIND = { say: "Say", cue: "Cue", do: "Do", cfu: "CFU", job: "Job", pause: "Pause", note: "Note" };
+const START = 9 * 60;
+const fmt = (m) => { const h = Math.floor(m / 60), mm = m % 60; return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, "0")}`; };
+const job = (t) => t.replace(/\{([^}]+)\}/g, (_, j) => JOBS[j] ? `<span class="job">${JOBS[j]}</span> <span class="muted">(${j})</span>` : `<span class="job">${j}</span>`);
+const view = document.getElementById("view");
+let notes = false;
+
+// Start minute of each section and step.
+function laid() {
+  let m = 0;
+  return SECTIONS.map((s) => {
+    const at = m;
+    const steps = s.steps.map((st) => { const x = { ...st, at: m }; m += st.min; return x; });
+    return { ...s, at, min: m - at, steps };
+  });
+}
+
+function step(st) {
+  return `<div class="p-step"><div class="when num"><b>${fmt(START + st.at)}</b>${st.min} min</div><div>${st.lines.map((l) =>
+    `<div class="p-line ${l.kind}" style="padding-left:${l.indent * 1.2}em"><span class="k">${KIND[l.kind]}</span><span class="x">${job(l.text)}</span></div>`).join("")}</div></div>`;
+}
+function section(s) {
+  return `<section class="p-sec"><div class="p-sec-head${s.transition ? " tr" : ""}"><h2>${s.title}</h2><span class="t num">${s.min} min · ${fmt(START + s.at)}–${fmt(START + s.at + s.min)}</span></div>
+    <p class="p-tables">On tables: ${s.tables}</p>${s.steps.map(step).join("")}</section>`;
+}
+
+function program() {
+  const L = laid();
+  const total = L.reduce((a, s) => a + s.min, 0);
+  const top = `
+    <h1 class="p-title">Glow, grow, change</h1>
+    <p class="p-sub num">Grade 7 – Room 15 · Period 3 · Wednesday, December 9 · 9:00–9:46 · 46 min · Clay figures, day 6 of 8</p>
+    <div class="p-top">
+      <div><h3>Overview</h3><table class="ov num">${L.map((s) => `<tr class="${s.transition ? "tr" : ""}"><td class="t">${fmt(START + s.at)}</td><td class="n">${s.title}</td><td class="m">${s.min}</td></tr>`).join("")}
+        <tr class="total"><td></td><td>Total</td><td class="m">${total}</td></tr></table></div>
+      <div><h3>Documents</h3><ul class="box"><li class="done">Do-now slip (Warm-up 6)</li><li>Success criteria slip</li><li>Feedback slip</li></ul>
+        <div class="p-jobs"><h3>Jobs this week</h3>${Object.entries(JOBS).map(([j, n]) => `${j}: ${n || "<span class='muted'>nobody</span>"}`).join("<br>")}</div></div>
+      <div><h3>Preparation</h3><ul class="box"><li class="done">Artwork trays</li><li>Clear sleeves, one each</li><li>Plastic bags for drying</li><li>Colors on tables</li><li class="done">Slides with jobs and flow</li><li>Schedule on the whiteboard, with times</li><li>Example slips and sleeves up front</li></ul></div>
+    </div>`;
+  const foot = (n, of) => `<div class="foot"><span>Glow, grow, change · Grade 7 – Room 15 · Wed, Dec 9</span><span class="num">Page ${n} of ${of}</span></div>`;
+  view.innerHTML = `
+    <div style="padding:0 var(--space-4) var(--space-2)"><button type="button" id="notes" class="${notes ? "strong" : ""}">Notes column: ${notes ? "on" : "off"}</button>
+      <span class="muted small"> Letter paper, portrait. Shown at full size; scroll to see the next page.</span></div>
+    <div class="surround${notes ? " notes" : ""}" id="pages"></div>`;
+  document.getElementById("notes").onclick = () => { notes = !notes; program(); };
+  // Fill pages a step at a time, as printing does: a section can break
+  // between steps (its heading goes with its first step, and the next
+  // page repeats it with "continued").
+  const pages = document.getElementById("pages");
+  let page = null;
+  const newPage = (html = "") => { page = document.createElement("div"); page.className = "paper"; page.innerHTML = html + `<div class="foot"></div>`; pages.append(page); };
+  const over = () => page.querySelector(".p-sec:last-of-type").getBoundingClientRect().bottom > page.querySelector(".foot").getBoundingClientRect().top - 4;
+  const head = (s, more) => `<div class="p-sec-head${s.transition ? " tr" : ""}"><h2>${s.title}</h2>${more ? `<span class="muted">continued</span>` : ""}<span class="t num">${s.min} min · ${fmt(START + s.at)}–${fmt(START + s.at + s.min)}</span></div>`;
+  newPage(top);
+  for (const s of L) {
+    const open = (more) => { page.lastElementChild.insertAdjacentHTML("beforebegin", `<section class="p-sec">${head(s, more)}${more ? "" : `<p class="p-tables">On tables: ${s.tables}</p>`}</section>`); return page.querySelector(".p-sec:last-of-type"); };
+    let sec = open(false);
+    s.steps.forEach((st, i) => {
+      sec.insertAdjacentHTML("beforeend", step(st));
+      if (!over()) return;
+      sec.lastElementChild.remove();
+      if (i === 0) sec.remove();
+      newPage();
+      sec = open(i > 0);
+      sec.insertAdjacentHTML("beforeend", step(st));
+    });
+  }
+  const all = pages.querySelectorAll(".paper");
+  all.forEach((pg, i) => (pg.querySelector(".foot").outerHTML = foot(i + 1, all.length)));
+}
+
+function printBox() {
+  view.innerHTML = `<div class="stage">
+    <div class="dlg" role="dialog" aria-label="Print">
+      <h2>Print · Grade 7 – Room 15 · Wed, Dec 9</h2>
+      <fieldset><legend class="label">Make</legend>
+        <label class="row"><input type="radio" name="k" value="script" checked> The script <span class="muted small">· a program for this class, on letter paper</span></label>
+        <label class="row"><input type="radio" name="k" value="slides"> Slides <span class="muted small">· wide pictures to copy or save, not printed</span></label>
+        <label class="row"><input type="radio" name="k" value="slips"> Slips <span class="muted small">· with blanks for name, date and class</span></label>
+      </fieldset>
+      <fieldset data-for="slides" hidden><legend class="label">Slides</legend>
+        ${["Agenda (new)", "Do-now", "Jobs", "Standards", "Objectives", "Success criteria", "The week ahead", "Exit ticket"].map((s, i) => `<label class="row"><input type="checkbox"${i < 3 ? " checked" : ""}> ${s}</label>`).join("")}
+      </fieldset>
+      <fieldset data-for="slips" hidden><legend class="label">Slip</legend>
+        <select aria-label="Slip">
+          <option>Do-now: Warm-up 6 · 28 students → 14 sheets</option>
+          <option>Success criteria checklist · 28 students → 14 sheets</option>
+          <option>Feedback: Glow, grow, change · 28 students → 14 sheets</option>
+        </select>
+        <p class="muted small note">Two slips on each sheet. Type <b class="num">14</b> into the print window’s Copies box.</p>
+      </fieldset>
+      <div class="actions"><button type="button">Cancel</button><button type="button" class="strong" id="go">Print</button></div>
+    </div>
+    <div class="dlg" style="width:22rem">
+      <h2>Calendar → Print day…</h2>
+      <p class="small">With slides and slips moved to Teach, Print day… makes only the Roadmap, so its box keeps just the layout:</p>
+      <fieldset><legend class="label">Roadmap layout</legend>
+        <label class="row"><input type="radio" name="r" checked> Full page</label>
+        <label class="row"><input type="radio" name="r"> Two days, half a page each</label>
+        <label class="row"><input type="radio" name="r"> Receipt paper (80 mm)</label></fieldset>
+    </div></div>`;
+  const update = () => {
+    const k = view.querySelector('input[name="k"]:checked').value;
+    view.querySelectorAll("[data-for]").forEach((f) => (f.hidden = f.dataset.for !== k));
+    view.querySelector("#go").textContent = k === "slides" ? "Make slides…" : k === "slips" ? "Print slip" : "Print";
+  };
+  view.querySelector(".dlg").addEventListener("change", update);
+}
+
+function copyBox() {
+  view.innerHTML = `<div class="stage">
+    <div class="dlg" role="dialog" aria-label="Copy to">
+      <h2>Copy this script to…</h2>
+      <p class="small muted">Glow, grow, change · Clay figures, day 6 · 46 min</p>
+      <table>
+        <tr><td><input type="checkbox" checked aria-label="Grade 7 – Room 22"></td><td>Grade 7 – Room 22</td><td class="muted">Clay figures, day 6 · Thu, Dec 10 · 46 min</td></tr>
+        <tr><td><input type="checkbox" aria-label="Grade 5 – Room 9"></td><td>Grade 5 – Room 9</td><td class="muted">Clay figures, day 6 · Fri, Dec 11 · 50 min, so 4 left<br><b style="color:var(--color-text)">Has a script: it will be replaced</b></td></tr>
+        <tr><td><input type="checkbox" aria-label="Grade 6 – Room 15"></td><td>Grade 6 – Room 15</td><td class="muted">Doesn’t have this folder · its meeting on Wed, Dec 9 · 40 min, so 6 over</td></tr>
+      </table>
+      <p class="muted small note">Copies keep their times; change them there with the number keys. Ticks on Documents and Preparation aren’t copied.</p>
+      <div class="actions"><button type="button">Cancel</button><button type="button" class="strong">Copy to 1 class</button></div>
+    </div>
+    <div class="empty">
+      <p>No script for day 6 of Clay figures yet. 46 minutes to fill.</p>
+      <button type="button" class="choice"><strong>Start from today’s classwork</strong><br><span class="muted small">One section for each piece; change the minutes after.</span></button>
+      <div class="choice" style="border:1px solid var(--color-border-strong)"><strong>Copy from…</strong><br>
+        <select aria-label="Copy from">
+          <optgroup label="Same folder day, other classes">
+            <option>Grade 7 – Room 22 · Clay figures, day 6 · Thu, Dec 10</option>
+          </optgroup>
+          <optgroup label="This class, other days">
+            <option>Clay figures, day 5 · Mon, Dec 7</option>
+            <option>Clay figures, day 4 · Thu, Dec 3</option>
+          </optgroup>
+          <optgroup label="Other classes, other days">
+            <option>Grade 5 – Room 9 · Clay figures, day 5 · Tue, Dec 8</option>
+          </optgroup>
+        </select> <button type="button">Copy</button>
+        <br><span class="muted small">The most likely ones first. The copy keeps its times.</span></div>
+      <button type="button" class="choice"><strong>Start blank</strong><br><span class="muted small">One section, “Class”.</span></button>
+    </div></div>`;
+}
+
+const TABS = { program, print: printBox, copy: copyBox };
+document.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => {
+  document.querySelectorAll("[data-tab]").forEach((x) => x.classList.toggle("on", x === b));
+  TABS[b.dataset.tab]();
+}));
+program();
+</script>
+</body>
+</html>
