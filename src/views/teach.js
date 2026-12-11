@@ -542,7 +542,7 @@ function createView(showDetail, setPanels) {
         }
       });
       content = [
-        h("div", { class: "st-time small" }, h("label", {}, min, " min"), h("span", { class: "muted" }, keyed(" · {key:Enter} new line · {key:Tab} indent · type “say:”, “cue:”, “cfu:”… to change a line’s kind · {key:Escape} done"))),
+        h("div", { class: "st-time small" }, h("label", {}, min, " min"), h("span", { class: "muted" }, keyed(" · {key:Enter} new line · {key:Tab} indent · {key:Shift+Tab} undo indent · type “say:”, “cue:”, “cfu:”… to change a line’s kind · {key:Escape} done"))),
         lineEditor(),
       ];
     } else {
