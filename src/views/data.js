@@ -1293,7 +1293,7 @@ function createView(showDetail) {
 export const dataPage = {
   path: "data",
   title: "Data",
-  glyph: "▥",
+  glyph: "%",
   shortcut: "d",
   cheatSheet: [
     {
