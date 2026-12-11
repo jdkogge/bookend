@@ -1124,7 +1124,8 @@ function createView(showDetail, setPanels) {
           h("button", { type: "button", onclick: () => nudge({ start: 1 }) }, "Later ", keyCaps(keyFor("classwork-later"))),
           h("button", { type: "button", onclick: () => nudge({ length: -1 }) }, "Shorter ", keyCaps(keyFor("classwork-shorter"))),
           h("button", { type: "button", onclick: () => nudge({ length: 1 }) }, "Longer ", keyCaps(keyFor("classwork-longer"))),
-          h("button", { type: "button", onclick: () => removeItems(itemSel.list()) }, `Delete ${n}… `, keyCaps(keyFor("classwork-delete-item"))),
+          h("button", { type: "button", onclick: () => unplaceItems(itemSel.list()) }, "Off the timeline ", keyCaps(keyFor("classwork-delete-item"))),
+          h("button", { type: "button", onclick: () => removeItems(itemSel.list()) }, `Delete ${n}…`),
           h("button", { type: "button", onclick: () => itemSel.clear() }, "Clear selection ", keyCaps("Escape")),
         ]),
       );
@@ -2168,36 +2169,37 @@ function createView(showDetail, setPanels) {
     if (placing) announce(`Put “${itemName(r)}” on day ${startDay}.`);
   }
 
-  // Dragged off the timeline (or T): the classwork stays in the folder
-  // with no day, until it's dragged back on. One Undo step.
-  function unplaceItem(id) {
-    const r = currentOf(id);
-    if (!r || !onTimeline(r)) return;
-    delete r.row;
-    r.startDay = null;
-    if (r === item) {
+  // Dragged off the timeline (or Backspace): the classwork stays in the
+  // folder with no day, until it's dragged back on (or →).
+  function unplaceItems(ids) {
+    const records = ids.map(currentOf).filter((r) => r && onTimeline(r));
+    if (!records.length) return;
+    for (const r of records) {
+      delete r.row;
+      r.startDay = null;
+    }
+    const others = records.filter((r) => r !== item);
+    if (others.length) {
+      unitItems = unitItems.map((i) => others.find((r) => r.id === i.id) ?? i);
+      saveItems(others);
+    }
+    if (item && records.includes(item)) {
       itemEditor?.syncPosition();
       itemEditor?.refreshDates();
       itemSave.save();
-    } else {
-      unitItems = unitItems.map((i) => (i.id === r.id ? r : i));
-      saveItems([r]);
     }
-    if (!itemSel.has(id)) itemSel.only(id);
+    if (!records.every((r) => itemSel.has(r.id))) itemSel.only(records[0].id);
     else refreshTimeline();
     restoreItemFocus();
-    announce(`Took “${itemName(r)}” off the timeline. It stays in the folder with no day: drag it back onto a day, or press {key:classwork-place}.`);
+    const what = records.length === 1 ? `“${itemName(records[0])}”` : `${records.length} classwork`;
+    announce(`Took ${what} off the timeline. ${records.length === 1 ? "It stays" : "They stay"} in the folder with no day: drag back onto a day, or press {key:classwork-later}. {key:classwork-delete-item} again deletes.`);
   }
+  const unplaceItem = (id) => unplaceItems([id]);
 
-  // T: take the selected classwork off the timeline, or put classwork
-  // with no day on the first open day.
-  function togglePlaced() {
-    if (!needOpen()) return;
-    const ids = itemSel.list();
-    if (!ids.length) return cantDo("Select classwork in the folder first ({key:classwork-prev-item} {key:classwork-next-item}).");
-    if (ids.length > 1) return cantDo("Select just one piece of classwork to take it off the timeline or put it on.");
-    const r = currentOf(ids[0]);
-    if (onTimeline(r)) return unplaceItem(r.id);
+  // → on classwork with no day: the first open day.
+  function placeSelected(records) {
+    if (records.length > 1) return cantDo("Select just one piece of classwork with no day to put it on the timeline.");
+    const r = records[0];
     const others = itemsNow().filter((i) => i.id !== r.id);
     moveItem(r.id, { startDay: nextOpenDay(others, r.type), days: isQuick(r.type) ? 1 : r.days ?? 1 });
     restoreItemFocus();
@@ -2479,7 +2481,7 @@ function createView(showDetail, setPanels) {
     const name = one ? itemName(one) : `${ids.length} items`;
     const ok = await confirmAction({
       title: `Delete ${name}?`,
-      message: ["This removes " + (one ? "it" : "them") + " from the " + (unit ? "folder’s timeline." : "classwork list.")],
+      message: ["This removes " + (one ? "it" : "them") + " from the " + (unit ? "folder for good (Undo brings it back)." : "classwork list.")],
       confirmLabel: "Delete",
     });
     if (!ok) return;
@@ -2577,7 +2579,10 @@ function createView(showDetail, setPanels) {
     if (!needOpen()) return;
     if (!ids.length) return cantDo("Select classwork on the timeline first (↑ ↓).");
     const records = ids.map((id) => (item?.id === id ? item : unitItems.find((i) => i.id === id))).filter(Boolean);
-    if (records.some((r) => !onTimeline(r))) return cantDo("Not on the timeline yet. {key:classwork-place} puts it on the first open day, or drag it onto a day.");
+    if (records.some((r) => !onTimeline(r))) {
+      if (start > 0 && !length && records.every((r) => !onTimeline(r))) return placeSelected(records);
+      return cantDo("Not on the timeline yet. {key:classwork-later} puts it on the first open day, or drag it onto a day.");
+    }
     if (start < 0 && records.some((r) => r.startDay + start < 1)) return cantDo("Already on day 1.");
     if (length && records.every((r) => isQuick(r.type))) return cantDo("Quick checks are always one day long.");
     if (length < 0 && records.every((r) => r.days <= 1)) return cantDo("Already one day long.");
@@ -2629,7 +2634,7 @@ function createView(showDetail, setPanels) {
     if (!ids.length) return cantDo("Select classwork on the timeline first ({key:classwork-prev-item} {key:classwork-next-item}).");
     if (ids.length > 1) return cantDo("Select just one piece of classwork to move it up or down.");
     const moving = currentOf(ids[0]);
-    if (!onTimeline(moving)) return cantDo("Not on the timeline yet, so there’s no day to change its order on. {key:classwork-place} puts it on the first open day.");
+    if (!onTimeline(moving)) return cantDo("Not on the timeline yet, so there’s no day to change its order on. {key:classwork-later} puts it on the first open day.");
     const day = moving.startDay;
     const rows = sameDayRows(day);
     const from = rows.indexOf(moving);
@@ -2799,7 +2804,6 @@ function createView(showDetail, setPanels) {
     stepItem,
     nudge,
     moveRow,
-    togglePlaced,
     repeatSelected,
     // ⌫ outside the lists (which handle it themselves): the highlighted
     // classwork on the timeline, wherever the focus is (after a guide
@@ -2809,7 +2813,13 @@ function createView(showDetail, setPanels) {
     removeSelected: () => {
       const inRightPanel = Boolean(document.activeElement?.closest("#right-panel-body"));
       if (level === "shelf" && listSel.size && !isUserFolder(currentSource())) return removeListThings(listSel.list());
-      if (unit && itemSel.size) return removeItems(itemSel.list());
+      // In an open folder: classwork on the timeline comes off it (it stays
+      // in the folder); classwork with no day is deleted, after asking.
+      if (unit && itemSel.size) {
+        const placed = itemSel.list().filter((id) => onTimeline(currentOf(id) ?? {}));
+        if (level === "open" && placed.length) return unplaceItems(placed);
+        return removeItems(itemSel.list());
+      }
       // A folder is selected (and nothing in its list): delete the folder.
       // It asks first; the units and classwork in it stay.
       if (isUserFolder(currentSource()) && folderActive && !inRightPanel && !lists.contains(document.activeElement)) return removeFolder(currentSource());
@@ -2887,7 +2897,7 @@ export const classworkPage = {
         { ids: ["classwork-schedule"], text: "Schedule it for classes" },
         { ids: ["classwork-print-slips"], text: "Print a do-now, exit ticket or Feedback as slips (two half pages on a sheet); on a folder’s cover, its learning goals on one sideways page" },
         { ids: ["classwork-label"], text: "Color label: L, then the label’s number (several selected: all of them)" },
-        { ids: ["classwork-delete-item"], text: "Delete it (the highlighted classwork; with none highlighted, the selected shelf or the whole folder)" },
+        { ids: ["classwork-delete-item"], text: "In an open folder: take it off the timeline (it stays in the folder with no day); with no day, delete it. Elsewhere: delete the highlighted classwork, or with none highlighted, the selected shelf or the whole folder" },
       ],
     },
     {
@@ -2895,10 +2905,9 @@ export const classworkPage = {
       rows: [
         { ids: ["classwork-prev-item", "classwork-next-item"], text: "Previous / next item (drag a bar to move it, its right edge to change its length)" },
         { ids: ["classwork-extend-up", "classwork-extend-down"], text: "Select the previous / next item too" },
-        { ids: ["classwork-earlier", "classwork-later"], text: "Move a day earlier / later" },
+        { ids: ["classwork-earlier", "classwork-later"], text: "Move a day earlier / later (later, on classwork with no day: put it on the first open day)" },
         { ids: ["classwork-row-up", "classwork-row-down"], text: "Move up / down among classwork starting the same day" },
         { ids: ["classwork-shorter", "classwork-longer"], text: "A day shorter / longer" },
-        { ids: ["classwork-place"], text: "Take it off the timeline (it stays in the folder with no day), or put it on the first open day (or drag it off, or onto a day)" },
         { ids: ["classwork-repeat"], text: "Repeat it on the first open day: a separate copy (or drag its sheet onto a day, or Option/Alt-drag its bar)" },
       ],
     },
@@ -2931,11 +2940,10 @@ export const classworkPage = {
     { id: "classwork-earlier", key: "ArrowLeft", description: "Move the item a day earlier", run: () => view?.nudge({ start: -1 }), toolbar: false },
     { id: "classwork-longer", key: "Shift+ArrowRight", description: "Make the item a day longer", run: () => view?.nudge({ length: 1 }), toolbar: false },
     { id: "classwork-shorter", key: "Shift+ArrowLeft", description: "Make the item a day shorter", run: () => view?.nudge({ length: -1 }), toolbar: false },
-    { id: "classwork-place", key: "t", description: "Take the selected classwork off the timeline, or put it on the first open day", run: () => view?.togglePlaced(), toolbar: false },
     { id: "classwork-repeat", key: "r", description: "Repeat the selected classwork on the first open day (a separate copy)", run: () => view?.repeatSelected(), toolbar: false },
     { id: "classwork-extend-down", key: "Shift+ArrowDown", description: "Add the next item to the selection", run: () => view?.stepItem(1, true), toolbar: false },
     { id: "classwork-extend-up", key: "Shift+ArrowUp", description: "Add the previous item to the selection", run: () => view?.stepItem(-1, true), toolbar: false },
-    { id: "classwork-delete-item", key: "Backspace", description: "Delete the selected items, the selected shelf, or the folder", run: () => view?.removeSelected(), toolbar: false },
+    { id: "classwork-delete-item", key: "Backspace", description: "Take the selected classwork off the timeline (with no day: delete it), or delete the selected shelf or the folder", run: () => view?.removeSelected(), toolbar: false },
   ],
   render: ({ showDetail, setPanels }) => {
     view?.flushAll(); // save anything left from a previous visit
