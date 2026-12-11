@@ -1,5 +1,5 @@
 // Teach → Print…: for the class shown, its script printed as a "program"
-// (letter paper, portrait), its slides, or one of its slips.
+// (letter paper, portrait), its slides, or its slips for that day.
 //
 // The program follows a teacher's own written scripts: the day's title and
 // class, an overview of the sections with their minutes (transitions in
@@ -16,7 +16,7 @@ import { SLIDES } from "./slides.js";
 
 // Ask what to print. slips: [{ key, label, students, sheets }].
 // Resolves { kind: "script", notes } / { kind: "slides", slides: [ids] } /
-// { kind: "slip", key }, or null when cancelled.
+// { kind: "slip", keys: [slip keys] }, or null when cancelled.
 export function chooseTeachPrint({ heading, kind = "script", notes = false, slides = SLIDES.map((s) => s.id), slips = [] }) {
   return new Promise((resolve) => {
     let answer = null;
@@ -41,21 +41,27 @@ export function chooseTeachPrint({ heading, kind = "script", notes = false, slid
       h("legend", { class: "label" }, "Slides"),
       SLIDES.map((s) => h("label", { class: "check-label" }, h("input", { type: "checkbox", name: "tp-slide", value: s.id, checked: slides.includes(s.id) || null }), ` ${s.label}`)),
     );
+    // Only this class's slips for this day, each with how many sheets
+    // give every student one (two slips on a sheet, rounded up).
     const plural = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
-    const pick = slips.length
-      ? h(
-          "select",
-          { id: "tp-slip", "aria-label": "Slip" },
-          slips.map((s) => h("option", { value: s.key }, `${s.label} · ${plural(s.students, "student")} → ${plural(s.sheets, "sheet")}`)),
-        )
-      : null;
     const copies = h("p", { class: "muted small" });
     const slipBox = h(
       "fieldset",
       { class: "export-fieldset", "data-for": "slip" },
-      h("legend", { class: "label" }, "Slip"),
-      pick ?? h("p", { class: "muted" }, "No slips for this class on this day: no do-now, exit ticket or Feedback, and no standards or criteria."),
-      pick ? copies : null,
+      h("legend", { class: "label" }, "Slips to print: two half-page slips on each sheet"),
+      slips.length
+        ? slips.map((s) =>
+            h(
+              "label",
+              { class: "check-label" },
+              h("input", { type: "checkbox", name: "tp-slip", value: s.key, checked: true }),
+              ` ${s.label}`,
+              h("span", { class: "muted small" }, ` · ${plural(s.students, "student")} → `),
+              h("b", { class: "num" }, plural(s.sheets, "sheet")),
+            ),
+          )
+        : h("p", { class: "muted" }, "No slips for this class on this day: no do-now, exit ticket or Feedback, and no standards or criteria."),
+      slips.length ? copies : null,
     );
     const cancel = h("button", { type: "button" }, "Cancel");
     const go = h("button", { type: "button", class: "button-strong" }, "Print");
@@ -80,9 +86,14 @@ export function chooseTeachPrint({ heading, kind = "script", notes = false, slid
     const update = () => {
       const k = chosen();
       for (const f of [scriptBox, slideBox, slipBox]) f.hidden = f.dataset.for !== k;
-      go.textContent = k === "slides" ? "Make slides…" : k === "slip" ? "Print slip" : "Print";
-      const s = slips.find((x) => x.key === pick?.value);
-      if (s) copies.textContent = `Two slips on each sheet. Type ${s.sheets} into the print window’s Copies box.`;
+      go.textContent = k === "slides" ? "Make slides…" : k === "slip" ? "Print slips" : "Print";
+      const ticked = slips.filter((x) => dialog.querySelector(`input[name="tp-slip"][value="${CSS.escape(x.key)}"]`)?.checked);
+      copies.textContent =
+        ticked.length > 1
+          ? "Prints one sheet of each. The print window’s Copies number applies to every sheet, so to print each one’s number of sheets, tick one at a time."
+          : ticked.length
+            ? `Prints one sheet. Type ${ticked[0].sheets} into the print window’s Copies box.`
+            : "Tick at least one slip.";
     };
     dialog.addEventListener("change", update);
     update();
@@ -94,8 +105,10 @@ export function chooseTeachPrint({ heading, kind = "script", notes = false, slid
         if (!picked.length) return cantDo("Choose at least one slide to make.");
         answer = { kind: "slides", slides: picked };
       } else if (k === "slip") {
-        if (!pick) return cantDo("No slips for this class on this day. Add a do-now, exit ticket or Feedback in Plans, then print again.");
-        answer = { kind: "slip", key: pick.value };
+        if (!slips.length) return cantDo("No slips for this class on this day. Add a do-now, exit ticket or Feedback in Plans, then print again.");
+        const keys = [...dialog.querySelectorAll('input[name="tp-slip"]:checked')].map((i) => i.value);
+        if (!keys.length) return cantDo("Tick at least one slip to print.");
+        answer = { kind: "slip", keys };
       } else answer = { kind: "script", notes: notesBox.checked };
       resolve(answer);
       dialog.close();

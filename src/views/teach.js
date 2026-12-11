@@ -565,7 +565,7 @@ function createView(showDetail, setPanels) {
     });
     if (!choice) return;
     setSetting("teachPrint", { kind: choice.kind, notes: choice.kind === "script" ? choice.notes : Boolean(saved.notes) });
-    if (choice.kind === "slip") return printSlips(slips.filter((sl) => sl.key === choice.key));
+    if (choice.kind === "slip") return printSlips(slips.filter((sl) => choice.keys.includes(sl.key)));
     if (choice.kind === "slides") {
       setSetting("itinerarySlides", choice.slides);
       return openSlides(date, [c], choice.slides, { extras, weekFor: (x) => weekAhead(x.classId), agendaFor: agendaOf });
@@ -1291,7 +1291,7 @@ export const teachPage = {
         { ids: ["teach-delete"], text: "Delete the step or section" },
         { ids: ["teach-class-check"], text: "Class check (count hands for each criterion)" },
         { ids: ["teach-copy"], text: "Copy this script to other classes" },
-        { ids: ["teach-print"], text: "Print the script, make slides, or print a slip for this class" },
+        { ids: ["teach-print"], text: "Print the script, make slides, or print slips for this class" },
       ],
     },
   ],
@@ -1304,7 +1304,7 @@ export const teachPage = {
     { id: "teach-add-step", key: "a", label: "+ Step", description: "New step after the selected one", run: () => view?.addStep(), private: true },
     { id: "teach-add-section", key: "Shift+A", label: "+ Section", description: "New section", run: () => view?.addSection(), private: true },
     { id: "teach-copy", key: "Shift+C", label: "Copy to…", description: "Copy this script to other classes", run: () => view?.copyTo(), private: true, toolbar: false },
-    { id: "teach-print", key: "Shift+P", label: "Print…", description: "Print the script, make slides, or print a slip", run: () => view?.print(), private: true, toolbar: false },
+    { id: "teach-print", key: "Shift+P", label: "Print…", description: "Print the script, make slides, or print slips", run: () => view?.print(), private: true, toolbar: false },
     { id: "teach-class-check", key: "k", label: "Class check…", description: "Count hands for each criterion", run: () => view?.classCheck() },
     { id: "teach-prev-step", key: "ArrowUp", description: "Previous step", run: () => view?.moveSel(-1), toolbar: false },
     { id: "teach-next-step", key: "ArrowDown", description: "Next step", run: () => view?.moveSel(1), toolbar: false },

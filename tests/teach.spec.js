@@ -111,3 +111,44 @@ test("Setup → Material sets: a set is added to classwork in Plans in one go", 
   await waitForPage(page, "classwork");
   expect(saved).toBeTruthy();
 });
+
+test("Print… → Slips lists this class's slips for the day as checkboxes and prints the ticked ones", async ({ page }) => {
+  await setup(page);
+  // 3A also has a do-now today; 3B's do-now (another class) must not be listed.
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classes.js");
+    const w = await import("/src/data/classwork.js");
+    const s = await import("/src/data/scheduling.js");
+    const a = (await c.listClasses()).find((k) => k.name === "3A");
+    const b = await c.saveClass({ name: "3B", grade: "3" });
+    await c.addStudents(a.id, ["Ana Reyes", "Ben Ortiz", "Cara Lee"]);
+    const d = await w.createItem({ type: "do-now", grade: "3" });
+    await w.saveItem({ ...d, title: "Warm-up", prompt: "Draw a pot" });
+    await s.scheduleItem(d.id, [{ classId: a.id, date: "2026-12-03" }]);
+    const other = await w.createItem({ type: "do-now", grade: "3" });
+    await w.saveItem({ ...other, title: "Other", prompt: "Not for 3A" });
+    await s.scheduleItem(other.id, [{ classId: b.id, date: "2026-12-03" }]);
+  });
+  await page.reload();
+  await page.evaluate(() => {
+    window.print = () => (window.printed = [...document.querySelectorAll(".slips-print")].pop().outerHTML);
+  });
+  await expect(page.locator(".script, main")).toContainText("3A");
+  await page.keyboard.press("Shift+P");
+  const dialog = page.getByRole("dialog", { name: /Print · 3A/ });
+  await dialog.getByRole("radio", { name: /Slips/ }).check();
+  await expect(dialog.getByRole("combobox")).toHaveCount(0);
+  const boxes = dialog.getByRole("checkbox", { name: /Do-now|Exit ticket/ });
+  await expect(boxes).toHaveCount(2);
+  await expect(dialog).not.toContainText("Not for 3A");
+  await expect(dialog.locator("label", { hasText: "Draw a pot" })).toContainText("3 students → 2 sheets");
+  await expect(dialog).toContainText("tick one at a time");
+  // Untick the exit ticket: one sheet, with its count for the Copies box.
+  await dialog.getByRole("checkbox", { name: /Exit ticket/ }).uncheck();
+  await expect(dialog).toContainText("Type 2 into the print window’s Copies box");
+  await dialog.getByRole("button", { name: "Print slips" }).click();
+  await expect.poll(() => page.evaluate(() => (window.printed ?? "").match(/class="slip-page"/g)?.length ?? 0)).toBe(1);
+  const html = await page.evaluate(() => window.printed);
+  expect(html).toContain("Draw a pot");
+  expect(html).not.toContain("Ticket");
+});
