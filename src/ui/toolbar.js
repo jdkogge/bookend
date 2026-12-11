@@ -37,8 +37,9 @@ export function renderToolbar(allActions, runAction) {
     // Private actions (Export grades…) hide in student view (see student-view.js).
     return h("button", { type: "button", class: action.private ? "private" : null, "data-action": action.id, onclick: () => runAction(action.id) }, action.label, key ? [" ", keyCaps(key)] : null);
   };
-  // Esc actions (Back) always sit at the far right of the row, in the
-  // same place on every page, so the way out is easy to find.
+  // Esc actions (Back) always come first, at the left of the row under
+  // the app's name, in the same place on every page, so the way out is
+  // easy to find.
   const isEscape = (action) => keyFor(action.id) === "Escape";
   const main = actions.filter((action) => !isEscape(action)).map(button);
   const escape = actions.filter(isEscape).map(button);
@@ -47,9 +48,9 @@ export function renderToolbar(allActions, runAction) {
   return h(
     "div",
     { class: actions.length ? "toolbar" : "toolbar toolbar-empty" },
+    escape.length ? h("div", { class: "toolbar-actions toolbar-escape" }, escape) : null,
     h("div", { class: "toolbar-actions" }, main),
     status,
     typingHint(),
-    escape.length ? h("div", { class: "toolbar-actions toolbar-escape" }, escape) : null,
   );
 }
