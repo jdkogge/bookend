@@ -2481,7 +2481,7 @@ function createView(showDetail, setPanels) {
     const name = one ? itemName(one) : `${ids.length} items`;
     const ok = await confirmAction({
       title: `Delete ${name}?`,
-      message: ["This removes " + (one ? "it" : "them") + " from the " + (unit ? "folder for good (Undo brings it back)." : "classwork list.")],
+      message: [`This removes ${one ? "it" : "them"} from the ${unit ? `folder for good (Undo brings ${one ? "it" : "them"} back).` : "classwork list."}`],
       confirmLabel: "Delete",
     });
     if (!ok) return;
