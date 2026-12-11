@@ -1,8 +1,8 @@
 // An open folder's timeline (2026-12-08): a column per class day, with
 // "Week N" every 5 days. Main classwork are bars; bars that overlap stack
 // into lanes. Do-nows and exit tickets sit in their own thin row of
-// lettered squares, do-nows (D) on its top line and exit tickets (E) on
-// its bottom line, so a month of daily checks doesn't crowd the bars.
+// lettered squares, a do-now (D) on the left of its day and an exit
+// ticket (E) on the right, so a month of daily checks doesn't crowd the bars.
 // Classwork with no day yet isn't on the timeline (it waits in the folder).
 //
 // A bar is a button: click selects (Shift/⌘ for several), double-click or
@@ -29,7 +29,6 @@ import { labelMarks } from "../../ui/label-mark.js";
 
 const WEEK = 5; // class days in a week, for the week lines
 const quickLetter = (type) => (type === "exit-ticket" ? "E" : "D");
-const quickLine = (type) => (type === "exit-ticket" ? 2 : 1);
 
 export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, onMove, onCopy, onUnplace, offZone = () => null, labels = [] }) {
   if (!items.length) {
@@ -93,8 +92,8 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
   }
   track.prepend(h("span", { class: "ftl-name", style: `grid-row: 1 / span ${Math.max(1, lanes.length)}` }, "Classwork"));
 
-  // Quick checks: a square per check on its day, do-nows on the top line
-  // and exit tickets on the bottom one. Shown while the folder has any
+  // Quick checks: a square per check on its day, do-nows on the left and
+  // exit tickets on the right. Shown while the folder has any
   // (placed or not), so there's somewhere to drag one onto.
   const square = (q) => {
     const el = h(
@@ -117,16 +116,16 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
     ? h(
         "div",
         { class: "ftl-quick", style: `grid-template-columns: ${cols}` },
-        h("span", { class: "ftl-name", style: "grid-row: 1 / span 2" }, "Quick checks"),
-        [1, 2].flatMap((line) =>
-          Array.from({ length: days }, (_, d) =>
-            h(
-              "div",
-              { class: `ftl-quick-day${newWeek(d + 1) ? " is-week" : ""}`, style: `grid-column: ${d + 2}; grid-row: ${line}` },
-              quick.filter((q) => q.startDay === d + 1 && quickLine(q.type) === line).map(square),
-            ),
-          ),
-        ),
+        h("span", { class: "ftl-name" }, "Quick checks"),
+        Array.from({ length: days }, (_, d) => {
+          const onDay = quick.filter((q) => q.startDay === d + 1);
+          return h(
+            "div",
+            { class: `ftl-quick-day${newWeek(d + 1) ? " is-week" : ""}` },
+            h("span", { class: "ftl-quick-slot is-left" }, onDay.filter((q) => q.type !== "exit-ticket").map(square)),
+            h("span", { class: "ftl-quick-slot" }, onDay.filter((q) => q.type === "exit-ticket").map(square)),
+          );
+        }),
       )
     : null;
 
@@ -166,7 +165,11 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
       const firstDay = grid.querySelectorAll(".ftl-day")[item.startDay - 1];
       const grabbed = firstDay ? Math.floor((event.clientX - firstDay.getBoundingClientRect().left) / firstDay.getBoundingClientRect().width) : 0;
       let drop = null; // { day } on the timeline, { off: true } off it
-      const lit = (on) => offZone()?.classList.toggle("is-drop-off", on);
+      // Once the drag starts, the sheets wash with the drop color.
+      const lit = (on) => {
+        offZone()?.classList.add("is-drop-zone");
+        offZone()?.classList.toggle("is-drop-off", on);
+      };
       ghostDrag(bar, event, {
         text: itemName(item),
         onOver: (ev) => {
@@ -190,7 +193,7 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
         },
         onEnd: () => {
           target.hide();
-          lit(false);
+          offZone()?.classList.remove("is-drop-zone", "is-drop-off");
         },
       });
     });

@@ -5206,18 +5206,27 @@ button.ftl-bar {
   border-top: var(--border-width) solid var(--color-border);
 }
 
-.ftl-quick {
-  grid-template-rows: 1rem 1rem;
-  row-gap: 2px;
+/* Each day: its do-now on the left, its exit ticket on the right, so
+   each kind stays on its own side even on days without the other. */
+.ftl-quick-day {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  border-left: var(--border-width) solid transparent;
 }
 
-/* Do-nows on the top line, exit tickets on the bottom one, so each kind
-   stays in its own line even on days without the other. */
-.ftl-quick-day {
+.ftl-quick-slot {
   display: flex;
-  justify-content: center;
-  gap: 2px;
-  border-left: var(--border-width) solid transparent;
+  gap: 1px;
+  min-width: 0;
+}
+
+.ftl-quick-slot.is-left {
+  justify-content: flex-end;
+}
+
+.ftl-quick-day button.ftl-square {
+  width: min(1rem, 100%);
 }
 
 /* Dragging: the timeline's outline shows where a drop lands. */
@@ -5263,18 +5272,32 @@ body.is-ghost-dragging {
   -webkit-user-select: none;
 }
 
-/* Dropping here takes classwork off the timeline. */
-.plans-sheets.is-drop-off {
-  outline: var(--border-width) dashed var(--color-accent);
-  outline-offset: 4px;
+/* Picking up classwork on the timeline washes the sheets with the drop
+   color, like the shelf's drop zone: dropping there takes it off the
+   timeline. Darker while the pointer is off the timeline. */
+.plans-sheets {
+  position: relative;
 }
 
-.plans-sheets.is-drop-off::before {
+.plans-sheets.is-drop-zone::after {
   content: "Drop here to take it off the timeline (it stays in the folder)";
-  display: block;
-  margin-bottom: var(--space-2);
-  font-size: var(--font-size-label);
-  color: var(--color-accent);
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  font-size: 1.25rem;
+  text-align: center;
+  color: var(--color-text);
+  background: var(--color-drop);
+  border: 2px dashed var(--color-accent);
+  pointer-events: none;
+}
+
+.plans-sheets.is-drop-off::after {
+  background: var(--color-drop-over);
 }
 
 button.ftl-square {
