@@ -282,7 +282,7 @@ function jobListSection({ table }) {
     const scope = cleanScope(job ?? lists.folders[folder]);
     const subject = job ? job.name : folder;
     const standalone = items.filter((i) => !i.unitId);
-    const inUnit = (u) => items.filter((i) => i.unitId === u.id).sort((a, b) => a.startDay - b.startDay || itemName(a).localeCompare(itemName(b)));
+    const inUnit = (u) => items.filter((i) => i.unitId === u.id).sort((a, b) => (a.startDay ?? Infinity) - (b.startDay ?? Infinity) || itemName(a).localeCompare(itemName(b)));
     // data-own keeps a box's own tick while a band or Every class ticks it.
     const box = (name, value, checked, label) =>
       h(

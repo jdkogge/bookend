@@ -61,8 +61,10 @@ export const classOrder = (type) => {
 // Timeline order: by start day; classwork starting the same day goes in
 // the order the teacher dragged it (item.row), or else class order
 // (do-now first, exit ticket last), then oldest first.
+// Classwork with no day yet (startDay null, waiting in the folder) comes last.
+export const onTimeline = (item) => item.startDay != null;
 export const timelineOrder = (a, b) =>
-  (a.startDay ?? 1) - (b.startDay ?? 1) || (a.row ?? classOrder(a.type)) - (b.row ?? classOrder(b.type)) || (a.createdAt ?? "").localeCompare(b.createdAt ?? "");
+  (a.startDay ?? Infinity) - (b.startDay ?? Infinity) || (a.row ?? classOrder(a.type)) - (b.row ?? classOrder(b.type)) || (a.createdAt ?? "").localeCompare(b.createdAt ?? "");
 
 const newest = (a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
 
@@ -195,8 +197,23 @@ export function unitName(u) {
 }
 
 // How many class days the unit's timeline spans (at least 1).
+// Classwork with no day yet doesn't count.
 export function unitLength(items) {
-  return Math.max(1, ...items.map((i) => (i.startDay ?? 1) + (i.days ?? 1) - 1));
+  return Math.max(1, ...items.filter(onTimeline).map((i) => i.startDay + (i.days ?? 1) - 1));
+}
+
+// The first open day for new (or repeated) classwork of this type: for
+// main classwork, the first day no main classwork is on; for a quick
+// check, the first day without one of its kind. Gaps fill first.
+export function nextOpenDay(items, type = "lesson") {
+  const taken = new Set();
+  for (const i of items.filter(onTimeline)) {
+    if (isQuick(type) ? i.type !== type : isQuick(i.type)) continue;
+    for (let d = i.startDay; d < i.startDay + (i.days ?? 1); d++) taken.add(d);
+  }
+  let day = 1;
+  while (taken.has(day)) day++;
+  return day;
 }
 
 // ── Classwork items ────────────────────────
@@ -366,7 +383,7 @@ export async function saveItems(items) {
 // Returns { copies, addedStandards, addedTargets } (counts for the last two).
 // standards: "add" puts standards and targets the copies cover on the unit
 // too (the default); "drop" takes the ones the unit doesn't have off the
-// copies instead.
+// copies instead; "keep" leaves both alone (a repeat in the same unit).
 export async function copyItems(ids, unitId, { startDay = null, standards = "add" } = {}) {
   const now = new Date().toISOString();
   return write(["assignments", "units"], async (tx) => {
@@ -376,11 +393,12 @@ export async function copyItems(ids, unitId, { startDay = null, standards = "add
       const found = await store.get(id);
       if (found) sources.push(found);
     }
-    const first = Math.min(...sources.map((i) => i.startDay ?? 1));
+    // Classwork with no day yet keeps none, unless startDay places it.
+    const first = Math.min(...sources.filter(onTimeline).map((i) => i.startDay));
     const copies = sources.map((src) => {
       const { id, updatedAt, ...rest } = src;
-      const day = startDay ? startDay + (src.startDay ?? 1) - first : src.startDay ?? 1;
-      return { ...rest, id: newId(), unitId, startDay: Math.max(1, day), days: isQuick(src.type) ? 1 : src.days ?? 1, standardIds: [...(src.standardIds ?? [])], targetIds: [...(src.targetIds ?? [])], createdAt: now, updatedAt: now };
+      const day = startDay ? (onTimeline(src) ? startDay + src.startDay - first : startDay) : src.startDay ?? null;
+      return { ...rest, id: newId(), unitId, startDay: day === null ? null : Math.max(1, day), days: isQuick(src.type) ? 1 : src.days ?? 1, standardIds: [...(src.standardIds ?? [])], targetIds: [...(src.targetIds ?? [])], createdAt: now, updatedAt: now };
     });
     for (const copy of copies) await store.put(copy);
     let addedStandards = 0;
@@ -394,7 +412,7 @@ export async function copyItems(ids, unitId, { startDay = null, standards = "add
           c.targetIds = c.targetIds.filter((x) => (unit.targetIds ?? []).includes(x));
           await store.put(c);
         }
-      } else if (unit) {
+      } else if (unit && standards !== "keep") {
         const std = new Set(unit.standardIds ?? []);
         const tgt = new Set(unit.targetIds ?? []);
         const before = [std.size, tgt.size];

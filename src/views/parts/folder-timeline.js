@@ -1,35 +1,47 @@
 // An open folder's timeline (2026-12-08): a column per class day, with
 // "Week N" every 5 days. Main classwork are bars; bars that overlap stack
 // into lanes. Do-nows and exit tickets sit in their own thin row of
-// lettered squares (D, E), so a month of daily checks doesn't crowd the bars.
+// lettered squares, do-nows (D) on its top line and exit tickets (E) on
+// its bottom line, so a month of daily checks doesn't crowd the bars.
+// Classwork with no day yet isn't on the timeline (it waits in the folder).
 //
 // A bar is a button: click selects (Shift/⌘ for several), double-click or
-// Enter opens the classwork full page. Drag a bar to move it; drag its
-// right edge to change its length. Quick check squares drag to another
-// day (they are always one day long). A bar too narrow for its title shows
-// its first letter (and "…" when that fits); the full title is its label.
+// Enter opens the classwork full page. Drag a bar (or a square) and a
+// ghost follows the pointer while a dashed outline shows the day it lands
+// on (2026-12-11). Hold Option/Alt to drop a copy there instead (a
+// repeat); drop it off the timeline to take it off (it stays in the
+// folder). Drag a bar's right edge to change its length. Esc cancels a
+// drag. A bar too narrow for its title shows its first letter (and "…"
+// when that fits); the full title is its label.
 //
 //   renderFolderTimeline(box, { items, isSelected, onClick(id, event),
-//     onOpen(id), onMove(id, { startDay, days }), labels })
+//     onOpen(id), onMove(id, { startDay, days }), onCopy(id, startDay),
+//     onUnplace(id), offZone: () => element lit while a drop would take
+//     classwork off, labels })
+//   timelineTarget(box): for drags that start elsewhere (the folder's
+//     sheets): { dayAt(x, y), show(day, span, quick, text), hide() }.
+//   ghostDrag(el, pointerdown event, { text, onOver(ev), onDrop(ev), onEnd() })
 
 import { h, fill } from "../../ui/dom.js";
-import { typeLabel, isQuick, itemName, unitLength, timelineOrder } from "../../data/classwork.js";
+import { typeLabel, isQuick, itemName, unitLength, timelineOrder, onTimeline } from "../../data/classwork.js";
 import { labelsOf } from "../../data/labels.js";
 import { labelMarks } from "../../ui/label-mark.js";
 
 const WEEK = 5; // class days in a week, for the week lines
 const quickLetter = (type) => (type === "exit-ticket" ? "E" : "D");
+const quickLine = (type) => (type === "exit-ticket" ? 2 : 1);
 
-export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, onMove, labels = [] }) {
+export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, onMove, onCopy, onUnplace, offZone = () => null, labels = [] }) {
   if (!items.length) {
     fill(box);
     return;
   }
-  const length = Math.max(unitLength(items), WEEK);
+  const placed = items.filter(onTimeline);
+  const length = Math.max(unitLength(placed), WEEK);
   const days = length + 1; // one extra column to drag past the last day
   const cols = `5.5rem repeat(${days}, minmax(1.25rem, 1fr))`;
   const newWeek = (day) => day > 1 && (day - 1) % WEEK === 0;
-  const sorted = [...items].sort(timelineOrder);
+  const sorted = [...placed].sort(timelineOrder);
   const main = sorted.filter((i) => !isQuick(i.type));
   const quick = sorted.filter((i) => isQuick(i.type));
   const when = (i) => (i.days > 1 ? `days ${i.startDay} to ${i.startDay + i.days - 1}` : `day ${i.startDay}`);
@@ -38,7 +50,7 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
   // Clicks and keys shared by bars and squares.
   const wire = (el, item) => {
     el.addEventListener("click", (event) => {
-      if (el.dataset.dragged) return void delete el.dataset.dragged; // the end of a drag isn't a click
+      if (el.dataset.dragged) return; // the end of a drag isn't a click
       el.focus({ preventScroll: true }); // Safari doesn't focus on click
       onClick(item.id, event);
     });
@@ -54,7 +66,7 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
   const lanes = [];
   const track = h("div", { class: "ftl-track", style: `grid-template-columns: ${cols}` });
   for (const item of main) {
-    const start = item.startDay ?? 1;
+    const start = item.startDay;
     const span = item.days ?? 1;
     let lane = lanes.findIndex((end) => end < start);
     if (lane === -1) lane = lanes.push(0) - 1;
@@ -68,7 +80,7 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
         "data-id": item.id,
         "aria-pressed": String(isSelected(item.id)),
         "aria-label": label(item),
-        title: `${name}, ${when(item)}. Drag to move; drag the right edge to change its length.`,
+        title: `${name}, ${when(item)}. Drag to move (Option/Alt-drag for a copy, off the timeline to take it off); drag the right edge to change its length.`,
         style: `grid-column: ${start + 1} / span ${span}; grid-row: ${lane + 1}`,
       },
       h("span", { class: "ftl-full" }, name, labelMarks(item, labels)),
@@ -81,35 +93,38 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
   }
   track.prepend(h("span", { class: "ftl-name", style: `grid-row: 1 / span ${Math.max(1, lanes.length)}` }, "Classwork"));
 
-  // Quick checks: a square per check, on its first day.
-  const quickRow = quick.length
+  // Quick checks: a square per check on its day, do-nows on the top line
+  // and exit tickets on the bottom one. Shown while the folder has any
+  // (placed or not), so there's somewhere to drag one onto.
+  const square = (q) => {
+    const el = h(
+      "button",
+      {
+        type: "button",
+        class: `ftl-square${isSelected(q.id) ? " is-selected" : ""}`,
+        "data-id": q.id,
+        "aria-pressed": String(isSelected(q.id)),
+        "aria-label": label(q),
+        title: `${itemName(q)}, ${when(q)}. Drag to another day (Option/Alt-drag for a copy, off the timeline to take it off).`,
+      },
+      quickLetter(q.type),
+    );
+    wire(el, q);
+    dragBar(el, q, { square: true });
+    return el;
+  };
+  const quickRow = items.some((i) => isQuick(i.type))
     ? h(
         "div",
         { class: "ftl-quick", style: `grid-template-columns: ${cols}` },
-        h("span", { class: "ftl-name" }, "Quick checks"),
-        Array.from({ length: days }, (_, d) =>
-          h(
-            "div",
-            { class: `ftl-quick-day${newWeek(d + 1) ? " is-week" : ""}` },
-            quick
-              .filter((q) => (q.startDay ?? 1) === d + 1)
-              .map((q) => {
-                const square = h(
-                  "button",
-                  {
-                    type: "button",
-                    class: `ftl-square${isSelected(q.id) ? " is-selected" : ""}`,
-                    "data-id": q.id,
-                    "aria-pressed": String(isSelected(q.id)),
-                    "aria-label": label(q),
-                    title: `${itemName(q)}, ${when(q)}. Drag to move it to another day.`,
-                  },
-                  quickLetter(q.type),
-                );
-                wire(square, q);
-                dragBar(square, q, { square: true });
-                return square;
-              }),
+        h("span", { class: "ftl-name", style: "grid-row: 1 / span 2" }, "Quick checks"),
+        [1, 2].flatMap((line) =>
+          Array.from({ length: days }, (_, d) =>
+            h(
+              "div",
+              { class: `ftl-quick-day${newWeek(d + 1) ? " is-week" : ""}`, style: `grid-column: ${d + 2}; grid-row: ${line}` },
+              quick.filter((q) => q.startDay === d + 1 && quickLine(q.type) === line).map(square),
+            ),
           ),
         ),
       )
@@ -138,48 +153,183 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
   );
   fill(box, grid);
 
-  // Dragging with the pointer: a few pixels' move starts it, so a click
-  // stays a click. The bar follows by whole days; letting go saves.
-  // A quick check's square slides along its row instead (one day long).
+  // Dragging with the pointer. Moving: a ghost follows the pointer and the
+  // outline shows the landing day. Resizing (a bar's right edge): the bar
+  // itself grows or shrinks by whole days.
   function dragBar(bar, item, { square = false } = {}) {
     bar.addEventListener("pointerdown", (event) => {
       if (event.button !== 0 || event.shiftKey || event.metaKey || event.ctrlKey) return;
-      const resizing = !square && event.target.classList.contains("ftl-grip");
-      const dayWidth = grid.querySelector(".ftl-day")?.getBoundingClientRect().width || 24;
-      const x0 = event.clientX;
-      const start0 = item.startDay ?? 1;
-      const days0 = item.days ?? 1;
-      let moved = false;
-      let next = { startDay: start0, days: days0 };
-      bar.setPointerCapture?.(event.pointerId);
-      const move = (ev) => {
-        if (!moved && Math.abs(ev.clientX - x0) < 4) return;
-        if (!moved) {
-          moved = true;
-          bar.classList.add("is-dragging");
-        }
-        const d = Math.round((ev.clientX - x0) / dayWidth);
-        if (square) {
-          next = { startDay: Math.min(days, Math.max(1, start0 + d)), days: 1 };
-          bar.style.transform = `translateX(${(next.startDay - start0) * dayWidth}px)`;
-          return;
-        }
-        next = resizing ? { startDay: start0, days: Math.max(1, days0 + d) } : { startDay: Math.max(1, start0 + d), days: days0 };
-        bar.style.gridColumn = `${next.startDay + 1} / span ${next.days}`;
-      };
-      const up = () => {
-        bar.removeEventListener("pointermove", move);
-        bar.removeEventListener("pointerup", up);
-        bar.removeEventListener("pointercancel", up);
-        if (!moved) return;
-        bar.classList.remove("is-dragging");
-        bar.style.transform = "";
-        bar.dataset.dragged = "1";
-        if (next.startDay !== start0 || next.days !== days0) onMove(item.id, next);
-      };
-      bar.addEventListener("pointermove", move);
-      bar.addEventListener("pointerup", up);
-      bar.addEventListener("pointercancel", up);
+      if (!square && event.target.classList.contains("ftl-grip")) return resize(bar, item, event);
+      const target = timelineTarget(box);
+      const span = item.days ?? 1;
+      // Where the pointer grabbed the bar, in days from its first day.
+      const firstDay = grid.querySelectorAll(".ftl-day")[item.startDay - 1];
+      const grabbed = firstDay ? Math.floor((event.clientX - firstDay.getBoundingClientRect().left) / firstDay.getBoundingClientRect().width) : 0;
+      let drop = null; // { day } on the timeline, { off: true } off it
+      const lit = (on) => offZone()?.classList.toggle("is-drop-off", on);
+      ghostDrag(bar, event, {
+        text: itemName(item),
+        onOver: (ev) => {
+          const day = target.dayAt(ev.clientX, ev.clientY);
+          if (day === null) {
+            drop = { off: true };
+            target.hide();
+            lit(true);
+            return;
+          }
+          lit(false);
+          const start = Math.max(1, Math.min(days, day - (square ? 0 : Math.max(0, grabbed))));
+          drop = { day: start, copy: ev.altKey };
+          target.show(start, span, square, ev.altKey ? `Copy · day ${start}` : `Day ${start}`);
+        },
+        onDrop: (ev) => {
+          if (!drop) return;
+          if (drop.off) return onUnplace(item.id);
+          if (ev.altKey) return onCopy(item.id, drop.day);
+          if (drop.day !== item.startDay) onMove(item.id, { startDay: drop.day, days: span });
+        },
+        onEnd: () => {
+          target.hide();
+          lit(false);
+        },
+      });
     });
   }
+
+  function resize(bar, item, event) {
+    const dayWidth = grid.querySelector(".ftl-day")?.getBoundingClientRect().width || 24;
+    const x0 = event.clientX;
+    const days0 = item.days ?? 1;
+    let next = days0;
+    let moved = false;
+    bar.setPointerCapture?.(event.pointerId);
+    const move = (ev) => {
+      if (!moved && Math.abs(ev.clientX - x0) < 4) return;
+      moved = true;
+      next = Math.max(1, Math.min(days - item.startDay + 1, days0 + Math.round((ev.clientX - x0) / dayWidth)));
+      bar.style.gridColumn = `${item.startDay + 1} / span ${next}`;
+    };
+    const up = () => {
+      bar.removeEventListener("pointermove", move);
+      bar.removeEventListener("pointerup", up);
+      bar.removeEventListener("pointercancel", up);
+      if (!moved) return;
+      bar.dataset.dragged = "1";
+      setTimeout(() => delete bar.dataset.dragged, 0);
+      if (next !== days0) onMove(item.id, { startDay: item.startDay, days: next });
+    };
+    bar.addEventListener("pointermove", move);
+    bar.addEventListener("pointerup", up);
+    bar.addEventListener("pointercancel", up);
+  }
+}
+
+// Where a drag over the timeline would land. Reads the timeline as drawn
+// now, so it still works if the timeline redraws during the drag.
+export function timelineTarget(box) {
+  const grid = () => box.querySelector(".ftl");
+  return {
+    // The day under the pointer (left of day 1 counts as day 1, past the
+    // last column as the last), or null when the pointer is off the timeline.
+    dayAt(x, y) {
+      const g = grid();
+      if (!g) return null;
+      const r = g.getBoundingClientRect();
+      const slack = 6;
+      if (x < r.left - slack || x > r.right + slack || y < r.top - slack || y > r.bottom + slack) return null;
+      const cells = [...g.querySelectorAll(".ftl-day")];
+      const i = cells.findIndex((c) => x < c.getBoundingClientRect().right);
+      return i === -1 ? cells.length : i + 1;
+    },
+    // A dashed outline over the days the drop would cover, on the bars'
+    // rows (or the quick-check row), with a short note in it.
+    show(day, span, quick, text) {
+      const g = grid();
+      if (!g) return;
+      const cells = [...g.querySelectorAll(".ftl-day")];
+      const first = cells[day - 1];
+      const last = cells[Math.min(cells.length, day + span - 1) - 1];
+      const row = g.querySelector(quick ? ".ftl-quick" : ".ftl-track");
+      if (!first || !last || !row) return;
+      const gr = g.getBoundingClientRect();
+      const rr = row.getBoundingClientRect();
+      let landing = g.querySelector(".ftl-landing");
+      if (!landing) {
+        landing = h("div", { class: "ftl-landing", "aria-hidden": "true" });
+        g.append(landing);
+      }
+      Object.assign(landing.style, {
+        left: `${first.getBoundingClientRect().left - gr.left}px`,
+        width: `${last.getBoundingClientRect().right - first.getBoundingClientRect().left}px`,
+        top: `${rr.top - gr.top}px`,
+        height: `${rr.height}px`,
+      });
+      landing.textContent = text;
+    },
+    hide() {
+      grid()?.querySelector(".ftl-landing")?.remove();
+    },
+  };
+}
+
+// A drag that a small "ghost" follows, fixed to the window so the
+// timeline's scrolling box can't clip it. It starts after the pointer
+// moves a few pixels, so a click stays a click. Esc cancels it.
+export function ghostDrag(el, event, { text, onOver, onDrop, onEnd }) {
+  const x0 = event.clientX;
+  const y0 = event.clientY;
+  const rect = el.getBoundingClientRect();
+  const dx = Math.min(x0 - rect.left, 200);
+  const dy = Math.min(y0 - rect.top, 12); // the ghost is one line tall
+  let ghost = null;
+  let last = { clientX: x0, clientY: y0 }; // the pointer, for Option/Alt pressed mid-drag
+  const place = (ev) => {
+    ghost.style.left = `${ev.clientX - dx}px`;
+    ghost.style.top = `${ev.clientY - dy}px`;
+  };
+  const move = (ev) => {
+    if (!ghost) {
+      if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 4) return;
+      ghost = h("div", { class: "drag-ghost", "aria-hidden": "true", style: `width: ${Math.min(rect.width, 240)}px` }, text);
+      document.body.append(ghost);
+      document.body.classList.add("is-ghost-dragging"); // no text selection while dragging
+      el.classList.add("is-dragging");
+    }
+    last = { clientX: ev.clientX, clientY: ev.clientY };
+    place(ev);
+    onOver(ev);
+  };
+  const stop = () => {
+    window.removeEventListener("pointermove", move);
+    window.removeEventListener("pointerup", up);
+    window.removeEventListener("pointercancel", cancel);
+    window.removeEventListener("keydown", key, true);
+    window.removeEventListener("keyup", key, true);
+    if (!ghost) return false;
+    ghost.remove();
+    document.body.classList.remove("is-ghost-dragging");
+    el.classList.remove("is-dragging");
+    // The click that ends a drag isn't a click on the bar or sheet.
+    el.dataset.dragged = "1";
+    setTimeout(() => delete el.dataset.dragged, 0);
+    onEnd?.();
+    return true;
+  };
+  const up = (ev) => {
+    if (stop()) onDrop(ev);
+  };
+  const cancel = () => stop();
+  const key = (ev) => {
+    // Option/Alt pressed or let go mid-drag: copy or move.
+    if (ev.key === "Alt" && ghost) return onOver({ ...last, altKey: ev.type === "keydown" });
+    if (ev.key !== "Escape" || ev.type !== "keydown" || !ghost) return;
+    ev.preventDefault();
+    ev.stopPropagation(); // Esc cancels the drag; it doesn't close the folder
+    stop();
+  };
+  window.addEventListener("pointermove", move);
+  window.addEventListener("pointerup", up);
+  window.addEventListener("pointercancel", cancel);
+  window.addEventListener("keydown", key, true);
+  window.addEventListener("keyup", key, true);
 }

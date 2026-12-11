@@ -18,7 +18,7 @@ import { classesOn, isSchoolDay, loadSchedule } from "./schedule.js";
 import { unitDates, effectiveDate, hasSchedule, meetsOn, listPlacements } from "./scheduling.js";
 import { absencesFor } from "./absences.js";
 import { listClasses } from "./classes.js";
-import { listUnits, listAllItems } from "./classwork.js";
+import { listUnits, listAllItems, onTimeline } from "./classwork.js";
 
 // ── Day notes ──────────────────────────────
 
@@ -105,7 +105,7 @@ export function dayEntries(dates, ctx) {
 export async function loadCalendarContext() {
   const [schedule, classes, units, allItems, placements] = await Promise.all([loadSchedule(), listClasses(), listUnits(), listAllItems(), listPlacements()]);
   const itemsByUnit = new Map();
-  for (const i of allItems) if (i.unitId) itemsByUnit.set(i.unitId, [...(itemsByUnit.get(i.unitId) ?? []), i]);
+  for (const i of allItems) if (i.unitId && onTimeline(i)) itemsByUnit.set(i.unitId, [...(itemsByUnit.get(i.unitId) ?? []), i]);
   for (const list of itemsByUnit.values()) list.sort((a, b) => a.startDay - b.startDay);
   return { schedule, classes, units, itemsByUnit, standaloneItems: allItems.filter((i) => !i.unitId), placements, dayNotes: [], onlyClassIds: null };
 }

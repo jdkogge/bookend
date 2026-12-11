@@ -16,7 +16,7 @@
 import { getAll, put, putMany, remove, write } from "./db.js";
 import { addDays, todayIso } from "./dates.js";
 import { classesOn, isSchoolDay, rotationOn, scheduleWords } from "./schedule.js";
-import { unitLength } from "./classwork.js";
+import { unitLength, onTimeline } from "./classwork.js";
 import { pushedOn } from "./absences.js";
 import { formatWithWeekday } from "./dates.js";
 
@@ -95,6 +95,7 @@ export function defaultStart(classId, schedule, today = todayIso()) {
 // { start, end, days: [iso per class day], items: Map(itemId -> { dates, shift }),
 //   warnings: ["runs past the end of Rotation 5", ...] }
 export function unitDates(placement, items, schedule) {
+  items = items.filter(onTimeline); // classwork with no day yet gets no dates
   const shifts = placement.shifts ?? {};
   const shiftOf = (item) => Number(shifts[item.id]) || 0;
   const needed = Math.max(unitLength(items), ...items.map((i) => i.startDay - 1 + shiftOf(i) + i.days));

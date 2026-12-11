@@ -31,7 +31,7 @@ import { addDays, mondayOf, todayIso, formatShort, formatWithWeekday, formatTime
 import { loadSchedule, rotationOn, scheduleWords } from "../data/schedule.js";
 import { listClasses, classLabel } from "../data/classes.js";
 import { gradeGroups, coversGrade } from "../data/grades.js";
-import { listUnits, listAllItems, unitName, itemName, typeLabel, isQuick, createItem, saveItem, saveUnit } from "../data/classwork.js";
+import { listUnits, listAllItems, onTimeline, unitName, itemName, typeLabel, isQuick, createItem, saveItem, saveUnit } from "../data/classwork.js";
 import { listPlacements, savePlacement, scheduleUnit, scheduleItem, shiftItem, meetingDays } from "../data/scheduling.js";
 import { dayEntries, listDayNotes, setDayNote } from "../data/calendar.js";
 import { startNewUnit } from "./classwork.js";
@@ -80,7 +80,7 @@ function createView(showDetail, setPanels) {
 
   function ctx() {
     const itemsByUnit = new Map();
-    for (const i of allItems) if (i.unitId) itemsByUnit.set(i.unitId, [...(itemsByUnit.get(i.unitId) ?? []), i]);
+    for (const i of allItems) if (i.unitId && onTimeline(i)) itemsByUnit.set(i.unitId, [...(itemsByUnit.get(i.unitId) ?? []), i]);
     for (const list of itemsByUnit.values()) list.sort((a, b) => a.startDay - b.startDay);
     return {
       schedule,
