@@ -97,6 +97,28 @@ export function fill(element, ...children) {
   return element;
 }
 
+// A textarea that grows to show all its text, so nothing long is hidden
+// behind a scrollbar or needs dragging open. CSS field-sizing does it where
+// the browser has it; elsewhere the height follows the text as it changes
+// and when the box's width changes.
+export function autoGrow(box) {
+  box.classList.add("auto-grow");
+  if (globalThis.CSS?.supports?.("field-sizing", "content")) return box;
+  let width = 0;
+  const fit = () => {
+    box.style.height = "auto";
+    box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`;
+  };
+  box.addEventListener("input", fit);
+  new ResizeObserver(() => {
+    if (box.clientWidth === width) return;
+    width = box.clientWidth;
+    fit();
+  }).observe(box);
+  box.fit = fit; // for code that sets .value
+  return box;
+}
+
 // A text box that adds or saves one entry (a note in a log, say): Enter
 // saves, Shift+Enter starts a new line, like most chat and comment boxes.
 // Long autosaving fields (lesson notes, About) keep Enter as a new line.

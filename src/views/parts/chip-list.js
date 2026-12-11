@@ -4,7 +4,7 @@
 // the list clears its selection. Lists given
 // onEdit (targets) also edit a chip's text: double-click it, or Enter.
 
-import { h, fill } from "../../ui/dom.js";
+import { h, fill, autoGrow } from "../../ui/dom.js";
 import { createSelection, attachListKeys, restoreFocus, selectOnClick } from "../../ui/selection.js";
 
 // Selection state survives redraws: it's kept on the box, per list name.
@@ -41,7 +41,9 @@ export function chipList(box, name, { chips, onRemove, onEdit, editLabel = "Edit
     if (!onEdit) return;
     const c = chips.find((x) => x.id === id);
     if (!c) return;
-    const input = h("input", { type: "text", class: "chip-edit wide-input", value: c.text, autocomplete: "off", "aria-label": `${editLabel}: ${c.text}` });
+    // A box that grows with the text, so long wording is all in view.
+    const input = autoGrow(h("textarea", { rows: 1, class: "chip-edit wide-input", "aria-label": `${editLabel}: ${c.text}` }));
+    input.value = c.text;
     const finish = (save) => {
       if (state.editing?.input !== input) return;
       state.editing = null;
@@ -55,7 +57,7 @@ export function chipList(box, name, { chips, onRemove, onEdit, editLabel = "Edit
       restoreFocus(state.holder, state.selection);
     };
     input.addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
+      if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
         event.preventDefault();
         finish(true);
       } else if (event.key === "Escape") {

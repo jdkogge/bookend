@@ -26,7 +26,7 @@ export function renderStandardsField(box, { record, standards, packs, emptyText 
   );
 }
 
-async function chooseStandards({ record, standards, packs, onChange }) {
+export async function chooseStandards({ record, standards, packs, onChange }) {
   if (!standards.length) {
     const ok = await confirmAction({
       title: "No standards yet",

@@ -60,11 +60,11 @@ import {
   itemName,
   listTargets,
   saveTarget,
-  newObjective,
   timelineOrder,
 } from "../data/classwork.js";
 import { renderStandardsField } from "./parts/standards-field.js";
 import { renderTargetsField } from "./parts/targets-field.js";
+import { goalsTree } from "./parts/goals-tree.js";
 import { renderFolderTimeline } from "./parts/folder-timeline.js";
 import { renderChecklist } from "./parts/checklist.js";
 import { openRubricEditor } from "./parts/rubric-editor.js";
@@ -180,6 +180,7 @@ function createView(showDetail, setPanels) {
   let builtUnitId; // which unit/standalone item the main view was built for
   let builtItemId;
   let unitSave = null;
+  let goalsTreeNow = null; // the learning goals tree on screen (cover or Learning goals page)
   let itemSave = null;
   let timelineBox = null;
   let itemEditor = null; // { element, syncPosition() }
@@ -197,7 +198,7 @@ function createView(showDetail, setPanels) {
   const kindOf = new Map(); // id -> "unit" | "item" (for the left list)
   const listSel = createSelection({ order: () => leftOrder, onChange: onListSelection });
 
-  const flushAll = () => Promise.all([unitSave?.flush(), itemSave?.flush()]);
+  const flushAll = () => Promise.all([unitSave?.flush(), itemSave?.flush(), goalsTreeNow?.flush()]);
   const remember = () => setSetting(SELECTION, { unitId: unit?.id ?? null, itemId: item?.id ?? null, level });
 
   // ── Left panel: search and filters, Folders, then the lists ──
@@ -1090,7 +1091,7 @@ function createView(showDetail, setPanels) {
     show("classwork-schedule", level === "cover" || (!unit && Boolean(item)));
     show("classwork-zoom-out", level !== "shelf");
     // On a folder's cover the same key prints its learning goals instead.
-    const onCover = Boolean(unit) && level === "cover";
+    const onCover = Boolean(unit) && (level === "cover" || level === "goals");
     show("classwork-print-slips", onCover || (level !== "shelf" && picked.some((i) => SLIP_TYPES.includes(i.type))));
     const printButton = document.querySelector('.toolbar [data-action="classwork-print-slips"]');
     if (printButton?.firstChild?.nodeType === Node.TEXT_NODE) printButton.firstChild.textContent = onCover ? "Print learning goals…" : "Print slips…";
@@ -1576,7 +1577,7 @@ function createView(showDetail, setPanels) {
 
   // ── Shelf, cover, path line ────────────
   // How far in each level is, for the zoom in/out motion.
-  const DEPTH = { shelf: 0, cover: 1, open: 2, page: 3 };
+  const DEPTH = { shelf: 0, cover: 1, goals: 2, open: 2, page: 3 };
   const folderLabel = (u) => (masterOf(u, units) ? `${unitName(u)} · ${gradeText(u, bands)}` : unitName(u));
   const mainWork = (items) => {
     const sorted = [...items].sort(timelineOrder);
@@ -1597,6 +1598,7 @@ function createView(showDetail, setPanels) {
   }
   const goCover = (id) => goTo({ unitId: id, level: "cover" });
   const goOpen = (id) => goTo({ unitId: id, level: "open" });
+  const goGoals = (id) => goTo({ unitId: id, level: "goals" });
   // One classwork in the open folder, full page (double-click, Enter, ⤢).
   const openPage = (id) => goTo({ unitId: unit.id, itemId: id, level: "page" });
   function goShelf() {
@@ -1607,6 +1609,7 @@ function createView(showDetail, setPanels) {
   // Esc: one step out (the selected classwork, then the cover, then the shelf).
   function zoomOut() {
     if (level === "page" && unit) return goTo({ unitId: unit.id, itemId: item?.id ?? null, level: "open" });
+    if (level === "goals" && unit) return goCover(unit.id);
     if (level === "open" && unit && itemSel.size) return itemSel.clear();
     if (level === "open" && unit) return goCover(unit.id);
     if (level !== "shelf") return goShelf();
@@ -1654,6 +1657,7 @@ function createView(showDetail, setPanels) {
       steps.push(link(shelfName, goShelf), sep());
       if (unit) {
         steps.push(level === "cover" ? h("span", { "aria-current": "location" }, folderLabel(unit)) : link(folderLabel(unit), () => goCover(unit.id)));
+        if (level === "goals") steps.push(sep(), h("span", { "aria-current": "location" }, "Learning goals"));
         if (level === "open" && item) steps.push(sep(), link(itemName(item), () => openPage(item.id)));
         if (level === "page" && item) steps.push(sep(), h("span", { "aria-current": "location" }, itemName(item)));
       } else if (item) steps.push(h("span", { "aria-current": "location" }, itemName(item)));
@@ -1779,16 +1783,7 @@ function createView(showDetail, setPanels) {
         renderPath();
       }
     };
-    const stdBox = h("div", {});
-    const tgtBox = h("div", {});
-    const objectives = objectivesField(unit, { onEdit, autosave, redraw: () => redraw() });
-    const redraw = () => {
-      renderStandardsField(stdBox, { record: unit, standards, packs, emptyText: "None yet", onChange: () => { redraw(); autosave.save(); } });
-      renderTargetsField(tgtBox, { record: unit, targets, standards, inputId: "u-new-target", onChange: () => { redraw(); autosave.save(); } });
-      objectives.render();
-    };
-    redrawUnitFields = redraw;
-    addObjective = objectives.add;
+    const tree = makeGoalsTree(autosave);
     const title = bindText(h("input", { type: "text", id: "u-title", class: "plans-cover-title", autocomplete: "off", "aria-label": "Title", placeholder: "Untitled folder" }), unit, "title", { onEdit, autosave });
     const grade = gradeRangeControl("u-grade", unit, () => {
       autosave.save();
@@ -1856,7 +1851,12 @@ function createView(showDetail, setPanels) {
               dt("Jobs"), h("dd", {}, workJobsField(unit.id, "folder", { bare: true })),
               dt("Shelves"), shelvesDd,
             ),
-            h("dl", {}, dt("Objectives"), h("dd", { id: "u-objectives" }, objectives.element), dt("Standards"), h("dd", { id: "u-standards" }, stdBox), dt(words().Shorts), h("dd", { id: "u-targets" }, tgtBox)),
+            h(
+              "dl",
+              { class: "goals-dl" },
+              h("dt", { class: "label goals-dt" }, "Learning goals ", h("button", { type: "button", class: "small-button", onclick: () => goGoals(unit.id) }, "⤢ Full page ", keyCaps(keyFor("classwork-goals-page")))),
+              h("dd", { id: "u-goals" }, tree.element),
+            ),
           ),
         ),
       ),
@@ -1874,7 +1874,6 @@ function createView(showDetail, setPanels) {
         h("button", { type: "button", onclick: () => removeUnit() }, "Delete folder…"),
       ),
     );
-    redraw();
     refreshCover();
     // The sheets fan out for a moment, to show the folder opens there.
     const peek = stackBox.querySelector(".plans-stack");
@@ -2127,104 +2126,40 @@ function createView(showDetail, setPanels) {
     else refreshTimeline();
   }
 
-  // ── The cover's objectives ─────────────
-  // Each objective is typed on the cover; "Covers…" ticks which of the
-  // folder's standards and learning targets it covers (a target goes with
-  // one objective). Each objective's box is made once and kept, so typing
-  // in one is never lost to a redraw.
-  let redrawUnitFields = null; // redraws the cover's standards, objectives and targets
-  let addObjective = null; // adds an objective on the cover
+  // ── Learning goals: standards → objectives → targets ──
+  // The same tree (views/parts/goals-tree.js) is on the cover and on the
+  // folder's Learning goals page.
+  let redrawUnitFields = null; // redraws the tree after a background refresh
+  let addObjective = null; // adds an objective (O)
+  function makeGoalsTree(autosave) {
+    const tree = goalsTree({ unit, standards, packs, targets, autosave });
+    goalsTreeNow = tree;
+    redrawUnitFields = tree.render;
+    addObjective = tree.addObjective;
+    return tree;
+  }
 
-  function objectivesField(u, { onEdit, autosave, redraw }) {
-    const list = h("ol", { class: "cover-objectives" });
-    const element = h("div", {}, list, h("button", { type: "button", class: "small-button", onclick: () => add() }, "+ Objective ", keyCaps(keyFor("classwork-add-objective"))));
-    const parts = new Map(); // objective id → its parts
-
-    const changed = () => {
-      redraw();
-      autosave.save();
-    };
-
-    function build(o) {
-      const text = bindText(h("textarea", { id: `u-obj-${o.id}`, rows: 2, placeholder: "Students will…", "aria-label": "Objective" }), o, "text", { onEdit, autosave });
-      const covers = h("span", { class: "muted small" });
-      const el = h(
-        "li",
-        { class: "cover-objective" },
-        text,
+  // The Learning goals page: the tree with the whole width.
+  function buildGoalsPage() {
+    const record = unit;
+    unitSave = createAutosave(() => saveUnit({ ...record }));
+    const tree = makeGoalsTree(unitSave);
+    fill(
+      main,
+      newPathBox(),
+      h(
+        "section",
+        { class: "goals-page" },
         h(
-          "p",
-          { class: "small cover-objective-covers" },
-          covers,
-          " ",
-          h("button", { type: "button", class: "small-button", onclick: () => chooseCovers(o) }, "Covers…"),
+          "div",
+          { class: "goals-page-head" },
+          h("h1", {}, "Learning goals ", h("span", { class: "muted goals-page-folder" }, unitName(unit))),
+          h("button", { type: "button", class: "small-button", onclick: () => goCover(unit.id), "aria-label": "Back to the cover" }, "✕ ", keyCaps(keyFor("classwork-zoom-out"))),
         ),
-        h("button", { type: "button", class: "note-delete", "aria-label": "Remove objective", title: "Remove objective", onclick: () => remove(o) }, "×"),
-      );
-      return { el, covers };
-    }
-
-    async function chooseCovers(o) {
-      const unitStandards = u.standardIds.map((id) => standards.find((x) => x.id === id)).filter(Boolean);
-      const unitTargets = u.targetIds.map((id) => targets.find((t) => t.id === id)).filter(Boolean);
-      if (!unitStandards.length && !unitTargets.length) return cantDo(`Choose the folder’s standards or ${words().many} first (on the cover, under Standards and ${words().Shorts}).`);
-      const picked = await openPickDialog({
-        title: "What this objective covers",
-        intro: `From the folder’s standards and ${words().many}. Each ${words().short} goes with one objective, so ticking it here takes it off another.`,
-        items: [
-          ...unitStandards.map((x) => ({ id: x.id, label: x.code, detail: x.text, group: "Standards" })),
-          ...unitTargets.map((t) => ({ id: t.id, label: t.text, group: words().Many })),
-        ],
-        selected: [...o.standardIds, ...o.targetIds],
-      });
-      if (!picked) return;
-      o.standardIds = picked.filter((id) => u.standardIds.includes(id));
-      o.targetIds = picked.filter((id) => u.targetIds.includes(id));
-      for (const other of u.objectives) if (other !== o) other.targetIds = other.targetIds.filter((id) => !o.targetIds.includes(id));
-      changed();
-    }
-
-    function render() {
-      for (const id of parts.keys()) if (!u.objectives.some((o) => o.id === id)) parts.delete(id);
-      for (const o of u.objectives) {
-        // A standard or target taken off the folder leaves its objective too.
-        o.standardIds = o.standardIds.filter((id) => u.standardIds.includes(id));
-        o.targetIds = o.targetIds.filter((id) => u.targetIds.includes(id));
-        if (!parts.has(o.id)) parts.set(o.id, build(o));
-        const codes = o.standardIds.map((id) => standards.find((x) => x.id === id)?.code).filter(Boolean);
-        const n = o.targetIds.length;
-        parts.get(o.id).covers.textContent = codes.length || n ? `Covers ${[codes.join(", "), n ? words().count(n) : ""].filter(Boolean).join(" and ")}.` : "";
-      }
-      // Only re-place the objectives when the list changed, so a box being
-      // typed in keeps the cursor.
-      const wanted = u.objectives.map((o) => parts.get(o.id).el);
-      if (wanted.length !== list.children.length || wanted.some((el, i) => list.children[i] !== el)) {
-        fill(list, wanted.length ? wanted : h("li", { class: "muted cover-none" }, "None yet"));
-      }
-    }
-
-    function add() {
-      const o = newObjective();
-      u.objectives.push(o);
-      changed();
-      document.getElementById(`u-obj-${o.id}`)?.focus();
-    }
-
-    async function remove(o) {
-      const filled = o.text.trim() || o.standardIds.length || o.targetIds.length;
-      if (filled) {
-        const ok = await confirmAction({
-          title: "Remove this objective?",
-          message: `Its ${words().shorts} stay in the folder, just not tied to an objective. ({key:undo} brings it back.)`,
-          confirmLabel: "Remove",
-        });
-        if (!ok) return;
-      }
-      u.objectives = u.objectives.filter((x) => x !== o);
-      changed();
-    }
-
-    return { element, render, add };
+        h("p", { class: "muted small" }, keyed(`Standards first, then objectives for each, then ${words().many} for each objective. {key:Enter} in an objective moves on to its ${words().shorts}; {key:Enter} in a new ${words().short} adds it.`)),
+        tree.element,
+      ),
+    );
   }
 
   function buildMain() {
@@ -2242,6 +2177,8 @@ function createView(showDetail, setPanels) {
     unitSave = null;
     redrawUnitFields = null;
     addObjective = null;
+    goalsTreeNow?.flush();
+    goalsTreeNow = null;
     // The old item's editor goes with the old main view (otherwise it would
     // try to redraw its dates for an item that's no longer open).
     itemEditor = null;
@@ -2249,6 +2186,8 @@ function createView(showDetail, setPanels) {
     itemSave = null;
     if (unit && level === "cover") {
       buildCover();
+    } else if (unit && level === "goals") {
+      buildGoalsPage();
     } else if (unit && level === "page" && item) {
       itemEditor = buildItemEditor("page");
       fill(main, newPathBox(), itemEditor.element);
@@ -2323,7 +2262,7 @@ function createView(showDetail, setPanels) {
   // I: the blank "+ New classwork" sheet, ready for a title. On the cover,
   // the folder opens first.
   function addItem() {
-    if (unit && level === "cover") {
+    if (unit && (level === "cover" || level === "goals")) {
       focusWhenBuilt = "new-classwork";
       return goOpen(unit.id);
     }
@@ -2347,7 +2286,7 @@ function createView(showDetail, setPanels) {
   // Shift+I: a copy of classwork you already have (not in a folder, or in
   // another folder), found by search and filters, after the last day.
   async function addExisting() {
-    if (unit && level === "cover") return cantDo("Open the folder first: click its classwork sticking out of the cover.");
+    if (unit && (level === "cover" || level === "goals")) return cantDo("Open the folder first: click its classwork sticking out of the cover.");
     if (!needOpen()) return;
     const others = allItems.filter((i) => i.unitId !== unit.id);
     if (!others.length) return cantDo("There’s no other classwork to copy yet. Type a title on the blank sheet ({key:classwork-add-item}) to make new classwork.");
@@ -2657,7 +2596,7 @@ function createView(showDetail, setPanels) {
     unitItems = nextUnit ? await listItems(nextUnit.id) : [];
     // A classwork full page, if that classwork is still in the folder.
     const pageItem = nextUnit && wanted.level === "page" ? unitItems.find((i) => i.id === wanted.itemId) ?? null : null;
-    const nextLevel = nextUnit ? (wanted.level === "cover" ? "cover" : pageItem ? "page" : "open") : nextItem ? "open" : "shelf";
+    const nextLevel = nextUnit ? (wanted.level === "cover" || wanted.level === "goals" ? wanted.level : pageItem ? "page" : "open") : nextItem ? "open" : "shelf";
 
     const mainChanged =
       forceRebuild ||
@@ -2748,7 +2687,7 @@ function createView(showDetail, setPanels) {
     addExisting: () => addExisting(),
     addObjective: () => {
       if (addObjective) return addObjective();
-      if (unit) return cantDo("Objectives are written on the folder’s cover. Press {key:classwork-zoom-out} until you’re back at the cover.");
+      if (unit) return cantDo("Objectives are written on the folder’s cover or its Learning goals page ({key:classwork-goals-page}).");
       return cantDo(item ? "Objectives belong to folders; this classwork isn’t in one. Open a folder first." : "Go to a folder’s cover first (click the folder on the shelf), or press {key:classwork-new-unit} to make one.");
     },
     stepItem,
@@ -2771,6 +2710,10 @@ function createView(showDetail, setPanels) {
       return cantDo("Select a folder or classwork first.");
     },
     zoomOut,
+    goalsPage: () => {
+      if (!unit) return cantDo(item ? "Learning goals belong to folders; this classwork isn’t in one." : "Go to a folder’s cover first (click the folder on the shelf).");
+      return level === "goals" ? goCover(unit.id) : goGoals(unit.id);
+    },
     reuseUnit: () => reuseTheUnit(),
     editLarge: () => (item ? editLarge(item.id) : unit ? editUnitLarge(unit.id) : cantDo("Open a folder or classwork first (click it on the shelf or on the timeline).")),
     openPage: () => {
@@ -2784,7 +2727,7 @@ function createView(showDetail, setPanels) {
     // Feedback. On a folder's cover: its learning goals on one landscape page.
     printSlips: async () => {
       await flushAll(); // print what was just typed
-      if (unit && level === "cover") {
+      if (unit && (level === "cover" || level === "goals")) {
         const goals = goalsFor(unit, { standards, targets });
         if (!hasGoals(goals)) return cantDo(`${unitName(unit)} has no standards, objectives or ${words().many} yet. Add them on its cover first.`);
         return printGoals(goals);
@@ -2821,7 +2764,8 @@ export const classworkPage = {
         { ids: ["classwork-new-unit"], text: "New folder" },
         { ids: ["classwork-add-item"], text: "New classwork in the open folder (type its title on the blank sheet)" },
         { ids: ["classwork-add-existing"], text: "Add a copy of classwork you already have" },
-        { ids: ["classwork-add-objective"], text: "Add an objective on the folder’s cover" },
+        { ids: ["classwork-add-objective"], text: "Add an objective (under the standard you’re in)" },
+        { ids: ["classwork-goals-page"], text: "The folder’s learning goals, full page (again: back to the cover)" },
         { ids: ["classwork-new-standalone"], text: "New classwork, not in a folder" },
         { ids: ["classwork-reuse-unit"], text: "Reuse the folder for another grade (a copy that remembers its original)" },
       ],
@@ -2859,6 +2803,7 @@ export const classworkPage = {
     { id: "classwork-add-existing", key: "Shift+I", label: "+ Add existing…", description: "Add a copy of classwork you already have", run: () => view?.addExisting() },
     { id: "classwork-open-page", key: "Shift+Enter", description: "Open the selected classwork full page", run: () => view?.openPage(), toolbar: false },
     { id: "classwork-add-objective", key: "o", label: "+ Add objective", description: "Add an objective to the open folder", run: () => view?.addObjective(), toolbar: false },
+    { id: "classwork-goals-page", key: "Shift+G", label: "Learning goals", description: "The folder’s learning goals, full page", run: () => view?.goalsPage(), toolbar: false },
     { id: "classwork-new-standalone", key: "Shift+N", label: "+ Classwork not in a folder", description: "New classwork, not in a folder", run: () => view?.newStandalone() },
     { id: "classwork-reuse-unit", key: "Shift+R", label: "Reuse for another grade…", description: "Copy the folder and its classwork for another grade", run: () => view?.reuseUnit(), toolbar: false },
     { id: "classwork-add-to-folder", key: "f", label: "Shelves…", description: "Put the selected (or open) folder or classwork on shelves", run: () => view?.addToFolder() },

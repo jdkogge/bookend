@@ -4,9 +4,10 @@
 //         materials, links, basedOn, createdAt }
 //   A unit of work, e.g. "Coil pots", planned once and used by any class.
 //   objectives: [{ id, text, standardIds, targetIds }]
-//     What students will learn. An objective's standards are some of the
-//     unit's standards; its targets are some of the unit's targets, and a
-//     target is tied to one objective at most. (Units from before 2026-12-07
+//     What students will learn. Planned as a tree (2026-12-11): each
+//     objective comes from one of the unit's standards (standardIds holds
+//     at most one), and each of the unit's targets is tied to one objective
+//     at most. (Units from before 2026-12-07
 //     had one `objective` text; withObjectives turns it into a list.)
 //   materials, links: text, one per line. materialsDone: the material
 //     lines ticked off in Plans' checklists (classwork has these too).
@@ -87,14 +88,15 @@ export function withObjectives(u) {
   return { ...rest, objectives: objective?.trim() ? [{ ...newObjective(objective), id: `${u.id}-objective` }] : [] };
 }
 
-// Objectives only point at standards and targets the unit still has, and
-// each target is tied to one objective at most (the first one keeps it).
+// Objectives only point at standards and targets the unit still has, each
+// comes from one standard (an older one tied to several keeps the first),
+// and each target is tied to one objective at most (the first one keeps it).
 function tidyObjectives(u) {
   const taken = new Set();
   const objectives = u.objectives.map((o) => {
     const targetIds = (o.targetIds ?? []).filter((id) => u.targetIds.includes(id) && !taken.has(id));
     targetIds.forEach((id) => taken.add(id));
-    return { ...o, standardIds: (o.standardIds ?? []).filter((id) => u.standardIds.includes(id)), targetIds };
+    return { ...o, standardIds: (o.standardIds ?? []).filter((id) => u.standardIds.includes(id)).slice(0, 1), targetIds };
   });
   return { ...u, objectives };
 }
@@ -249,6 +251,76 @@ export async function listTargets() {
 
 export const saveTarget = (t) => put("targets", { ...t, text: t.text.trim(), standardIds: t.standardIds ?? [] });
 export const deleteTarget = (id) => remove("targets", id);
+
+// A target taken out of the library has three ways to go (Jesse,
+// 2026-12-11): rewritten in the folders and classwork that use it, deleted
+// everywhere, or hidden (retired: kept where it's used, no longer offered).
+
+// The folders (units) and classwork (items, their rubrics included) that
+// use a target. Inside a write(), pass its tx (reading through another
+// transaction would let the write's own close early).
+export async function targetUses(id, tx = null) {
+  const has = (ids) => (ids ?? []).includes(id);
+  const all = (store) => (tx ? tx.objectStore(store).getAll() : getAll(store));
+  const units = (await all("units")).map(withObjectives).filter((u) => has(u.targetIds) || u.objectives.some((o) => has(o.targetIds)));
+  const items = (await all("assignments")).filter((i) => has(i.targetIds) || (i.scoring?.criteria ?? []).some((c) => has(c.targetIds)));
+  return { units, items };
+}
+
+// Swap one target for another everywhere in a unit or item (to = null
+// takes it out). Order is kept; a target already there isn't doubled.
+const swapIds = (ids, from, to) => (ids ? [...new Set(ids.flatMap((x) => (x === from ? (to ? [to] : []) : [x])))] : ids);
+function swapTarget(record, from, to) {
+  const out = { ...record, targetIds: swapIds(record.targetIds, from, to), updatedAt: new Date().toISOString() };
+  if (record.objectives) out.objectives = record.objectives.map((o) => ({ ...o, targetIds: swapIds(o.targetIds, from, to) }));
+  if (record.scoring?.criteria) out.scoring = { ...record.scoring, criteria: record.scoring.criteria.map((c) => ({ ...c, targetIds: swapIds(c.targetIds, from, to) })) };
+  return out;
+}
+
+// The same swap on a record open on screen, so its next autosave doesn't
+// bring the old target back. Changed in place, objectives and criteria
+// included, since the page holds on to them.
+export function swapTargetIn(record, from, to) {
+  if (record.targetIds) record.targetIds = swapIds(record.targetIds, from, to);
+  for (const o of record.objectives ?? []) o.targetIds = swapIds(o.targetIds, from, to);
+  for (const c of record.scoring?.criteria ?? []) c.targetIds = swapIds(c.targetIds, from, to);
+}
+
+async function swapEverywhere(tx, from, to, { unitIds = null, itemIds = null } = {}) {
+  const { units, items } = await targetUses(from, tx);
+  for (const u of units) if (!unitIds || unitIds.includes(u.id)) await tx.objectStore("units").put(swapTarget(u, from, to));
+  for (const i of items) if (!itemIds || itemIds.includes(i.id)) await tx.objectStore("assignments").put(swapTarget(i, from, to));
+  return units.length + items.length;
+}
+
+// New wording in the chosen folders and classwork: a new target takes the
+// old one's place there. The old one leaves the library: deleted when
+// nothing uses it any more, otherwise hidden. Returns the new target.
+export async function rewriteTarget(old, text, { unitIds, itemIds }) {
+  const now = new Date().toISOString();
+  const fresh = { id: newId(), text: text.trim(), standardIds: [...(old.standardIds ?? [])], createdAt: now, updatedAt: now };
+  await write(["targets", "units", "assignments"], async (tx) => {
+    await tx.objectStore("targets").put(fresh);
+    const { units, items } = await targetUses(old.id, tx);
+    await swapEverywhere(tx, old.id, fresh.id, { unitIds, itemIds });
+    const left = units.filter((u) => !unitIds.includes(u.id)).length + items.filter((i) => !itemIds.includes(i.id)).length;
+    if (left) await tx.objectStore("targets").put({ ...old, retired: true, updatedAt: now });
+    else await tx.objectStore("targets").delete(old.id);
+  }, { label: "Rewrite target" });
+  return fresh;
+}
+
+// Out of the library and out of every folder, objective, classwork and
+// rubric criterion (the criteria themselves stay).
+export function deleteTargetEverywhere(id) {
+  return write(["targets", "units", "assignments"], async (tx) => {
+    await swapEverywhere(tx, id, null);
+    await tx.objectStore("targets").delete(id);
+  }, { label: "Delete target everywhere" });
+}
+
+// Kept where it's used, no longer offered in the library.
+export const hideTarget = (t) => put("targets", { ...t, retired: true }, { label: "Hide target" });
 
 // ── Several at once ────────────────────────
 

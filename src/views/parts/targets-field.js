@@ -13,7 +13,7 @@
 // refreshes, so text being typed is never lost to a background redraw.
 
 import { h, fill, keyed } from "../../ui/dom.js";
-import { openPickDialog } from "../../ui/pick-dialog.js";
+import { chooseTargets } from "./target-library.js";
 import { cantDo } from "../../ui/toolbar.js";
 import { saveTarget } from "../../data/classwork.js";
 import { words } from "../../data/target-words.js";
@@ -108,37 +108,11 @@ function buildParts(box, inputId) {
   // The library, narrowed to this record's standards and grouped by them.
   async function choose() {
     const { record, targets, onChange } = box.targetsCtx;
-    const w = words();
     const mine = recordStandards(box.targetsCtx);
-    if (!mine.length) return cantDo(`Pick a standard first, then choose its ${w.many} from your library.`);
-    const items = [];
-    for (const s of mine) {
-      const theirs = targets.filter((t) => t.standardIds?.includes(s.id)).sort((a, b) => a.text.localeCompare(b.text));
-      for (const t of theirs) {
-        // A target tied to several of these standards (from before targets
-        // had one standard each) is listed once, under the first.
-        if (items.some((i) => i.id === t.id)) continue;
-        items.push({ id: t.id, label: t.text, group: s.code, standardId: s.id, searchText: `${t.text} ${s.code}` });
-      }
-    }
-    const picked = await openPickDialog({
-      title: `Choose ${w.many}`,
-      intro: `Only the ${w.many} that belong to ${mine.length === 1 ? "this standard" : "these standards"}.`,
-      items,
-      filter: mine.length > 1
-        ? {
-            label: "Standard",
-            options: [{ value: "", label: "All of these" }, ...mine.map((s) => ({ value: s.id, label: s.code }))],
-            value: "",
-            test: (item, value) => !value || item.standardId === value,
-          }
-        : null,
-      selected: record.targetIds,
-      emptyText: `None in your library for ${mine.length === 1 ? "this standard" : "these standards"} yet. Write one to start.`,
-    });
-    if (!picked) return;
-    record.targetIds = picked;
-    onChange();
+    if (!mine.length) return cantDo(`Pick a standard first, then choose its ${words().many} from your library.`);
+    const picked = await chooseTargets({ mine, targets, selected: record.targetIds, record });
+    if (picked) record.targetIds = picked;
+    onChange(); // also after a target was taken out of the library
   }
 
   fill(box,

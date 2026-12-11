@@ -10,13 +10,18 @@
 //   });
 //   // ids is the new selection, or null if cancelled.
 //
+// onRemoveItem(item): optional. Each item then has a × (on hover or focus)
+// that calls it; it answers null (nothing changed), { replace: null } (the
+// item is gone) or { replace: newItem } (newItem takes its place).
+//
 // Checked items stay checked even when a filter hides them.
 
 import { h, fill } from "./dom.js";
 
 let count = 0;
 
-export function openPickDialog({ title, intro = null, items, selected = [], filter = null, filters = null, searchPlaceholder = "Search", emptyText = "Nothing matches." }) {
+export function openPickDialog({ title, intro = null, items, selected = [], filter = null, filters = null, searchPlaceholder = "Search", emptyText = "Nothing matches.", onRemoveItem = null, removeLabel = (item) => `Remove ${item.label}` }) {
+  items = [...items];
   const allFilters = filters ?? (filter ? [filter] : []);
   return new Promise((resolve) => {
     const n = ++count;
@@ -75,11 +80,24 @@ export function openPickDialog({ title, intro = null, items, selected = [], filt
                   h("span", { class: "pick-label" }, item.label),
                   item.detail ? h("span", { class: "pick-detail" }, item.detail) : null,
                 ),
+                onRemoveItem ? h("button", { type: "button", class: "note-delete pick-remove", "aria-label": removeLabel(item), title: removeLabel(item), onclick: () => removeItem(item) }, "×") : null,
               );
             }),
           ),
         ),
       );
+    }
+    async function removeItem(item) {
+      const answer = await onRemoveItem(item);
+      if (!answer) return;
+      const at = items.indexOf(item);
+      const was = chosen.delete(item.id);
+      if (answer.replace) {
+        items.splice(at, 1, answer.replace);
+        if (was) chosen.add(answer.replace.id);
+      } else items.splice(at, 1);
+      render();
+      search.focus();
     }
     search.addEventListener("input", render);
     for (const select of selects) select.addEventListener("change", render);

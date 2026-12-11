@@ -5556,42 +5556,220 @@ input.plans-page-title-input:focus {
   }
 }
 
-/* Objectives on the cover */
-.cover-objectives {
-  margin: 0 0 var(--space-1);
-  padding-left: 0;
-  list-style: none;
+/* ── Learning goals tree (2026-12-11) ──
+   Standard → objectives → targets, on the cover and on the folder's
+   Learning goals page. Thin lines on the left show what belongs to what. */
+.cover-written dl.goals-dl {
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.cover-objective {
-  position: relative;
-  padding-right: 1.25rem;
-  margin-bottom: var(--space-1);
+.goals-dt {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
 }
 
-.cover-objective textarea {
-  width: 100%;
+.cover-written dd#u-goals {
+  border-bottom: 0;
+}
+
+/* Grows with its text (ui/dom.js autoGrow) */
+textarea.auto-grow {
+  field-sizing: content;
+  resize: none;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.goals-tree {
   font-size: var(--font-size-small);
-  border-color: transparent;
-  resize: vertical;
 }
 
-.cover-objective textarea:hover,
-.cover-objective textarea:focus {
-  border-color: var(--color-border-strong);
+.goals-tree ol,
+.goals-tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
-.cover-objective:hover .note-delete,
-.cover-objective:focus-within .note-delete {
-  opacity: 1;
+.goals-standard {
+  border-top: var(--border-width) solid var(--color-border);
+  padding: var(--space-1) 0 var(--space-2);
 }
 
-.cover-objective-covers {
+.goals-standard:first-child {
+  border-top: 0;
+}
+
+/* Text, then its × (shows on hover or focus) */
+.goals-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1);
+  align-items: start;
+}
+
+.goals-target .goals-row {
+  grid-template-columns: 1rem minmax(0, 1fr) auto;
+}
+
+.goals-row p {
   margin: 0;
 }
 
-.cover-none {
+.goals-code {
+  font-variant-numeric: tabular-nums;
+}
+
+.goals-standard-text {
+  color: var(--color-muted);
+}
+
+.goals-objectives {
+  margin-left: var(--space-2) !important;
+  padding-left: var(--space-2) !important;
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.goals-objective {
+  padding-top: var(--space-1);
+}
+
+.goals-targets {
+  margin-left: var(--space-3) !important;
+  padding-left: var(--space-1) !important;
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.goals-check {
+  padding-top: 4px;
+  color: var(--color-muted);
+}
+
+.goals-tree textarea {
+  width: 100%;
+  font: inherit;
+  border-color: transparent;
+  padding: 2px var(--space-1);
+}
+
+.goals-objective > .goals-row textarea {
+  font-weight: 600;
+}
+
+.goals-tree textarea:hover,
+.goals-tree textarea:focus,
+.goals-tree textarea.goals-new {
+  border-color: var(--color-border-strong);
+}
+
+.goals-tree textarea.goals-new:not(:focus) {
+  border-style: dashed;
+}
+
+.goals-remove.note-delete {
+  position: static;
   padding-top: 3px;
+}
+
+.goals-row:hover > .goals-remove,
+.goals-row:focus-within > .goals-remove {
+  opacity: 1;
+}
+
+.goals-add {
+  padding: var(--space-1) 0 0;
+}
+
+.goals-place {
+  margin: 2px 0 0 var(--space-1);
+}
+
+.goals-loose {
+  margin: var(--space-1) 0 0 var(--space-2);
+}
+
+.goals-loose > .label {
+  margin: 0;
+}
+
+.goals-unplaced {
+  margin-left: 0;
+  padding-top: var(--space-1);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.goals-tree > .small-button {
+  margin-top: var(--space-2);
+}
+
+/* The Learning goals page: the tree with the whole width */
+.goals-page {
+  max-width: 56rem;
+}
+
+.goals-page-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.goals-page-head h1 {
+  margin: 0;
+}
+
+.goals-page-folder {
+  font-size: 0.7em;
+  font-weight: normal;
+}
+
+.goals-page .goals-tree {
+  font-size: inherit;
+}
+
+/* The library's × (pick dialog) and the "take it out" dialogs */
+.pick-item:has(.pick-remove) {
+  grid-template-columns: auto 1fr auto;
+}
+
+.pick-remove.note-delete {
+  position: static;
+}
+
+.pick-item:hover .pick-remove,
+.pick-item:focus-within .pick-remove {
+  opacity: 1;
+}
+
+.target-out-text {
+  border-left: var(--border-width) solid var(--color-border-strong);
+  padding-left: var(--space-2);
+}
+
+.target-out-places {
+  max-height: 10rem;
+  overflow-y: auto;
+}
+
+.target-out-choices {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  align-items: baseline;
+}
+
+.target-out-choices dt button {
+  width: 100%;
+}
+
+.target-out-choices dd {
+  margin: 0;
+}
+
+textarea.chip-edit {
+  width: 100%;
 }
 
 /* ── Plans: the left panel on the shelf (2026-12-08) ──
