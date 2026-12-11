@@ -599,6 +599,11 @@ const GROUPS = [
       ["flags", "⚑", "Flags", "Your markers for student work"],
       ["labels", "●", "Color labels", "Marks on classwork, like rigor or focus"],
       ["grade-bands", "≡", "Grade bands", "Optional: names for groups of grades"],
+    ],
+  },
+  {
+    title: "Classroom",
+    sections: [
       ["jobs", "☐", "Jobs", "Classroom jobs that rotate each week"],
       ["table-jobs", "▣", "Table jobs", "One seat at every table, like “Reds get clay”"],
       ["seating", "⊞", "Seating charts", "Optional: who sits where"],
