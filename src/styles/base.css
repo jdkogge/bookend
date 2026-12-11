@@ -5211,8 +5211,9 @@ button.ftl-bar {
   border-top: var(--border-width) solid var(--color-border);
 }
 
-/* Each day: its do-now on the left, its exit ticket on the right, so
-   each kind stays on its own side even on days without the other. */
+/* Each day: its do-now against the day's left edge (start of class),
+   its exit ticket against the right edge (end of class), so each kind
+   stays on its own side even on days without the other. */
 .ftl-quick-day {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -5222,12 +5223,14 @@ button.ftl-bar {
 
 .ftl-quick-slot {
   display: flex;
+  justify-content: flex-end;
   gap: 1px;
   min-width: 0;
+  padding: 0 1px;
 }
 
 .ftl-quick-slot.is-left {
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 
 .ftl-quick-day button.ftl-square {

@@ -1,7 +1,7 @@
 // An open folder's timeline (2026-12-08): a column per class day, with
 // "Week N" every 5 days. Main classwork are bars; bars that overlap stack
 // into lanes. Do-nows and exit tickets sit in their own thin row of
-// lettered squares, a do-now (D) on the left of its day and an exit
+// lettered squares, a do-now (D) at the left edge of its day and an exit
 // ticket (E) on the right, so a month of daily checks doesn't crowd the bars.
 // Classwork with no day yet isn't on the timeline (it waits in the folder).
 //
