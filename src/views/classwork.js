@@ -2044,7 +2044,7 @@ function createView(showDetail, setPanels) {
     blankSheet.classList.toggle("is-first", !items.length);
     fill(
       sheetsBox,
-      quickCount ? h("div", { class: "pick-item sheets-head" }, toggle, h("label", { for: "show-quick" }, `Show quick checks (${quickCount})`)) : null,
+      quickCount ? h("div", { class: "pick-item sheets-head" }, toggle, h("label", { for: "show-quick" }, `Show do-nows and exit tickets (${quickCount})`)) : null,
       h("div", { class: "plans-pages" }, shown.map(sheet), blankSheet),
     );
     if (blankHadFocus) blankSheet.querySelector("input")?.focus();
