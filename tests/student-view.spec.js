@@ -58,12 +58,15 @@ test("student view keeps class-wide data and hides each student's", async ({ pag
   await page.keyboard.press("v");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("3A");
 
-  // Grades is gone: no tab, its shortcut says why, its address opens Schedule.
-  await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Grades" })).toBeHidden();
-  await page.keyboard.press("g");
-  await expect(page.locator(".toolbar-status")).toContainText("Hidden in student view");
-  await page.goto("/#/grades");
-  await expect(page).toHaveURL(/#\/calendar$/);
+  // Grades and Students are gone: no tab, their shortcuts say why, their
+  // addresses open Calendar.
+  for (const [name, key, route] of [["Grades", "g", "grades"], ["Students", "s", "classes"]]) {
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link", { name })).toBeHidden();
+    await page.keyboard.press(key);
+    await expect(page.locator(".toolbar-status")).toContainText("Hidden in student view");
+    await page.goto(`/#/${route}`);
+    await expect(page).toHaveURL(/#\/calendar$/);
+  }
 
   // It stays on after a reload.
   await page.reload();

@@ -87,7 +87,7 @@ test("the Day view lists each class in bell order; its name opens the Class view
   await expect(cv.getByRole("heading", { level: 2 })).toHaveText("4B");
   await page.keyboard.press("Escape");
   await expect(it.getByRole("heading", { level: 2 })).toHaveText(/Friday, December 4/);
-  await page.keyboard.press("t");
+  await page.keyboard.press("n"); // today ("now")
 
   // → skips the weekend: Friday, then Monday.
   await page.keyboard.press("ArrowRight");

@@ -1,16 +1,12 @@
 import { test, expect } from "@playwright/test";
+import { seedClass } from "./helpers.js";
 
 const box = (page) => page.getByRole("region", { name: "Jobs" });
 
 async function setup(page) {
   await page.clock.install({ time: new Date("2026-12-03T09:00:00") });
   await page.goto("/#/classes");
-  await page.evaluate(async () => {
-    const c = await import("/src/data/classes.js");
-    const k = await c.saveClass({ name: "3A", grade: "3" });
-    await c.addStudents(k.id, ["Ana", "Ben", "Cara", "Dev"]);
-    await c.setCurrentClassId(k.id);
-  });
+  await seedClass(page, { students: ["Ana", "Ben", "Cara", "Dev"], current: true });
 }
 
 test("jobs are added in Settings and rotate weekly through the roster", async ({ page }) => {

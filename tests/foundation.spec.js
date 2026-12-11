@@ -1,19 +1,18 @@
 import { test, expect } from "@playwright/test";
+import { heading, tab, openPage, waitForPage } from "./helpers.js";
 
-const heading = (page) => page.getByRole("heading", { level: 1 });
-
-test("the app opens to the schedule (the welcome box is tested in welcome.spec.js)", async ({ page }) => {
+test("the app opens to the calendar (the welcome box is tested in welcome.spec.js)", async ({ page }) => {
   await page.goto("/");
-  await expect(heading(page)).toHaveText("Schedule");
-  await expect(page.getByRole("link", { name: "Schedule" })).toHaveAttribute("aria-current", "page");
+  await expect(heading(page)).toHaveText("Calendar");
+  await expect(tab(page, "Calendar")).toHaveAttribute("aria-current", "page");
 });
 
-test("tabs are Schedule, Plans, Classes, Grades, Data; Setup is separate", async ({ page }) => {
+test("tabs are Calendar, Plans, Students, Grades, Data; Setup is separate", async ({ page }) => {
   await page.goto("/");
   const tabs = page.getByRole("navigation", { name: "Main" }).getByRole("link");
   // Check what screen readers hear (the glyphs are hidden from them).
   await expect(tabs).toHaveCount(5);
-  for (const [i, name] of ["Schedule", "Plans", "Classes", "Grades", "Data"].entries()) {
+  for (const [i, name] of ["Calendar", "Plans", "Students", "Grades", "Data"].entries()) {
     await expect(tabs.nth(i)).toHaveAccessibleName(name);
   }
   await page.getByRole("link", { name: "Setup", exact: true }).click();
@@ -47,19 +46,19 @@ test("? opens the shortcut cheat sheet and Esc closes it", async ({ page }) => {
   await expect(sheet).toBeHidden();
 });
 
-test("letter shortcuts switch pages", async ({ page }) => {
-  await page.goto("/#/calendar");
-  await expect(heading(page)).toHaveText("Schedule");
+test("letter shortcuts switch pages: each tab's first letter", async ({ page }) => {
+  await openPage(page, "calendar");
+  await expect(heading(page)).toHaveText("Calendar");
   await page.keyboard.press("p");
   await expect(heading(page)).toHaveText("Plans");
-  await page.keyboard.press("c");
-  await expect(heading(page)).toHaveText("Classes");
+  await page.keyboard.press("s");
+  await expect(heading(page)).toHaveText("Students");
   await page.keyboard.press("g");
   await expect(heading(page)).toHaveText("Grades");
   await page.keyboard.press(",");
   await expect(heading(page)).toHaveText("Setup");
-  await page.keyboard.press("s");
-  await expect(heading(page)).toHaveText("Schedule");
+  await page.keyboard.press("c");
+  await expect(heading(page)).toHaveText("Calendar");
 });
 
 test("Cmd/Ctrl shortcuts are left to the browser", async ({ page }) => {
@@ -71,19 +70,24 @@ test("Cmd/Ctrl shortcuts are left to the browser", async ({ page }) => {
 });
 
 test("toolbar shortcuts only work on their own page", async ({ page }) => {
-  await page.goto("/#/classes");
-
-  await expect(page.locator('[data-path="classes"]').first()).toHaveAttribute("aria-current", "page");
+  await openPage(page, "classes");
   await page.keyboard.press("n");
   const dialog = page.getByRole("dialog", { name: "New class" });
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  // On the schedule, N starts a new folder instead.
-  await page.keyboard.press("s");
+  // In Plans, N starts a new folder instead.
+  await page.keyboard.press("p");
+  await waitForPage(page, "classwork");
   await page.keyboard.press("n");
   await expect(heading(page)).toHaveText("Untitled folder");
   await expect(page.getByLabel("Title")).toBeFocused();
+  // In Calendar, N goes to today ("now"); folders are made only in Plans.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("c");
+  await waitForPage(page, "calendar");
+  await expect(page.locator(".toolbar").getByRole("button", { name: /Today/ })).toContainText("N");
+  await expect(page.locator(".toolbar").getByRole("button", { name: /New folder/ })).toHaveCount(0);
 });
 
 test("[ and ] hide panels, and it's remembered", async ({ page }) => {
@@ -102,9 +106,7 @@ test("[ and ] hide panels, and it's remembered", async ({ page }) => {
 });
 
 test("Esc leaves a text field so shortcuts work again", async ({ page }) => {
-  await page.goto("/#/classes");
-
-  await expect(page.locator('[data-path="classes"]').first()).toHaveAttribute("aria-current", "page");
+  await openPage(page, "classes");
   await page.keyboard.press("n");
   const dialog = page.getByRole("dialog", { name: "New class" });
   await dialog.getByLabel("Name").fill("3A");
@@ -114,8 +116,8 @@ test("Esc leaves a text field so shortcuts work again", async ({ page }) => {
   await expect(field).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(field).not.toBeFocused();
-  await page.keyboard.press("s");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Schedule");
+  await page.keyboard.press("c");
+  await expect(heading(page)).toHaveText("Calendar");
 });
 
 test("the cheat sheet groups each page's shortcuts, with nothing left over", async ({ page }) => {

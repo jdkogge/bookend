@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { ticketToGrade } from "./helpers.js";
 import { makePdf, PNG_4x2 } from "./fixtures/make-pdf.js";
 
 const options = (page) => page.locator("#page-student-list").getByRole("option");
@@ -8,25 +9,6 @@ const info = (page) => page.locator(".page-info");
 const nameBox = (page) => page.locator("#page-student");
 
 // A class of three and an exit ticket (quick 0-4 scale) given on Tuesday.
-async function setup(page) {
-  await page.clock.install({ time: new Date("2026-12-03T09:00:00") });
-  await page.goto("/#/grades");
-  await page.evaluate(async () => {
-    const c = await import("/src/data/classes.js");
-    const w = await import("/src/data/classwork.js");
-    const s = await import("/src/data/scheduling.js");
-    const k = await c.saveClass({ name: "3A", grade: "3" });
-    await c.addStudents(k.id, ["Ana", "Ben", "Cara"]);
-    const ticket = await w.createItem({ type: "exit-ticket", grade: "3" });
-    await w.saveItem({ ...ticket, title: "Exit ticket: color" });
-    await s.scheduleItem(ticket.id, [{ classId: k.id, date: "2026-12-01" }]);
-  });
-  await page.reload();
-  await expect(page.locator('[data-path="grades"]').first()).toHaveAttribute("aria-current", "page");
-  await page.getByRole("button", { name: /Exit ticket: color/ }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Exit ticket: color");
-}
-
 async function addFiles(page, files, { keep = true } = {}) {
   await page.keyboard.press("u");
   const dialog = page.getByRole("dialog", { name: /Add scans/ });
@@ -50,7 +32,7 @@ const drawn = (page) =>
 
 test("page keys show in the gray beside the page; Hide, and Don't show again (back on in Settings)", async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 1000 });
-  await setup(page);
+  await ticketToGrade(page);
   await addFiles(page, [pdf(["Ben", "Ana"])]);
   await expect.poll(() => drawn(page), { timeout: 10000 }).toBe(true);
   const keys = page.getByRole("complementary", { name: "Page keys" });
@@ -85,7 +67,7 @@ test("page keys show in the gray beside the page; Hide, and Don't show again (ba
 
 test("a page too wide for keys beside it shows them on one line under the film strip", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await setup(page);
+  await ticketToGrade(page);
   await addFiles(page, [{ name: "wide.png", mimeType: "image/png", buffer: PNG_4x2 }]);
   await expect.poll(() => page.locator(".page-canvas").evaluate((c) => !c.hidden && c.width > 50), { timeout: 10000 }).toBe(true);
   await expect(page.getByRole("complementary", { name: "Page keys" })).toBeHidden();

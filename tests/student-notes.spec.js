@@ -1,16 +1,12 @@
 import { test, expect } from "@playwright/test";
+import { seedClass, openStudent } from "./helpers.js";
 
 async function setup(page) {
   await page.clock.install({ time: new Date("2026-12-03T09:00:00") });
   await page.goto("/#/classes");
-  await page.evaluate(async () => {
-    const c = await import("/src/data/classes.js");
-    const k = await c.saveClass({ name: "3A", grade: "3" });
-    await c.addStudents(k.id, ["Ana", "Ben"]);
-    await c.setCurrentClassId(k.id);
-  });
+  await seedClass(page, { students: ["Ana", "Ben"], current: true });
   await page.reload();
-  await page.getByRole("button", { name: /^Ana/ }).click();
+  await openStudent(page, "Ana");
 }
 
 test("about note autosaves and stays while typing; dated notes with check-in", async ({ page }) => {

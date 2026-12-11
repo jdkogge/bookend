@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { waitForPage } from "./helpers.js";
 
 // Grading options: curves, a minimum score, and what missing work counts as.
 
@@ -113,6 +114,7 @@ test("Setup → Grading: missing work and a minimum change Data and export; chec
 test("Shift+C curves one piece of classwork in the Assignment view; Undo removes it", async ({ page }) => {
   await setup(page);
   await page.reload();
+  await waitForPage(page, "data"); // so the key goes to the page
   // Not in the Assignment view: it says why.
   await page.keyboard.press("Shift+C");
   await expect(page.getByRole("status").filter({ hasText: "Assignment view" }).first()).toBeVisible();

@@ -7,7 +7,7 @@ const BUILT = "http://localhost:5198/";
 
 test("after one visit, the built app opens with no internet", async ({ page, context }) => {
   await page.goto(BUILT);
-  // A first visit opens Schedule with the welcome box (this port has no test storage).
+  // A first visit opens Calendar with the welcome box (this port has no test storage).
   const welcome = page.getByRole("dialog", { name: "Welcome to Bookended" });
   await expect(welcome).toBeVisible();
   await page.keyboard.press("Escape");
@@ -19,9 +19,9 @@ test("after one visit, the built app opens with no internet", async ({ page, con
 
   await context.setOffline(true);
   await page.reload();
-  await expect(page.getByRole("link", { name: "Schedule" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Calendar" })).toBeVisible();
   await page.goto(`${BUILT}#/classes`);
-  await expect(page.getByRole("heading", { name: "Classes" }).first()).toBeAttached();
+  await expect(page.getByRole("heading", { name: "Students" }).first()).toBeAttached();
   await context.setOffline(false);
 });
 

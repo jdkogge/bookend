@@ -28,7 +28,7 @@ To start a step, clear the conversation (/clear) and say:
 
 ## Steps
 
-- [ ] 1. Page order and Students. Tabs can be dragged to reorder in the
+- [x] 1. Page order and Students. Tabs can be dragged to reorder in the
   header (plus a ↑/↓ list in Setup, so it works from the keyboard;
   remembered). Classes is renamed Students; the whole tab hides in student
   view. Also: make tests/helpers.js and move the repeated steps from the

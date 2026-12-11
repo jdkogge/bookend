@@ -10,9 +10,9 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test("a first visit opens Schedule with the welcome box, which links to About", async ({ page }) => {
+test("a first visit opens Calendar with the welcome box, which links to About", async ({ page }) => {
   await page.goto("/");
-  await expect(page).toHaveTitle(/^Schedule/);
+  await expect(page).toHaveTitle(/^Calendar/);
   const welcome = page.getByRole("dialog", { name: "Welcome to Bookended" });
   await expect(welcome).toBeVisible();
   await welcome.getByRole("link", { name: "About Bookended" }).click();
@@ -20,7 +20,7 @@ test("a first visit opens Schedule with the welcome box, which links to About", 
   await expect(page.getByText("Your data stays with you")).toBeVisible();
   await expect(page.getByText(/Notes like this|-->/)).toHaveCount(0); // notes in the file aren’t shown
   await page.getByRole("button", { name: "Open Bookended" }).click();
-  await expect(page).toHaveTitle(/^Schedule/);
+  await expect(page).toHaveTitle(/^Calendar/);
   await page.reload();
   await expect(page.locator("dialog[open]")).toHaveCount(0); // the welcome box shows once
 });

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { ticketToGrade } from "./helpers.js";
 import { makePdf } from "./fixtures/make-pdf.js";
 
 const grid = (page) => page.getByRole("table", { name: "Grades" });
@@ -18,24 +19,6 @@ const savedFlags = (page) =>
   });
 
 // A class of three and an exit ticket (quick 0-4 scale) given on Tuesday.
-async function setup(page) {
-  await page.clock.install({ time: new Date("2026-12-03T09:00:00") });
-  await page.goto("/#/grades");
-  await page.evaluate(async () => {
-    const c = await import("/src/data/classes.js");
-    const w = await import("/src/data/classwork.js");
-    const s = await import("/src/data/scheduling.js");
-    const k = await c.saveClass({ name: "3A", grade: "3" });
-    await c.addStudents(k.id, ["Ana", "Ben", "Cara"]);
-    const ticket = await w.createItem({ type: "exit-ticket", grade: "3" });
-    await w.saveItem({ ...ticket, title: "Exit ticket: color" });
-    await s.scheduleItem(ticket.id, [{ classId: k.id, date: "2026-12-01" }]);
-  });
-  await page.reload();
-  await page.getByRole("button", { name: /Exit ticket: color/ }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Exit ticket: color");
-}
-
 test("a new workspace starts with four flags to rename", async ({ page }) => {
   await page.goto("/#/settings/flags");
   const list = page.getByRole("list", { name: "Flags" });
@@ -45,7 +28,7 @@ test("a new workspace starts with four flags to rename", async ({ page }) => {
 });
 
 test("F then a number flags the student; again removes it; numbers still grade", async ({ page }) => {
-  await setup(page);
+  await ticketToGrade(page);
   await page.keyboard.press("f");
   await expect(page.locator(".toolbar-status")).toContainText("1 Needs conversation");
   await page.keyboard.press("3");
@@ -78,7 +61,7 @@ test("F then a number flags the student; again removes it; numbers still grade",
 });
 
 test("show only flagged students; arrows skip the others", async ({ page }) => {
-  await setup(page);
+  await ticketToGrade(page);
   await page.keyboard.press("f");
   await page.keyboard.press("1");
   await page.keyboard.press("ArrowDown");
@@ -99,7 +82,7 @@ test("show only flagged students; arrows skip the others", async ({ page }) => {
 });
 
 test("pages: flags show in the film strip, and the filter shows just those pages", async ({ page }) => {
-  await setup(page);
+  await ticketToGrade(page);
   await page.keyboard.press("u");
   const dialog = page.getByRole("dialog", { name: /Add scans/ });
   await dialog.locator('input[type="file"]').setInputFiles([{ name: "stack.pdf", mimeType: "application/pdf", buffer: makePdf(["Ben", "Ana", "Cara"]) }]);
@@ -125,7 +108,7 @@ test("pages: flags show in the film strip, and the filter shows just those pages
 });
 
 test("rename, recolor, reorder, and delete flags in Settings", async ({ page }) => {
-  await setup(page);
+  await ticketToGrade(page);
   await page.keyboard.press("f");
   await page.keyboard.press("2"); // Ana: Misconception
   await expect.poll(() => savedFlags(page)).toEqual({ Ana: ["Misconception"] });

@@ -95,7 +95,7 @@ test("navigate weeks, jump to today, and switch to month and back", async ({ pag
   await withUnit(page);
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("heading", { name: "Week of Dec 7" })).toBeVisible();
-  await page.keyboard.press("t");
+  await page.keyboard.press("n"); // today ("now")
   await expect(page.getByRole("heading", { name: "Week of Nov 30" })).toBeVisible();
   await page.keyboard.press("v");
   await expect(page.getByRole("heading", { name: "December 2026" })).toBeVisible();

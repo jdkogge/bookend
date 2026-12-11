@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { ticketToGrade } from "./helpers.js";
 import { makePdf, PNG_4x2 } from "./fixtures/make-pdf.js";
 
 const options = (page) => page.locator("#page-student-list").getByRole("option");
@@ -8,25 +9,6 @@ const info = (page) => page.locator(".page-info");
 const nameBox = (page) => page.locator("#page-student");
 
 // A class of three and an exit ticket (quick 0-4 scale) given on Tuesday.
-async function setup(page) {
-  await page.clock.install({ time: new Date("2026-12-03T09:00:00") });
-  await page.goto("/#/grades");
-  await page.evaluate(async () => {
-    const c = await import("/src/data/classes.js");
-    const w = await import("/src/data/classwork.js");
-    const s = await import("/src/data/scheduling.js");
-    const k = await c.saveClass({ name: "3A", grade: "3" });
-    await c.addStudents(k.id, ["Ana", "Ben", "Cara"]);
-    const ticket = await w.createItem({ type: "exit-ticket", grade: "3" });
-    await w.saveItem({ ...ticket, title: "Exit ticket: color" });
-    await s.scheduleItem(ticket.id, [{ classId: k.id, date: "2026-12-01" }]);
-  });
-  await page.reload();
-  await expect(page.locator('[data-path="grades"]').first()).toHaveAttribute("aria-current", "page");
-  await page.getByRole("button", { name: /Exit ticket: color/ }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Exit ticket: color");
-}
-
 async function addFiles(page, files, { keep = true } = {}) {
   await page.keyboard.press("u");
   const dialog = page.getByRole("dialog", { name: /Add scans/ });
@@ -48,7 +30,7 @@ const drawn = (page) =>
   });
 
 test("add a PDF: pages show large, with a film strip", async ({ page }) => {
-  await setup(page);
+  await ticketToGrade(page);
   await addFiles(page, [pdf(["Ben", "Ana", "Ana p2"])]);
   await expect(strip(page)).toHaveCount(3);
   await expect(info(page)).toContainText("Page 1 of 3");
@@ -60,7 +42,7 @@ test("add a PDF: pages show large, with a film strip", async ({ page }) => {
 });
 
 test("name pages by typing, with suggestions; = for a second page of the same student", async ({ page }) => {
-  await setup(page);
+  await ticketToGrade(page);
   await addFiles(page, [pdf(["Ben", "Ana", "Ana p2"])]);
   await expect(strip(page)).toHaveCount(3);
   await page.keyboard.press("Enter");
@@ -86,7 +68,7 @@ test("name pages by typing, with suggestions; = for a second page of the same st
 });
 
 test("grade from the pages: the page's student is graded, then on to the next student", async ({ page }) => {
-  await setup(page);
+  await ticketToGrade(page);
   await addFiles(page, [pdf(["Ben", "Ana", "Ana p2"])]);
   await page.keyboard.press("3");
   await expect(page.locator(".toolbar-status")).toContainText("Name this page first");
@@ -124,7 +106,7 @@ test("grade from the pages: the page's student is graded, then on to the next st
 });
 
 test("rotate and hide pages, several at once", async ({ page }) => {
-  await setup(page);
+  await ticketToGrade(page);
   await addFiles(page, [pdf(["one", "blank", "two", "blank"])]);
   await expect(strip(page)).toHaveCount(4);
   await page.keyboard.press("Shift+ArrowRight"); // pages 1 and 2 selected
@@ -148,7 +130,7 @@ test("rotate and hide pages, several at once", async ({ page }) => {
 });
 
 test("photos are added too, and files that can't be opened are explained", async ({ page }) => {
-  await setup(page);
+  await ticketToGrade(page);
   await addFiles(page, [
     { name: "pot.png", mimeType: "image/png", buffer: PNG_4x2 },
     { name: "IMG_0001.HEIC", mimeType: "image/heic", buffer: Buffer.from("not really a photo") },
@@ -161,7 +143,7 @@ test("photos are added too, and files that can't be opened are explained", async
 });
 
 test("scans not kept in the app: the file is asked for again after a reload", async ({ page }) => {
-  await setup(page);
+  await ticketToGrade(page);
   await addFiles(page, [pdf(["Ben", "Ana"], "period3.pdf")], { keep: false });
   await expect(strip(page)).toHaveCount(2);
   await expect(page.getByText("kept on your computer, not in the app")).toBeVisible();
@@ -175,7 +157,7 @@ test("scans not kept in the app: the file is asked for again after a reload", as
 });
 
 test("scans are in backups, and deleting the classwork removes them", async ({ page }) => {
-  await setup(page);
+  await ticketToGrade(page);
   await addFiles(page, [pdf(["Ben"])]);
   await expect(strip(page)).toHaveCount(1);
   const backup = await page.evaluate(async () => {
@@ -195,7 +177,7 @@ test("scans are in backups, and deleting the classwork removes them", async ({ p
 });
 
 test("a backup with scans restores them, pages and all", async ({ page }) => {
-  await setup(page);
+  await ticketToGrade(page);
   await addFiles(page, [pdf(["Ben", "Ana"])]);
   await expect(strip(page)).toHaveCount(2);
   await page.evaluate(async () => {
@@ -226,7 +208,7 @@ test("PDFs still draw in browsers a version behind (e.g. Safari 18)", async ({ p
       return new RealWorker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })), { type: "module" });
     };
   }, removeNewFeatures);
-  await setup(page);
+  await ticketToGrade(page);
   expect(await page.evaluate(() => typeof Map.prototype.getOrInsertComputed)).toBe("undefined");
   await addFiles(page, [pdf(["Ben", "Ana"])]);
   await expect(strip(page)).toHaveCount(2);
@@ -234,7 +216,7 @@ test("PDFs still draw in browsers a version behind (e.g. Safari 18)", async ({ p
 });
 
 test("full screen (Shift+F): just the work and a thin bar; grading keys still work; Esc leaves", async ({ page }) => {
-  await setup(page);
+  await ticketToGrade(page);
   await addFiles(page, [pdf(["Ben", "Ana"])]);
   await page.keyboard.press("Enter");
   await page.keyboard.type("ben");
@@ -266,7 +248,7 @@ test("full screen (Shift+F): just the work and a thin bar; grading keys still wo
 test("a Full screen button beside the student box goes in and out of full screen", async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await setup(page);
+  await ticketToGrade(page);
   await addFiles(page, [pdf(["Ben", "Ana"])]);
   // Beside the student box: in the header, or on the page line in full screen.
   const bar = page.locator(".grades");

@@ -1,34 +1,12 @@
 import { test, expect } from "@playwright/test";
+import { heading, addClassByHand as addClass, paste, undoKey } from "./helpers.js";
 
-const heading = (page) => page.getByRole("heading", { level: 1 });
 const roster = (page) => page.locator(".roster");
 const studentPanel = (page) => page.getByRole("complementary", { name: "Student" });
 
-async function addClass(page, name, grade, room = "") {
-  await page.keyboard.press("n");
-  const dialog = page.getByRole("dialog", { name: "New class" });
-  await dialog.getByLabel("Name").fill(name);
-  await dialog.getByLabel("Grade level").selectOption({ label: grade });
-  if (room) await dialog.getByLabel(/Room or note/).fill(room);
-  await dialog.getByLabel("Name").press("Enter");
-  await expect(dialog).toBeHidden();
-  await expect(heading(page)).toHaveText(name);
-}
-
-// Simulate pasting text into the focused field.
-async function paste(page, text) {
-  await page.evaluate((text) => {
-    const data = new DataTransfer();
-    data.setData("text/plain", text);
-    document.activeElement.dispatchEvent(
-      new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }),
-    );
-  }, text);
-}
-
 test.beforeEach(async ({ page }) => {
   await page.goto("/#/classes");
-  await expect(heading(page)).toHaveText("Classes");
+  await expect(heading(page)).toHaveText("Students");
 });
 
 test("add a class, then type students one at a time", async ({ page }) => {
@@ -155,7 +133,7 @@ test("⌫ deletes the open class when no student is selected", async ({ page }) 
   await expect(left.getByRole("button", { name: /^3A/ })).toHaveCount(0);
 
   // Undo brings it back with its roster.
-  await page.keyboard.press(process.platform === "darwin" ? "Meta+z" : "Control+z");
+  await page.keyboard.press(undoKey);
   await expect(left.getByRole("button", { name: /^3A/ })).toHaveCount(1);
 });
 
