@@ -100,12 +100,16 @@ textarea { font: inherit; font-size: var(--font-size-small); width: 100%; backgr
 /* ── Heading ── */
 .t-head { flex: none; margin-bottom: var(--space-2); }
 .t-head h2 { font-size: 1.25rem; font-weight: normal; display: inline; }
+.t-head .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .t-head .sub { font-size: var(--font-size-small); color: var(--color-muted); }
 .t-head .mode { margin-left: var(--space-2); }
 
 /* ── Two columns: timeline (whole class, always fits) | script (scrolls) ── */
 .cols { flex: 1; min-height: 0; display: flex; gap: var(--space-3); }
-.tl-col { width: 15.5rem; flex: none; display: flex; flex-direction: column; padding-bottom: var(--space-2); }
+.left { width: 13rem; flex: none; display: flex; flex-direction: column; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); background: var(--color-shade); border-right: 1px solid var(--color-border); }
+.left.off { width: 2rem; padding: var(--space-2) 0; align-items: center; }
+.panel-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: var(--space-1); }
+.panel-toggle { border-color: transparent; color: var(--color-muted); font-size: 1.125rem; line-height: 1; padding: 0 var(--space-1); }
 .tl { position: relative; flex: 1; min-height: 0; }
 .tl-total { flex: none; font-size: var(--font-size-label); margin-top: var(--space-1); }
 .tl-total.off { color: var(--color-accent); }
@@ -113,13 +117,14 @@ textarea { font: inherit; font-size: var(--font-size-small); width: 100%; backgr
 .tl .tickline { position: absolute; left: 2.6rem; right: 0; border-top: 1px dotted var(--color-border); }
 .tl .blk { position: absolute; border: 1px solid var(--color-border-strong); background: var(--color-bg); overflow: hidden;
   font-size: 0.7rem; line-height: 1.15; padding: 1px 3px; cursor: pointer; white-space: nowrap; text-overflow: ellipsis; }
-.tl .sec { left: 2.8rem; width: 7.2rem; }
-.tl .sec .m { float: right; font-variant-numeric: tabular-nums; }
+.tl .sec { left: 2.8rem; right: 0; }
+.tl .sec { display: flex; gap: 4px; }
+.tl .sec .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tl .sec .m { flex: none; font-variant-numeric: tabular-nums; }
 .tl .sec.transition { font-style: italic; border-style: dashed; }
-.tl .stp { left: 10.2rem; right: 0; color: var(--color-muted); margin-top: -1px; }
-.tl .blk.thin { color: transparent; }
 .tl .blk:hover { background: var(--color-hover); }
 .tl .blk.sel { border: 2px solid var(--color-accent); z-index: 2; }
+.tl .blk.thin .m { display: none; }
 .tl .past { position: absolute; left: 2.8rem; right: 0; top: 0; background: var(--color-past); pointer-events: none; z-index: 3; }
 .tl .now { position: absolute; left: 0; right: 0; border-top: 2px solid var(--color-accent); z-index: 4; pointer-events: none; }
 .tl .now span { position: absolute; left: 0; top: -0.6rem; background: var(--color-bg); color: var(--color-accent); font-size: 0.7rem; padding-right: 2px; line-height: 1.1; }
@@ -172,7 +177,7 @@ textarea { font: inherit; font-size: var(--font-size-small); width: 100%; backgr
   <h1>Mockup: Teach (step 3)</h1>
   <p>A new page, <strong>Teach</strong> (<kbd>T</kbd>): the script for one class on one day. Left, the whole class as a timeline that always fits on screen
   (sections, and the steps inside them, sized by their minutes), with a <em>now</em> line. Right, the script itself, which scrolls.
-  Click inside the box, then try: <kbd>↑</kbd>/<kbd>↓</kbd> step, <kbd>⇧↑</kbd>/<kbd>⇧↓</kbd> section, <kbd>N</kbd> now,
+  Click inside the box, then try: <kbd>[</kbd> hide or show the timeline, <kbd>↑</kbd>/<kbd>↓</kbd> step, <kbd>⇧↑</kbd>/<kbd>⇧↓</kbd> section, <kbd>N</kbd> now,
   <kbd>Enter</kbd> or double-click to change a step’s words (<kbd>Esc</kbd> done), <kbd>←</kbd>/<kbd>→</kbd> other classes today.</p>
   <div class="controls">
     <span class="label">Start on</span>
@@ -212,7 +217,7 @@ textarea { font: inherit; font-size: var(--font-size-small); width: 100%; backgr
     <ol>
       <li><strong>Opening.</strong> <kbd>T</kbd> (or the Teach tab) opens the class going on now by the computer’s clock, else the next one today, else the day’s first; a class’s name on the Calendar opens it here for that class and day. Any day can be opened ahead to prepare it (<kbd>⇧←</kbd>/<kbd>⇧→</kbd> this class’s other meetings). Teach comes second in the tabs; they can still be dragged.</li>
       <li><strong>Heading.</strong> The day’s title (written by the teacher, like “Glow, grow, change”), then class · period · date · start–end · minutes, and the folder and its day. The script belongs to that folder day (step 4), so it comes back the next time the folder is taught.</li>
-      <li><strong>Timeline (left).</strong> The whole class always fits top to bottom, so a 2-minute conclusion is a thin slice and feedback is a tall one. Two lanes: sections (big blocks, transitions dashed and in italics) and the steps inside them (small blocks). Clock times every 5 minutes. Under it, “46 of 46 min ✓”, or “48 of 46 min · 2 over” when the minutes don’t add up. Clicking a block takes the script to it. In step 4 these are the blocks you drag and resize.</li>
+      <li><strong>Timeline (left panel).</strong> The whole class always fits top to bottom, so a 2-minute conclusion is a thin slice and feedback is a tall one. Only the sections show (transitions dashed and in italics); the section you’re in is outlined. Clock times every 5 minutes. Under it, “46 of 46 min ✓”, or “48 of 46 min · 2 over” when the minutes don’t add up. Clicking a section takes the script to it. It’s a normal left panel: ‹ or <kbd>[</kbd> folds it to a thin strip, remembered like the other pages’ panels. In step 4 these are the blocks you drag and resize.</li>
       <li><strong>Now line.</strong> While the class is going on, a line in the highlight color crosses the timeline at the clock time; what’s past is shaded. In the script the step going on now gets a thick left edge and “now · 1 min left”, and the script scrolls to keep it in view (unless you scroll away yourself; <kbd>N</kbd> brings it back). Before or after class there is no line.</li>
       <li><strong>Script (right).</strong> Each section has its minutes and clock times and, when it was started from the day’s classwork, says so (“from Do-now: Warm-up 6”). Each step is a box with its minutes and times. Inside, lines can be indented (like nested bullets), and each line has a kind, shown as a small word in the margin so the page reads quickly:
         <ul>
@@ -224,20 +229,20 @@ textarea { font: inherit; font-size: var(--font-size-small); width: 100%; backgr
           <li><strong>PAUSE</strong> and <strong>NOTE</strong> (a reminder, in capitals).</li>
         </ul>
         A step can also carry a button, like <em>Class check…</em>, that opens what it needs.</li>
-      <li><strong>Right panel.</strong> Documents (the slips to print: the day’s quick checks are filled in, others can be added) and Preparation, both checklists ticked as they’re done; then Materials (the same checklists as Plans), Jobs this week, Check in · private, and Day note, all moved from the Calendar’s Class view.</li>
+      <li><strong>Right panel.</strong> <em>Documents</em> for this class: the slips to print (the day’s quick checks are filled in, others can be added), with Print slips… for just this class (step 5), so you can print and cut one class’s slips, then move to the next. <em>Preparation</em>: one list that merges the classwork’s materials from Plans with the script’s own preparation (colors on tables, schedule on the board…). Ticks on both are kept per class meeting, so 5th grade’s ticks never show as done for 7th grade. Then Jobs this week, Check in · private, and Day note, all moved from the Calendar’s Class view.</li>
       <li><strong>A day with no script yet</strong> offers to start from the day’s classwork (one section per piece, minutes split evenly to change later), from another day’s script, or blank.</li>
-      <li><strong>Student view</strong> hides the script and the right panel and shows only the agenda, big: section, start time, minutes, the current one marked. It can be projected as the class’s schedule.</li>
+      <li><strong>Student view</strong> hides the script and the right panel and shows only the agenda, big: section, start time, minutes, the current one marked. It can be projected as the class’s schedule. The agenda is also a slide: when Make slides… moves here in step 5, “Agenda” is one of its choices, for this class.</li>
       <li><strong>Keys.</strong> <kbd>T</kbd> Teach (from anywhere); <kbd>←</kbd>/<kbd>→</kbd> previous/next class today; <kbd>⇧←</kbd>/<kbd>⇧→</kbd> this class’s previous/next meeting; <kbd>N</kbd> now; <kbd>↑</kbd>/<kbd>↓</kbd> step, <kbd>⇧↑</kbd>/<kbd>⇧↓</kbd> section; <kbd>Enter</kbd> change a step; <kbd>K</kbd> class check; <kbd>⇧P</kbd> Print… (step 5).</li>
     </ol>
   </section>
   <section>
-    <h2 class="label">Questions for you</h2>
+    <h2 class="label">Decided (Jesse, 2026-12-11)</h2>
     <ol>
-      <li>Timeline that always fits, beside a script that scrolls: does that work, or would you rather have one column where each block holds its own text (taller, and you scroll the timeline too)?</li>
-      <li>Are the line kinds right (Say, Cue, Do, CFU, Job, Pause, Note)? Anything missing, or too many?</li>
-      <li>Ticks on Documents and Preparation: start fresh for each class meeting (so 5th grade’s ticks don’t show as done for 7th grade), or shared by the day?</li>
-      <li>Preparation and Materials: keep them separate (Materials comes from Plans and goes with the classwork; Preparation goes with the script), or merge them into one list here?</li>
-      <li>Student view showing the agenda: yes, or hide Teach entirely in student view (like Students)?</li>
+      <li>The timeline shows sections only (no steps lane) and lives in a left panel that can be folded away.</li>
+      <li>The line kinds are right: Say, Cue, Do, CFU, Job, Pause, Note.</li>
+      <li>Documents and Preparation are per class: slips are printed one class at a time, and ticks are kept per class meeting.</li>
+      <li>Preparation and Materials are one list.</li>
+      <li>Student view shows the agenda; the agenda can also be made as a slide with the other slides.</li>
     </ol>
   </section>
 </div>
@@ -306,7 +311,8 @@ let clock = 17;         // minutes into class (teaching now)
 let sel = { s: 2, t: 2 };
 let editing = false;
 let message = "";
-let built = null;       // sections made from "start from classwork" on the empty day
+let built = null;
+let panelOpen = true;   // the timeline panel ([ hides it, remembered like other panels)       // sections made from "start from classwork" on the empty day
 const app = document.getElementById("app");
 const bar = document.getElementById("bar");
 const body = document.getElementById("body");
@@ -365,7 +371,7 @@ function heading() {
     : live() ? `<span class="label mode" style="color:var(--color-accent)">● In class</span>` : "";
   return `<div class="t-head"><h2>${title}</h2>${mode}
     <div class="sub">${c.name} · ${c.period} · ${date} · <span class="num">${fmt(c.start)}–${fmt(c.start + c.len)}</span> · ${c.len} min ·
-    Clay figures, day 6 of 8 <span title="This script belongs to day 6 of the folder and comes back the next time it’s taught">(script for day 6)</span></div></div>`;
+    <span title="This script belongs to day 6 of the folder and comes back the next time it’s taught">Clay figures, day 6 of 8</span></div></div>`;
 }
 
 function timeline(L) {
@@ -373,17 +379,15 @@ function timeline(L) {
   let html = "";
   for (let m = 0; m <= c.len; m += 5) html += `<div class="tick num" data-m="${m}">${fmt(c.start + m)}</div><div class="tickline" data-m="${m}"></div>`;
   L.forEach((s, si) => {
-    html += `<div class="blk sec${s.transition ? " transition" : ""}${sel.s === si && sel.t == null ? " sel" : ""}" data-s="${si}" data-at="${s.at}" data-min="${s.min}" title="${s.title} · ${s.min} min"><span class="m">${s.min}</span>${s.title}</div>`;
-    s.steps.forEach((st, ti) => {
-      const first = st.lines[0] ? st.lines[0].text.replace(/\{([^}]+)\}/g, "$1") : "";
-      html += `<div class="blk stp${sel.s === si && sel.t === ti ? " sel" : ""}" data-s="${si}" data-t="${ti}" data-at="${st.at}" data-min="${st.min}" title="${st.min} min · ${first}">${first}</div>`;
-    });
+    html += `<div class="blk sec${s.transition ? " transition" : ""}${sel.s === si ? " sel" : ""}" data-s="${si}" data-at="${s.at}" data-min="${s.min}" title="${s.title} · ${s.min} min"><span class="n">${s.title}</span><span class="m">${s.min}</span></div>`;
   });
   if (live()) html += `<div class="past" data-past></div><div class="now" data-now><span class="num">${fmt(c.start + clock)}</span></div>`;
   const total = L.reduce((a, s) => a + s.min, 0);
   const off = total !== c.len;
-  return `<div class="tl-col"><div class="tl" id="tl" aria-label="Timeline">${html}</div>
-    <div class="tl-total label num${off ? " off" : ""}">${total} of ${c.len} min ${off ? `· ${Math.abs(total - c.len)} ${total > c.len ? "over" : "left"}` : "✓"}</div></div>`;
+  if (!panelOpen) return `<aside class="left off"><button type="button" class="panel-toggle" data-act="panel" aria-label="Show left panel">›</button></aside>`;
+  return `<aside class="left"><div class="panel-head"><h2 class="label">Timeline</h2><button type="button" class="panel-toggle" data-act="panel" aria-label="Hide left panel">‹</button></div>
+    <div class="tl" id="tl" aria-label="Timeline">${html}</div>
+    <div class="tl-total label num${off ? " off" : ""}">${total} of ${c.len} min ${off ? `· ${Math.abs(total - c.len)} ${total > c.len ? "over" : "left"}` : "✓"}</div></aside>`;
 }
 
 // Sizes the timeline to the space it has (the whole class always fits).
@@ -395,7 +399,7 @@ function placeTimeline() {
   const ppm = (tl.clientHeight - pad * 2) / c.len;
   const y = (m) => pad + m * ppm;
   tl.querySelectorAll("[data-m]").forEach((e) => (e.style.top = y(+e.dataset.m) + "px"));
-  tl.querySelectorAll(".blk").forEach((e) => { e.style.top = y(+e.dataset.at) + "px"; e.style.height = (+e.dataset.min * ppm + 1) + "px"; e.classList.toggle("thin", +e.dataset.min * ppm < 13); });
+  tl.querySelectorAll(".blk").forEach((e) => { e.style.top = y(+e.dataset.at) + "px"; e.style.height = (+e.dataset.min * ppm + 1) + "px"; e.classList.toggle("thin", +e.dataset.min * ppm < 26); });
   const now = tl.querySelector("[data-now]");
   if (now) { now.style.top = y(clock) + "px"; tl.querySelector("[data-past]").style.height = y(clock) + "px"; }
 }
@@ -421,11 +425,11 @@ function script(L) {
 function rightPanel() {
   const ck = (label, done) => `<li class="check${done ? " done" : ""}"><input type="checkbox" id="c${label.length}${label[0]}"${done ? " checked" : ""}><label for="c${label.length}${label[0]}">${label}</label></li>`;
   return `<aside class="right">
-    <section><h3 class="label">Documents <span class="add">+</span></h3><ul class="plain">
-      ${ck("Do-now slip (Warm-up 6)", true)}${ck("Success criteria slip", false)}${ck("Feedback slip", false)}</ul></section>
+    <section><h3 class="label">Documents · ${cls().name.split(" –")[0]} <span class="add">+</span></h3><ul class="plain">
+      ${ck("Do-now slip (Warm-up 6)", screen === "teach")}${ck("Success criteria slip", false)}${ck("Feedback slip", false)}</ul>
+      <button type="button" disabled title="Step 5" style="margin-top:var(--space-1)">Print slips…</button></section>
     <section><h3 class="label">Preparation <span class="add">+</span></h3><ul class="plain">
-      ${ck("Colors on tables", false)}${ck("Slides with jobs and flow", true)}${ck("Schedule on the whiteboard, with times", false)}${ck("Example slips and sleeves up front", false)}</ul></section>
-    <section><h3 class="label">Materials</h3><ul class="plain">${ck("Artwork trays", true)}${ck("Clear sleeves, one each", false)}${ck("Plastic bags for drying", false)}</ul></section>
+      ${ck("Artwork trays", screen === "teach")}${ck("Clear sleeves, one each", false)}${ck("Plastic bags for drying", false)}${ck("Colors on tables", false)}${ck("Slides with jobs and flow", screen === "teach")}${ck("Schedule on the whiteboard, with times", false)}${ck("Example slips and sleeves up front", false)}</ul></section>
     <section><h3 class="label">Jobs · this week</h3><ul class="plain small">
       ${Object.entries(JOBS).map(([j, n]) => `<li>${j}: ${n || '<span class="muted">nobody yet</span>'}</li>`).join("")}</ul></section>
     <section class="private"><h3 class="label">Check in · private</h3><ul class="plain small"><li>Jun H. <span class="muted">· restarted twice</span></li><li>Ava P. <span class="muted">· absent last time</span></li></ul></section>
@@ -463,7 +467,7 @@ function render({ follow } = {}) {
   const L = layout();
   if (follow === true && !editing && nowStep(L)) sel = nowStep(L);
   const keepScroll = document.getElementById("script")?.scrollTop;
-  body.innerHTML = `<div class="main">${heading()}<div class="cols">${timeline(L)}${script(L)}</div></div>${rightPanel()}`;
+  body.innerHTML = `${timeline(L)}<div class="main">${heading()}<div class="cols">${script(L)}</div></div>${rightPanel()}`;
   placeTimeline();
   const sc = document.getElementById("script");
   if (keepScroll != null) sc.scrollTop = keepScroll;
@@ -523,6 +527,7 @@ function doAct(act) {
     if (to < 0 || to >= CLASSES.length) { message = `No ${act === "nextClass" ? "later" : "earlier"} class today · ${key("⇧←")}/${key("⇧→")} for this class’s other meetings`; render(); return; }
     classIdx = to; message = "";
   }
+  if (act === "panel") { panelOpen = !panelOpen; render(); return; }
   if (act === "now") { screen = "teach"; classIdx = 0; }
   if (act === "fromWork") {
     built = [
@@ -555,6 +560,7 @@ app.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowLeft") doAct("prevClass");
   else if (e.key === "n" || e.key === "N") doAct("now");
   else if (e.key === "k" || e.key === "K") doAct("check");
+  else if (e.key === "[") doAct("panel");
   else if (e.key === "Enter" && sel.t != null && screen !== "student") { editing = true; message = `Changing this step · ${key("Esc")} done`; render(); }
   else return;
   e.preventDefault();

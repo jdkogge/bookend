@@ -36,7 +36,7 @@ To start a step, clear the conversation (/clear) and say:
 - [x] 2. Calendar printing. New Print week… and Print month… on full
   letter paper. (Print day… keeps Slides and Slips until step 5, when they
   move to Teach; Jesse, 2026-12-11.)
-- [ ] 3. Teach: mockup. A new page (Teach, key T) that replaces the Calendar's Class
+- [x] 3. Teach: mockup. A new page (Teach, key T) that replaces the Calendar's Class
   view: a script for one class on one day, in vertical time blocks that
   fill the whole class length (transitions, discussions, who is talking,
   timing, checks for understanding, cues, goals, what the teacher says).
@@ -83,6 +83,7 @@ To start a step, clear the conversation (/clear) and say:
   from the day's classwork) filled with steps (small blocks).
 - Step 4: a block fully covered by a Shift-drag is deleted, and the message
   line at the top (where Undo messages show) says so; Undo brings it back.
+- Step 3 mockup (approved, mockups/teach.html): timeline of sections only, in a foldable left panel; Documents and Preparation per class (ticks per meeting), Preparation merges Materials; student view shows the agenda, also a slide in step 5.
 - Step 5: copying to a class of a different length keeps the times. Print
   slips today shows too many choices in one view: use drop-down menus
   instead (no Shift-click to pick several).
