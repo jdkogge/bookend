@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Teach</title>
+<!--
+  Step 3 of PLANS-REWORK.md: a clickable sketch for review, not app code.
+  Open this file in a browser. Colors and type are copied from
+  src/styles/theme.css (as in the other mockups). All names are made up.
+-->
+<style>
+:root {
+  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-size-small: 0.875rem;
+  --font-size-label: 0.75rem;
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 1rem; --space-4: 1.5rem; --space-5: 2rem;
+  --color-bg: #f7f5f0;
+  --color-text: #1a1a1a;
+  --color-muted: #595752;
+  --color-border: #b3b0a8;
+  --color-border-strong: #6b6964;
+  --color-accent: #1f4e8c;
+  --color-shade: #eceae4;
+  --color-hover: #e4e1da;
+  --color-past: rgba(120, 118, 112, 0.16);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --color-bg: #141414;
+  --color-text: #ecebe6;
+  --color-muted: #a8a6a0;
+  --color-border: #4a4a48;
+  --color-border-strong: #8a8884;
+  --color-accent: #8fb3e8;
+  --color-shade: #1e1e1d;
+  --color-hover: #2a2a29;
+  --color-past: rgba(160, 158, 150, 0.14);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); line-height: 1.5; }
+h1, h2, h3, h4, p, ul, ol, dl, dd { margin: 0; }
+ul.plain { list-style: none; padding: 0; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--color-muted); }
+.small { font-size: var(--font-size-small); }
+.label { font-size: var(--font-size-label); text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-muted); font-weight: normal; }
+kbd { display: inline-block; min-width: 1.6em; padding: 0 0.35em; font-family: var(--font-body); font-size: var(--font-size-label); line-height: 1.4; text-align: center; border: 1px solid var(--color-border-strong); color: var(--color-text); }
+button { font: inherit; font-size: var(--font-size-small); color: var(--color-text); background: transparent; border: 1px solid var(--color-border-strong); padding: 2px var(--space-2); cursor: pointer; white-space: nowrap; }
+button:hover { background: var(--color-hover); }
+button:disabled { color: var(--color-muted); border-color: var(--color-border); cursor: default; background: transparent; }
+button kbd { padding: 0 2px; line-height: 1.2; }
+.link-button { border: 0; padding: 0; background: none; color: var(--color-accent); text-decoration: underline; font-size: inherit; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none; flex: none; display: inline-grid; place-content: center;
+  width: 1.1rem; height: 1.1rem; margin: 0 0.4em 0 0; padding: 0; position: relative; top: 0.15em;
+  background: var(--color-bg); border: 1px solid var(--color-border-strong); cursor: pointer;
+}
+input[type="checkbox"]::before { content: ""; line-height: 1; color: var(--color-text); }
+input[type="checkbox"]:checked { border-color: var(--color-text); }
+input[type="checkbox"]:checked::before { content: "✓"; font-size: 0.9rem; font-weight: bold; }
+.check { display: flex; align-items: baseline; font-size: var(--font-size-small); }
+.check.done label { color: var(--color-muted); text-decoration: line-through; }
+textarea { font: inherit; font-size: var(--font-size-small); width: 100%; background: var(--color-bg); color: var(--color-text); border: 1px solid var(--color-border-strong); padding: var(--space-1); }
+
+/* ── Page around the prototype ── */
+.intro { padding: var(--space-4) var(--space-4) var(--space-3); max-width: 70rem; }
+.intro h1 { font-size: 1.35rem; font-weight: normal; margin-bottom: var(--space-2); }
+.intro p { margin-bottom: var(--space-2); max-width: 56rem; }
+.controls { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-bottom: var(--space-1); }
+.controls .on { border-color: var(--color-accent); color: var(--color-accent); }
+.controls input[type="range"] { width: 12rem; }
+.stage { padding: 0 var(--space-4) var(--space-4); }
+.below { padding: var(--space-4); border-top: 1px solid var(--color-border); max-width: 62rem; }
+.below h2 { margin-bottom: var(--space-2); }
+.below ol li, .below ul li { margin-bottom: var(--space-2); }
+.below section + section { margin-top: var(--space-4); }
+
+/* ── App frame ── */
+.app { border: 1px solid var(--color-border); display: flex; flex-direction: column; overflow: hidden; position: relative; }
+.app.small { width: 1093px; height: 520px; }   /* 1366×768 laptop, browser bars, 125% zoom */
+.app.full { width: 100%; height: calc(100vh - 2rem); min-height: 34rem; }
+.app-header { display: flex; gap: var(--space-4); align-items: baseline; padding: 4px var(--space-3); border-bottom: 1px solid var(--color-border); flex: none; }
+.app-header .brand { font-weight: bold; }
+.app-header .tab { color: var(--color-muted); }
+.app-header .tab.on { color: var(--color-accent); border-bottom: 1px solid var(--color-accent); }
+.app-header .spacer { flex: 1; }
+.bar-row { display: flex; align-items: center; gap: var(--space-2); padding: 4px var(--space-3); border-bottom: 1px solid var(--color-border); flex: none; min-height: 2.25rem; }
+.bar-row .spacer { flex: 1; }
+.bar-row .sep { width: 1px; align-self: stretch; background: var(--color-border); margin: 0 var(--space-1); }
+.body-row { flex: 1; display: flex; min-height: 0; }
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: var(--space-2) var(--space-3) 0; }
+.right { width: 16rem; flex: none; padding: var(--space-2) var(--space-3); background: var(--color-shade); border-left: 1px solid var(--color-border); overflow: auto; }
+.right section + section { margin-top: var(--space-3); }
+.right h3 { margin-bottom: var(--space-1); display: flex; justify-content: space-between; }
+.right .add { font-size: var(--font-size-small); color: var(--color-muted); }
+
+/* ── Heading ── */
+.t-head { flex: none; margin-bottom: var(--space-2); }
+.t-head h2 { font-size: 1.25rem; font-weight: normal; display: inline; }
+.t-head .sub { font-size: var(--font-size-small); color: var(--color-muted); }
+.t-head .mode { margin-left: var(--space-2); }
+
+/* ── Two columns: timeline (whole class, always fits) | script (scrolls) ── */
+.cols { flex: 1; min-height: 0; display: flex; gap: var(--space-3); }
+.tl-col { width: 15.5rem; flex: none; display: flex; flex-direction: column; padding-bottom: var(--space-2); }
+.tl { position: relative; flex: 1; min-height: 0; }
+.tl-total { flex: none; font-size: var(--font-size-label); margin-top: var(--space-1); }
+.tl-total.off { color: var(--color-accent); }
+.tl .tick { position: absolute; left: 0; width: 2.6rem; font-size: 0.7rem; color: var(--color-muted); line-height: 1; transform: translateY(-50%); }
+.tl .tickline { position: absolute; left: 2.6rem; right: 0; border-top: 1px dotted var(--color-border); }
+.tl .blk { position: absolute; border: 1px solid var(--color-border-strong); background: var(--color-bg); overflow: hidden;
+  font-size: 0.7rem; line-height: 1.15; padding: 1px 3px; cursor: pointer; white-space: nowrap; text-overflow: ellipsis; }
+.tl .sec { left: 2.8rem; width: 7.2rem; }
+.tl .sec .m { float: right; font-variant-numeric: tabular-nums; }
+.tl .sec.transition { font-style: italic; border-style: dashed; }
+.tl .stp { left: 10.2rem; right: 0; color: var(--color-muted); margin-top: -1px; }
+.tl .blk.thin { color: transparent; }
+.tl .blk:hover { background: var(--color-hover); }
+.tl .blk.sel { border: 2px solid var(--color-accent); z-index: 2; }
+.tl .past { position: absolute; left: 2.8rem; right: 0; top: 0; background: var(--color-past); pointer-events: none; z-index: 3; }
+.tl .now { position: absolute; left: 0; right: 0; border-top: 2px solid var(--color-accent); z-index: 4; pointer-events: none; }
+.tl .now span { position: absolute; left: 0; top: -0.6rem; background: var(--color-bg); color: var(--color-accent); font-size: 0.7rem; padding-right: 2px; line-height: 1.1; }
+
+.script { flex: 1; min-width: 0; overflow: auto; padding: 0 var(--space-2) var(--space-4) 0; scroll-padding-top: var(--space-2); }
+.sec-head { display: flex; align-items: baseline; gap: var(--space-2); margin: var(--space-3) 0 var(--space-1); }
+.sec-head:first-child { margin-top: 0; }
+.sec-head h3 { font-size: 1rem; font-weight: bold; }
+.sec-head.transition h3 { font-style: italic; font-weight: normal; }
+.sec-head .rule { flex: 1; border-top: 1px solid var(--color-border); align-self: center; }
+.sec-head .t { font-size: var(--font-size-small); color: var(--color-muted); }
+.sec-from { font-size: var(--font-size-label); color: var(--color-muted); margin: -2px 0 var(--space-1); }
+.step { border: 1px solid var(--color-border); border-left-width: 3px; padding: var(--space-1) var(--space-2); margin-bottom: var(--space-1); cursor: pointer; position: relative; }
+.step:hover { border-color: var(--color-border-strong); }
+.step.sel { border-color: var(--color-accent); }
+.script .step.now { border-left: 4px solid var(--color-accent); background: var(--color-shade); }
+.step.done { color: var(--color-muted); }
+.step .st-time { position: absolute; right: var(--space-2); top: var(--space-1); font-size: var(--font-size-label); color: var(--color-muted); }
+.step .st-time b { color: var(--color-accent); font-weight: normal; }
+.line { display: grid; grid-template-columns: 2.8rem 1fr; gap: var(--space-2); font-size: 0.95rem; padding-right: 5.5rem; }
+.line + .line { margin-top: 2px; }
+.line .k { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--color-muted); padding-top: 0.2em; }
+.line.cfu .k, .line.pause .k { color: var(--color-text); font-weight: bold; }
+.line.say .x::before { content: "“"; } .line.say .x::after { content: "”"; }
+.line.note .x { text-transform: uppercase; letter-spacing: 0.03em; font-size: 0.85rem; }
+.line.pause .x { color: var(--color-muted); }
+.line .x[contenteditable="true"] { outline: 1px dashed var(--color-accent); outline-offset: 1px; }
+.job { border-bottom: 1px solid var(--color-border-strong); }
+.job small { color: var(--color-muted); }
+.inline-act { font-size: var(--font-size-small); margin-left: var(--space-1); }
+
+/* ── Empty day ── */
+.empty { max-width: 34rem; padding-top: var(--space-2); }
+.empty p { margin-bottom: var(--space-2); }
+.empty .choice { display: block; width: 100%; text-align: left; white-space: normal; padding: var(--space-2) var(--space-3); margin-bottom: var(--space-2); }
+.empty .choice strong { font-weight: bold; }
+
+/* ── Student view: the agenda only ── */
+.agenda { list-style: none; padding: 0; max-width: 40rem; font-size: 1.35rem; margin-top: var(--space-2); }
+.agenda li { display: grid; grid-template-columns: 1.5rem 5.5rem 1fr auto; gap: var(--space-2); padding: 2px 0; border-bottom: 1px solid var(--color-border); }
+.agenda li.transition .n { font-style: italic; }
+.agenda li.past { color: var(--color-muted); }
+.agenda li.cur { color: var(--color-accent); }
+.agenda .m { font-size: 1rem; color: var(--color-muted); align-self: center; }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Mockup: Teach (step 3)</h1>
+  <p>A new page, <strong>Teach</strong> (<kbd>T</kbd>): the script for one class on one day. Left, the whole class as a timeline that always fits on screen
+  (sections, and the steps inside them, sized by their minutes), with a <em>now</em> line. Right, the script itself, which scrolls.
+  Click inside the box, then try: <kbd>↑</kbd>/<kbd>↓</kbd> step, <kbd>⇧↑</kbd>/<kbd>⇧↓</kbd> section, <kbd>N</kbd> now,
+  <kbd>Enter</kbd> or double-click to change a step’s words (<kbd>Esc</kbd> done), <kbd>←</kbd>/<kbd>→</kbd> other classes today.</p>
+  <div class="controls">
+    <span class="label">Start on</span>
+    <button type="button" data-go="teach">Teaching now</button>
+    <button type="button" data-go="prepare">Preparing tomorrow</button>
+    <button type="button" data-go="empty">A day with no script yet</button>
+    <button type="button" data-go="student">Student view</button>
+  </div>
+  <div class="controls">
+    <span class="label">Clock</span>
+    <input type="range" id="clock" min="-3" max="48" value="17" aria-label="Clock, minutes into class">
+    <span id="clockText" class="num small"></span>
+    <label class="small"><input type="checkbox" id="follow" checked>Script follows the now line</label>
+    <span class="label" style="margin-left:1rem">Size</span>
+    <button type="button" data-size="small" class="on">Small laptop (1093×520)</button>
+    <button type="button" data-size="full">Fill window</button>
+    <span class="label" style="margin-left:1rem">Theme</span>
+    <button type="button" id="theme">Light / dark</button>
+  </div>
+</div>
+
+<div class="stage">
+  <div class="app small" id="app" tabindex="-1">
+    <div class="app-header">
+      <span class="brand">Bookended</span>
+      <span class="tab">Calendar</span><span class="tab on">Teach</span><span class="tab">Plans</span><span class="tab hide-sv">Students</span><span class="tab hide-sv">Grades</span><span class="tab">Data</span>
+      <span class="spacer"></span><span class="muted small" id="svbtn">○ Student view</span><span class="muted small">Setup · ?</span>
+    </div>
+    <div class="bar-row" id="bar"></div>
+    <div class="body-row" id="body"></div>
+  </div>
+</div>
+
+<div class="below">
+  <section>
+    <h2 class="label">How it works</h2>
+    <ol>
+      <li><strong>Opening.</strong> <kbd>T</kbd> (or the Teach tab) opens the class going on now by the computer’s clock, else the next one today, else the day’s first; a class’s name on the Calendar opens it here for that class and day. Any day can be opened ahead to prepare it (<kbd>⇧←</kbd>/<kbd>⇧→</kbd> this class’s other meetings). Teach comes second in the tabs; they can still be dragged.</li>
+      <li><strong>Heading.</strong> The day’s title (written by the teacher, like “Glow, grow, change”), then class · period · date · start–end · minutes, and the folder and its day. The script belongs to that folder day (step 4), so it comes back the next time the folder is taught.</li>
+      <li><strong>Timeline (left).</strong> The whole class always fits top to bottom, so a 2-minute conclusion is a thin slice and feedback is a tall one. Two lanes: sections (big blocks, transitions dashed and in italics) and the steps inside them (small blocks). Clock times every 5 minutes. Under it, “46 of 46 min ✓”, or “48 of 46 min · 2 over” when the minutes don’t add up. Clicking a block takes the script to it. In step 4 these are the blocks you drag and resize.</li>
+      <li><strong>Now line.</strong> While the class is going on, a line in the highlight color crosses the timeline at the clock time; what’s past is shaded. In the script the step going on now gets a thick left edge and “now · 1 min left”, and the script scrolls to keep it in view (unless you scroll away yourself; <kbd>N</kbd> brings it back). Before or after class there is no line.</li>
+      <li><strong>Script (right).</strong> Each section has its minutes and clock times and, when it was started from the day’s classwork, says so (“from Do-now: Warm-up 6”). Each step is a box with its minutes and times. Inside, lines can be indented (like nested bullets), and each line has a kind, shown as a small word in the margin so the page reads quickly:
+        <ul>
+          <li><strong>SAY</strong> what the teacher says (shown in quotes),</li>
+          <li><strong>CUE</strong> attention getters and “when I say go”,</li>
+          <li><strong>DO</strong> what happens (students or teacher),</li>
+          <li><strong>CFU</strong> a check for understanding,</li>
+          <li><strong>JOB</strong> a classroom job: the student who has it this week is filled in (“Maya R. · Trays”); a job nobody has shows as “Trays”,</li>
+          <li><strong>PAUSE</strong> and <strong>NOTE</strong> (a reminder, in capitals).</li>
+        </ul>
+        A step can also carry a button, like <em>Class check…</em>, that opens what it needs.</li>
+      <li><strong>Right panel.</strong> Documents (the slips to print: the day’s quick checks are filled in, others can be added) and Preparation, both checklists ticked as they’re done; then Materials (the same checklists as Plans), Jobs this week, Check in · private, and Day note, all moved from the Calendar’s Class view.</li>
+      <li><strong>A day with no script yet</strong> offers to start from the day’s classwork (one section per piece, minutes split evenly to change later), from another day’s script, or blank.</li>
+      <li><strong>Student view</strong> hides the script and the right panel and shows only the agenda, big: section, start time, minutes, the current one marked. It can be projected as the class’s schedule.</li>
+      <li><strong>Keys.</strong> <kbd>T</kbd> Teach (from anywhere); <kbd>←</kbd>/<kbd>→</kbd> previous/next class today; <kbd>⇧←</kbd>/<kbd>⇧→</kbd> this class’s previous/next meeting; <kbd>N</kbd> now; <kbd>↑</kbd>/<kbd>↓</kbd> step, <kbd>⇧↑</kbd>/<kbd>⇧↓</kbd> section; <kbd>Enter</kbd> change a step; <kbd>K</kbd> class check; <kbd>⇧P</kbd> Print… (step 5).</li>
+    </ol>
+  </section>
+  <section>
+    <h2 class="label">Questions for you</h2>
+    <ol>
+      <li>Timeline that always fits, beside a script that scrolls: does that work, or would you rather have one column where each block holds its own text (taller, and you scroll the timeline too)?</li>
+      <li>Are the line kinds right (Say, Cue, Do, CFU, Job, Pause, Note)? Anything missing, or too many?</li>
+      <li>Ticks on Documents and Preparation: start fresh for each class meeting (so 5th grade’s ticks don’t show as done for 7th grade), or shared by the day?</li>
+      <li>Preparation and Materials: keep them separate (Materials comes from Plans and goes with the classwork; Preparation goes with the script), or merge them into one list here?</li>
+      <li>Student view showing the agenda: yes, or hide Teach entirely in student view (like Students)?</li>
+    </ol>
+  </section>
+</div>
+
+<script>
+// ── Made-up data, shaped like a real 46-minute feedback-day script ──
+const JOBS = { Collector: "Leo T.", Trays: "Maya R.", Papers: "Priya S.", "Line leader": "" };
+const S = (kind, text, indent = 0) => ({ kind, text, indent });
+const SECTIONS = [
+  { title: "Do now", min: 7, from: "Do-now: Warm-up 6", steps: [
+    { min: 2, lines: [S("do", "Find seats"), S("cue", "Attention getter"), S("say", "Good morning! Today we give each other feedback.")] },
+    { min: 2, lines: [S("job", "{Papers} passes out do-nows"), S("do", "Pencils on the table, countdown from 10")] },
+    { min: 1, lines: [S("say", "Read the question on your do-now. Write in full sentences.")] },
+    { min: 2, lines: [S("do", "Do-now writing time")] },
+  ] },
+  { title: "Artwork transition", min: 4, transition: true, steps: [
+    { min: 2, lines: [S("cue", "Attention getter: please keep pencils out"), S("say", "Now we’ll move into our jobs. When I say go,"),
+      S("job", "{Collector} collects do-nows from the front table", 1), S("job", "{Trays} passes out artwork trays", 1), S("job", "{Papers} passes out success criteria and clear sleeves", 1)] },
+    { min: 2, lines: [S("say", "While that’s happening, turn and talk to your feedback partner about your answer.")] },
+  ] },
+  { title: "Success criteria check-in", min: 7, steps: [
+    { min: 2, lines: [S("cue", "Attention getter"), S("say", "You should have three things in front of you: a pencil, your success criteria in a sleeve, and your artwork."),
+      S("cfu", "What should you have in front of you?"), S("note", "Artwork stays in front of you all class", 1)] },
+    { min: 1, lines: [S("say", "If you’ve restarted a few times, I’ll check in with you today. Be ready with an idea you can talk about.")] },
+    { min: 2, lines: [S("pause", "Pause"), S("cue", "Attention getter"),
+      S("say", "When I say go, spend two minutes looking closely at your work and the success criteria. If you can check a box, go for it. Half a check is fine too. I should see every pencil moving.", 1),
+      S("cfu", "What are you doing for the next two minutes?", 1)] },
+    { min: 2, lines: [S("do", "Students check their success criteria")] },
+  ] },
+  { title: "Class check-in", min: 8, steps: [
+    { min: 2, lines: [S("say", "Now something more fun: I’m going to show you some data on how you think you’re doing."), S("do", "Open the class check and explain it", 0, true)], act: "Class check…" },
+    { min: 1, lines: [S("say", "Please close your eyes. I’ll wait until everyone’s eyes are closed.")] },
+    { min: 3, lines: [S("do", "Read each criterion and count hands: got it, almost, not yet")] },
+    { min: 2, lines: [S("say", "I see we need to go over…"), S("do", "Talk through the lowest criterion")] },
+  ] },
+  { title: "Feedback transition", min: 4, transition: true, steps: [
+    { min: 2, lines: [S("say", "Now you’ll talk with each other: glow, grow, change. Work with the person directly across from you."),
+      S("do", "Walk around; pair anyone missing a partner"), S("job", "{Papers} passes out feedback slips", 1),
+      S("cfu", "What do you write first on your slip? (your name and your partner’s)", 1)] },
+    { min: 2, lines: [S("do", "Partners choose who is A and who is B")] },
+  ] },
+  { title: "Feedback", min: 14, from: "Critique: Glow, grow, change", steps: [
+    { min: 1, lines: [S("say", "On your sheet you should have:"), S("do", "Your name and class at the top", 1), S("do", "Partner A and partner B clearly labeled", 1),
+      S("cfu", "Thumbs up if you have this", 1), S("say", "Just like usual, let’s begin with glow.")] },
+    { min: 13, lines: [S("do", "Run the routine: 1 minute for each step, 1 minute between (1 minute spare)"), S("do", "Conclude feedback")] },
+  ] },
+  { title: "Conclusion", min: 2, steps: [
+    { min: 1, lines: [S("say", "Thank you for your hard work today. Let’s get our tables ready."), S("cue", "When I say go:"),
+      S("do", "5 seconds: success criteria out of sleeves, in a stack facing the same way", 1),
+      S("do", "5 seconds: stack feedback slips the same way", 1), S("do", "5 seconds: pencils and materials away", 1)] },
+    { min: 1, lines: [S("cue", "When I say go:"), S("job", "{Collector} collects feedback slips", 1), S("job", "{Papers} collects success criteria and sleeves", 1),
+      S("job", "{Trays} puts artwork in the plastic bags", 1), S("cue", "Go!"), S("job", "{Line leader} calls tables to line up when they’re ready")] },
+  ] },
+];
+const KIND = { say: "Say", cue: "Cue", do: "Do", cfu: "CFU", job: "Job", pause: "Pause", note: "Note" };
+
+// The classes on the day being shown.
+const CLASSES = [
+  { name: "Grade 7 – Room 15", period: "Period 3", start: 9 * 60, len: 46 },
+  { name: "Grade 5 – Room 9", period: "Period 5", start: 13 * 60 + 10, len: 46 },
+];
+
+// ── State ──
+let screen = "teach";   // teach | prepare | empty | student
+let clock = 17;         // minutes into class (teaching now)
+let sel = { s: 2, t: 2 };
+let editing = false;
+let message = "";
+let built = null;       // sections made from "start from classwork" on the empty day
+const app = document.getElementById("app");
+const bar = document.getElementById("bar");
+const body = document.getElementById("body");
+const key = (k) => `<kbd>${k}</kbd>`;
+const fmt = (m) => { const h = Math.floor(m / 60), mm = m % 60; return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, "0")}`; };
+let classIdx = 0;      // which class today
+const cls = () => (screen === "prepare" ? CLASSES[1] : CLASSES[classIdx]);
+const sections = () => (screen === "empty" ? built : SECTIONS);
+const live = () => (screen === "teach" || screen === "student") && classIdx === 0 && clock >= 0 && clock < cls().len;
+
+function jobText(t) {
+  return t.replace(/\{([^}]+)\}/g, (_, j) => JOBS[j]
+    ? `<span class="job">${JOBS[j]} <small>· ${j}</small></span>`
+    : `<span class="job">${j}</span>`);
+}
+
+// Start minute of every section and step.
+function layout() {
+  let m = 0;
+  return sections().map((sec) => {
+    const s = { ...sec, at: m, steps: [] };
+    let n = m;
+    sec.steps.forEach((st) => { s.steps.push({ ...st, at: n }); n += st.min; });
+    m += sec.min;
+    return s;
+  });
+}
+
+function nowStep(L) {
+  if (!live()) return null;
+  for (let s = 0; s < L.length; s++) for (let t = 0; t < L[s].steps.length; t++) {
+    const st = L[s].steps[t];
+    if (clock >= st.at && clock < st.at + st.min) return { s, t };
+  }
+  return null;
+}
+
+function toolbar() {
+  bar.innerHTML = `
+    <button type="button" data-act="prevClass">‹ Class ${key("←")}</button>
+    <button type="button" data-act="nextClass">Class › ${key("→")}</button>
+    <span class="sep" aria-hidden="true"></span>
+    <button type="button" data-act="prevMeet">‹ Meeting ${key("⇧←")}</button>
+    <button type="button" data-act="nextMeet">Meeting › ${key("⇧→")}</button>
+    <button type="button" data-act="now">Now ${key("N")}</button>
+    <span class="spacer"></span><span class="muted small" role="status">${message}</span>
+    ${screen === "student" ? "" : `<button type="button" data-act="check">Class check… ${key("K")}</button>
+    <button type="button" disabled title="Step 5">Print… ${key("⇧P")}</button>`}`;
+}
+
+function heading() {
+  const c = cls();
+  const date = screen === "prepare" ? "Thu, Dec 10" : "Wed, Dec 9";
+  const title = screen === "empty" ? "Untitled day" : "Glow, grow, change";
+  const mode = screen === "prepare" ? `<span class="label mode">Preparing · tomorrow</span>`
+    : live() ? `<span class="label mode" style="color:var(--color-accent)">● In class</span>` : "";
+  return `<div class="t-head"><h2>${title}</h2>${mode}
+    <div class="sub">${c.name} · ${c.period} · ${date} · <span class="num">${fmt(c.start)}–${fmt(c.start + c.len)}</span> · ${c.len} min ·
+    Clay figures, day 6 of 8 <span title="This script belongs to day 6 of the folder and comes back the next time it’s taught">(script for day 6)</span></div></div>`;
+}
+
+function timeline(L) {
+  const c = cls();
+  let html = "";
+  for (let m = 0; m <= c.len; m += 5) html += `<div class="tick num" data-m="${m}">${fmt(c.start + m)}</div><div class="tickline" data-m="${m}"></div>`;
+  L.forEach((s, si) => {
+    html += `<div class="blk sec${s.transition ? " transition" : ""}${sel.s === si && sel.t == null ? " sel" : ""}" data-s="${si}" data-at="${s.at}" data-min="${s.min}" title="${s.title} · ${s.min} min"><span class="m">${s.min}</span>${s.title}</div>`;
+    s.steps.forEach((st, ti) => {
+      const first = st.lines[0] ? st.lines[0].text.replace(/\{([^}]+)\}/g, "$1") : "";
+      html += `<div class="blk stp${sel.s === si && sel.t === ti ? " sel" : ""}" data-s="${si}" data-t="${ti}" data-at="${st.at}" data-min="${st.min}" title="${st.min} min · ${first}">${first}</div>`;
+    });
+  });
+  if (live()) html += `<div class="past" data-past></div><div class="now" data-now><span class="num">${fmt(c.start + clock)}</span></div>`;
+  const total = L.reduce((a, s) => a + s.min, 0);
+  const off = total !== c.len;
+  return `<div class="tl-col"><div class="tl" id="tl" aria-label="Timeline">${html}</div>
+    <div class="tl-total label num${off ? " off" : ""}">${total} of ${c.len} min ${off ? `· ${Math.abs(total - c.len)} ${total > c.len ? "over" : "left"}` : "✓"}</div></div>`;
+}
+
+// Sizes the timeline to the space it has (the whole class always fits).
+function placeTimeline() {
+  const tl = document.getElementById("tl");
+  if (!tl) return;
+  const c = cls();
+  const pad = 6;
+  const ppm = (tl.clientHeight - pad * 2) / c.len;
+  const y = (m) => pad + m * ppm;
+  tl.querySelectorAll("[data-m]").forEach((e) => (e.style.top = y(+e.dataset.m) + "px"));
+  tl.querySelectorAll(".blk").forEach((e) => { e.style.top = y(+e.dataset.at) + "px"; e.style.height = (+e.dataset.min * ppm + 1) + "px"; e.classList.toggle("thin", +e.dataset.min * ppm < 13); });
+  const now = tl.querySelector("[data-now]");
+  if (now) { now.style.top = y(clock) + "px"; tl.querySelector("[data-past]").style.height = y(clock) + "px"; }
+}
+
+function script(L) {
+  const c = cls();
+  const ns = nowStep(L);
+  return `<div class="script" id="script">` + L.map((s, si) => `
+    <div class="sec-head${s.transition ? " transition" : ""}" data-sec="${si}"><h3>${s.title}</h3><span class="t num">${s.min} min · ${fmt(c.start + s.at)}–${fmt(c.start + s.at + s.min)}</span><span class="rule" aria-hidden="true"></span></div>
+    ${s.from ? `<div class="sec-from">from ${s.from}</div>` : ""}
+    ${s.steps.map((st, ti) => {
+      const isNow = ns && ns.s === si && ns.t === ti;
+      const done = live() && st.at + st.min <= clock;
+      const isSel = sel.s === si && sel.t === ti;
+      const time = isNow ? `<b>now · ${st.at + st.min - clock} min left</b>` : `${st.min} min · ${fmt(c.start + st.at)}`;
+      return `<div class="step${isSel ? " sel" : ""}${isNow ? " now" : ""}${done ? " done" : ""}" data-s="${si}" data-t="${ti}">
+        <span class="st-time num">${time}</span>
+        ${st.lines.map((ln, li) => `<div class="line ${ln.kind}" style="padding-left:${ln.indent * 1.5}rem"><span class="k">${KIND[ln.kind]}</span><span class="x" data-li="${li}"${isSel && editing ? ' contenteditable="true"' : ""}>${jobText(ln.text)}${st.act && li === st.lines.length - 1 ? ` <button type="button" class="inline-act" data-act="check">${st.act}</button>` : ""}</span></div>`).join("")}
+      </div>`;
+    }).join("")}`).join("") + `<p class="muted small" style="margin-top:var(--space-2)">+ Section · + Step (step 4)</p></div>`;
+}
+
+function rightPanel() {
+  const ck = (label, done) => `<li class="check${done ? " done" : ""}"><input type="checkbox" id="c${label.length}${label[0]}"${done ? " checked" : ""}><label for="c${label.length}${label[0]}">${label}</label></li>`;
+  return `<aside class="right">
+    <section><h3 class="label">Documents <span class="add">+</span></h3><ul class="plain">
+      ${ck("Do-now slip (Warm-up 6)", true)}${ck("Success criteria slip", false)}${ck("Feedback slip", false)}</ul></section>
+    <section><h3 class="label">Preparation <span class="add">+</span></h3><ul class="plain">
+      ${ck("Colors on tables", false)}${ck("Slides with jobs and flow", true)}${ck("Schedule on the whiteboard, with times", false)}${ck("Example slips and sleeves up front", false)}</ul></section>
+    <section><h3 class="label">Materials</h3><ul class="plain">${ck("Artwork trays", true)}${ck("Clear sleeves, one each", false)}${ck("Plastic bags for drying", false)}</ul></section>
+    <section><h3 class="label">Jobs · this week</h3><ul class="plain small">
+      ${Object.entries(JOBS).map(([j, n]) => `<li>${j}: ${n || '<span class="muted">nobody yet</span>'}</li>`).join("")}</ul></section>
+    <section class="private"><h3 class="label">Check in · private</h3><ul class="plain small"><li>Jun H. <span class="muted">· restarted twice</span></li><li>Ava P. <span class="muted">· absent last time</span></li></ul></section>
+    <section><h3 class="label">Day note</h3><textarea rows="2" aria-label="Day note">Kiln loads after school.</textarea></section>
+  </aside>`;
+}
+
+function emptyDay() {
+  return `<div class="script"><div class="empty">
+    <p>No script for day 6 of Clay figures yet. ${cls().len} minutes to fill.</p>
+    <button type="button" class="choice" data-act="fromWork"><strong>Start from today’s classwork</strong><br><span class="muted small">One section for each piece: Do-now: Warm-up 6 · Critique: Glow, grow, change. The minutes are split evenly; change them after.</span></button>
+    <button type="button" class="choice" disabled><strong>Copy another day’s script…</strong><br><span class="muted small">Step 5</span></button>
+    <button type="button" class="choice" data-act="blank"><strong>Start blank</strong><br><span class="muted small">One section, “Class”, for the whole ${cls().len} minutes.</span></button>
+  </div></div>`;
+}
+
+function studentView(L) {
+  const c = cls();
+  const ns = nowStep(L);
+  return `<div class="main">${heading().replace(/<div class="sub">[\s\S]*<\/div><\/div>$/, `<div class="sub">${c.name} · Wed, Dec 9</div></div>`)}
+    <ul class="agenda">${L.map((s, si) => {
+      const past = live() && s.at + s.min <= clock, cur = ns && ns.s === si;
+      return `<li class="${s.transition ? "transition" : ""}${past ? " past" : ""}${cur ? " cur" : ""}"><span>${cur ? "▸" : past ? "✓" : ""}</span><span class="num">${fmt(c.start + s.at)}</span><span class="n">${s.title}</span><span class="m num">${s.min} min</span></li>`;
+    }).join("")}</ul></div>`;
+}
+
+function render({ follow } = {}) {
+  document.getElementById("clockText").textContent = `${fmt(CLASSES[0].start + clock)}${clock < 0 ? " (before class)" : clock >= CLASSES[0].len ? " (after class)" : ""}`;
+  document.querySelectorAll(".hide-sv").forEach((e) => (e.style.display = screen === "student" ? "none" : ""));
+  document.getElementById("svbtn").textContent = screen === "student" ? "● Student view" : "○ Student view";
+  document.getElementById("svbtn").style.color = screen === "student" ? "var(--color-accent)" : "";
+  toolbar();
+  if (screen === "student") { body.innerHTML = studentView(layout()); return; }
+  if (screen === "empty" && !built) { body.innerHTML = `<div class="main">${heading()}<div class="cols">${emptyDay()}</div></div>${rightPanel()}`; return; }
+  const L = layout();
+  if (follow === true && !editing && nowStep(L)) sel = nowStep(L);
+  const keepScroll = document.getElementById("script")?.scrollTop;
+  body.innerHTML = `<div class="main">${heading()}<div class="cols">${timeline(L)}${script(L)}</div></div>${rightPanel()}`;
+  placeTimeline();
+  const sc = document.getElementById("script");
+  if (keepScroll != null) sc.scrollTop = keepScroll;
+  const ns = nowStep(L);
+  const target = follow && ns && document.getElementById("follow").checked ? ns : follow === "sel" ? sel : null;
+  if (target) {
+    const q = target.t == null ? `.sec-head[data-sec="${target.s}"]` : `.step[data-s="${target.s}"][data-t="${target.t}"]`;
+    const elx = sc.querySelector(q);
+    if (elx) sc.scrollTop = elx.offsetTop - sc.offsetTop - (target.t == null ? 0 : follow === true ? 90 : 28);
+  }
+  if (editing) sc.querySelector(".step.sel .x")?.focus();
+}
+
+function moveStep(d) {
+  const L = sections();
+  const flat = [];
+  L.forEach((s, si) => s.steps.forEach((_, ti) => flat.push({ s: si, t: ti })));
+  let i = flat.findIndex((x) => x.s === sel.s && x.t === sel.t);
+  if (i < 0) i = flat.findIndex((x) => x.s === sel.s) - (d > 0 ? 1 : 0);
+  sel = flat[Math.max(0, Math.min(flat.length - 1, i + d))];
+}
+
+// ── Events ──
+document.addEventListener("click", (e) => {
+  const go = e.target.closest("[data-go]");
+  if (go) { screen = go.dataset.go; classIdx = 0; built = null; editing = false; message = ""; sel = screen === "empty" ? { s: 0, t: 0 } : { s: 2, t: 2 }; render({ follow: true }); app.focus(); return; }
+  const size = e.target.closest("[data-size]");
+  if (size) {
+    app.className = "app " + size.dataset.size;
+    document.querySelectorAll("[data-size]").forEach((b) => b.classList.toggle("on", b === size));
+    placeTimeline(); return;
+  }
+  if (e.target.id === "theme") { const r = document.documentElement; r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark"; return; }
+  const act = e.target.closest("[data-act]")?.dataset.act;
+  if (act) { doAct(act); return; }
+  const blk = e.target.closest(".blk, .step, .sec-head");
+  if (blk && !editing) {
+    const s = +(blk.dataset.s ?? blk.dataset.sec);
+    sel = { s, t: blk.dataset.t != null ? +blk.dataset.t : null };
+    render({ follow: blk.classList.contains("blk") ? "sel" : false });
+  }
+});
+document.addEventListener("dblclick", (e) => {
+  const st = e.target.closest(".step");
+  if (st) { sel = { s: +st.dataset.s, t: +st.dataset.t }; editing = true; message = `Changing this step · ${key("Esc")} done`; render(); }
+});
+document.getElementById("clock").addEventListener("input", (e) => { clock = +e.target.value; if (screen !== "teach") screen = "teach"; render({ follow: true }); });
+
+function doAct(act) {
+  const msgs = {
+    prevMeet: `${cls().name}’s previous meeting would open (Mon, Dec 7)`, nextMeet: `${cls().name}’s next meeting would open (Fri, Dec 11)`,
+    check: "Class check opens (as now, from step 10b)",
+  };
+  if (act === "nextClass" || act === "prevClass") {
+    if (screen === "prepare" || screen === "empty") screen = "teach";
+    const to = classIdx + (act === "nextClass" ? 1 : -1);
+    if (to < 0 || to >= CLASSES.length) { message = `No ${act === "nextClass" ? "later" : "earlier"} class today · ${key("⇧←")}/${key("⇧→")} for this class’s other meetings`; render(); return; }
+    classIdx = to; message = "";
+  }
+  if (act === "now") { screen = "teach"; classIdx = 0; }
+  if (act === "fromWork") {
+    built = [
+      { title: "Do-now", min: 23, from: "Do-now: Warm-up 6", steps: [{ min: 23, lines: [S("do", "Read the do-now aloud; writing time")] }] },
+      { title: "Glow, grow, change", min: 23, from: "Critique: Glow, grow, change", steps: [{ min: 23, lines: [S("do", "Write the steps for this section")] }] },
+    ];
+    message = "Made 2 sections from today’s classwork";
+  }
+  if (act === "blank") { built = [{ title: "Class", min: cls().len, steps: [{ min: cls().len, lines: [S("do", "")] }] }]; message = ""; }
+  if (msgs[act]) message = msgs[act];
+  if (act === "now") message = live() ? "" : "Grade 7 isn’t in class right now";
+  render({ follow: true });
+}
+
+app.addEventListener("keydown", (e) => {
+  if (editing) {
+    if (e.key === "Escape" || (e.key === "Enter" && !e.shiftKey)) { e.preventDefault(); editing = false; message = "Step saved"; render(); app.focus(); }
+    return;
+  }
+  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
+  const L = sections();
+  if (!L && screen !== "student") return;
+  if (e.key === "ArrowDown" && e.shiftKey) { sel = { s: Math.min(L.length - 1, sel.s + 1), t: null }; render({ follow: "sel" }); }
+  else if (e.key === "ArrowUp" && e.shiftKey) { sel = { s: Math.max(0, sel.s - (sel.t == null ? 1 : 0)), t: null }; render({ follow: "sel" }); }
+  else if (e.key === "ArrowDown") { moveStep(1); render({ follow: "sel" }); }
+  else if (e.key === "ArrowUp") { moveStep(-1); render({ follow: "sel" }); }
+  else if (e.key === "ArrowRight" && e.shiftKey) doAct("nextMeet");
+  else if (e.key === "ArrowLeft" && e.shiftKey) doAct("prevMeet");
+  else if (e.key === "ArrowRight") doAct("nextClass");
+  else if (e.key === "ArrowLeft") doAct("prevClass");
+  else if (e.key === "n" || e.key === "N") doAct("now");
+  else if (e.key === "k" || e.key === "K") doAct("check");
+  else if (e.key === "Enter" && sel.t != null && screen !== "student") { editing = true; message = `Changing this step · ${key("Esc")} done`; render(); }
+  else return;
+  e.preventDefault();
+});
+window.addEventListener("resize", placeTimeline);
+
+render({ follow: true });
+</script>
+</body>
+</html>
