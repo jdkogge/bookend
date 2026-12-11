@@ -313,11 +313,11 @@ test("quick checks are one day long and drag to another day on the timeline", as
   await expect(page.locator(".plans-stack")).toHaveClass(/is-quiet/);
   await expect(page.locator(".plans-stack")).toHaveClass(/is-peeking/); // the peek still plays
   await page.keyboard.press("Enter");
-  const square = page.locator(".ftl-check").first();
-  await expect(square).toHaveAccessibleName(/Yarn warm-up, .*day 9/);
+  const check = page.locator(".ftl-check").first();
+  await expect(check).toHaveAccessibleName(/Yarn warm-up, .*day 9/);
   // Drag it three days earlier.
   const dayWidth = (await page.locator(".ftl-day").first().boundingBox()).width;
-  const box = await square.boundingBox();
+  const box = await check.boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 - dayWidth * 1.5, box.y + box.height / 2, { steps: 4 });
@@ -328,8 +328,8 @@ test("quick checks are one day long and drag to another day on the timeline", as
   await page.locator(".ftl-check").first().click();
   await page.keyboard.press("Shift+ArrowRight");
   await expect(page.locator(".toolbar-status")).toContainText("Quick checks are always one day long.");
-  // The days box is hidden for it.
-  await expect(page.locator("#i-days")).toBeHidden();
+  // The right panel shows its day as text, with no length.
+  await expect(page.getByRole("complementary", { name: "Details" }).locator(".days-fields")).toHaveText("Day 6");
 });
 
 test("pressing the sheets while they fan out still opens the folder", async ({ page }) => {

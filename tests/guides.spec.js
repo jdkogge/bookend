@@ -166,7 +166,10 @@ test("new classwork in a folder is typed on its blank sheet: no guide opens", as
   await expect(page.getByRole("group", { name: "Timeline" }).getByRole("button", { name: /^Build the pot, Lesson \/ work day, day 1/ })).toBeVisible();
   await page.keyboard.press("Escape"); // leave the box
 
-  // ⌫ then deletes the new (selected) classwork, not the folder.
+  // ⌫ then acts on the new (selected) classwork, not the folder: off the
+  // timeline first, then (with no day) it asks to delete it.
+  await page.keyboard.press("Backspace");
+  await expect(page.getByRole("group", { name: "Timeline" }).locator(".ftl-bar")).toHaveCount(0);
   await page.keyboard.press("Backspace");
   await expect(page.getByRole("dialog", { name: "Delete Build the pot?" })).toBeVisible();
 });

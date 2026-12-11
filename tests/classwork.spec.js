@@ -9,7 +9,7 @@ const where = (page) => page.locator(".plans-path-line");
 const details = (page) => page.getByRole("complementary", { name: "Details" });
 const timeline = (page) => page.getByRole("group", { name: "Timeline" });
 const bars = (page) => timeline(page).locator(".ftl-bar");
-const squares = (page) => timeline(page).locator(".ftl-check");
+const checks = (page) => timeline(page).locator(".ftl-check");
 const saved = (page, at = page) => expect(at.getByRole("status").filter({ hasText: "Saved" }).first()).toBeVisible();
 
 async function loadStandards(page) {
@@ -32,9 +32,11 @@ async function newFolder(page, title) {
   await expect(where(page)).toHaveText(`All folders ▸ ${title}`);
 }
 
-// New classwork in the folder (I, type its title, Enter): it goes after
-// the last day and stays selected, so its type and days can be set in the
-// right panel. Ends in the open folder with it selected.
+// New classwork in the folder (I, type its title, Enter): it goes on the
+// first open day and stays selected, so its type can be set in the right
+// panel. Its days are set on the timeline, as a teacher would: click it,
+// then the keys for earlier / later and shorter / longer. Ends in the open
+// folder with it selected.
 async function addItem(page, title, { type, start, days } = {}) {
   await page.keyboard.press("i");
   await expect(page.locator("#new-classwork")).toBeFocused();
@@ -44,10 +46,17 @@ async function addItem(page, title, { type, start, days } = {}) {
   const editor = details(page);
   await expect(editor.locator("#i-title")).toHaveValue(title);
   if (type) await editor.getByLabel("Type").selectOption({ label: type });
-  for (const [id, value] of [["#i-start", start], ["#i-days", days]]) {
-    if (!value) continue;
-    await editor.locator(id).fill(String(value));
-    await editor.locator(id).blur();
+  if (start || days) {
+    const now = await page.evaluate(async (title) => {
+      const i = (await (await import("/src/data/classwork.js")).listAllItems()).find((x) => x.title === title);
+      return [i.startDay, i.days];
+    }, title);
+    await timeline(page).locator(`[aria-label^="${title},"]`).click();
+    const press = async (key, n) => {
+      for (let k = 0; k < Math.abs(n); k++) await page.keyboard.press(n > 0 ? key[1] : key[0]);
+    };
+    if (start) await press(["ArrowLeft", "ArrowRight"], start - now[0]);
+    if (days) await press(["Shift+ArrowLeft", "Shift+ArrowRight"], days - now[1]);
   }
   await expect
     .poll(() =>
@@ -73,12 +82,12 @@ test("a folder with a timeline of overlapping classwork", async ({ page }) => {
 
   // Bars for the main classwork; the exit ticket fills its day in the Exit tickets row.
   await expect(bars(page)).toHaveCount(3);
-  await expect(squares(page)).toHaveCount(1);
+  await expect(checks(page)).toHaveCount(1);
   // Screen readers hear the days; the bars sit in the right columns.
   await expect(timeline(page).getByRole("button", { name: "Coil practice, Lesson / work day, days 2 to 3" })).toBeVisible();
   await expect(timeline(page).getByRole("button", { name: "Exit ticket: coils, Exit ticket, day 3" })).toBeVisible();
   await expect(timeline(page).getByRole("button", { name: /^Build the pot,/ })).toHaveAttribute("style", /grid-column: 5 \/ span 4/);
-  await expect(squares(page)).toContainText("E");
+  await expect(checks(page)).toContainText("E");
 
   // With nothing selected, the right panel sums up the folder.
   await page.keyboard.press("Escape");
@@ -98,39 +107,45 @@ test("keyboard: select classwork, move it, change its length", async ({ page }) 
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Shift+ArrowRight");
-  await expect(details(page).getByLabel("Starts on day")).toHaveValue("4");
-  await expect(details(page).getByLabel(/Lasts/)).toHaveValue("2");
+  // The right panel shows the days as text (they change on the timeline).
+  await expect(details(page).locator(".days-fields")).toHaveText("Days 4–5 · 2 class days");
   await expect(timeline(page).getByRole("button", { name: "B, Lesson / work day, days 4 to 5" })).toBeVisible();
   await expect.poll(() => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listAllItems()).find((i) => i.title === "B").startDay)).toBe(4);
   await page.reload();
   await expect(timeline(page).getByRole("button", { name: "B, Lesson / work day, days 4 to 5" })).toBeVisible();
 
-  // Delete asks first.
+  // ⌫ takes it off the timeline (it stays in the folder); again, it asks to delete it.
   await timeline(page).getByRole("button", { name: /^B,/ }).click();
   await page.keyboard.press("Backspace");
-  await page.getByRole("dialog", { name: "Delete B?" }).getByRole("button", { name: "Delete" }).click();
   await expect(bars(page)).toHaveCount(1);
+  await expect(details(page).locator(".days-fields")).toHaveText("No day yet");
+  await page.keyboard.press("Backspace");
+  await page.getByRole("dialog", { name: "Delete B?" }).getByRole("button", { name: "Delete" }).click();
+  await expect.poll(() => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listAllItems()).some((i) => i.title === "B"))).toBe(false);
 });
 
-test("quick checks on the same day: do-now first, exit ticket last; Alt+↑/↓ changes the order", async ({ page }) => {
+test("do-nows and exit tickets get their own rows; Alt+↑/↓ changes the order of classwork starting the same day", async ({ page }) => {
   await newFolder(page, "Order");
   await addItem(page, "Ticket", { type: "Exit ticket", start: 1 });
   await addItem(page, "Warm-up", { type: "Do-now / warm-up", start: 1 });
+  await addItem(page, "First", { start: 1 });
+  await addItem(page, "Second", { start: 1 });
   await addItem(page, "Later", { start: 2 });
   await page.reload();
-  const names = () => squares(page).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label").split(",")[0]));
-  await expect.poll(names).toEqual(["Warm-up", "Ticket"]);
+  // Each quick check fills its day in its own kind's row.
+  await expect(timeline(page).locator('.ftl-quick[data-type="do-now"] .ftl-check')).toHaveAccessibleName(/^Warm-up,/);
+  await expect(timeline(page).locator('.ftl-quick[data-type="exit-ticket"] .ftl-check')).toHaveAccessibleName(/^Ticket,/);
+  const names = () => bars(page).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label").split(",")[0]));
+  await expect.poll(names).toEqual(["First", "Second", "Later"]);
 
-  // Move the ticket up: it stays there after a reload.
-  await timeline(page).getByRole("button", { name: /^Ticket,/ }).click();
+  // Move Second up: it stays there after a reload.
+  await timeline(page).getByRole("button", { name: /^Second,/ }).click();
   await page.keyboard.press("Alt+ArrowUp");
-  await expect.poll(names).toEqual(["Ticket", "Warm-up"]);
+  await expect.poll(names).toEqual(["Second", "First", "Later"]);
   await page.keyboard.press("Alt+ArrowUp");
   await expect(page.locator(".toolbar-status")).toContainText("Already first of the classwork starting on day 1.");
-  // The new order is saved.
-  await expect.poll(() => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listAllItems()).filter((i) => i.row !== undefined && i.row !== null).length)).toBe(2);
   await page.reload();
-  await expect.poll(names).toEqual(["Ticket", "Warm-up"]);
+  await expect.poll(names).toEqual(["Second", "First", "Later"]);
 
   // Only classwork starting the same day changes places.
   await timeline(page).getByRole("button", { name: /^Later,/ }).click();
@@ -276,8 +291,10 @@ test("duplicate and delete a folder with its classwork", async ({ page }) => {
   await page.keyboard.press("Escape"); // let go of the classwork
   await page.keyboard.press("Escape"); // open folder → cover
   await page.getByRole("button", { name: "Duplicate folder" }).click();
+  // The copy opens, with its classwork.
   await expect(where(page)).toHaveText(/Masks \(copy\)$/);
-  await expect(page.locator(".plans-stack")).toHaveAccessibleName(/\(2 classwork\)/);
+  await expect(bars(page)).toHaveCount(2);
+  await page.keyboard.press("Escape"); // open folder → cover
 
   await page.getByRole("button", { name: "Delete folder…" }).click();
   const dialog = page.getByRole("dialog", { name: "Delete Masks (copy)?" });
@@ -431,7 +448,7 @@ test("Shift+P prints the selected do-now or exit ticket as two slips on a sheet"
   // Print slips and Edit rubric show on the toolbar only when they apply.
   await expect(page.locator('[data-action="classwork-print-slips"]')).toBeHidden();
   await page.keyboard.press("Shift+P"); // a lesson: says why not
-  await expect(page.locator(".toolbar-status")).toContainText("Slips are for do-nows and exit tickets");
+  await expect(page.locator(".toolbar-status")).toContainText("Slips are for do-nows, exit tickets and Feedback");
   await details(page).locator("#i-scoring").selectOption("rubric");
   await expect(page.locator('[data-action="classwork-edit-scoring"]')).toBeVisible();
   await details(page).locator("#i-scoring").selectOption("none");

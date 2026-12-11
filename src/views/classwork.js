@@ -2582,7 +2582,11 @@ function createView(showDetail, setPanels) {
   // a row up or down or with Alt+↑/↓. The day's whole order is saved
   // (item.row on each), in one Undo step.
   const currentOf = (id) => (item?.id === id ? item : unitItems.find((i) => i.id === id));
-  const sameDayRows = (day) => unitItems.map((i) => currentOf(i.id)).filter((i) => i.startDay === day).sort(timelineOrder);
+  // Classwork starting on a day in the same timeline row as `like`: main
+  // classwork with main classwork, do-nows with do-nows, exit tickets with
+  // exit tickets (they have their own rows).
+  const sameRow = (a, b) => (isQuick(a.type) || isQuick(b.type) ? a.type === b.type : true);
+  const sameDayRows = (day, like) => unitItems.map((i) => currentOf(i.id)).filter((i) => i.startDay === day && sameRow(i, like)).sort(timelineOrder);
   function setRowOrder(rows) {
     rows.forEach((r, i) => (r.row = i));
     unitItems = unitItems.map((i) => currentOf(i.id)).sort(timelineOrder);
@@ -2595,10 +2599,10 @@ function createView(showDetail, setPanels) {
     const target = currentOf(targetId);
     if (!moving || !target || moving === target) return;
     const day = moving.startDay;
-    if (!onTimeline(moving) || target.startDay !== day) {
+    if (!onTimeline(moving) || target.startDay !== day || !sameRow(moving, target)) {
       return cantDo(`Dragging up or down changes the order of classwork that starts on the same day. “${itemName(moving)}” starts on day ${day}; {key:classwork-earlier} and {key:classwork-later} move it to another day.`);
     }
-    const rows = sameDayRows(day).filter((r) => r !== moving);
+    const rows = sameDayRows(day, moving).filter((r) => r !== moving);
     rows.splice(rows.indexOf(target) + (after ? 1 : 0), 0, moving);
     setRowOrder(rows);
   }
@@ -2610,7 +2614,7 @@ function createView(showDetail, setPanels) {
     const moving = currentOf(ids[0]);
     if (!onTimeline(moving)) return cantDo("Not on the timeline yet, so there’s no day to change its order on. {key:classwork-later} puts it on the first open day.");
     const day = moving.startDay;
-    const rows = sameDayRows(day);
+    const rows = sameDayRows(day, moving);
     const from = rows.indexOf(moving);
     const to = from + direction;
     if (rows.length === 1) return cantDo(`Nothing else starts on day ${day}. Up and down change the order of classwork that starts on the same day.`);
