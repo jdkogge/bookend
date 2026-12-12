@@ -7,12 +7,12 @@ test("the app opens to the calendar (the welcome box is tested in welcome.spec.j
   await expect(tab(page, "Calendar")).toHaveAttribute("aria-current", "page");
 });
 
-test("tabs are Calendar, Plans, Students, Grades, Data; Setup is separate", async ({ page }) => {
+test("tabs are Calendar, Teach, Plans, Students, Grades, Data; Setup is separate", async ({ page }) => {
   await page.goto("/");
   const tabs = page.getByRole("navigation", { name: "Main" }).getByRole("link");
   // Check what screen readers hear (the glyphs are hidden from them).
-  await expect(tabs).toHaveCount(5);
-  for (const [i, name] of ["Calendar", "Plans", "Students", "Grades", "Data"].entries()) {
+  await expect(tabs).toHaveCount(6);
+  for (const [i, name] of ["Calendar", "Teach", "Plans", "Students", "Grades", "Data"].entries()) {
     await expect(tabs.nth(i)).toHaveAccessibleName(name);
   }
   await page.getByRole("link", { name: "Setup", exact: true }).click();
@@ -124,7 +124,7 @@ test("the cheat sheet groups each page's shortcuts, with nothing left over", asy
   for (const [path, groups] of [
     ["calendar", ["Moving around", "Adding"]],
     ["classwork", ["Shelves and folders", "Making", "The selected item", "Timeline"]],
-    ["classes", ["Students", "Classes"]],
+    ["classes", ["Students", "One student", "Classes"]],
     ["grades", ["Grading", "Moving around", "Naming pages", "Page tools", "Views and scans"]],
   ]) {
     await page.goto(`/#/${path}`);
