@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Data → Progress (class checks over time)</title>
+<!--
+  Step 7 of PLANS-REWORK.md: a sketch for review, not app code.
+  Open this file in a browser. Colors and type are copied from
+  src/styles/theme.css (as in the other mockups). All names are made up.
+-->
+<style>
+:root {
+  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-size-small: 0.875rem;
+  --font-size-label: 0.75rem;
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 1rem; --space-4: 1.5rem; --space-5: 2rem;
+  --color-bg: #f7f5f0;
+  --color-text: #1a1a1a;
+  --color-muted: #595752;
+  --color-border: #b3b0a8;
+  --color-border-strong: #6b6964;
+  --color-accent: #1f4e8c;
+  --color-hover: #e4e1da;
+}
+.dark {
+  --color-bg: #141414;
+  --color-text: #ecebe6;
+  --color-muted: #a8a6a0;
+  --color-border: #4a4a48;
+  --color-border-strong: #8a8884;
+  --color-accent: #8fb3e8;
+  --color-hover: #262626;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #f7f5f0; color: #1a1a1a; font-family: var(--font-body); line-height: 1.5; }
+h1, h2, h3, p, ul { margin: 0; }
+ul.plain { list-style: none; padding: 0; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--color-muted); }
+.small { font-size: var(--font-size-small); }
+.label { font-size: var(--font-size-label); text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-muted); font-weight: normal; }
+kbd { display: inline-block; min-width: 1.6em; padding: 0 0.35em; font-family: var(--font-body); font-size: var(--font-size-label); line-height: 1.4; text-align: center; border: 1px solid var(--color-border-strong); }
+button, select, input { font: inherit; font-size: var(--font-size-small); color: var(--color-text); background: transparent; border: 1px solid var(--color-border-strong); padding: 2px var(--space-2); }
+button { cursor: pointer; }
+button:hover { background: var(--color-hover); }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+input[type="checkbox"], input[type="radio"] { padding: 0; accent-color: var(--color-text); }
+
+.intro { padding: var(--space-4) var(--space-4) var(--space-3); max-width: 62rem; }
+.intro h1 { font-size: 1.35rem; font-weight: normal; margin-bottom: var(--space-2); }
+.intro p { margin-bottom: var(--space-2); }
+.tabs { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-2); }
+.tabs .on { border-color: #1f4e8c; color: #1f4e8c; }
+.below { padding: var(--space-4); border-top: 1px solid #b3b0a8; max-width: 62rem; }
+.below h2 { margin-bottom: var(--space-2); font-size: 1.1rem; font-weight: normal; }
+.below li { margin-bottom: var(--space-2); }
+.stage { background: #cfcdc7; padding: var(--space-4); overflow-x: auto; }
+.caption { font-size: var(--font-size-small); color: #595752; margin: 0 auto var(--space-2); width: 1093px; }
+
+/* ── The app frame: 1093 × 520 (1366×768 at 125%) ── */
+.app { width: 1093px; height: 520px; margin: 0 auto; background: var(--color-bg); color: var(--color-text); border: 1px solid var(--color-border); display: flex; flex-direction: column; overflow: hidden; }
+.app-head { display: flex; align-items: center; gap: var(--space-3); padding: 4px var(--space-3); border-bottom: 1px solid var(--color-border); font-size: var(--font-size-small); }
+.app-head .brand { font-weight: bold; }
+.app-head .tab { color: var(--color-muted); }
+.app-head .tab.on { color: var(--color-accent); border-bottom: 1px solid var(--color-accent); }
+.app-head .right { margin-left: auto; color: var(--color-muted); }
+.app-head .right.sv { color: var(--color-accent); }
+.toolbar { display: flex; gap: var(--space-2); padding: 4px var(--space-3); border-bottom: 1px solid var(--color-border); align-items: center; }
+.toolbar .msg { margin-left: auto; font-size: var(--font-size-small); color: var(--color-muted); }
+.app.student .private { display: none !important; }
+
+.body { flex: 1; display: grid; grid-template-columns: 236px 1fr 252px; min-height: 0; }
+.left { border-right: 1px solid var(--color-border); padding: var(--space-2) var(--space-3); overflow-y: auto; font-size: var(--font-size-small); }
+.left select { width: 100%; margin-bottom: var(--space-1); }
+.left .label { display: block; margin: var(--space-2) 0 2px; }
+.seg { display: flex; margin-bottom: var(--space-1); }
+.seg button { flex: 1; }
+.seg button + button { border-left: none; }
+.seg button[aria-pressed="true"] { background: var(--color-text); color: var(--color-bg); }
+.tree li { padding: 1px 0; }
+.tree label { display: flex; gap: 6px; align-items: baseline; }
+.tree .kids { padding-left: 1.3rem; }
+.tree .obj { font-weight: bold; }
+.tree .dim { color: var(--color-muted); }
+.tree .mark { font-size: var(--font-size-label); color: var(--color-muted); margin-left: auto; padding-left: 4px; }
+.left .opt { display: flex; gap: 6px; align-items: baseline; margin-top: var(--space-2); }
+
+.main { padding: var(--space-2) var(--space-4); overflow-y: auto; min-width: 0; }
+.heading h1 { font-size: 1.3rem; font-weight: normal; }
+.heading p { margin-bottom: var(--space-1); }
+.graph { width: 100%; height: auto; display: block; }
+.graph text { font-family: var(--font-body); fill: var(--color-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.graph .grid { stroke: var(--color-border); stroke-width: 1; }
+.graph .axis { stroke: var(--color-border-strong); stroke-width: 1; }
+.graph .line { fill: none; stroke: var(--color-text); stroke-width: 1.6; }
+.graph .dot { fill: var(--color-bg); stroke: var(--color-text); stroke-width: 1.4; }
+.graph .graded { fill: var(--color-text); }
+.graph .tag { fill: var(--color-text); font-size: 11px; font-weight: bold; }
+.graph.hl .series { opacity: 0.2; }
+.graph.hl .series.on { opacity: 1; }
+.graph .series.on .line { stroke-width: 3; }
+.key span[data-tag], .tree li[data-tag] { cursor: default; }
+.key span.on, .tree li.on > label { color: var(--color-accent); }
+.graph .half { stroke: var(--color-border-strong); stroke-dasharray: 2 3; }
+.key { display: flex; flex-wrap: wrap; gap: 2px var(--space-3); font-size: var(--font-size-small); margin: 2px 0; }
+.key svg { vertical-align: middle; }
+.note { font-size: var(--font-size-label); color: var(--color-muted); margin-top: var(--space-1); }
+
+.right { border-left: 1px solid var(--color-border); padding: var(--space-2) var(--space-3); overflow-y: auto; font-size: var(--font-size-small); }
+.right h2 { margin: var(--space-2) 0 2px; }
+.right h2:first-child { margin-top: 0; }
+.right li { padding: 3px 0; border-bottom: 1px solid var(--color-border); display: grid; grid-template-columns: 1fr auto; gap: var(--space-2); }
+.right li:last-child { border-bottom: none; }
+.right .pc { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.right .why { grid-column: 1 / -1; font-size: var(--font-size-label); color: var(--color-muted); }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Mockup: Data → Progress</h1>
+  <p>A fourth Data view, <b>Progress</b>, in the <kbd>V</kbd> cycle (Class overview → Student → Assignment → Progress). It graphs a folder's class checks over time, so the class can watch its learning targets climb. Class-wide only (hands are a class tally, never names), so it stays in student view.</p>
+  <p>Try the buttons: the two graph modes, Include graded work, student view and dark.</p>
+  <div class="tabs">
+    <button type="button" data-set="mode" data-v="a" class="on">(a) By criterion</button>
+    <button type="button" data-set="mode" data-v="b">(b) By level</button>
+    <button type="button" data-set="graded">Include graded work</button>
+    <button type="button" data-set="student">Student view</button>
+    <button type="button" data-set="dark">Dark</button>
+  </div>
+</div>
+
+<div class="stage">
+  <p class="caption">1093 × 520 (a 1366×768 laptop at 125%)</p>
+  <div class="app" id="app">
+    <div class="app-head">
+      <span class="brand">Bookended</span>
+      <span class="tab">Schedule</span><span class="tab">Teach</span><span class="tab">Plans</span><span class="tab private">Grades</span><span class="tab on">Data</span><span class="tab">Setup</span>
+      <span class="right" id="sv">○ Student view</span>
+    </div>
+    <div class="toolbar">
+      <button type="button" class="private">Export grades… <kbd>E</kbd></button>
+      <button type="button">Print… <kbd>⇧P</kbd></button>
+      <button type="button">Class / Student / Assignment / Progress <kbd>V</kbd></button>
+      <span class="msg"></span>
+    </div>
+    <div class="body">
+      <aside class="left">
+        <select aria-label="Class"><option>7A · Period 2</option></select>
+        <select aria-label="Period"><option>Quarter 2</option></select>
+        <span class="label">Folder <kbd>←</kbd><kbd>→</kbd></span>
+        <select aria-label="Folder"><option>Pinch pots · 5 checks</option><option>Color wheel · 3 checks</option></select>
+        <span class="label">Graph <kbd>L</kbd></span>
+        <div class="seg" role="group" aria-label="Graph">
+          <button type="button" id="segA" aria-pressed="true">By criterion</button>
+          <button type="button" id="segB" aria-pressed="false">By level</button>
+        </div>
+        <ul class="plain tree" id="tree"></ul>
+        <label class="opt"><input type="checkbox" id="gradedBox"> Include graded work</label>
+      </aside>
+
+      <section class="main">
+        <div class="heading">
+          <h1>Pinch pots</h1>
+          <p class="muted small">7A · Quarter 2 · Progress · 5 class checks, Dec 1–11</p>
+        </div>
+        <svg class="graph" id="graph" viewBox="0 0 560 250" role="img" aria-label="Graph"></svg>
+        <div class="key" id="key"></div>
+        <p class="note" id="note"></p>
+      </section>
+
+      <aside class="right">
+        <h2 class="label">What we did well</h2>
+        <ul class="plain" id="well"></ul>
+        <h2 class="label">Where we're growing</h2>
+        <ul class="plain" id="grow"></ul>
+        <p class="note" id="rightNote"></p>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<div class="below">
+  <h2>How it works</h2>
+  <ul>
+    <li><b>Left panel.</b> In the Progress view the student list is replaced by the folder and its Learning goals tree (same order as on the folder's cover). Folder: every folder this class was checked on in the period, newest first; <kbd>←</kbd>/<kbd>→</kbd> flip folders.</li>
+    <li><b>(a) By criterion</b>: tick objectives; each of their criteria gets a line of Got it % (all ticked at first). <b>(b) By level</b>: tick criteria; three lines, Got it / Almost / Not yet, as shares of the hands, with all ticked criteria added together. <kbd>L</kbd> switches; the choice and ticks are remembered per folder.</li>
+    <li><b>One line style</b>: every line is solid, in the text color. Each line is named once, at its first point (a letter A, B, C… for criteria; Got it / Almost / Not yet for levels), and the key below spells them out. <b>Hovering</b> a criterion in the tree, a key entry or a line makes that line thicker and fades the others (also on keyboard focus). <b>Clicking</b> one keeps it highlighted (its name in the tree and key turns the accent color); click it again or press <kbd>Esc</kbd> to let go. Remembered per folder with the ticks. A dotted line marks 50% (under it is "not there yet", as now).</li>
+    <li><b>Dates across</b>, one step per check (evenly spaced, so a long gap doesn't squash the rest). Hover a point: "Dec 9 · 18 of 26 hands said Got it (69%)".</li>
+    <li><b>Include graded work</b> (off at first): in (a), the class average on each graded piece that covers a criterion (rubric criteria tied to it) shows as a small filled square ■ just right of its due date, without joining the line. In (b) it's greyed out: graded work has no levels to add. It also adds those averages to the right panel.</li>
+    <li><b>What we did well / Where we're growing</b> (for showing the class): the criteria ticked, by their newest Got it %. Did well: 75% or more, or up the most since the first check. Growing: under 50%. Each says how it moved ("up from 31%"). Never a student's name.</li>
+    <li><b>Stays</b>: the Class overview's "Class checks by folder" tables and the "not there yet" insight (the weakest). Print… prints the Progress view (graph, key and both lists), landscape.</li>
+    <li><b>Hand-raise note</b> under the graph, as in the plan.</li>
+  </ul>
+</div>
+
+<script>
+const dates = ["Dec 1", "Dec 3", "Dec 5", "Dec 9", "Dec 11"];
+const hands = [26, 25, 27, 26, 24];
+// Made-up folder: two objectives, four criteria. Counts per check: [got, almost, notYet] or null (not checked).
+const objectives = [
+  { text: "Build a pinch pot with even walls", criteria: [
+    { tag: "A", text: "I can pinch walls an even thickness", counts: [[6,9,11],[9,10,6],[13,9,5],[17,6,3],[19,4,1]], graded: [null,null,null,null,72] },
+    { tag: "B", text: "I can keep the rim from cracking", counts: [[4,8,14],[5,9,11],[8,10,9],[9,9,8],[10,8,6]], graded: [null,null,null,null,48] },
+  ]},
+  { text: "Add surface texture", criteria: [
+    { tag: "C", text: "I can score and slip to join clay", counts: [null,[7,8,10],[12,10,5],[18,6,2],[20,3,1]], graded: [null,null,null,81,null] },
+    { tag: "D", text: "I can press texture with tools", counts: [null,null,[15,8,4],[21,4,1],[21,2,1]], graded: [null,null,null,null,null] },
+  ]},
+];
+const all = objectives.flatMap((o) => o.criteria);
+const state = { mode: "a", graded: false, student: false, dark: false, objOn: [true, true], critOn: { A: true, B: true, C: false, D: false } };
+const pct = (c) => (c ? (100 * c[0]) / (c[0] + c[1] + c[2]) : null);
+const r = (n) => Math.round(n);
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, text) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+
+function drawTree() {
+  const t = $("tree"); t.innerHTML = "";
+  objectives.forEach((o, i) => {
+    const li = document.createElement("li");
+    const a = state.mode === "a";
+    li.innerHTML = `<label class="obj">${a ? `<input type="checkbox" ${state.objOn[i] ? "checked" : ""} data-obj="${i}">` : ""}${o.text}</label>`;
+    const ul = document.createElement("ul"); ul.className = "plain kids";
+    for (const c of o.criteria) {
+      const k = document.createElement("li"); k.dataset.tag = c.tag;
+      k.innerHTML = a
+        ? `<label class="dim">${c.text}<span class="mark">${c.tag}</span></label>`
+        : `<label><input type="checkbox" ${state.critOn[c.tag] ? "checked" : ""} data-crit="${c.tag}">${c.text}</label>`;
+      ul.append(k);
+    }
+    li.append(ul); t.append(li);
+  });
+  t.querySelectorAll("input").forEach((box) => box.addEventListener("change", () => {
+    if (box.dataset.obj) state.objOn[box.dataset.obj] = box.checked; else state.critOn[box.dataset.crit] = box.checked;
+    draw();
+  }));
+}
+
+function drawGraph() {
+  const g = $("graph"); g.innerHTML = "";
+  const L = 60, R = 548, T = 10, B = 214, x = (i) => L + 14 + (i * (R - L - 28)) / (dates.length - 1), y = (p) => B - ((B - T) * p) / 100;
+  for (const p of [0, 25, 50, 75, 100]) {
+    g.append(el("line", { x1: L, x2: R, y1: y(p), y2: y(p), class: p === 50 ? "half" : p === 0 ? "axis" : "grid" }));
+    g.append(el("text", { x: L - 6, y: y(p) + 4, "text-anchor": "end" }, `${p}%`));
+  }
+  dates.forEach((d, i) => { g.append(el("text", { x: x(i), y: B + 16, "text-anchor": "middle" }, d)); g.append(el("text", { x: x(i), y: B + 30, "text-anchor": "middle" }, `${hands[i]} hands`)); });
+  const key = $("key"); key.innerHTML = "";
+  const swatch = (tag, label) => { key.insertAdjacentHTML("beforeend", `<span data-tag="${tag}"><svg width="22" height="10" aria-hidden="true"><line x1="0" x2="22" y1="5" y2="5" stroke="currentColor" stroke-width="1.6"/></svg> ${label}</span>`); };
+  // One group per line: its path, its points, and a label at the first point only.
+  const series = (tag, pts, tip, label) => {
+    const grp = el("g", { class: "series", "data-tag": tag });
+    let d = ""; pts.forEach((p, i) => { if (p != null) d += `${d ? "L" : "M"}${x(i)},${y(p)}`; });
+    grp.append(el("path", { d, class: "line" }));
+    const first = pts.findIndex((p) => p != null);
+    pts.forEach((p, i) => { if (p == null) return;
+      const big = i === first && label.length === 1;
+      const dot = el("circle", { cx: x(i), cy: y(p), r: big ? 7 : 3, class: big ? "dot" : "graded" }); dot.append(el("title", {}, tip(i, p))); grp.append(dot);
+      if (i === first) grp.append(label.length === 1
+        ? el("text", { x: x(i), y: y(p) + 3.5, "text-anchor": "middle", class: "tag" }, label)
+        : el("text", { x: x(i) - 8, y: y(p) + 4, "text-anchor": "end", class: "tag" }, label));
+    });
+    g.append(grp);
+    return grp;
+  };
+  if (state.mode === "a") {
+    const shown = objectives.filter((_, i) => state.objOn[i]).flatMap((o) => o.criteria);
+    for (const c of shown) {
+      const grp = series(c.tag, c.counts.map(pct), (i, p) => `${c.tag}: ${dates[i]} · ${c.counts[i][0]} of ${hands[i]} hands said Got it (${r(p)}%)`, c.tag);
+      if (state.graded) c.graded.forEach((p, i) => { if (p == null) return;
+        const sq = el("rect", { x: x(i) + 8, y: y(p) - 3.5, width: 7, height: 7, class: "graded" }); sq.append(el("title", {}, `${c.tag}: graded work due ${dates[i]}, class average ${p}%`)); grp.append(sq); });
+      swatch(c.tag, `<b>${c.tag}</b> ${c.text}`);
+    }
+    if (state.graded) key.insertAdjacentHTML("beforeend", `<span>■ graded work (class average)</span>`);
+    $("note").textContent = "Got it %: the share of hands that said Got it. Dotted line: 50%. Hand counts can be off: some students raise a hand twice or not at all.";
+  } else {
+    const on = all.filter((c) => state.critOn[c.tag]);
+    for (const [name, k] of [["Got it", 0], ["Almost", 1], ["Not yet", 2]]) {
+      const pts = dates.map((_, i) => { const cs = on.map((c) => c.counts[i]).filter(Boolean); if (!cs.length) return null; const s = cs.reduce((a, c) => [a[0]+c[0], a[1]+c[1], a[2]+c[2]], [0,0,0]); return (100 * s[k]) / (s[0]+s[1]+s[2]); });
+      series(name, pts, (i, p) => `${dates[i]} · ${name} ${r(p)}%`, name);
+      swatch(name, name);
+    }
+    key.insertAdjacentHTML("beforeend", `<span class="muted">${on.length} criteria added together</span>`);
+    $("note").textContent = "Each line: that answer's share of the hands on the ticked criteria. Hand counts can be off: some students raise a hand twice or not at all.";
+  }
+}
+
+// Hovering a criterion (in the tree, the key or on the graph) brings its line forward.
+function highlight(tag) {
+  $("graph").classList.toggle("hl", !!tag);
+  document.querySelectorAll("[data-tag]").forEach((e) => e.classList.toggle("on", !!tag && e.dataset.tag === tag));
+}
+// Clicking one pins it (it stays highlighted when the pointer leaves);
+// clicking it again, or Esc, lets it go.
+let pinned = null;
+for (const id of ["tree", "key", "graph"]) {
+  $(id).addEventListener("mouseover", (e) => { const t = e.target.closest("[data-tag]"); highlight(t?.dataset.tag ?? pinned); });
+  $(id).addEventListener("mouseleave", () => highlight(pinned));
+  $(id).addEventListener("focusin", (e) => { const t = e.target.closest("[data-tag]"); highlight(t?.dataset.tag ?? pinned); });
+  $(id).addEventListener("click", (e) => {
+    const t = e.target.closest("[data-tag]");
+    if (!t || e.target.matches("input")) return;
+    pinned = pinned === t.dataset.tag ? null : t.dataset.tag;
+    highlight(pinned);
+  });
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pinned) { pinned = null; highlight(null); } });
+
+function drawLists() {
+  const shown = state.mode === "a" ? objectives.filter((_, i) => state.objOn[i]).flatMap((o) => o.criteria) : all.filter((c) => state.critOn[c.tag]);
+  const rows = shown.map((c) => { const ps = c.counts.map(pct).filter((p) => p != null); const g = c.graded.filter((p) => p != null); return { c, now: ps.at(-1), first: ps[0], graded: g.at(-1) }; });
+  const item = (x) => `<li><span>${x.c.text}</span><span class="pc">${r(x.now)}%</span><span class="why">${x.first !== x.now ? `up from ${r(x.first)}%` : "first check"}${state.graded && x.graded != null ? ` · graded work ${x.graded}%` : ""}</span></li>`;
+  const well = rows.filter((x) => x.now >= 75).sort((a, b) => b.now - a.now);
+  const grow = rows.filter((x) => x.now < 50).sort((a, b) => a.now - b.now);
+  $("well").innerHTML = well.map(item).join("") || `<li class="muted"><span>None at 75% yet.</span></li>`;
+  $("grow").innerHTML = grow.map(item).join("") || `<li class="muted"><span>None under 50%.</span></li>`;
+  $("rightNote").textContent = "From the newest check on each criterion ticked. Did well: 75% or more said Got it. Growing: under 50%.";
+}
+
+function draw() {
+  const app = $("app");
+  app.classList.toggle("dark", state.dark); app.classList.toggle("student", state.student);
+  $("sv").textContent = state.student ? "● Student view" : "○ Student view"; $("sv").classList.toggle("sv", state.student);
+  $("segA").setAttribute("aria-pressed", state.mode === "a"); $("segB").setAttribute("aria-pressed", state.mode === "b");
+  $("gradedBox").checked = state.graded; $("gradedBox").disabled = state.mode === "b";
+  document.querySelectorAll("[data-set]").forEach((b) => b.classList.toggle("on", b.dataset.set === "mode" ? state.mode === b.dataset.v : !!state[b.dataset.set]));
+  drawTree(); drawGraph(); drawLists();
+  if (typeof pinned !== "undefined") highlight(pinned);
+}
+document.querySelectorAll("[data-set]").forEach((b) => b.addEventListener("click", () => { if (b.dataset.set === "mode") state.mode = b.dataset.v; else state[b.dataset.set] = !state[b.dataset.set]; draw(); }));
+$("segA").onclick = () => { state.mode = "a"; draw(); };
+$("segB").onclick = () => { state.mode = "b"; draw(); };
+$("gradedBox").onchange = (e) => { state.graded = e.target.checked; draw(); };
+draw();
+</script>
+</body>
+</html>
