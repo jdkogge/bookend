@@ -1292,11 +1292,12 @@ function createView(showDetail, setPanels) {
 
     const notes = field("i-notes", "Lesson notes", bindText(h("textarea", { id: "i-notes", rows: full ? 8 : 3 }), item, "notes", { onEdit, autosave }), full ? "what happens, for every class" : null);
 
-    // Materials for this classwork only (the folder's own are beside the sheets).
+    // Materials: classwork in a folder uses the folder's Main materials
+    // (beside the sheets), the one list; classwork not in a folder has its own.
     const materialsBox = h("div", {});
-    const renderMaterials = () =>
+    if (full && !inFolder) {
       renderChecklist(materialsBox, { id: "i-mat", record: item, prop: "materials", doneProp: "materialsDone", addLabel: "Add material", sets: true, onChange: () => autosave.save() });
-    if (full) renderMaterials();
+    }
 
     // ── Scoring: not graded, a quick scale, or a rubric ──
     const scoringBox = h("div", { class: "scoring-box" });
@@ -1512,7 +1513,7 @@ function createView(showDetail, setPanels) {
     const foot = h("div", { class: "button-row full-foot" });
     function renderFoot() {
       if (mode === "panel") {
-        fill(foot, h("p", { class: "small muted" }, "Labels, materials and more: ", h("button", { type: "button", class: "small-button", onclick: () => openPage(item.id) }, "⤢ Full page")));
+        fill(foot, h("p", { class: "small muted" }, "Labels and more: ", h("button", { type: "button", class: "small-button", onclick: () => openPage(item.id) }, "⤢ Full page")));
         return;
       }
       fill(
@@ -1537,7 +1538,7 @@ function createView(showDetail, setPanels) {
         h(
           "div",
           { class: "full-cols" },
-          h("div", {}, prompt, notes, h("h4", { class: "label" }, "Materials – this classwork only"), materialsBox, jobs),
+          h("div", {}, prompt, notes, inFolder ? null : [h("h4", { class: "label" }, "Materials"), materialsBox], jobs),
           h("div", {}, scoringBox, datesBox, covers, labelsBox),
         ),
         foot,
@@ -2061,22 +2062,19 @@ function createView(showDetail, setPanels) {
     );
   }
 
-  // The folder's materials (a checklist), the selected classwork's own,
-  // and the folder's links.
+  // The folder's materials (a checklist, the one list for all its
+  // classwork) and the folder's links.
   function renderMaterials() {
     if (!materialsBox) return;
-    const own = h("div", { class: "materials-group" });
     const mainBox = h("div", { class: "materials-group" });
     const linksBox = h("div", { class: "materials-group" });
     const saveUnitNow = () => unitSave?.save();
     renderChecklist(mainBox, { id: "u-mat", record: unit, prop: "materials", doneProp: "materialsDone", addLabel: "Add material", sets: true, onChange: saveUnitNow });
     renderChecklist(linksBox, { id: "u-link", record: unit, prop: "links", addLabel: "Add link", emptyText: "No links yet", onChange: saveUnitNow });
-    if (item) renderChecklist(own, { id: "i-mat", record: item, prop: "materials", doneProp: "materialsDone", addLabel: "Add material", sets: true, onChange: () => itemSave?.save() });
     fill(
       materialsBox,
       h("h3", { class: "label" }, "Main materials"),
       mainBox,
-      item ? [h("h3", { class: "label" }, "Materials – this classwork only"), own] : null,
       h("h3", { class: "label" }, "Links"),
       linksBox,
     );

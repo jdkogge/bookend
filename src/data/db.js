@@ -9,6 +9,7 @@
 import { openDB } from "idb";
 import { STARTER_FLAGS } from "./flags.js";
 import { STARTER_NOTE_TAGS } from "./note-tags.js";
+import { foldItemMaterials } from "./fold-materials.js";
 
 const DB_NAME = "grading-studio"; // the app's first name; kept so saved data is found
 // 2: students-by-class index. 3: periods, groups, noSchoolDays. 4: standard packs.
@@ -21,7 +22,8 @@ const DB_NAME = "grading-studio"; // the app's first name; kept so saved data is
 // "deleted on that computer" from "added on this one").
 // 14: color labels for classwork. 15: class checks (a show of hands).
 // 16: scripts (Teach). 17: note tags (for student notes), with starter tags.
-const DB_VERSION = 17;
+// 18: classwork in a folder gives its materials to the folder's list.
+const DB_VERSION = 18;
 
 // Stores for each kind of record. Add new ones here and bump DB_VERSION.
 export const RECORD_STORES = [
@@ -150,6 +152,8 @@ export function db() {
           cursor = await cursor.continue();
         }
       }
+      // Version 18: one materials list per folder (see fold-materials.js).
+      if (oldVersion > 0 && oldVersion < 18) await foldItemMaterials(tx);
     },
   });
   const slowTimer = setTimeout(() => {

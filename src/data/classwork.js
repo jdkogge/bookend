@@ -10,7 +10,9 @@
 //     at most. (Units from before 2026-12-07
 //     had one `objective` text; withObjectives turns it into a list.)
 //   materials, links: text, one per line. materialsDone: the material
-//     lines ticked off in Plans' checklists (classwork has these too).
+//     lines ticked off in Plans' checklists. Classwork not in a folder
+//     has these too; classwork in a folder doesn't (its folder's list is
+//     the one list, see fold-materials.js).
 //   idea: the big idea, written on the folder's cover.
 //   basedOn: for a copy made for another grade, the master unit's id
 //     (see "Masters and copies")
@@ -33,6 +35,7 @@
 import { getAll, get, put, remove, write, newId } from "./db.js";
 import { removeScansWhere } from "./scans.js";
 import { removeChecksWhere } from "./class-checks.js";
+import { foldItemMaterials } from "./fold-materials.js";
 
 export const ITEM_TYPES = [
   { id: "lesson", label: "Lesson / work day" },
@@ -428,6 +431,8 @@ export async function copyItems(ids, unitId, { startDay = null, standards = "add
         if (addedStandards || addedTargets) await units.put({ ...unit, standardIds: [...std], targetIds: [...tgt], updatedAt: now });
       }
     }
+    // A copy's own materials join the folder's list.
+    if (unitId) await foldItemMaterials(tx, copies.map((c) => c.id));
     return { copies, addedStandards, addedTargets };
   }, { label: ids.length === 1 ? "Copy classwork" : `Copy ${ids.length} classwork items` });
 }

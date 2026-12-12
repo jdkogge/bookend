@@ -128,3 +128,33 @@ test("reminder appears after 7 days of unsaved changes and can be snoozed", asyn
   await recheck();
   await expect(reminder).toBeVisible();
 });
+
+// Classwork in a folder has no materials list of its own: an older
+// backup's classwork materials join the folder's Main materials (no
+// repeats, ticks kept), and so do a copy's when it's copied into a folder.
+test("classwork materials join their folder's list when a backup is opened or classwork is copied in", async ({ page }) => {
+  await page.goto("/#/settings");
+  const result = await page.evaluate(async () => {
+    const b = await import("/src/data/backup.js");
+    const w = await import("/src/data/classwork.js");
+    const old = await b.buildBackup();
+    old.stores.units = [{ id: "u1", title: "Coil pots", grade: "5", materials: "Clay\nSponges", materialsDone: [], links: "" }];
+    old.stores.assignments = [
+      { id: "i1", unitId: "u1", title: "Rolling coils", type: "lesson", startDay: 1, days: 1, materials: "sponge\nSlip", materialsDone: ["Slip"] },
+      { id: "i2", unitId: null, title: "Loose one", type: "lesson", grade: "5", materials: "Paper" },
+    ];
+    await b.importWorkspace(old);
+    const unit = (await w.listUnits()).find((u) => u.id === "u1");
+    const items = await w.listAllItems();
+    await w.copyItems(["i2"], "u1");
+    const after = (await w.listUnits()).find((u) => u.id === "u1");
+    const copy = (await w.listAllItems()).find((i) => i.unitId === "u1" && i.title === "Loose one");
+    return { unit, i1: items.find((i) => i.id === "i1"), i2: items.find((i) => i.id === "i2"), after, copy };
+  });
+  expect(result.unit.materials).toBe("Clay\nSponges\nSlip");
+  expect(result.unit.materialsDone).toEqual(["Slip"]);
+  expect(result.i1.materials).toBeUndefined();
+  expect(result.i2.materials).toBe("Paper"); // not in a folder: keeps its own
+  expect(result.after.materials).toBe("Clay\nSponges\nSlip\nPaper");
+  expect(result.copy.materials).toBeUndefined();
+});

@@ -9,6 +9,7 @@
 // text, so one file always holds everything.
 
 import { STARTER_FLAGS } from "./flags.js";
+import { foldItemMaterials } from "./fold-materials.js";
 import { readText, guessWhatItIs } from "./read-text.js";
 import { db, RECORD_STORES, SETTINGS_STORE, HANDLES_STORE, getSetting, setSetting, deleteSetting, newId, write } from "./db.js";
 
@@ -222,6 +223,7 @@ export async function importWorkspace(backup) {
     await objectStore.clear();
     for (const record of records[store]) await objectStore.put(record);
   }
+  await foldItemMaterials(tx); // backups from before folders kept one materials list
   const settingsStore = tx.objectStore(SETTINGS_STORE);
   await settingsStore.clear();
   for (const [key, value] of Object.entries(settings)) await settingsStore.put(value, key);

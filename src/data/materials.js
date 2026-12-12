@@ -14,6 +14,7 @@
 //            capitals or a plural s.
 
 import { getSetting, setDataSetting, newId } from "./db.js";
+import { baseName } from "./fold-materials.js";
 
 const linesOf = (text) => String(text ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
 
@@ -73,11 +74,7 @@ export const deleteApart = (i) => change((m) => {
 // ── Matching names ────────────────────────
 // "Pencils", "pencil" and "pencil(s)" are the same material.
 // "Brushes" and "brush", "glasses" and "glass" too.
-export const baseName = (name) => {
-  const n = String(name).trim().toLowerCase().replace(/\s*\(s\)$/, "");
-  if (/(s|sh|ch|x|z)es$/.test(n)) return n.slice(0, -2);
-  return /[^s]s$/.test(n) ? n.slice(0, -1) : n;
-};
+export { baseName };
 export const sameMaterial = (a, b) => baseName(a) === baseName(b);
 
 // Every material named in the sets, in order, without repeats.

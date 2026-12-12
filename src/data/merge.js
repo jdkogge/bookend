@@ -23,6 +23,7 @@
 
 import { db, write, RECORD_STORES, SETTINGS_STORE, DELETIONS_STORE } from "./db.js";
 import { decode } from "./backup.js";
+import { foldItemMaterials } from "./fold-materials.js";
 
 const NOT_MERGED_SETTINGS = new Set(["lastBackupAt", "changesSinceBackupAt", "syncedAt"]);
 
@@ -137,6 +138,7 @@ export async function applyMerge(plan, choices = new Map()) {
         const mine = await deletions.get(key);
         if (!mine || mine.deletedAt < d.deletedAt) await deletions.put(d);
       }
+      await foldItemMaterials(tx); // a backup from before folders kept one materials list
       const settings = tx.objectStore(SETTINGS_STORE);
       for (const [k, v] of Object.entries(plan.settingsToAdd)) await settings.put(v, k);
       await settings.put(new Date().toISOString(), "syncedAt");
