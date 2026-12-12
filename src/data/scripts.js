@@ -129,11 +129,11 @@ export const sectionMinutes = (sec) => sec.steps.reduce((sum, st) => sum + st.mi
 export const totalMinutes = (sections) => sections.reduce((sum, sec) => sum + sectionMinutes(sec), 0);
 
 // ── Minute marks ──────────────────────────
-// A line can end with the minute of its section it is done by (Jesse,
-// 2026-12-12): "do: Find seats 2m" = by minute 2. Lines with no number fall
-// within the next number typed, so "say: Morning message" followed by
-// "do: Find seats 2m" are both in those 2 minutes. A step whose lines end in
-// a number lasts from the section's last mark before it to its own last mark.
+// A line can end with how many minutes it takes (Jesse, 2026-12-12):
+// "do: Find seats 2m" = lasts 2 minutes. Lines with no number fall within
+// the next number typed, so "say: Morning message" followed by
+// "do: Find seats 2m" share those 2 minutes. A step whose lines end in
+// numbers lasts their total ("1m" and "3m" make a 4-minute step).
 // The number needs an m after it ("2m", "2 m" or "2 min"), so "page 4" isn't
 // read as a time; it must follow a space and end the line (1–300).
 export function lineMark(text) {
@@ -141,27 +141,20 @@ export function lineMark(text) {
   const min = m ? Number(m[2]) : 0;
   return min >= 1 && min <= 300 ? { text: m[1], min } : null;
 }
-// The step's last mark (minutes from the section's start), or null.
+// The total of the step's marks, or null when no line has one.
 export function stepMark(step) {
   const marks = step.lines.map((ln) => lineMark(ln.text)).filter(Boolean);
-  return marks.length ? marks[marks.length - 1].min : null;
+  return marks.length ? marks.reduce((sum, mk) => sum + mk.min, 0) : null;
 }
-// Sections with each marked step's minutes worked out from its marks.
+// Sections with each marked step's minutes set to its marks' total.
 // Steps with no mark keep their typed minutes. Saved with every change, so
 // the rest of Teach reads step.min as usual.
 export function timeByMarks(sections) {
   return sections.map((sec) => {
-    let at = 0;
     let changed = false;
     const steps = sec.steps.map((st) => {
-      const mark = stepMark(st);
-      if (mark == null) {
-        at += st.min;
-        return st;
-      }
-      const min = Math.max(0, mark - at);
-      at = Math.max(at, mark);
-      if (min === st.min) return st;
+      const min = stepMark(st);
+      if (min == null || min === st.min) return st;
       changed = true;
       return { ...st, min };
     });

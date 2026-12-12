@@ -393,7 +393,7 @@ function createView(showDetail, setPanels) {
     }
     render();
   }
-  const MARKED = "This step’s minutes come from the number ending its line (“do: Find seats 2m” = done by minute 2 of the section). {key:teach-edit} to change that number.";
+  const MARKED = "This step’s minutes come from the number ending its line (“do: Find seats 2m” = takes 2 minutes). {key:teach-edit} to change that number.";
   // Number keys type the selected step's minutes: 1 then 2 quickly makes 12.
   let typed = null; // { id, value, at }
   function typeMinute(digit) {
@@ -749,7 +749,7 @@ function createView(showDetail, setPanels) {
     const lineHint = (ln) => {
       const mark = lineMark(ln.text);
       const parts = jobHint({ ...ln, text: wordsOf(ln) }) || [];
-      return mark ? [...parts, ...(parts.length ? [" · "] : []), `✓ done by minute ${mark.min} of the section`] : parts;
+      return mark ? [...parts, ...(parts.length ? [" · "] : []), `✓ takes ${mark.min} min`] : parts;
     };
     const draw = (focusAt = null, caret = null) => {
       syncMin();
@@ -1012,14 +1012,15 @@ function createView(showDetail, setPanels) {
         }
       });
       content = [
-        h("div", { class: "st-time small" }, h("label", {}, min, " min"), h("span", { class: "muted" }, keyed(" · or end a line with the minute it’s done by (“Find seats 2m”) · {key:Enter} new line · {key:Tab} indent · {key:Shift+Tab} undo indent · type “say:”, “cue:”, “cfu:”… to change a line’s kind · {key:Escape} done"))),
+        h("div", { class: "st-time small" }, h("label", {}, min, " min"), h("span", { class: "muted" }, keyed(" · or end a line with how long it takes (“Find seats 2m”) · {key:Enter} new line · {key:Tab} indent · {key:Shift+Tab} undo indent · type “say:”, “cue:”, “cfu:”… to change a line’s kind · {key:Escape} done"))),
         lineEditor(),
       ];
     } else {
+      let ran = 0; // the step's minute marks so far, for each line's "until" time
       content = [
         h("span", { class: "st-time num small" }, time),
         st.lines.some((ln) => ln.text.trim())
-          ? st.lines.filter((ln) => ln.text.trim()).map((ln) => lineView(c, ln, (n) => at(sec.at + n)))
+          ? st.lines.filter((ln) => ln.text.trim()).map((ln) => lineView(c, ln, (n) => at(st.at + (ran += n))))
           : h("p", { class: "muted small step-empty" }, keyed("Empty: {key:teach-edit} or double-click to write it.")),
         isNow && onTable?.length ? h("p", { class: "step-tables small muted" }, `On tables: ${onTable.join(", ")}`) : null,
       ];
@@ -1074,7 +1075,7 @@ function createView(showDetail, setPanels) {
       { class: `line kind-${ln.kind}`, style: `--indent:${ln.indent}` },
       h("span", { class: "k" }, kindLabel(ln.kind)),
       h("span", { class: "x" }, text, check ? [" ", check] : null),
-      mark ? h("span", { class: "mark num small muted", title: `Done by minute ${mark.min} of the section` }, `by ${clock(mark.min)}`) : null,
+      mark ? h("span", { class: "mark num small muted", title: `Takes ${mark.min} min` }, `${mark.min} min · until ${clock(mark.min)}`) : null,
     );
   }
 

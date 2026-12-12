@@ -274,7 +274,7 @@ test("Copy block copies one step or section, and paste puts it after the selecte
   await expect(script.locator('.step[data-s="2"][data-t="1"]')).toContainText("Warm-up sketch");
 });
 
-test("A line ending in a number sets the minutes: done by that minute of the section", async ({ page }) => {
+test("A line ending in a number of minutes sets how long it takes", async ({ page }) => {
   await setup(page, [{ title: "Intro", steps: [[["say", "Morning message"]], [["do", "Sketch"]]] }]);
   const steps = page.locator(".script .step");
   const head = page.locator(".script .sec-head").first();
@@ -285,23 +285,24 @@ test("A line ending in a number sets the minutes: done by that minute of the sec
   await page.keyboard.press("Enter");
   await page.keyboard.type("out: Tool managers get pencils 2m");
   // The number isn't part of the material.
-  await expect(page.locator(".editing .job-hint").nth(1)).toContainText("Pencils · ✓ done by minute 2");
+  await expect(page.locator(".editing .job-hint").nth(1)).toContainText("Pencils · ✓ takes 2 min");
   await expect(page.getByLabel("Minutes")).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(steps.nth(0).locator(".st-time")).toContainText("2 min");
   await expect(steps.nth(0).locator(".line").nth(1).locator(".mat")).toHaveText("pencils");
-  await expect(steps.nth(0).locator(".line").nth(1).locator(".mark")).toHaveText("by 8:02");
+  await expect(steps.nth(0).locator(".line").nth(1).locator(".mark")).toHaveText("2 min · until 8:02");
   await expect(head).toContainText("7 min");
-  // Step 2 ends by minute 6: it gets the 4 minutes after step 1.
+  // Step 2 takes 6 minutes, after step 1's 2.
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   // A number with no m is just words ("Sketch 6").
   await page.keyboard.type(" 6");
-  await expect(page.locator(".editing .job-hint")).not.toContainText("done by");
+  await expect(page.locator(".editing .job-hint")).not.toContainText("takes");
   await page.keyboard.type(" m");
   await page.keyboard.press("Escape");
-  await expect(steps.nth(1).locator(".st-time")).toContainText("4 min");
-  await expect(head).toContainText("6 min");
+  await expect(steps.nth(1).locator(".st-time")).toContainText("6 min");
+  await expect(steps.nth(1).locator(".line .mark")).toHaveText("6 min · until 8:08");
+  await expect(head).toContainText("8 min");
   // Number keys don't fight the line's number: they say where it comes from.
   await page.keyboard.press("3");
   await expect(page.locator(".toolbar-status")).toContainText("number ending its line");
