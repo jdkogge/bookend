@@ -43,6 +43,8 @@ async function setup(page) {
     await db.setSetting("calendarView", "day");
   });
   await page.reload();
+  // Wait for the Day view to draw, so the app hears the first key pressed.
+  await expect(page.locator(".itinerary").getByRole("heading", { level: 2 })).toBeVisible();
 }
 
 test("the Day view lists each class in bell order; its name opens Teach with its jobs and check-ins", async ({ page }) => {

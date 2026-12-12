@@ -99,7 +99,25 @@ function jobListSection({ table }) {
   let jobs = []; // this section's kind only
   let allJobs = [];
   let lists = { classes: [], bands: [], folders: {}, units: [], items: [], names: new Map(), workIds: new Set() };
-  async function refresh() {
+  // One reload at a time (another asked for meanwhile runs right after),
+  // so an older reload can't finish last and draw a list that's out of date.
+  let loading = null;
+  let again = false;
+  function refresh() {
+    if (loading) {
+      again = true;
+      return loading;
+    }
+    loading = (async () => {
+      do {
+        again = false;
+        await load();
+      } while (again);
+      loading = null;
+    })();
+    return loading;
+  }
+  async function load() {
     let classes, units, items, bands, folders, seats;
     [allJobs, auto.checked, rotate.value, classes, units, items, bands, folders, seats] = await Promise.all([
       listJobs(), jobsAuto(), jobsRotation(), listClasses(), listUnits(), listAllItems(), listBands(), listFolderScopes(), tableSeats(),

@@ -170,11 +170,14 @@ function showPage() {
   };
   fill(toolbarSlot, renderToolbar(page.actions, runAction));
 
-  // showDetail is passed to the page before the workspace exists,
-  // so it looks the workspace up when it's actually called.
-  const parts = page.render({ showDetail: (content) => workspace?.showDetail(content), setPanels: (use) => workspace?.setPanels(use) });
+  // showDetail is passed to the page before its workspace exists, so it
+  // looks it up when it's actually called. It reaches only this page's own
+  // panels: a page that is still loading after you leave it can't write
+  // into the next page's.
+  let own = null;
+  const parts = page.render({ showDetail: (content) => own?.showDetail(content), setPanels: (use) => own?.setPanels(use) });
   if (parts.left || parts.right) {
-    workspace = createWorkspace(page.path, parts);
+    workspace = own = createWorkspace(page.path, parts);
     fill(main, workspace.element);
   } else {
     workspace = null;

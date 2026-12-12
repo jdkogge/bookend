@@ -1345,10 +1345,10 @@ function createView(showDetail, setPanels) {
     if (!editing && !main.contains(document.activeElement)) render();
   }, 20000);
 
-  return {
-    left,
-    main,
-    refresh,
+  // A shortcut pressed while the page is still loading waits for it,
+  // instead of acting on (or complaining about) a page with no class yet.
+  const whenLoaded = (fn) => (...args) => (first ? (loading ?? refresh()).then(() => fn(...args)) : fn(...args));
+  const actions = {
     stepClass,
     stepMeeting,
     goNow,
@@ -1368,6 +1368,12 @@ function createView(showDetail, setPanels) {
     copyBlock,
     pasteHere,
     print,
+  };
+  return {
+    left,
+    main,
+    refresh,
+    ...Object.fromEntries(Object.entries(actions).map(([name, fn]) => [name, whenLoaded(fn)])),
   };
 }
 

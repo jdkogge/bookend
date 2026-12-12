@@ -57,6 +57,7 @@ test("edit a rubric: levels, descriptors, weights, a new criterion", async ({ pa
   const criteria = page.locator("main .criteria-line li");
   await expect(criteria).toHaveText(["I can roll even coils.", /^I can join coils with score and slip\.\s*×2$/, "Craftsmanship"]);
   await page.keyboard.press("Escape"); // back to the open folder
+  await expect(details(page)).toBeVisible();
 
   await page.reload();
   await expect(details(page)).toContainText("up to 16 points");

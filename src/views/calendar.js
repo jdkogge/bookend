@@ -713,6 +713,10 @@ function createView(showDetail, setPanels) {
 
   let loading = null;
   let again = false;
+  let loaded = false;
+  // A shortcut pressed while the page is still loading waits for the
+  // saved view (week, month or day) instead of acting on the default one.
+  const whenLoaded = (fn) => (...args) => (loaded ? fn(...args) : (loading ?? refresh()).then(() => fn(...args)));
   function refresh() {
     if (loading) {
       again = true;
@@ -745,6 +749,7 @@ function createView(showDetail, setPanels) {
     // "class" was the Class view, retired for Teach.
     if (savedMode) mode = savedMode === "class" ? "day" : savedMode;
     extras = await loadItineraryExtras();
+    loaded = true;
     onlyClassIds = savedClasses ? new Set(savedClasses.filter((id) => classes.some((c) => c.id === id))) : null;
     // Don't redraw the day note while it's being typed in.
     const typingNote = document.activeElement?.id === "day-note";
@@ -770,12 +775,12 @@ function createView(showDetail, setPanels) {
     left,
     main,
     refresh,
-    step,
-    today,
-    toggleMode,
-    printDays,
-    printWeek,
-    printMonth,
+    step: whenLoaded(step),
+    today: whenLoaded(today),
+    toggleMode: whenLoaded(toggleMode),
+    printDays: whenLoaded(printDays),
+    printWeek: whenLoaded(printWeek),
+    printMonth: whenLoaded(printMonth),
     clear: () => select(null),
   };
 }

@@ -13,6 +13,7 @@ test("jobs are added in Settings and rotate weekly through the roster", async ({
   await setup(page);
   await page.goto("/#/settings/jobs");
   const section = page.locator("#jobs");
+  await expect(section.getByRole("list", { name: "Jobs" })).toContainText("No jobs yet."); // loaded
   await section.getByRole("button", { name: "+ Add job" }).click();
   await expect(section.getByLabel("Job 1 name")).toBeFocused();
   await page.keyboard.type("Materials");
@@ -138,6 +139,7 @@ test("jobs can go in groups that open and close", async ({ page }) => {
   });
   await page.reload();
   const section = page.locator("#jobs");
+  await expect(section.getByLabel("Table wiper: group")).toBeVisible(); // loaded
 
   // + Add folder: name it, then tick the jobs that go in it.
   await section.getByRole("button", { name: "+ Add group" }).click();
