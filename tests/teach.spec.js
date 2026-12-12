@@ -273,3 +273,33 @@ test("Copy block copies one step or section, and paste puts it after the selecte
   await expect(script.locator(".step[data-s='2']")).toHaveCount(2);
   await expect(script.locator('.step[data-s="2"][data-t="1"]')).toContainText("Warm-up sketch");
 });
+
+test("A line ending in a number sets the minutes: done by that minute of the section", async ({ page }) => {
+  await setup(page, [{ title: "Intro", steps: [[["say", "Morning message"]], [["do", "Sketch"]]] }]);
+  const steps = page.locator(".script .step");
+  const head = page.locator(".script .sec-head").first();
+  await expect(head).toContainText("10 min");
+  // Step 1: "Morning message", then "Find seats 2": both fit in 2 minutes.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("out: Tool managers get pencils 2");
+  // The number isn't part of the material.
+  await expect(page.locator(".editing .job-hint").nth(1)).toContainText("Pencils · ✓ done by minute 2");
+  await expect(page.getByLabel("Minutes")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(steps.nth(0).locator(".st-time")).toContainText("2 min");
+  await expect(steps.nth(0).locator(".line").nth(1).locator(".mat")).toHaveText("pencils");
+  await expect(steps.nth(0).locator(".line").nth(1).locator(".mark")).toHaveText("by 8:02");
+  await expect(head).toContainText("7 min");
+  // Step 2 ends by minute 6: it gets the 4 minutes after step 1.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(" 6");
+  await page.keyboard.press("Escape");
+  await expect(steps.nth(1).locator(".st-time")).toContainText("4 min");
+  await expect(head).toContainText("6 min");
+  // Number keys don't fight the line's number: they say where it comes from.
+  await page.keyboard.press("3");
+  await expect(page.locator(".toolbar-status")).toContainText("number ending its line");
+});

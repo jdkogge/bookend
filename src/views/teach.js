@@ -85,7 +85,13 @@ import {
   copyScript,
   saveScripts,
   pasteBlock,
+  lineMark,
+  stepMark,
+  timeByMarks,
 } from "../data/scripts.js";
+
+// A line's words without the minute number at its end ("Find seats 2" → "Find seats").
+const wordsOf = (ln) => lineMark(ln.text)?.text ?? ln.text;
 import { loadMaterialSets, cachedMaterialSets, rememberMaterials, withKnown, newMaterialsIn, setMaterials, setNames, unique, baseName, sameMaterial, materialsIn, materialToFinish, clashes } from "../data/materials.js";
 
 let view = null;
@@ -157,6 +163,7 @@ function createView(showDetail, setPanels) {
   let sel = null; // { s, t } (t null: a whole section)
   let editing = null; // { s, t } being changed (t null: the section's title)
   let draft = null; // the lines (or section) being changed
+  let syncMin = () => {}; // greys out the step's minutes box while a line ends in a number
   let lastNow = null; // the step the now line was in, to scroll only when it moves
 
   const classOf = (id) => ctx?.classes.find((c) => c.id === id) ?? null;
@@ -187,7 +194,8 @@ function createView(showDetail, setPanels) {
         for (const ln of st.lines) {
           if (!onTableKind(ln.kind)) continue;
           any = true;
-          const mats = expandSets(c, ctx, materialsIn(jobAtStart(ln.text, jobs)?.rest ?? ln.text, known));
+          const text = wordsOf(ln);
+          const mats = expandSets(c, ctx, materialsIn(jobAtStart(text, jobs)?.rest ?? text, known));
           on = ln.kind === "out" ? unique([...on, ...mats]) : on.filter((n) => !mats.some((m) => sameMaterial(m, n)));
           for (const [a, b] of clashes(on)) if (!clash.some(([x, y]) => x === a && y === b)) clash.push([a, b]);
         }
@@ -232,6 +240,7 @@ function createView(showDetail, setPanels) {
   function store(c, changes, label) {
     const before = scriptOf(c) ?? newScript(c.classId, date, c.units);
     const next = { ...before, ...changes };
+    if (changes.sections) next.sections = timeByMarks(changes.sections);
     scripts = [...scripts.filter((s) => s.id !== next.id), next];
     saveScript(next, label);
     return next;
@@ -249,12 +258,12 @@ function createView(showDetail, setPanels) {
   function freshMaterials(c, lines) {
     const known = knownMaterials(c, ctx);
     const jobs = extras.jobData.jobs;
-    return unique(lines.filter((ln) => ln.kind === "out").flatMap((ln) => newMaterialsIn(jobAtStart(ln.text, jobs)?.rest ?? ln.text, known)));
+    return unique(lines.filter((ln) => ln.kind === "out").flatMap((ln) => newMaterialsIn(jobAtStart(wordsOf(ln), jobs)?.rest ?? wordsOf(ln), known)));
   }
   // Saves the script and its new materials as one Undo step.
   function setSectionsWithMaterials(c, sections, label, fresh) {
     const before = scriptOf(c) ?? newScript(c.classId, date, c.units);
-    const next = { ...before, sections };
+    const next = { ...before, sections: timeByMarks(sections) };
     scripts = [...scripts.filter((s) => s.id !== next.id), next];
     const u = runningUnit(c.units);
     if (u) addToFolder(u.unit, fresh); // known at once, before the database answers
@@ -372,6 +381,7 @@ function createView(showDetail, setPanels) {
     const L = sectionsNow();
     const pos = sel.t == null ? { s: sel.s, t: L[sel.s].steps.length - 1 } : sel;
     const step = L[pos.s].steps[pos.t];
+    if (stepMark(step) != null) return cantDo(MARKED);
     if (by < 0 && step.min <= 0) return cantDo("This step has no minutes yet.");
     const { sections, removed } = resizeStep(L, pos, by, { cut });
     setSections(c, sections, by > 0 ? "Longer step" : "Shorter step");
@@ -383,6 +393,7 @@ function createView(showDetail, setPanels) {
     }
     render();
   }
+  const MARKED = "This step’s minutes come from the number ending its line (“do: Find seats 2” = done by minute 2 of the section). {key:teach-edit} to change that number.";
   // Number keys type the selected step's minutes: 1 then 2 quickly makes 12.
   let typed = null; // { id, value, at }
   function typeMinute(digit) {
@@ -391,6 +402,7 @@ function createView(showDetail, setPanels) {
     if (!sel || sel.t == null) return cantDo("Select a step first ({key:teach-next-step}), then type its minutes.");
     const L = sectionsNow();
     const step = L[sel.s].steps[sel.t];
+    if (stepMark(step) != null) return cantDo(MARKED);
     const now = Date.now();
     const more = typed && typed.id === step.id && now - typed.at < 1200 && typed.value * 10 + digit <= 300;
     const value = more ? typed.value * 10 + digit : digit;
@@ -580,7 +592,8 @@ function createView(showDetail, setPanels) {
     return layout(scriptOf(c)?.sections ?? []).map((sec) => ({ time: start == null ? "" : clockText(start + sec.at), title: sec.title, min: sec.min }));
   }
   // A line's words as printed: a Say line in quotes, a Job line's holder in bold.
-  function printParts(c, ln) {
+  function printParts(c, line) {
+    const ln = { ...line, text: wordsOf(line) };
     if (ln.kind === "say") return `“${ln.text}”`;
     if (ln.kind !== "job" && !onTableKind(ln.kind)) return ln.text;
     const found = jobAtStart(ln.text, extras.jobData.jobs);
@@ -732,7 +745,14 @@ function createView(showDetail, setPanels) {
         parts.push(ln.kind === "out" ? "No material recognized: name it after the verb (“get sponges”)" : "No material recognized");
       return parts.flatMap((p, i) => (i ? [" · ", p] : [p]));
     };
+    // Everything under a line: the job/material hint, then its minute mark.
+    const lineHint = (ln) => {
+      const mark = lineMark(ln.text);
+      const parts = jobHint({ ...ln, text: wordsOf(ln) }) || [];
+      return mark ? [...parts, ...(parts.length ? [" · "] : []), `✓ done by minute ${mark.min} of the section`] : parts;
+    };
     const draw = (focusAt = null, caret = null) => {
+      syncMin();
       fill(box, draft.lines.map((ln, i) => lineRow(ln, i)));
       if (focusAt != null) {
         const ta = box.querySelectorAll("textarea")[focusAt];
@@ -753,7 +773,8 @@ function createView(showDetail, setPanels) {
         if (!ln.text && !ta.value.trim()) ta.value = "";
         const sh = shorthand(ta.value);
         ln.text = sh ? sh.text : ta.value;
-        fill(hint, jobHint(ln));
+        fill(hint, lineHint(ln));
+        syncMin();
         if (sh) {
           // "say:" typed at the start: the line becomes a Say line and the cursor stays put.
           ln.kind = sh.kind;
@@ -801,7 +822,7 @@ function createView(showDetail, setPanels) {
         }
       });
       queueMicrotask(() => autoGrow(ta));
-      const hint = h("span", { class: "job-hint muted small" }, jobHint(ln));
+      const hint = h("span", { class: "job-hint muted small" }, lineHint(ln));
       return h("div", { class: `line-edit kind-${ln.kind}`, style: `--indent:${ln.indent}` }, kind, ta, hint);
     };
     draw();
@@ -976,6 +997,13 @@ function createView(showDetail, setPanels) {
     let content;
     if (isEditing) {
       const min = h("input", { type: "number", min: 0, max: 300, value: draft.min, class: "step-min num", "aria-label": "Minutes" });
+      // A line ending in a number sets the minutes instead of this box.
+      syncMin = () => {
+        const marked = stepMark(draft) != null;
+        min.disabled = marked;
+        min.title = marked ? "Set by the number ending a line" : "";
+      };
+      syncMin();
       min.addEventListener("input", () => (draft.min = min.value));
       min.addEventListener("keydown", (e) => {
         if (e.key === "Escape" || e.key === "Enter") {
@@ -984,14 +1012,14 @@ function createView(showDetail, setPanels) {
         }
       });
       content = [
-        h("div", { class: "st-time small" }, h("label", {}, min, " min"), h("span", { class: "muted" }, keyed(" · {key:Enter} new line · {key:Tab} indent · {key:Shift+Tab} undo indent · type “say:”, “cue:”, “cfu:”… to change a line’s kind · {key:Escape} done"))),
+        h("div", { class: "st-time small" }, h("label", {}, min, " min"), h("span", { class: "muted" }, keyed(" · or end a line with the minute it’s done by (“Find seats 2”) · {key:Enter} new line · {key:Tab} indent · {key:Shift+Tab} undo indent · type “say:”, “cue:”, “cfu:”… to change a line’s kind · {key:Escape} done"))),
         lineEditor(),
       ];
     } else {
       content = [
         h("span", { class: "st-time num small" }, time),
         st.lines.some((ln) => ln.text.trim())
-          ? st.lines.filter((ln) => ln.text.trim()).map((ln) => lineView(c, ln))
+          ? st.lines.filter((ln) => ln.text.trim()).map((ln) => lineView(c, ln, (n) => at(sec.at + n)))
           : h("p", { class: "muted small step-empty" }, keyed("Empty: {key:teach-edit} or double-click to write it.")),
         isNow && onTable?.length ? h("p", { class: "step-tables small muted" }, `On tables: ${onTable.join(", ")}`) : null,
       ];
@@ -1025,12 +1053,14 @@ function createView(showDetail, setPanels) {
   }
 
   // One line of a step, as it reads while teaching.
-  function lineView(c, ln) {
-    let text = ln.text;
-    if (ln.kind === "say") text = `“${ln.text}”`;
+  function lineView(c, ln, clock) {
+    const mark = lineMark(ln.text);
+    const said = mark ? mark.text : ln.text;
+    let text = said;
+    if (ln.kind === "say") text = `“${said}”`;
     if (ln.kind === "job" || onTableKind(ln.kind)) {
-      const found = jobAtStart(ln.text, extras.jobData.jobs);
-      const rest = found ? found.rest : ln.text;
+      const found = jobAtStart(said, extras.jobData.jobs);
+      const rest = found ? found.rest : said;
       const words = onTableKind(ln.kind) ? markMaterials(rest, knownMaterials(c, ctx)) : rest;
       text = found ? [jobMark(c, found.job), words] : words;
     }
@@ -1044,6 +1074,7 @@ function createView(showDetail, setPanels) {
       { class: `line kind-${ln.kind}`, style: `--indent:${ln.indent}` },
       h("span", { class: "k" }, kindLabel(ln.kind)),
       h("span", { class: "x" }, text, check ? [" ", check] : null),
+      mark ? h("span", { class: "mark num small muted", title: `Done by minute ${mark.min} of the section` }, `by ${clock(mark.min)}`) : null,
     );
   }
 
