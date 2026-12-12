@@ -5679,20 +5679,26 @@ input.plans-cover-title:focus {
 .cover-written {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
-  gap: var(--space-3) var(--space-4);
+  gap: var(--space-4) var(--space-5);
 }
 
+/* Each label sits above its value, so the value gets the column's whole
+   width and the rows have room to breathe (Jesse, 2026-12-11: the side-by-
+   side labels squished everything together). */
 .cover-written dl {
   display: grid;
-  grid-template-columns: 5.5rem minmax(0, 1fr);
-  gap: var(--space-1) var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
   margin: 0;
   align-content: start;
 }
 
 .cover-written dt {
-  padding-top: 3px;
-  margin: 0;
+  margin: var(--space-3) 0 var(--space-1);
+}
+
+.cover-written dt:first-child {
+  margin-top: 0;
 }
 
 /* Labels on the cover are plain small capitals (no dashes) */
@@ -5701,13 +5707,17 @@ input.plans-cover-title:focus {
 }
 
 .cover-written .grade-range select {
-  flex: 1 1 6rem;
+  flex: 1 1 8.5rem;
   min-width: 0;
+}
+
+.cover-written input#u-idea {
+  width: 100%;
 }
 
 .cover-written dd {
   margin: 0;
-  padding-bottom: 2px;
+  padding-bottom: var(--space-2);
   font-size: var(--font-size-small);
   border-bottom: var(--border-width) solid var(--color-border);
   min-width: 0;
