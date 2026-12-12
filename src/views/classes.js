@@ -11,7 +11,7 @@
 // ↑/↓ previous/next student, Delete remove student.
 // Stars (stored as merits; called "hearts" in older code) are given with buttons only.
 
-import { h, keyCaps, keyedText, whileConnected, fill } from "../ui/dom.js";
+import { h, nameBox, keyCaps, keyedText, whileConnected, fill } from "../ui/dom.js";
 import { keyFor } from "../ui/keyboard.js";
 import { studentNotesPart, notesPart, aboutPart } from "./parts/student-notes.js";
 import { openNotesLogPrint } from "./parts/notes-log-print.js";
@@ -325,8 +325,7 @@ function createView(showDetail, setPanels) {
     heading = h("h1", {});
     details = h("p", { class: "muted" });
     addMessage = h("p", { class: "form-message", role: "status" });
-    addInput = h("input", {
-      type: "text",
+    addInput = nameBox({
       id: "add-students",
       class: "wide-input",
       autocomplete: "off",

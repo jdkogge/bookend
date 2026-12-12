@@ -3,7 +3,7 @@
 // can't share the tables ("pencils" not with "clay"), which Teach warns
 // about. The data is in data/materials.js.
 
-import { h, fill, whileConnected, enterSaves } from "../ui/dom.js";
+import { h, nameBox, fill, whileConnected, enterSaves } from "../ui/dom.js";
 import { announce } from "../ui/toolbar.js";
 import { getAll } from "../data/db.js";
 import { linesOf } from "./parts/checklist.js";
@@ -65,7 +65,7 @@ export function materialSetsSection() {
       list,
       !data.sets.length ? h("li", { class: "muted small" }, "No material sets yet.") : null,
       data.sets.map((set, i) => {
-        const name = h("input", { type: "text", id: `mat-set-name-${set.id}`, value: set.name, class: "flag-name-input", "aria-label": `Set ${i + 1} name` });
+        const name = nameBox({ id: `mat-set-name-${set.id}`, value: set.name, class: "flag-name-input", "aria-label": `Set ${i + 1} name` });
         name.addEventListener("change", () => {
           const text = name.value.trim();
           if (!text) name.value = set.name;

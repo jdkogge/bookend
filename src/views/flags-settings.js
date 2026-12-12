@@ -2,7 +2,7 @@
 // "Needs conversation" or "Come back later". While grading, F then a
 // flag's number puts it on (or takes it off) the student's work.
 
-import { h, fill, whileConnected } from "../ui/dom.js";
+import { h, nameBox, fill, whileConnected } from "../ui/dom.js";
 import { confirmAction } from "../ui/confirm.js";
 import { listFlags, updateFlag, addFlag, moveFlag, deleteFlag, flagUseCount, FLAG_COLORS, FLAG_SHAPES, MAX_FLAGS, markShapeId } from "../data/flags.js";
 import { flagMark, flagKeys } from "../ui/flag-mark.js";
@@ -44,7 +44,7 @@ export function flagsSection() {
       list,
       !flags.length ? h("li", { class: "muted small" }, "No flags yet.") : null,
       flags.map((flag, i) => {
-        const name = h("input", { type: "text", id: `flag-name-${flag.id}`, value: flag.name, "aria-label": `Flag ${i + 1} name`, class: "flag-name-input" });
+        const name = nameBox({ id: `flag-name-${flag.id}`, value: flag.name, "aria-label": `Flag ${i + 1} name`, class: "flag-name-input" });
         const saveName = () => {
           const text = name.value.trim();
           if (!text) {

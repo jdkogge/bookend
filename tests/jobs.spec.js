@@ -147,11 +147,11 @@ test("jobs can go in groups that open and close", async ({ page }) => {
   await pick.getByRole("checkbox", { name: /Clay collector/ }).check();
   await pick.getByRole("button", { name: /Done|Save|OK/ }).click();
   const clay = section.getByRole("list", { name: "Jobs in Clay" });
-  await expect(clay.getByRole("textbox")).toHaveValue("Clay collector");
+  await expect(clay.getByRole("searchbox")).toHaveValue("Clay collector");
 
   // A job's Folder menu moves it in.
   await section.getByLabel("Table wiper: group").selectOption("Clay");
-  await expect(clay.getByRole("textbox")).toHaveCount(2);
+  await expect(clay.getByRole("searchbox")).toHaveCount(2);
 
   // Close the folder: its jobs are hidden, and it stays closed after a reload.
   const toggle = section.getByRole("button", { name: /Clay · 2 jobs/ });
@@ -166,11 +166,11 @@ test("jobs can go in groups that open and close", async ({ page }) => {
   await section.getByRole("button", { name: "Rename group Clay" }).click();
   await page.getByRole("dialog").getByLabel("Group name").fill("Clay days");
   await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
-  await expect(section.getByRole("list", { name: "Jobs in Clay days" }).getByRole("textbox")).toHaveCount(2);
+  await expect(section.getByRole("list", { name: "Jobs in Clay days" }).getByRole("searchbox")).toHaveCount(2);
   await section.getByRole("button", { name: "Remove group Clay days" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Remove group" }).click();
   await expect(section.getByRole("list", { name: /Jobs in/ })).toHaveCount(0);
-  await expect(section.getByRole("textbox")).toHaveCount(3);
+  await expect(section.getByRole("searchbox")).toHaveCount(3);
 });
 
 // Two classes (K and 3rd) meeting every day, each with students, plus a

@@ -3,7 +3,7 @@
 // classwork can pick another in Plans. Data and Export grades then give
 // one score per category per student. The math is in data/categories.js.
 
-import { h, fill, whileConnected } from "../ui/dom.js";
+import { h, nameBox, fill, whileConnected } from "../ui/dom.js";
 import { confirmAction } from "../ui/confirm.js";
 import { getAll } from "../data/db.js";
 import { ITEM_TYPES } from "../data/classwork.js";
@@ -42,7 +42,7 @@ export function categoriesSection() {
       list,
       !categories.list.length ? h("li", { class: "muted small" }, "No categories yet.") : null,
       categories.list.map((c, i) => {
-        const name = h("input", { type: "text", id: `category-name-${c.id}`, value: c.name, "aria-label": `Category ${i + 1} name`, class: "flag-name-input" });
+        const name = nameBox({ id: `category-name-${c.id}`, value: c.name, "aria-label": `Category ${i + 1} name`, class: "flag-name-input" });
         name.addEventListener("change", () => {
           const text = name.value.trim();
           if (!text) name.value = c.name;

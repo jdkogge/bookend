@@ -8,7 +8,7 @@
 // Jobs move on to new students every week (or school day) by themselves,
 // and any class's week can be changed by hand on Students.
 
-import { h, fill, whileConnected } from "../ui/dom.js";
+import { h, nameBox, fill, whileConnected } from "../ui/dom.js";
 import { confirmAction } from "../ui/confirm.js";
 import {
   listJobs, updateJob, addJob, moveJob, deleteJob, jobsAuto, setJobsAuto, jobsRotation, setJobsRotation, MAX_JOB_COUNT,
@@ -173,7 +173,7 @@ function jobListSection({ table }) {
 
   // One job: name, how many students, folder, ↑/↓, delete, classes and days.
   function jobRow(job, i, siblings) {
-    const name = h("input", { type: "text", id: `job-name-${job.id}`, value: job.name, "aria-label": `${table ? "Table job" : "Job"} ${i + 1} name`, class: "flag-name-input" });
+    const name = nameBox({ id: `job-name-${job.id}`, value: job.name, "aria-label": `${table ? "Table job" : "Job"} ${i + 1} name`, class: "flag-name-input" });
     name.addEventListener("change", () => {
       const text = name.value.trim();
       if (!text) name.value = job.name;

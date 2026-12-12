@@ -27,6 +27,31 @@ export function h(tag, attributes = {}, ...children) {
   return element;
 }
 
+// A one-line box for a name (a student's, a flag's, a class's…). Safari
+// offers your Contacts on anything that looks like a name field and ignores
+// autocomplete="off" for that, but never on search boxes. So this is a search
+// box (class plain-search makes it look like any other box). Esc would empty
+// a search box (and in Chrome, not close its dialog); here it keeps the text,
+// and closes the dialog it's in as Esc does anywhere else in a dialog.
+export function nameBox(attributes = {}) {
+  const box = h("input", {
+    autocomplete: "off",
+    autocorrect: "off",
+    ...attributes,
+    type: "search",
+    class: ["plain-search", attributes.class].filter(Boolean).join(" "),
+  });
+  box.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    const dialog = box.closest("dialog[open]");
+    if (!dialog) return;
+    if (dialog.requestClose) dialog.requestClose();
+    else if (dialog.dispatchEvent(new Event("cancel", { cancelable: true }))) dialog.close();
+  });
+  return box;
+}
+
 // A shortcut id's current key; anything else is already a key name.
 function keyOf(idOrKey) {
   return (idOrKey && keyFor(idOrKey)) ?? idOrKey;

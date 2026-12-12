@@ -4,7 +4,7 @@
 //   // result: folder fields to save, { action: "delete" }, or null.
 //   // countFor(rules) -> how many things match (shown live).
 
-import { h, fill } from "../../ui/dom.js";
+import { h, nameBox, fill } from "../../ui/dom.js";
 
 let count = 0;
 
@@ -14,7 +14,7 @@ export function openSmartFolderDialog({ existing = null, fields, countFor }) {
     let finished = false;
     const conditions = structuredClone(existing?.rules?.conditions ?? [{ field: "grade", value: "", not: false }]);
 
-    const name = h("input", { type: "text", id: `sf-name-${n}`, value: existing?.name ?? "", required: true, autocomplete: "off", placeholder: "e.g. 5th grade clay" });
+    const name = nameBox({ id: `sf-name-${n}`, value: existing?.name ?? "", required: true, autocomplete: "off", placeholder: "e.g. 5th grade clay" });
     const match = h(
       "select",
       { id: `sf-match-${n}`, "aria-label": "Match" },

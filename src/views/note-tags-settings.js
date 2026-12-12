@@ -2,7 +2,7 @@
 // (Off task, Family contact...), so a student's log can be filtered and
 // printed by kind. Starts with a few general ones to rename or delete.
 
-import { h, fill, keyed, whileConnected, enterSaves } from "../ui/dom.js";
+import { h, nameBox, fill, keyed, whileConnected, enterSaves } from "../ui/dom.js";
 import { confirmAction } from "../ui/confirm.js";
 import { listNoteTags, addNoteTag, renameNoteTag, moveNoteTag, deleteNoteTag, noteTagUseCount } from "../data/note-tags.js";
 
@@ -43,7 +43,7 @@ export function noteTagsSection() {
       list,
       !tags.length ? h("li", { class: "muted small" }, "No note tags yet.") : null,
       tags.map((tag, i) => {
-        const name = h("input", { type: "text", value: tag.name, "aria-label": `Note tag ${i + 1} name`, class: "flag-name-input" });
+        const name = nameBox({ value: tag.name, "aria-label": `Note tag ${i + 1} name`, class: "flag-name-input" });
         name.addEventListener("change", () => {
           const text = name.value.trim();
           if (!text) name.value = tag.name;

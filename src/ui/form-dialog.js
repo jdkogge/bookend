@@ -17,7 +17,7 @@
 // focusSubmit: start on the submit button (for a box with no fields that
 // offers a choice, e.g. "Make new" or "Add existing").
 
-import { h } from "./dom.js";
+import { h, nameBox } from "./dom.js";
 
 let dialogCount = 0;
 
@@ -40,8 +40,10 @@ function fieldRow(field, id) {
   } else if (field.type === "textarea") {
     control = h("textarea", { ...common, rows: field.rows ?? 4, placeholder: field.placeholder }, field.value ?? "");
   } else {
-    const type = ["date", "time", "number"].includes(field.type) ? field.type : "text";
-    control = h("input", { ...common, type, value: field.value ?? "", autocomplete: "off", min: field.min });
+    // Text boxes are nameBox()es, so Safari doesn't offer Contacts on "Name".
+    control = ["date", "time", "number"].includes(field.type)
+      ? h("input", { ...common, type: field.type, value: field.value ?? "", min: field.min })
+      : nameBox({ ...common, value: field.value ?? "" });
   }
   return h(
     "div",

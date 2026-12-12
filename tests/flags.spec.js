@@ -22,7 +22,7 @@ const savedFlags = (page) =>
 test("a new workspace starts with four flags to rename", async ({ page }) => {
   await page.goto("/#/settings/flags");
   const list = page.getByRole("list", { name: "Flags" });
-  await expect(list.getByRole("textbox")).toHaveCount(4);
+  await expect(list.getByRole("searchbox")).toHaveCount(4);
   await expect(page.getByLabel("Flag 1 name")).toHaveValue("Needs conversation");
   await expect(page.getByLabel("Flag 3 name")).toHaveValue("Come back later");
 });
@@ -129,7 +129,7 @@ test("rename, recolor, reorder, and delete flags in Settings", async ({ page }) 
   await expect.poll(() => savedFlags(page)).toEqual({ Ana: ["Mixed up colors"] });
   // Add one, then delete the renamed one: it comes off Ana's work.
   await page.getByRole("button", { name: "+ Add flag" }).click();
-  await expect(page.getByRole("list", { name: "Flags" }).getByRole("textbox")).toHaveCount(5);
+  await expect(page.getByRole("list", { name: "Flags" }).getByRole("searchbox")).toHaveCount(5);
   await page.getByRole("listitem").filter({ has: page.getByLabel("Flag 1 name") }).getByRole("button", { name: "Delete…" }).click();
   const confirm = page.getByRole("dialog");
   await expect(confirm).toContainText("on 1 student’s work");

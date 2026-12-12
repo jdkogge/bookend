@@ -2,7 +2,7 @@
 // ("Primary" = K–2nd, "Middle school" = 6th–8th). In Plans, a band is a
 // quick pick in the grade field that fills in its range.
 
-import { h, fill, whileConnected } from "../ui/dom.js";
+import { h, nameBox, fill, whileConnected } from "../ui/dom.js";
 import { announce } from "../ui/toolbar.js";
 import { listBands, addBand, updateBand, deleteBand, startChoices, endChoices, bandRangeText } from "../data/grade-bands.js";
 
@@ -41,8 +41,7 @@ export function gradeBandsSection() {
       !bands.length ? h("li", { class: "muted small" }, "No grade bands yet.") : null,
       bands.map((band, i) => {
         const label = band.name || bandRangeText(band);
-        const name = h("input", {
-          type: "text",
+        const name = nameBox({
           id: `band-name-${band.id}`,
           value: band.name,
           placeholder: "Name, e.g. Primary",

@@ -136,7 +136,7 @@ test("Setup → Note tags: five to start; add, rename, move; deleting asks first
   await seedNotes(page, classId, studentIds[0], [{ date: "2026-12-01", text: "Ran in the hall", tags: ["Off task"] }]);
   await openPage(page, "settings/note-tags");
   const section = page.getByRole("region", { name: "Note tags" });
-  const names = () => section.getByRole("textbox").evaluateAll((boxes) => boxes.map((b) => b.value));
+  const names = () => section.locator("input").evaluateAll((boxes) => boxes.map((b) => b.value));
   await expect.poll(names).toEqual(["Positive", "Off task", "Disrupting others", "Unsafe", "Family contact", ""]);
 
   await section.getByLabel("New note tag").fill("Tardy");

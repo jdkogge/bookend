@@ -3,7 +3,7 @@
 // mix of work is easy to see. In Plans, L then a label's number puts it on
 // (or takes it off) the selected classwork.
 
-import { h, fill, whileConnected } from "../ui/dom.js";
+import { h, nameBox, fill, whileConnected } from "../ui/dom.js";
 import { confirmAction } from "../ui/confirm.js";
 import { listLabels, updateLabel, addLabel, moveLabel, deleteLabel, labelUseCount, LABEL_COLORS, MAX_LABELS } from "../data/labels.js";
 import { FLAG_SHAPES, markShapeId } from "../data/flags.js";
@@ -42,7 +42,7 @@ export function labelsSection() {
       list,
       !labels.length ? h("li", { class: "muted small" }, "No color labels yet.") : null,
       labels.map((label, i) => {
-        const name = h("input", { type: "text", id: `label-name-${label.id}`, value: label.name, "aria-label": `Color label ${i + 1} name`, class: "flag-name-input" });
+        const name = nameBox({ id: `label-name-${label.id}`, value: label.name, "aria-label": `Color label ${i + 1} name`, class: "flag-name-input" });
         name.addEventListener("change", () => {
           const text = name.value.trim();
           if (!text) name.value = label.name;
