@@ -13,13 +13,26 @@ export function materialSetsSection() {
   const list = h("ol", { class: "plain-list mat-sets", "aria-label": "Material sets" });
   const apartList = h("ul", { class: "plain-list mat-apart", "aria-label": "Materials not used together" });
   // Menus of the materials in the sets and in Plans (the names Teach knows).
+  // "From" narrows both to one set or one folder (its own materials and its
+  // classwork's), so the menus stay short as Plans grows. A pair made this
+  // way still counts everywhere: pairs are names, not tied to the folder.
+  const from = h("select", { id: "mat-apart-from", "aria-label": "Materials from" });
   const first = h("select", { id: "mat-apart-a", "aria-label": "Material" });
   const second = h("select", { id: "mat-apart-b", "aria-label": "Not with this material" });
+  from.addEventListener("change", () => fillMenus());
   let known = [];
+  let sources = []; // [{ key, label, items }]
   const fillMenus = () => {
+    const was = from.value;
+    fill(
+      from,
+      h("option", { value: "" }, "All materials"),
+      sources.map((s) => h("option", { value: s.key, selected: s.key === was }, s.label)),
+    );
+    const names = sources.find((s) => s.key === from.value)?.items ?? known;
     for (const [menu, words] of [[first, "Pick a material"], [second, "Pick another"]]) {
-      const was = menu.value;
-      fill(menu, h("option", { value: "" }, known.length ? words : "No materials yet"), known.map((n) => h("option", { value: n, selected: n === was }, n)));
+      const had = menu.value;
+      fill(menu, h("option", { value: "" }, names.length ? words : "No materials yet"), names.map((n) => h("option", { value: n, selected: n === had }, n)));
     }
   };
   const addPair = async () => {
@@ -42,9 +55,9 @@ export function materialSetsSection() {
     list,
     h("div", { class: "button-row" }, h("button", { type: "button", class: "small-button", onclick: () => add() }, "+ Add material set")),
     h("h3", { class: "label" }, "Not used together"),
-    h("p", { class: "small" }, "Materials that shouldn’t be on the tables at the same time. Teach warns when a script has both out. The menus list the materials in your sets and in Plans."),
+    h("p", { class: "small" }, "Materials that shouldn’t be on the tables at the same time. Teach warns when a script has both out, in any folder. The menus list the materials in your sets and in Plans; pick a set or folder under From to see only its materials."),
     apartList,
-    h("div", { class: "mat-apart-add" }, first, h("span", { class: "small" }, "not with"), second, h("button", { type: "button", class: "small-button", onclick: addPair }, "Add")),
+    h("div", { class: "mat-apart-add" }, h("label", { class: "small", for: "mat-apart-from" }, "From"), from, first, h("span", { class: "small" }, "not with"), second, h("button", { type: "button", class: "small-button", onclick: addPair }, "Add")),
   );
 
   let data = { sets: [], apart: [] };
@@ -52,8 +65,17 @@ export function materialSetsSection() {
 
   async function refresh() {
     data = await loadMaterialSets();
-    const plans = [...(await getAll("units")), ...(await getAll("assignments"))].flatMap((r) => linesOf(r.materials));
-    known = unique([...setMaterials(data), ...plans]).sort((a, b) => a.localeCompare(b));
+    const units = await getAll("units");
+    const items = await getAll("assignments");
+    const sorted = (names) => unique(names).sort((a, b) => a.localeCompare(b));
+    known = sorted([...setMaterials(data), ...[...units, ...items].flatMap((r) => linesOf(r.materials))]);
+    const folders = units
+      .map((u) => ({ key: `folder:${u.id}`, label: `${u.title || "Untitled folder"} (folder)`, items: sorted([u, ...items.filter((i) => i.unitId === u.id)].flatMap((r) => linesOf(r.materials))) }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+    sources = [
+      ...data.sets.map((s) => ({ key: `set:${s.id}`, label: `${s.name} (set)`, items: sorted(linesOf(s.items)) })),
+      ...folders,
+    ].filter((s) => s.items.length >= 2);
     fillMenus();
     // Never rebuilt while something is being typed (it saves when you leave the box).
     if (list.contains(document.activeElement) && ["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;

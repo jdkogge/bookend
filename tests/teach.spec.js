@@ -102,6 +102,23 @@ test("Setup → Material sets: a set is added to classwork in Plans in one go", 
   await section.getByLabel("Not with this material").selectOption("Pencils");
   await section.getByRole("button", { name: "Add", exact: true }).click();
   await expect(section).toContainText("Clay tools not with Pencils");
+  // From narrows both menus to one folder's materials (its own and its classwork's).
+  await page.evaluate(async () => {
+    const w = await import("/src/data/classwork.js");
+    const u = await w.createUnit({ grade: "3" });
+    await w.saveUnit({ ...u, title: "Coil pots", materials: "Slip" });
+    const item = await w.createItem({ unitId: u.id, grade: "3" });
+    await w.saveItem({ ...item, materials: "Sponges" });
+  });
+  await section.getByLabel("Materials from").selectOption({ label: "Coil pots (folder)" });
+  const first = section.getByLabel("Material", { exact: true }).locator("option");
+  await expect(first).toHaveText(["Pick a material", "Slip", "Sponges"]);
+  await expect(section.getByLabel("Not with this material").locator("option")).toHaveText(["Pick another", "Slip", "Sponges"]);
+  // A set works the same way; All materials lists everything again.
+  await section.getByLabel("Materials from").selectOption({ label: "Glazing (set)" });
+  await expect(first).toHaveText(["Pick a material", "Brushes", "Glaze"]);
+  await section.getByLabel("Materials from").selectOption({ label: "All materials" });
+  await expect(first).toHaveCount(8);
   // Plans: the set menu under a materials list adds what isn't listed yet.
   const saved = await page.evaluate(async () => {
     const w = await import("/src/data/classwork.js");
