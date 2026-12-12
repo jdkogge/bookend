@@ -130,13 +130,14 @@ export const totalMinutes = (sections) => sections.reduce((sum, sec) => sum + se
 
 // ── Minute marks ──────────────────────────
 // A line can end with the minute of its section it is done by (Jesse,
-// 2026-12-12): "do: Find seats 2" = by minute 2. Lines with no number fall
+// 2026-12-12): "do: Find seats 2m" = by minute 2. Lines with no number fall
 // within the next number typed, so "say: Morning message" followed by
-// "do: Find seats 2" are both in those 2 minutes. A step whose lines end in
+// "do: Find seats 2m" are both in those 2 minutes. A step whose lines end in
 // a number lasts from the section's last mark before it to its own last mark.
-// The number must follow a space and be the last thing on the line (1–300).
+// The number needs an m after it ("2m", "2 m" or "2 min"), so "page 4" isn't
+// read as a time; it must follow a space and end the line (1–300).
 export function lineMark(text) {
-  const m = String(text ?? "").match(/^(.*\S)\s+(\d{1,3})\s*$/s);
+  const m = String(text ?? "").match(/^(.*\S)\s+(\d{1,3})\s*m(?:in)?\.?\s*$/is);
   const min = m ? Number(m[2]) : 0;
   return min >= 1 && min <= 300 ? { text: m[1], min } : null;
 }

@@ -90,7 +90,7 @@ import {
   timeByMarks,
 } from "../data/scripts.js";
 
-// A line's words without the minute number at its end ("Find seats 2" → "Find seats").
+// A line's words without the minute number at its end ("Find seats 2m" → "Find seats").
 const wordsOf = (ln) => lineMark(ln.text)?.text ?? ln.text;
 import { loadMaterialSets, cachedMaterialSets, rememberMaterials, withKnown, newMaterialsIn, setMaterials, setNames, unique, baseName, sameMaterial, materialsIn, materialToFinish, clashes } from "../data/materials.js";
 
@@ -393,7 +393,7 @@ function createView(showDetail, setPanels) {
     }
     render();
   }
-  const MARKED = "This step’s minutes come from the number ending its line (“do: Find seats 2” = done by minute 2 of the section). {key:teach-edit} to change that number.";
+  const MARKED = "This step’s minutes come from the number ending its line (“do: Find seats 2m” = done by minute 2 of the section). {key:teach-edit} to change that number.";
   // Number keys type the selected step's minutes: 1 then 2 quickly makes 12.
   let typed = null; // { id, value, at }
   function typeMinute(digit) {
@@ -1012,7 +1012,7 @@ function createView(showDetail, setPanels) {
         }
       });
       content = [
-        h("div", { class: "st-time small" }, h("label", {}, min, " min"), h("span", { class: "muted" }, keyed(" · or end a line with the minute it’s done by (“Find seats 2”) · {key:Enter} new line · {key:Tab} indent · {key:Shift+Tab} undo indent · type “say:”, “cue:”, “cfu:”… to change a line’s kind · {key:Escape} done"))),
+        h("div", { class: "st-time small" }, h("label", {}, min, " min"), h("span", { class: "muted" }, keyed(" · or end a line with the minute it’s done by (“Find seats 2m”) · {key:Enter} new line · {key:Tab} indent · {key:Shift+Tab} undo indent · type “say:”, “cue:”, “cfu:”… to change a line’s kind · {key:Escape} done"))),
         lineEditor(),
       ];
     } else {

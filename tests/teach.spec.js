@@ -279,11 +279,11 @@ test("A line ending in a number sets the minutes: done by that minute of the sec
   const steps = page.locator(".script .step");
   const head = page.locator(".script .sec-head").first();
   await expect(head).toContainText("10 min");
-  // Step 1: "Morning message", then "Find seats 2": both fit in 2 minutes.
+  // Step 1: "Morning message", then "get pencils 2m": both fit in 2 minutes.
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
-  await page.keyboard.type("out: Tool managers get pencils 2");
+  await page.keyboard.type("out: Tool managers get pencils 2m");
   // The number isn't part of the material.
   await expect(page.locator(".editing .job-hint").nth(1)).toContainText("Pencils · ✓ done by minute 2");
   await expect(page.getByLabel("Minutes")).toBeDisabled();
@@ -295,7 +295,10 @@ test("A line ending in a number sets the minutes: done by that minute of the sec
   // Step 2 ends by minute 6: it gets the 4 minutes after step 1.
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
+  // A number with no m is just words ("Sketch 6").
   await page.keyboard.type(" 6");
+  await expect(page.locator(".editing .job-hint")).not.toContainText("done by");
+  await page.keyboard.type(" m");
   await page.keyboard.press("Escape");
   await expect(steps.nth(1).locator(".st-time")).toContainText("4 min");
   await expect(head).toContainText("6 min");
