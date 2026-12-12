@@ -10,7 +10,8 @@
 // Enter submits, Esc cancels. `extraButton` adds one more button on the
 // left (e.g. "Delete class…"); choosing it returns { action: its id }.
 //
-// Field types: "text" (default), "textarea", "select", "date", "time", "number".
+// Field types: "text" (default), "textarea", "select", "date", "time", "number",
+// "checkbox" (value true = ticked; returns "yes" when ticked, nothing when not).
 // `validate(values)` can return a message to show instead of closing,
 // e.g. "The end date is before the start date."
 // focusSubmit: start on the submit button (for a box with no fields that
@@ -23,6 +24,13 @@ let dialogCount = 0;
 function fieldRow(field, id) {
   const common = { id, name: field.name, required: field.required || false };
   let control;
+  if (field.type === "checkbox") {
+    return h(
+      "div",
+      { class: "form-row" },
+      h("label", { class: "check-label", for: id }, h("input", { ...common, type: "checkbox", value: "yes", checked: Boolean(field.value) }), ` ${field.label}`),
+    );
+  }
   if (field.type === "select") {
     control = h(
       "select",

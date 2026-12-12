@@ -8,6 +8,7 @@
 
 import { openDB } from "idb";
 import { STARTER_FLAGS } from "./flags.js";
+import { STARTER_NOTE_TAGS } from "./note-tags.js";
 
 const DB_NAME = "grading-studio"; // the app's first name; kept so saved data is found
 // 2: students-by-class index. 3: periods, groups, noSchoolDays. 4: standard packs.
@@ -19,8 +20,8 @@ const DB_NAME = "grading-studio"; // the app's first name; kept so saved data is
 // 12: student notes, jobs. 13: deletions (so merging backups can tell
 // "deleted on that computer" from "added on this one").
 // 14: color labels for classwork. 15: class checks (a show of hands).
-// 16: scripts (Teach).
-const DB_VERSION = 16;
+// 16: scripts (Teach). 17: note tags (for student notes), with starter tags.
+const DB_VERSION = 17;
 
 // Stores for each kind of record. Add new ones here and bump DB_VERSION.
 export const RECORD_STORES = [
@@ -51,6 +52,7 @@ export const RECORD_STORES = [
   "jobs", // classroom jobs, like "Materials helper" (see jobs.js)
   "jobWeeks", // who has which job in one class for one week, when set by hand
   "scripts", // what happens in one class, minute by minute, on a folder day or a date (see scripts.js)
+  "noteTags", // tags for student notes, like "Off task" (see note-tags.js)
   "classChecks", // a show of hands on one classwork's criteria, for one class on one day (see class-checks.js)
   "deletions", // what was deleted and when: { id: "store:recordId", store, recordId, deletedAt } (see merge.js)
 ];
@@ -123,6 +125,10 @@ export function db() {
       // Version 11: start with a few flags to rename or delete.
       if (oldVersion < 11) {
         for (const flag of STARTER_FLAGS) await tx.objectStore("flags").put(flag);
+      }
+      // Version 17: start with a few note tags to rename or delete.
+      if (oldVersion < 17) {
+        for (const tag of STARTER_NOTE_TAGS) await tx.objectStore("noteTags").put(tag);
       }
 
       // Version 5: assignments from before units existed. Projects become

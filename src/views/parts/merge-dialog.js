@@ -19,6 +19,7 @@ const KIND = {
   scanFiles: ["Scanned file", "scanned files"],
   flags: ["Flag", "flags"],
   studentNotes: ["Student note", "student notes"],
+  noteTags: ["Note tag", "note tags"],
   dayNotes: ["Day note", "day notes"],
   classChecks: ["Class check", "class checks"],
   merits: ["Star", "stars"],

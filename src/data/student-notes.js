@@ -2,13 +2,34 @@
 // one always-visible "about" note on the student record itself.
 //
 // A note: { id, classId, studentId, date (YYYY-MM-DD), text,
+//           time ("HH:MM", 24-hour; missing on notes from before times),
+//           tags ([note tag id], see note-tags.js), did (what the teacher
+//           did about it, optional),
 //           checkIn (true = "check in with this student"), doneAt (ISO or null) }
 // A note marked Check in shows on the Schedule's Day view until it's done.
 
 import { getAllByIndex, put, remove, write } from "./db.js";
 import { todayIso } from "./dates.js";
 
-const newestFirst = (a, b) => b.date.localeCompare(a.date) || (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
+const newestFirst = (a, b) =>
+  b.date.localeCompare(a.date) || (b.time ?? "").localeCompare(a.time ?? "") || (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
+
+// The time now, as a note stores it ("14:05").
+export function nowTime(date = new Date()) {
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+// A note's time for people: "2:05 PM" ("" when it has none).
+export function timeLabel(time) {
+  if (!time) return "";
+  const [hh, mm] = time.split(":").map(Number);
+  return `${hh % 12 || 12}:${String(mm).padStart(2, "0")} ${hh < 12 ? "AM" : "PM"}`;
+}
+
+// Notes in a date range (either end may be blank) with a tag (blank = any).
+export function filterNotes(notes, { from = "", to = "", tagId = "" } = {}) {
+  return notes.filter((n) => (!from || n.date >= from) && (!to || n.date <= to) && (!tagId || n.tags?.includes(tagId)));
+}
 
 export async function listClassNotes(classId) {
   return (await getAllByIndex("studentNotes", "classId", classId)).sort(newestFirst);
@@ -17,10 +38,10 @@ export async function listClassNotes(classId) {
 export const notesFor = (notes, studentId) => notes.filter((n) => n.studentId === studentId);
 export const openCheckIns = (notes) => notes.filter((n) => n.checkIn && !n.doneAt);
 
-export function addNote({ classId, studentId, date = todayIso(), text, checkIn = false }) {
+export function addNote({ classId, studentId, date = todayIso(), time = nowTime(), text, did = "", tags = [], checkIn = false }) {
   return put(
     "studentNotes",
-    { classId, studentId, date, text: text.trim(), checkIn, doneAt: null, createdAt: new Date().toISOString() },
+    { classId, studentId, date, time, text: text.trim(), did: did.trim(), tags, checkIn, doneAt: null, createdAt: new Date().toISOString() },
     { label: "Add note" },
   );
 }

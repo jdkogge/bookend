@@ -109,6 +109,18 @@ function saveView(v) {
   }
 }
 
+// A student to open on, from "Scores over time on the Data tab" on a
+// student's full page (Students tab). Used once.
+function takeOpenStudent() {
+  try {
+    const id = localStorage.getItem("dataStudent");
+    localStorage.removeItem("dataStudent");
+    return id || null;
+  } catch {
+    return null;
+  }
+}
+
 function createView(showDetail) {
   const left = h("div", {});
   const main = h("div", { class: "data-view" });
@@ -117,7 +129,7 @@ function createView(showDetail) {
   let classId = null;
   let periodId = "year";
   let mode = savedView();
-  let studentId = null; // the last picked student
+  let studentId = takeOpenStudent(); // the last picked student
   let taskKey = null; // the classwork the Assignment view shows
   let hardestShows = "classwork"; // what "Hardest for the class" lists
 

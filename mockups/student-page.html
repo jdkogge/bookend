@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: a student's full page and notes log</title>
+<!--
+  Step 6 of PLANS-REWORK.md: a sketch for review, not app code.
+  Open this file in a browser. Colors and type are copied from
+  src/styles/theme.css (as in the other mockups). All names are made up.
+-->
+<style>
+:root {
+  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-size-small: 0.875rem;
+  --font-size-label: 0.75rem;
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 1rem; --space-4: 1.5rem; --space-5: 2rem;
+  --color-bg: #f7f5f0;
+  --color-text: #1a1a1a;
+  --color-muted: #595752;
+  --color-border: #b3b0a8;
+  --color-border-strong: #6b6964;
+  --color-accent: #1f4e8c;
+  --color-hover: #e4e1da;
+  --color-surround: #808080;
+  --flag-red: #b3261e;
+  --flag-yellow: #7a6000;
+}
+.dark {
+  --color-bg: #141414;
+  --color-text: #ecebe6;
+  --color-muted: #a8a6a0;
+  --color-border: #4a4a48;
+  --color-border-strong: #8a8884;
+  --color-accent: #8fb3e8;
+  --color-hover: #262626;
+  --flag-red: #ff8a80;
+  --flag-yellow: #f2cf55;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #f7f5f0; color: #1a1a1a; font-family: var(--font-body); line-height: 1.5; }
+h1, h2, h3, h4, p, ul, ol, dl, dd { margin: 0; }
+ul.plain { list-style: none; padding: 0; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--color-muted); }
+.small { font-size: var(--font-size-small); }
+.label { font-size: var(--font-size-label); text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-muted); font-weight: normal; }
+.aside { text-transform: none; letter-spacing: 0; }
+kbd { display: inline-block; min-width: 1.6em; padding: 0 0.35em; font-family: var(--font-body); font-size: var(--font-size-label); line-height: 1.4; text-align: center; border: 1px solid var(--color-border-strong); }
+button, select, input, textarea { font: inherit; font-size: var(--font-size-small); color: var(--color-text); background: transparent; border: 1px solid var(--color-border-strong); padding: 2px var(--space-2); }
+button { cursor: pointer; }
+button:hover { background: var(--color-hover); }
+textarea { width: 100%; resize: vertical; display: block; }
+.strong { border-color: var(--color-text); font-weight: bold; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+a { color: var(--color-accent); }
+
+.intro { padding: var(--space-4) var(--space-4) var(--space-3); max-width: 62rem; }
+.intro h1 { font-size: 1.35rem; font-weight: normal; margin-bottom: var(--space-2); }
+.intro p { margin-bottom: var(--space-2); }
+.tabs { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-2); }
+.tabs .on { border-color: var(--color-accent); color: var(--color-accent); }
+.below { padding: var(--space-4); border-top: 1px solid #b3b0a8; max-width: 62rem; }
+.below h2 { margin-bottom: var(--space-2); font-size: 1.1rem; font-weight: normal; }
+.below li { margin-bottom: var(--space-2); }
+.view { display: none; }
+.view.on { display: block; }
+.stage { background: #cfcdc7; padding: var(--space-4); overflow-x: auto; }
+.caption { font-size: var(--font-size-small); color: #595752; margin: 0 auto var(--space-2); width: 1093px; }
+
+/* ── The app frame: 1093 × 520 (1366×768 at 125%) ── */
+.app { width: 1093px; height: 520px; margin: 0 auto; background: var(--color-bg); color: var(--color-text); border: 1px solid var(--color-border); display: flex; flex-direction: column; overflow: hidden; }
+.app-head { display: flex; align-items: center; gap: var(--space-3); padding: 4px var(--space-3); border-bottom: 1px solid var(--color-border); font-size: var(--font-size-small); }
+.app-head .brand { font-weight: bold; }
+.app-head .tab { color: var(--color-muted); }
+.app-head .tab.on { color: var(--color-accent); border-bottom: 1px solid var(--color-accent); }
+.app-head .right { margin-left: auto; color: var(--color-muted); }
+.toolbar { display: flex; gap: var(--space-2); padding: 4px var(--space-3); border-bottom: 1px solid var(--color-border); align-items: center; }
+.toolbar .msg { margin-left: auto; font-size: var(--font-size-small); color: var(--color-muted); }
+
+/* full page */
+.page { flex: 1; display: grid; grid-template-columns: 1fr 300px; min-height: 0; }
+.page-main { padding: var(--space-3) var(--space-4); overflow-y: auto; border-right: 1px solid var(--color-border); }
+.page-side { padding: var(--space-3); overflow-y: auto; }
+.path { font-size: var(--font-size-small); color: var(--color-muted); display: flex; gap: var(--space-2); align-items: baseline; }
+.path .x { margin-left: auto; }
+.name-row { display: flex; align-items: baseline; gap: var(--space-3); margin: 2px 0 var(--space-2); }
+.name-row h1 { font-size: 1.5rem; font-weight: normal; }
+
+.note-form { border: 1px solid var(--color-border); padding: var(--space-2); margin-bottom: var(--space-3); }
+.note-form .two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.note-form .lab { font-size: var(--font-size-label); color: var(--color-muted); display: block; margin-bottom: 1px; }
+.row { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; margin-top: var(--space-2); }
+.row .end { margin-left: auto; }
+.chip { font-size: var(--font-size-label); padding: 0 6px; border: 1px solid var(--color-border-strong); color: var(--color-text); line-height: 1.6; }
+.chip[aria-pressed="true"] { background: var(--color-text); color: var(--color-bg); border-color: var(--color-text); }
+.chip.small-tag { border-color: var(--color-border); color: var(--color-muted); cursor: default; }
+
+.log-head { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; border-bottom: 1px solid var(--color-border); padding-bottom: var(--space-1); margin-bottom: var(--space-1); }
+.log-head .label { margin-right: var(--space-2); }
+.log-head .end { margin-left: auto; }
+.note { display: grid; grid-template-columns: 5.6rem 1fr; gap: 0 var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--color-border); position: relative; }
+.note .when { font-size: var(--font-size-small); color: var(--color-muted); }
+.note .when b { color: var(--color-text); font-weight: normal; display: block; }
+.note .tags { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 2px; }
+.note .did { font-size: var(--font-size-small); color: var(--color-muted); margin-top: 2px; }
+.note .did span { color: var(--color-text); }
+.note .x { position: absolute; right: 0; top: var(--space-2); border: none; color: var(--color-muted); }
+.note.check { border-left: 2px solid var(--color-accent); padding-left: var(--space-2); }
+.note .ci { font-size: var(--font-size-small); color: var(--color-accent); }
+
+.side-sec { margin-bottom: var(--space-3); }
+.side-sec h2 { margin-bottom: 2px; }
+dl.sum { display: grid; grid-template-columns: auto 1fr; gap: 0 var(--space-3); font-size: var(--font-size-small); }
+dl.sum dt { color: var(--color-muted); }
+.flagline { font-size: var(--font-size-small); }
+.flag-r { color: var(--flag-red); }
+.flag-y { color: var(--flag-yellow); }
+.missing li { font-size: var(--font-size-small); }
+
+/* side panel version (Students tab) */
+.students { flex: 1; display: grid; grid-template-columns: 180px 1fr 300px; min-height: 0; }
+.students > div { padding: var(--space-3); overflow-y: auto; }
+.students .left, .students .mid { border-right: 1px solid var(--color-border); }
+.roster li { padding: 1px var(--space-2); font-size: var(--font-size-small); }
+.roster li.sel { outline: 1px solid var(--color-accent); color: var(--color-accent); }
+.panel-title { display: flex; align-items: baseline; }
+.panel-title h3 { font-size: 1.15rem; font-weight: normal; }
+.panel-title button { margin-left: auto; }
+
+/* dialog */
+.dialog-wrap { flex: 1; display: flex; align-items: flex-start; justify-content: center; padding-top: var(--space-5); background: color-mix(in srgb, var(--color-bg) 70%, #000 30%); }
+.dialog { background: var(--color-bg); border: 1px solid var(--color-border-strong); width: 440px; padding: var(--space-3); }
+.dialog h2 { font-size: 1.1rem; font-weight: normal; margin-bottom: var(--space-2); }
+.dialog .grid { display: grid; grid-template-columns: 6rem 1fr; gap: var(--space-2); align-items: center; font-size: var(--font-size-small); }
+.dialog .btns { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-3); }
+
+/* setup */
+.setup { flex: 1; display: grid; grid-template-columns: 200px 1fr; min-height: 0; }
+.setup > div { padding: var(--space-3); }
+.setup .left { border-right: 1px solid var(--color-border); font-size: var(--font-size-small); }
+.setup .left li { padding: 1px 0; }
+.setup .left li.on { color: var(--color-accent); }
+.taglist li { display: flex; align-items: center; gap: var(--space-2); padding: 3px 0; border-bottom: 1px solid var(--color-border); max-width: 26rem; }
+.taglist li .x { margin-left: auto; border: none; color: var(--color-muted); }
+
+/* ── Paper: always light ── */
+.surround { background: var(--color-surround); padding: var(--space-4); display: flex; justify-content: center; }
+.paper { background: #fff; color: #1a1a1a; width: 8.5in; height: 11in; padding: 0.55in 0.6in 0.5in; position: relative; font-size: 10pt; line-height: 1.35; overflow: hidden; flex: none; }
+.paper .foot { position: absolute; left: 0.6in; right: 0.6in; bottom: 0.3in; display: flex; justify-content: space-between; font-size: 8pt; color: #595752; border-top: 1px solid #b3b0a8; padding-top: 3px; }
+.p-title { font-size: 17pt; font-weight: normal; line-height: 1.15; }
+.p-sub { color: #595752; margin: 2px 0 8px; }
+.p-about { border-top: 1px solid #1a1a1a; padding: 5px 0 7px; margin-bottom: 4px; }
+.p-about h3, .p-table th { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.08em; color: #595752; font-weight: normal; text-align: left; }
+.p-table { width: 100%; border-collapse: collapse; }
+.p-table th { border-top: 1px solid #1a1a1a; border-bottom: 1px solid #1a1a1a; padding: 3px 6px 3px 0; }
+.p-table td { border-bottom: 1px solid #dcd9d2; padding: 4px 6px 4px 0; vertical-align: top; }
+.p-table td.d { white-space: nowrap; width: 5.6em; }
+.p-table td.t { white-space: nowrap; width: 4.2em; color: #595752; }
+.p-table td.g { width: 7.5em; font-size: 8.5pt; }
+.p-table td.w { width: 34%; }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Step 6 mockup: a student's full page and notes log</h1>
+  <p>Double-click a student on the Students tab (or press <kbd>⇧</kbd><kbd>Enter</kbd>, or ⤢ in their panel) to open them as a full page. <kbd>Esc</kbd> or ✕ goes back to the roster. <kbd>↑</kbd> <kbd>↓</kbd> move to the previous or next student without leaving the page.</p>
+  <p>Daily notes get three new parts: a <b>time</b> (filled in when you write it), <b>tags</b> you make in Setup, and an optional <b>What I did</b> line. All of them are optional, so a quick note is still one line and <kbd>Enter</kbd>.</p>
+  <div class="tabs" role="tablist">
+    <button class="on" data-view="v1">1. Full page</button>
+    <button data-view="v2">2. Full page, dark</button>
+    <button data-view="v3">3. Side panel</button>
+    <button data-view="v4">4. Print log…</button>
+    <button data-view="v5">5. The printed log</button>
+    <button data-view="v6">6. Setup → Note tags</button>
+  </div>
+</div>
+
+<!-- ═════════ 1 & 2: full page (light, dark share one template) ═════════ -->
+<template id="full-page">
+  <div class="app">
+    <div class="app-head"><span class="brand">Bookended</span><span class="tab">Schedule</span><span class="tab">Teach</span><span class="tab">Plans</span><span class="tab on">Students</span><span class="tab">Grades</span><span class="tab">Data</span><span class="tab">Setup</span><span class="right">○ Student view</span></div>
+    <div class="toolbar">
+      <button>+ New note <kbd>⇧</kbd><kbd>N</kbd></button>
+      <button>Print log… <kbd>⇧</kbd><kbd>P</kbd></button>
+      <button>Back <kbd>Esc</kbd></button>
+      <span class="msg">Note added.</span>
+    </div>
+    <div class="page">
+      <div class="page-main">
+        <p class="path"><a href="#">Students</a> ▸ <a href="#">Period 3 · Grade 7</a> ▸ <span>Maya Okafor</span> <span class="muted">· 14 of 28</span><button class="x" aria-label="Back to the roster">✕</button></p>
+        <div class="name-row"><h1>Maya Okafor</h1><span class="num">★ 12</span><span class="muted small">this quarter (3 from class stars)</span><button>− ★</button><button>+ ★</button></div>
+
+        <form class="note-form">
+          <textarea rows="2" aria-label="New note" placeholder="What happened?">Left seat during work time three times; walked to the sink each time.</textarea>
+          <div class="two" style="margin-top:var(--space-2)">
+            <div><span class="lab">What I did <span class="muted">(optional)</span></span><textarea rows="1" aria-label="What I did">Moved her to the front table.</textarea></div>
+            <div>
+              <span class="lab">Tags</span>
+              <div class="row" style="margin-top:0">
+                <button type="button" class="chip" aria-pressed="false">Positive</button>
+                <button type="button" class="chip" aria-pressed="true">Off task</button>
+                <button type="button" class="chip" aria-pressed="false">Disrupting others</button>
+                <button type="button" class="chip" aria-pressed="false">Unsafe</button>
+                <button type="button" class="chip" aria-pressed="false">Family contact</button>
+              </div>
+            </div>
+          </div>
+          <div class="row">
+            <input type="date" value="2026-12-11" aria-label="Note date">
+            <input type="time" value="10:42" aria-label="Note time">
+            <label class="small"><input type="checkbox" style="padding:0"> Check-in reminder</label>
+            <span class="muted small">Hit <kbd>Enter</kbd> to save.</span>
+            <button class="end">Add note</button>
+          </div>
+        </form>
+
+        <div class="log-head">
+          <h2 class="label">Notes <span class="aside">· 9 shown of 23</span></h2>
+          <label class="small">From <input type="date" value="2026-10-01"></label>
+          <label class="small">to <input type="date" value="2026-12-11"></label>
+          <select aria-label="Tag"><option>All tags</option><option selected>Off task</option></select>
+          <button class="end">Print log… <kbd>⇧</kbd><kbd>P</kbd></button>
+        </div>
+        <ul class="plain">
+          <li class="note">
+            <p class="when"><b class="num">Thu Dec 10</b><span class="num">1:15 PM</span></p>
+            <div><div class="tags"><span class="chip small-tag">Off task</span><span class="chip small-tag">Disrupting others</span></div>
+              <p>Talking over the directions twice after a reminder; others at the table stopped working.</p>
+              <p class="did">Did: <span>Quiet reminder, then a short break in the hall.</span></p></div>
+            <button class="x" aria-label="Delete note">×</button>
+          </li>
+          <li class="note check">
+            <p class="when"><b class="num">Tue Dec 8</b><span class="num">10:40 AM</span></p>
+            <div><div class="tags"><span class="chip small-tag">Off task</span></div>
+              <p>Head down for most of work time. Said she was tired.</p>
+              <p class="did">Did: <span>Checked in privately; let her rest five minutes.</span></p>
+              <p class="ci">● check in &nbsp;<button>Done</button></p></div>
+          </li>
+          <li class="note">
+            <p class="when"><b class="num">Thu Dec 3</b><span class="num">10:51 AM</span></p>
+            <div><div class="tags"><span class="chip small-tag">Off task</span><span class="chip small-tag">Family contact</span></div>
+              <p>Phone out during clean-up.</p>
+              <p class="did">Did: <span>Phone to the front basket; emailed home.</span></p></div>
+          </li>
+          <li class="note">
+            <p class="when"><b class="num">Mon Nov 30</b><span class="num">10:38 AM</span></p>
+            <div><div class="tags"><span class="chip small-tag">Off task</span></div>
+              <p>Wandered between tables during work time.</p></div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="page-side">
+        <div class="side-sec">
+          <h2 class="label">About <span class="aside">(permanent notes)</span></h2>
+          <textarea rows="3">Seat near the front. Extra time on written work (504). Older brother in Period 5.</textarea>
+        </div>
+        <div class="side-sec">
+          <h2 class="label">This quarter</h2>
+          <dl class="sum">
+            <dt>Overall</dt><dd class="num"><b>78%</b> · 9 of 11 graded</dd>
+            <dt>Missing</dt><dd class="num">2</dd>
+            <dt>Absent</dt><dd class="num">1</dd>
+          </dl>
+        </div>
+        <div class="side-sec">
+          <h2 class="label">Missing</h2>
+          <ul class="plain missing"><li><span class="num muted">Dec 4</span> · Coil pot sketch</li><li><span class="num muted">Nov 20</span> · Exit ticket: texture</li></ul>
+        </div>
+        <div class="side-sec">
+          <h2 class="label">Recent flags</h2>
+          <p class="flagline"><span class="flag-r">■ R</span> Needs conversation · <span class="muted">Slab box, Dec 2</span></p>
+          <p class="flagline"><span class="flag-y">▲ Y</span> Revise · <span class="muted">Pinch pot, Nov 12</span></p>
+        </div>
+        <p class="small"><a href="#">Scores over time on the Data tab ▸</a></p>
+      </div>
+    </div>
+  </div>
+</template>
+
+<div class="view on" id="v1"><div class="stage"><p class="caption">The full page at 1366×768, 125% zoom. Notes on the left (new note on top, then the log with its date range and tag filter); About and the school summary on the right.</p><div class="slot"></div></div></div>
+<div class="view" id="v2"><div class="stage" style="background:#3a3a3a"><p class="caption" style="color:#ccc">The same page in the dark theme.</p><div class="slot dark"></div></div></div>
+
+<!-- ═════════ 3: side panel ═════════ -->
+<div class="view" id="v3"><div class="stage">
+  <p class="caption">The Students tab as now. The panel gets ⤢ to open the full page, and the same note form (Tags and What I did fold under "More…" here, since the panel is narrow). The panel's log shows the last 10 notes, plus "All 23 notes ▸".</p>
+  <div class="app">
+    <div class="app-head"><span class="brand">Bookended</span><span class="tab">Schedule</span><span class="tab">Teach</span><span class="tab">Plans</span><span class="tab on">Students</span><span class="tab">Grades</span><span class="tab">Data</span><span class="tab">Setup</span><span class="right">○ Student view</span></div>
+    <div class="toolbar"><button>+ New class <kbd>N</kbd></button><button>Edit class <kbd>E</kbd></button><button>Add students <kbd>A</kbd></button><button>Jobs… <kbd>J</kbd></button><button>Full page <kbd>⇧</kbd><kbd>Enter</kbd></button></div>
+    <div class="students">
+      <div class="left"><h2 class="label">Classes</h2><ul class="plain roster"><li>Period 1 · Grade 6</li><li class="sel">Period 3 · Grade 7</li><li>Period 5 · Grade 8</li></ul></div>
+      <div class="mid"><h1 style="font-size:1.4rem;font-weight:normal">Period 3 · Grade 7</h1><p class="muted small">Grade 7 · Room 12</p><h2 class="label" style="margin-top:var(--space-3)">Roster · 28 students</h2>
+        <ul class="plain roster"><li>Jonah Abbott</li><li>Lena Brooks ●</li><li>Sam Castillo ★ 4</li><li>Ivy Duarte</li><li class="sel">Maya Okafor ● ★ 12</li><li>Theo Park</li><li>Rosa Quinn ★ 2</li></ul>
+        <p class="muted small" style="margin-top:var(--space-2)">Double-click a student to open their full page.</p></div>
+      <div>
+        <div class="panel-title"><h3>Maya Okafor</h3><button aria-label="Open full page">⤢</button></div>
+        <p class="small">★ 12 <span class="muted">this quarter</span></p>
+        <h2 class="label" style="margin-top:var(--space-2)">Notes <span class="aside">(daily notes)</span></h2>
+        <textarea rows="2" placeholder="What happened?"></textarea>
+        <div class="row"><input type="date" value="2026-12-11"><button>More…</button><button class="end">Add note</button></div>
+        <ul class="plain" style="margin-top:var(--space-2)">
+          <li class="note" style="grid-template-columns:1fr"><p class="when"><span class="num">Thu Dec 10 · 1:15 PM</span> · Off task, Disrupting others</p><p class="small">Talking over the directions twice after a reminder…</p></li>
+          <li class="note" style="grid-template-columns:1fr"><p class="when"><span class="num">Tue Dec 8 · 10:40 AM</span> · Off task</p><p class="small">Head down for most of work time.</p></li>
+        </ul>
+        <p class="small" style="margin-top:var(--space-2)"><a href="#">All 23 notes ▸</a></p>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<!-- ═════════ 4: print box ═════════ -->
+<div class="view" id="v4"><div class="stage">
+  <p class="caption">Print log… starts from the page's date range and tag filter. The browser's print box opens next (Save as PDF works there).</p>
+  <div class="app">
+    <div class="app-head"><span class="brand">Bookended</span><span class="tab on">Students</span></div>
+    <div class="dialog-wrap">
+      <div class="dialog" role="dialog" aria-label="Print notes log">
+        <h2>Print notes log · Maya Okafor</h2>
+        <div class="grid">
+          <span>From</span><span><input type="date" value="2026-10-01"> to <input type="date" value="2026-12-11"></span>
+          <span>Tags</span><span><select><option>All tags</option><option selected>Off task</option></select></span>
+          <span></span><label><input type="checkbox" style="padding:0"> Include About (permanent notes)</label>
+          <span></span><span class="muted">9 notes, oldest first. Check-in reminders aren't printed.</span>
+        </div>
+        <div class="btns"><button>Cancel <kbd>Esc</kbd></button><button class="strong">Print… <kbd>Enter</kbd></button></div>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<!-- ═════════ 5: printed log ═════════ -->
+<div class="view" id="v5"><div class="surround">
+  <div class="paper">
+    <h1 class="p-title">Notes log · Maya Okafor</h1>
+    <p class="p-sub">Period 3 · Grade 7 · Oct 1 – Dec 11, 2026 · Off task · 9 notes</p>
+    <table class="p-table">
+      <thead><tr><th>Date</th><th>Time</th><th>Tags</th><th>What happened</th><th>What I did</th></tr></thead>
+      <tbody>
+        <tr><td class="d num">Thu Oct 8</td><td class="t num">10:44 AM</td><td class="g">Off task</td><td>Drawing on the table instead of the sketchbook.</td><td class="w">Reminder; she cleaned it at the end.</td></tr>
+        <tr><td class="d num">Wed Oct 21</td><td class="t num">10:39 AM</td><td class="g">Off task</td><td>Out of seat, visiting the next table.</td><td class="w">Reminder.</td></tr>
+        <tr><td class="d num">Tue Oct 27</td><td class="t num">10:52 AM</td><td class="g">Off task, Unsafe</td><td>Tossed a lump of clay across the room.</td><td class="w">Clay away for the day; talked after class.</td></tr>
+        <tr><td class="d num">Mon Nov 9</td><td class="t num">10:41 AM</td><td class="g">Off task</td><td>Did not start the do-now.</td><td class="w"></td></tr>
+        <tr><td class="d num">Thu Nov 19</td><td class="t num">10:47 AM</td><td class="g">Off task, Family contact</td><td>Phone out during work time.</td><td class="w">Phone to the front basket; called home.</td></tr>
+        <tr><td class="d num">Mon Nov 30</td><td class="t num">10:38 AM</td><td class="g">Off task</td><td>Wandered between tables during work time.</td><td class="w"></td></tr>
+        <tr><td class="d num">Thu Dec 3</td><td class="t num">10:51 AM</td><td class="g">Off task, Family contact</td><td>Phone out during clean-up.</td><td class="w">Phone to the front basket; emailed home.</td></tr>
+        <tr><td class="d num">Tue Dec 8</td><td class="t num">10:40 AM</td><td class="g">Off task</td><td>Head down for most of work time. Said she was tired.</td><td class="w">Checked in privately; let her rest five minutes.</td></tr>
+        <tr><td class="d num">Thu Dec 10</td><td class="t num">1:15 PM</td><td class="g">Off task, Disrupting others</td><td>Talking over the directions twice after a reminder; others at the table stopped working.</td><td class="w">Quiet reminder, then a short break in the hall.</td></tr>
+      </tbody>
+    </table>
+    <div class="foot"><span>Printed Dec 11, 2026 from Bookended</span><span>Page 1 of 1</span></div>
+  </div>
+</div></div>
+
+<!-- ═════════ 6: setup ═════════ -->
+<div class="view" id="v6"><div class="stage">
+  <p class="caption">A new Setup section. It starts with five general tags; rename, reorder, remove or add your own. Removing a tag takes it off notes too (one Undo step).</p>
+  <div class="app">
+    <div class="app-head"><span class="brand">Bookended</span><span class="tab">Students</span><span class="tab on">Setup</span></div>
+    <div class="setup">
+      <div class="left"><ul class="plain"><li>School year</li><li>Schedule</li><li>Standards</li><li>Flags</li><li>Labels</li><li class="on">▸ Note tags</li><li>Jobs</li><li>Appearance</li><li>Storage</li></ul></div>
+      <div>
+        <h2 class="label">Note tags</h2>
+        <p class="small muted" style="margin:var(--space-1) 0 var(--space-2);max-width:34rem">Short labels for students' daily notes, so a log can be filtered and printed by kind (for example, for a behavior plan meeting). Notes don't need a tag.</p>
+        <ul class="plain taglist">
+          <li><span>Positive</span><button class="x" aria-label="Remove Positive">×</button></li>
+          <li><span>Off task</span><button class="x">×</button></li>
+          <li><span>Disrupting others</span><button class="x">×</button></li>
+          <li><span>Unsafe</span><button class="x">×</button></li>
+          <li><span>Family contact</span><button class="x">×</button></li>
+        </ul>
+        <div class="row"><input type="text" placeholder="New tag" style="width:16rem"><span class="muted small">Hit <kbd>Enter</kbd> to add.</span></div>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+<div class="below">
+  <h2>What changes</h2>
+  <ul>
+    <li><b>Full page</b>: double-click a student, <kbd>⇧</kbd><kbd>Enter</kbd>, or ⤢ in the panel. <kbd>Esc</kbd> or ✕ goes back. Remembered like other pages, so a reload stays on it.</li>
+    <li><b>Notes</b>: time (filled in automatically, editable; older notes have none and show just the date), tags (pick any number), What I did (optional). Clicking a note edits all of it.</li>
+    <li><b>Log filter</b>: From / to dates and one tag. Defaults to the whole school year, all tags.</li>
+    <li><b>School summary</b> (right column): this grading period's overall %, missing and absent counts, the missing work, the last few flags, and a link to Data. Read-only.</li>
+    <li><b>Print log…</b> (<kbd>⇧</kbd><kbd>P</kbd>): letter paper, always light, oldest first. About only if ticked. No district form built in.</li>
+    <li><b>Note tags</b> in Setup, with five general starting tags. Tags are saved in backups, and merging two backups keeps tags from both.</li>
+    <li>Students is already hidden in student view, so the full page is too.</li>
+  </ul>
+</div>
+
+<script>
+// Fill both full-page slots from one template, then switch views.
+const tpl = document.getElementById("full-page");
+document.querySelectorAll(".slot").forEach((slot) => slot.append(tpl.content.cloneNode(true)));
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === b.dataset.view));
+}));
+</script>
+</body>
+</html>
