@@ -7026,6 +7026,12 @@ dialog.class-check::backdrop {
   max-width: 28rem;
   font: inherit;
 }
+/* Setup → Materials: rows only as wide as their text, so the × sits beside it */
+.mat-known .checklist-item,
+.mat-apart .checklist-item {
+  width: fit-content;
+  padding-right: 2.25rem;
+}
 .mat-apart-add {
   display: flex;
   flex-wrap: wrap;
