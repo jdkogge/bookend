@@ -29,12 +29,16 @@ export function h(tag, attributes = {}, ...children) {
 
 // A one-line box for a name (a student's, a flag's, a class's…). Safari
 // offers your Contacts on anything that looks like a name field and ignores
-// autocomplete="off" for that, but never on search boxes. So this is a search
+// autocomplete="off" for that, but mostly not on search boxes. So this is a search
 // box (class plain-search makes it look like any other box). Esc would empty
 // a search box (and in Chrome, not close its dialog); here it keeps the text,
 // and closes the dialog it's in as Esc does anywhere else in a dialog.
 export function nameBox(attributes = {}) {
+  // Safari still offers Contacts when the id or label says "name" (or a big text box
+  // sits next to it, like a contact form). A "search" name attribute is one more
+  // signal it respects; callers should also keep "name" out of id, label and placeholder.
   const box = h("input", {
+    name: "search",
     autocomplete: "off",
     autocorrect: "off",
     ...attributes,

@@ -87,7 +87,7 @@ export function materialSetsSection() {
       list,
       !data.sets.length ? h("li", { class: "muted small" }, "No material sets yet.") : null,
       data.sets.map((set, i) => {
-        const name = nameBox({ id: `mat-set-name-${set.id}`, value: set.name, class: "flag-name-input", "aria-label": `Set ${i + 1} name` });
+        const name = nameBox({ id: `mat-set-title-${set.id}`, value: set.name, class: "flag-name-input", "aria-label": `Material set ${i + 1}` });
         name.addEventListener("change", () => {
           const text = name.value.trim();
           if (!text) name.value = set.name;
@@ -117,7 +117,7 @@ export function materialSetsSection() {
         );
       }),
     );
-    const box = focusId && list.querySelector(`#mat-set-name-${CSS.escape(focusId)}`);
+    const box = focusId && list.querySelector(`#mat-set-title-${CSS.escape(focusId)}`);
     if (box) {
       focusId = null;
       box.focus();
