@@ -92,6 +92,20 @@ test("A new material on an Out line is remembered: in the folder's Main material
   await expect(page.locator(".job-hint")).not.toContainText("New:");
   await page.keyboard.press("Escape");
 
+  // Setup → Materials lists them under Remembered: × removes a typo, the box adds one.
+  await openPage(page, "settings/materials");
+  const remembered = page.getByRole("list", { name: "Remembered materials" });
+  await expect(remembered.locator("li > span")).toHaveText(["Sponges", "Paper towels"]);
+  await remembered.getByRole("button", { name: "Remove Paper towels" }).click();
+  await expect(remembered.locator("li > span")).toHaveText(["Sponges"]);
+  await page.getByLabel("Add a material").fill("Buckets");
+  await page.getByLabel("Add a material").press("Enter");
+  await expect(remembered.locator("li > span")).toHaveText(["Sponges", "Buckets"]);
+  await page.getByLabel("Add a material").fill("sponge");
+  await page.getByLabel("Add a material").press("Enter");
+  await expect(remembered.locator("li > span")).toHaveText(["Sponges", "Buckets"]);
+  await openPage(page, "teach");
+
   // A folder day: added to the folder's Main materials (one Undo step with the script).
   await page.evaluate(async () => {
     const c = await import("/src/data/classes.js");
@@ -132,10 +146,10 @@ test("A material set's name on an Out or Away line puts all its materials out or
   await expect(page.locator(".job-hint")).toContainText("Clay set (Clay, Clay tools)");
 });
 
-test("Setup → Material sets: a set is added to classwork in Plans in one go", async ({ page }) => {
+test("Setup → Materials: a set is added to classwork in Plans in one go", async ({ page }) => {
   await setup(page);
-  await openPage(page, "settings/material-sets");
-  const section = page.locator("#material-sets");
+  await openPage(page, "settings/materials");
+  const section = page.locator("#materials");
   await expect(section.getByLabel("Materials in Clay")).toHaveValue("Clay\nClay tools");
   await expect(section).toContainText("pencils not with clay");
   // A set's × shows when its row is hovered.

@@ -12,7 +12,7 @@
 //              or off the tables, so each section shows what's on the
 //              tables by its end (a material set's name, or "Clay
 //              set", puts all its materials out), with a warning when two materials that
-//              aren't used together (Setup → Material sets) are out.
+//              aren't used together (Setup → Materials) are out.
 //              A material an Out line names that the app doesn't know yet
 //              is added to the folder's Main materials when the step is
 //              done (on a day with no folder, remembered with the

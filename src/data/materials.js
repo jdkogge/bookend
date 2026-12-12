@@ -1,4 +1,5 @@
-// Material sets and which materials can't share the tables.
+// Materials Setup keeps: material sets, materials remembered from Teach,
+// and which materials can't share the tables.
 //
 // A material set is a named list of materials a kind of work needs
 // ("Clay": clay, slip, clay tools, mats), set up once in Setup → Material
@@ -72,6 +73,13 @@ export const addApart = (a, b) => change((m) => {
 });
 export const deleteApart = (i) => change((m) => {
   m.apart.splice(i, 1);
+});
+// Remembered materials (not in a set or in Plans), shown in Setup → Materials.
+export const addKnown = (name) => change((m) => {
+  Object.assign(m, withKnown(m, [name.trim()].filter(Boolean)));
+});
+export const forgetKnown = (name) => change((m) => {
+  m.known = (m.known ?? []).filter((n) => n !== name);
 });
 
 // ── Matching names ────────────────────────
