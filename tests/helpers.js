@@ -90,3 +90,22 @@ export async function ticketToGrade(page) {
   await page.getByRole("button", { name: /Exit ticket: color/ }).click();
   await expect(heading(page)).toHaveText("Exit ticket: color");
 }
+
+// Open a student full page on the Students page (double-click their name).
+// Returns the page's main area (where the roster was).
+export async function openStudentPage(page, name) {
+  await page.locator(".roster").getByRole("button", { name: new RegExp(`^${name}`) }).dblclick();
+  await expect(heading(page)).toHaveText(name);
+  return page.getByRole("main");
+}
+
+// Swap the browser's print box for a catch: the last .print-area's text is
+// kept in window.printed (read it with printedText).
+export async function catchPrint(page) {
+  await page.evaluate(() => {
+    window.print = () => {
+      window.printed = [...document.querySelectorAll(".print-area")].pop()?.innerText ?? "";
+    };
+  });
+}
+export const printedText = (page) => page.evaluate(() => window.printed ?? "");

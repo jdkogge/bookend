@@ -63,7 +63,7 @@ To start a step, clear the conversation (/clear) and say:
   class). Make slides… and Print slips… move here, only for the class being
   prepared; the slips menu is reorganized to be simpler. The Class view is
   retired, and Print day… then makes only the Roadmap.
-- [ ] 6. Students. Double-click a student to open their panel as a full
+- [x] 6. Students. Double-click a student to open their panel as a full
   page. Daily notes can track behavior by day, printable as a dated log to
   help fill in escalation forms (IEP, 504...). No district form built in.
 - [ ] 7. Data. Success criteria / learning target results over time as a
