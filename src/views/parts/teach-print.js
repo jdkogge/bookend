@@ -162,19 +162,25 @@ export function printScript(p, { notes = false } = {}) {
     h(
       "section",
       { class: "sp-sec" },
-      h("div", { class: `sp-sec-head${sec.transition ? " tr" : ""}` }, h("h2", {}, sec.title), h("span", { class: "t num" }, sec.when)),
-      sec.tables ? h("p", { class: "sp-tables" }, sec.tables) : null,
+      // The heading (and table note) in one box that keeps room for the
+      // first lines below it, so a heading never sits alone at a page's foot.
+      h(
+        "div",
+        { class: "sp-keep" },
+        h("div", { class: `sp-sec-head${sec.transition ? " tr" : ""}` }, h("h2", {}, sec.title), h("span", { class: "t num" }, sec.when)),
+        sec.tables ? h("p", { class: "sp-tables" }, sec.tables) : null,
+      ),
       sec.steps.map((st) =>
         h(
           "div",
-          { class: "sp-step" },
+          // A short step stays on one page; a long one may split between lines.
+          { class: `sp-step${st.lines.length <= 4 ? " short" : ""}` },
           h("div", { class: "when num" }, st.time ? h("b", {}, st.time) : null, st.min ? `${st.min} min` : "– min"),
           h(
             "div",
-            {},
+            { class: "sp-lines" },
             st.lines.map((l) => h("div", { class: `sp-line kind-${l.kind}`, style: `padding-left:${l.indent * 1.2}em` }, h("span", { class: "k" }, l.label), h("span", { class: "x" }, l.parts))),
           ),
-          notes ? h("div", { class: "sp-notes", "aria-hidden": "true" }) : null,
         ),
       ),
     ),

@@ -7180,21 +7180,42 @@ dialog.class-check::backdrop {
     margin: 1px 0 0;
     break-after: avoid;
   }
-  .script-print .sp-step {
-    display: grid;
-    grid-template-columns: 3.6em 1fr;
-    gap: 0 6px;
-    padding: 3px 0;
-    border-bottom: 1px solid #dcd9d2;
+  /* Keeps about two lines of room under a section heading (the padding),
+     then gives it back (the negative margin): if the heading lands at the
+     foot of a page, it moves to the next page with its first lines.
+     Works in Safari, which ignores break-after: avoid. */
+  .script-print .sp-keep {
+    padding-bottom: 3em;
+    margin-bottom: -3em;
     break-inside: avoid;
   }
-  .script-print.with-notes .sp-step {
-    grid-template-columns: 3.6em 1fr 1.6in;
+  /* Steps are plain blocks (the time floats left), not grids: Safari can't
+     split a grid across pages, so a long step used to jump whole to the next
+     page and leave a big gap. Short steps stay together; long ones split
+     between lines, never inside one. */
+  .script-print .sp-step {
+    display: flow-root;
+    padding: 3px 0;
+    border-bottom: 1px solid #dcd9d2;
   }
-  .script-print .sp-notes {
-    border-left: 1px dashed #b3b0a8;
+  .script-print .sp-step.short,
+  .script-print .sp-line {
+    break-inside: avoid;
+  }
+  .script-print .sp-lines {
+    margin-left: 44pt;
+  }
+  .script-print.with-notes .sp-step {
+    padding-right: 1.6in;
+  }
+  .script-print.with-notes .sp-lines {
+    border-right: 1px dashed #b3b0a8;
+    padding-right: 6px;
+    min-height: 2.4em;
   }
   .script-print .sp-step .when {
+    float: left;
+    width: 38pt;
     font-size: 8.5pt;
     line-height: 1.5;
   }
