@@ -217,3 +217,6 @@ decisions here (dated) as they're made.
 
 ### 2026-12-12 Teach: no step time when its lines have minute marks
 A step whose lines end in minute marks ("Find seats 2m") no longer shows its own time in its top right corner. Each line already shows its minutes and the section heading shows the total, so the extra time only caused confusion (with one step it looked like a second copy of the section's time). Steps with typed minutes still show theirs, and the live "now · X min left" still shows while teaching.
+
+### 2026-12-12 Teach: "Preparing" label is gray
+The "Preparing" label by a future day's title is gray (muted), as first meant; the .t-mode accent rule had been overriding it. Only "● In class" uses the accent, so the accent there means "live".

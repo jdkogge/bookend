@@ -4352,6 +4352,10 @@ select.flag-filter {
   flex: none;
   color: var(--color-accent);
 }
+/* "Preparing" is a quiet note; only "● In class" (live) gets the accent. */
+.t-mode.muted {
+  color: var(--color-muted);
+}
 .t-sub {
   margin: 0;
 }
