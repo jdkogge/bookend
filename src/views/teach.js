@@ -915,7 +915,23 @@ function createView(showDetail, setPanels) {
     });
     const tr = h("input", { type: "checkbox", id: "sec-transition", checked: draft.transition });
     tr.addEventListener("change", () => (draft.transition = tr.checked));
-    return h("span", { class: "sec-edit" }, title, h("label", { class: "small" }, tr, " Transition"));
+    const box = h("span", { class: "sec-edit" }, title, h("label", { class: "small" }, tr, " Transition"));
+    // Clicking away saves it, like a step. A click inside (the Transition
+    // box; Safari doesn't focus a clicked checkbox) puts the cursor back
+    // in the title, so Enter and Esc still finish it.
+    const mine = editing;
+    let pressing = false;
+    box.addEventListener("pointerdown", () => (pressing = true));
+    box.addEventListener("click", () => {
+      pressing = false;
+      if (!box.contains(document.activeElement) || document.activeElement === tr) title.focus();
+    });
+    box.addEventListener("focusout", () =>
+      setTimeout(() => {
+        if (editing === mine && !pressing && !box.contains(document.activeElement)) finishEditing();
+      }),
+    );
+    return box;
   }
 
   function stepBox(c, sec, st, s, t, { m, ns, at, onTable }) {

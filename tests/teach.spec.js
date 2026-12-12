@@ -229,3 +229,19 @@ test("Print… → Slips lists this class's slips for the day as checkboxes and 
   expect(html).toContain("Draw a pot");
   expect(html).not.toContain("Ticket");
 });
+
+test("A new section's title and Transition box save when you click away", async ({ page }) => {
+  await setup(page, [{ title: "Intro", steps: [[["do", "Hello"]]] }]);
+  await page.locator(".step").first().click();
+  await page.keyboard.press("Shift+A");
+  await page.keyboard.type("Warm up");
+  // Ticking Transition keeps the title and keeps the section open.
+  await page.locator("#sec-transition").click();
+  await expect(page.locator("#sec-transition")).toBeChecked();
+  await expect(page.getByLabel("Section title")).toHaveValue("Warm up");
+  await expect(page.getByLabel("Section title")).toBeFocused();
+  // Clicking elsewhere saves it.
+  await page.locator(".step").first().click();
+  await expect(page.getByLabel("Section title")).toHaveCount(0);
+  await expect(page.locator(".sec-head.transition h3")).toHaveText("Warm up");
+});

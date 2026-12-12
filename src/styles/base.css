@@ -1621,6 +1621,12 @@ body.is-typing .typing-hint {
   display: block;
 }
 
+/* A message in the toolbar (like "Changing this step · Esc done") stands in
+   for the hint, so the row doesn't jump as focus moves between boxes. */
+body.is-typing .toolbar:has(.toolbar-status:not(:empty)) .typing-hint {
+  display: none;
+}
+
 body.is-typing .toolbar-empty {
   display: flex;
 }
