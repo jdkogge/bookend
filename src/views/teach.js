@@ -28,11 +28,14 @@
 //       meetings · N now · ↑/↓ step, Shift+↑/↓ section · Enter change it
 //       (Esc done) · A new step, Shift+A new section · = longer, - shorter
 //       (later blocks move), + longer, cutting into the next block ·
-//       Alt+↑/↓ move · Backspace delete · K class check.
+//       Alt+↑/↓ move · Backspace delete · ⌘C / ⌘V (Ctrl on Windows) copy
+//       the selected step or section and paste it into any script ·
+//       K class check.
 
 import { h, fill, keyed, autoGrow, enterSaves, whileConnected } from "../ui/dom.js";
 import { announce, cantDo } from "../ui/toolbar.js";
 import { goTo } from "../ui/navigate.js";
+import { isMac } from "../ui/selection.js";
 import { isStudentView } from "../ui/student-view.js";
 import { addDays, todayIso, formatWithWeekday, formatShort, formatTime } from "../data/dates.js";
 import { unitDates, meetsOn, nextMeeting } from "../data/scheduling.js";
@@ -81,11 +84,15 @@ import {
   runningUnit,
   copyScript,
   saveScripts,
+  pasteBlock,
 } from "../data/scripts.js";
 import { loadMaterialSets, cachedMaterialSets, rememberMaterials, withKnown, newMaterialsIn, setMaterials, setNames, unique, baseName, sameMaterial, materialsIn, materialToFinish, clashes } from "../data/materials.js";
 
 let view = null;
 let pending = null; // { classId, date } to open next (from the Calendar)
+// The step or section copied with Copy block: { kind, block, from }. Kept
+// while the app is open, so it can be pasted on another class or day.
+let clip = null;
 
 // Open Teach on one class's day (a class name on the Calendar).
 export function openTeach(classId, date) {
@@ -497,6 +504,29 @@ function createView(showDetail, setPanels) {
     scripts = [...scripts.filter((sc) => !copies.some((k) => k.id === sc.id)), ...copies];
     await saveScripts(copies, copies.length === 1 ? "Copy script" : "Copy scripts");
     announce(`Copied to ${chosen.map((x) => className(x.id)).join(", ")}. {key:undo} takes it back.`);
+  }
+
+  // One step or section, copied to paste into any script (this one or
+  // another class's or day's). Text picked with the mouse copies as usual.
+  function copyBlock() {
+    const picked = document.getSelection()?.toString() ?? "";
+    if (picked.trim()) return navigator.clipboard?.writeText(picked).catch(() => {});
+    const c = needScript();
+    if (!c) return;
+    if (!sel) return cantDo("Select a step or section first ({key:teach-next-step}), then copy it.");
+    const sec = sectionsNow()[sel.s];
+    clip = sel.t == null ? { kind: "section", block: structuredClone(sec) } : { kind: "step", block: structuredClone(sec.steps[sel.t]) };
+    const what = clip.kind === "section" ? `the section “${sec.title}”` : "the step";
+    announce(`Copied ${what}. Select where it goes, in this script or another class’s or day’s, and press {key:teach-paste-block}.`);
+  }
+  function pasteHere() {
+    const c = current();
+    if (!c) return cantDo(`${className(classId)} doesn’t meet ${dayWords(date)}.`);
+    if (!clip) return cantDo("Nothing copied yet. Select a step or section and press {key:teach-copy-block}.");
+    const r = pasteBlock(sectionsNow(), sel, clip);
+    setSections(c, r.sections, clip.kind === "section" ? "Paste section" : "Paste step");
+    select(r.pos);
+    announce(`Pasted the ${clip.kind}. {key:undo} takes it back.`);
   }
 
   // Scripts that could start this empty day, the likeliest first: the same
@@ -1335,6 +1365,8 @@ function createView(showDetail, setPanels) {
     removeSelected,
     classCheck,
     copyTo,
+    copyBlock,
+    pasteHere,
     print,
   };
 }
@@ -1367,6 +1399,7 @@ export const teachPage = {
         { ids: ["teach-move-up", "teach-move-down"], text: "Move the step or section up / down" },
         { ids: ["teach-delete"], text: "Delete the step or section" },
         { ids: ["teach-class-check"], text: "Class check (count hands for each of the folder’s targets)" },
+        { ids: ["teach-copy-block", "teach-paste-block"], text: "Copy the selected step or section / paste it after the selected one (any class or day)" },
         { ids: ["teach-copy"], text: "Copy this script to other classes" },
         { ids: ["teach-print"], text: "Print the script, make slides, or print slips for this class" },
       ],
@@ -1381,6 +1414,8 @@ export const teachPage = {
     { id: "teach-add-step", key: "a", label: "+ Step", description: "New step after the selected one", run: () => view?.addStep(), private: true },
     { id: "teach-add-section", key: "Shift+A", label: "+ Section", description: "New section", run: () => view?.addSection(), private: true },
     { id: "teach-copy", key: "Shift+C", label: "Copy to…", description: "Copy this script to other classes", run: () => view?.copyTo(), private: true, toolbar: false },
+    { id: "teach-copy-block", key: isMac ? "Meta+c" : "Ctrl+c", description: "Copy the selected step or section", run: () => view?.copyBlock(), private: true, toolbar: false },
+    { id: "teach-paste-block", key: isMac ? "Meta+v" : "Ctrl+v", description: "Paste the copied step or section after the selected one", run: () => view?.pasteHere(), private: true, toolbar: false },
     { id: "teach-print", key: "Shift+P", label: "Print…", description: "Print the script, make slides, or print slips", run: () => view?.print(), private: true, toolbar: false },
     { id: "teach-class-check", key: "k", label: "Class check…", description: "Count hands for each of the folder’s targets", run: () => view?.classCheck() },
     { id: "teach-prev-step", key: "ArrowUp", description: "Previous step", run: () => view?.moveSel(-1), toolbar: false },

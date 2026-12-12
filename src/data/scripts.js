@@ -86,11 +86,34 @@ export function copyScript(source, target) {
   return {
     ...target,
     title: source.title ?? "",
-    sections: source.sections.map((sec) => ({ ...sec, id: newId(), steps: sec.steps.map((st) => ({ ...st, id: newId(), lines: st.lines.map((l) => ({ ...l })) })) })),
+    sections: source.sections.map(freshSection),
     prep: source.prep ?? "",
     docs: source.docs ?? "",
     done: {},
   };
+}
+
+// A copy of a step or section with new ids, so it can go into any script.
+const freshStep = (st) => ({ ...st, id: newId(), lines: st.lines.map((l) => ({ ...l })) });
+const freshSection = (sec) => ({ ...sec, id: newId(), steps: sec.steps.map(freshStep) });
+
+// Paste one copied block (Teach's Copy block). clip: { kind: "step" or
+// "section", block }. A step goes after the selected step (or at the end
+// of the selected section; with nothing selected, at the end of the last
+// section); a section goes after the selected one (or at the end).
+// Returns { sections, pos } with the pasted block selected.
+export function pasteBlock(sections, pos, clip) {
+  const next = copy(sections);
+  if (clip.kind === "section" || !next.length) {
+    const sec = clip.kind === "section" ? freshSection(clip.block) : newSection("Class", [freshStep(clip.block)]);
+    const at = pos ? pos.s + 1 : next.length;
+    next.splice(at, 0, sec);
+    return { sections: next, pos: clip.kind === "section" ? { s: at, t: null } : { s: at, t: 0 } };
+  }
+  const s = pos ? pos.s : next.length - 1;
+  const t = pos?.t == null ? next[s].steps.length : pos.t + 1;
+  next[s].steps.splice(t, 0, freshStep(clip.block));
+  return { sections: next, pos: { s, t } };
 }
 
 // Several scripts saved as one Undo step (Copy to…).

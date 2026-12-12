@@ -245,3 +245,31 @@ test("A new section's title and Transition box save when you click away", async 
   await expect(page.getByLabel("Section title")).toHaveCount(0);
   await expect(page.locator(".sec-head.transition h3")).toHaveText("Warm up");
 });
+
+test("Copy block copies one step or section, and paste puts it after the selected one", async ({ page }) => {
+  await setup(page, [
+    { title: "Do now", steps: [[["say", "Good morning"]], [["do", "Warm-up sketch"]]] },
+    { title: "Clay", steps: [[["do", "Roll coils"]]] },
+  ]);
+  const script = page.locator(".script");
+  // Nothing copied yet: paste says why.
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(page.locator(".toolbar-status")).toContainText("Nothing copied yet");
+  // Copy the first step, select the Clay step, paste: it lands after it.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ControlOrMeta+c");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(script.locator('.step[data-s="1"]')).toHaveCount(2);
+  await expect(script.locator('.step[data-s="1"][data-t="1"]')).toContainText("Good morning");
+  await expect(script.locator('.step[data-s="0"]')).toHaveCount(2);
+  // A whole section copies too, and pastes after the selected section.
+  await page.keyboard.press("Shift+ArrowUp");
+  await page.keyboard.press("Shift+ArrowUp");
+  await page.keyboard.press("ControlOrMeta+c");
+  await page.keyboard.press("Shift+ArrowDown");
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(script.locator(".step[data-s='2']")).toHaveCount(2);
+  await expect(script.locator('.step[data-s="2"][data-t="1"]')).toContainText("Warm-up sketch");
+});
