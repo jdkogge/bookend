@@ -74,6 +74,47 @@ test("Tab finishes a table job's name and a material on an Out line", async ({ p
   await expect(page.locator(".sec-tables")).toHaveText("On tables: Clay");
 });
 
+test("A new material on an Out line is remembered: in the folder's Main materials, or (no folder) with the material sets", async ({ page }) => {
+  // No folder today: remembered with the material sets.
+  await setup(page, [{ title: "Class", steps: [[["do", ""]]] }]);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  const line = page.getByRole("textbox", { name: "Line 1" });
+  await line.pressSequentially("out: Tool managers get sponges and paper towels for each table");
+  await expect(page.locator(".job-hint")).toContainText("New: Sponges, Paper towels → added to remembered materials when done");
+  await line.press("Escape");
+  await expect(page.locator(".sec-tables")).toHaveText("On tables: Sponges, Paper towels");
+  const known = () => page.evaluate(async () => (await (await import("/src/data/db.js")).getSetting("materialSets")).known ?? []);
+  await expect.poll(known).toEqual(["Sponges", "Paper towels"]);
+  // Known from then on: the hint recognizes it instead of calling it new.
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".job-hint")).toContainText("· Sponges, Paper towels");
+  await expect(page.locator(".job-hint")).not.toContainText("New:");
+  await page.keyboard.press("Escape");
+
+  // A folder day: added to the folder's Main materials (one Undo step with the script).
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classes.js");
+    const w = await import("/src/data/classwork.js");
+    const s = await import("/src/data/scheduling.js");
+    const [a] = await c.listClasses();
+    const u = await w.createUnit({ grade: "3" });
+    await w.saveUnit({ ...u, title: "Coil pots", materials: "Clay" });
+    const item = await w.createItem({ unitId: u.id, type: "lesson", startDay: 1, days: 1 });
+    await w.saveItem({ ...item, title: "Coils" });
+    await s.scheduleUnit(u.id, [{ classId: a.id, date: "2026-12-03" }]);
+  });
+  await page.reload();
+  await page.getByRole("button", { name: /Start blank/ }).click();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await page.getByRole("textbox", { name: "Line 1" }).pressSequentially("out: get the slip");
+  await expect(page.locator(".job-hint")).toContainText("New: Slip → added to Main materials of Coil pots when done");
+  await page.keyboard.press("Escape");
+  const folderMaterials = () => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listUnits())[0].materials);
+  await expect.poll(folderMaterials).toBe("Clay\nSlip");
+});
+
 test("A material set's name on an Out or Away line puts all its materials out or away", async ({ page }) => {
   await setup(page, [
     { title: "Glaze", steps: [[["out", "Tool managers get the clay set"]], [["out", "Get glazing"]]] },

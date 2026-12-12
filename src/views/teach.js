@@ -13,6 +13,10 @@
 //              tables by its end (a material set's name, or "Clay
 //              set", puts all its materials out), with a warning when two materials that
 //              aren't used together (Setup → Material sets) are out.
+//              A material an Out line names that the app doesn't know yet
+//              is added to the folder's Main materials when the step is
+//              done (on a day with no folder, remembered with the
+//              material sets), so it is known everywhere from then on.
 //              A day with no script offers ways to start one.
 // Right panel: Documents and Preparation (the script's own lines, things
 //              to do ahead; ticks kept per class meeting; materials stay
@@ -33,7 +37,8 @@ import { isStudentView } from "../ui/student-view.js";
 import { addDays, todayIso, formatWithWeekday, formatShort, formatTime } from "../data/dates.js";
 import { unitDates, meetsOn, nextMeeting } from "../data/scheduling.js";
 import { openPickDialog } from "../ui/pick-dialog.js";
-import { getSetting, setSetting } from "../data/db.js";
+import { getSetting, setSetting, write, SETTINGS_STORE } from "../data/db.js";
+import { addToFolder } from "../data/fold-materials.js";
 import { chooseTeachPrint, printScript } from "./parts/teach-print.js";
 import { allSlipsForDay, slipLabel, sheetsFor, printSlips } from "./parts/slips.js";
 import { openSlides } from "./parts/slides.js";
@@ -77,7 +82,7 @@ import {
   copyScript,
   saveScripts,
 } from "../data/scripts.js";
-import { loadMaterialSets, cachedMaterialSets, setMaterials, setNames, unique, baseName, sameMaterial, materialsIn, materialToFinish, clashes } from "../data/materials.js";
+import { loadMaterialSets, cachedMaterialSets, rememberMaterials, withKnown, newMaterialsIn, setMaterials, setNames, unique, baseName, sameMaterial, materialsIn, materialToFinish, clashes } from "../data/materials.js";
 
 let view = null;
 let pending = null; // { classId, date } to open next (from the Calendar)
@@ -97,22 +102,25 @@ const DEFAULT_LENGTH = 45; // a class with no period in the bell schedule
 const onTableKind = (kind) => kind === "out" || kind === "away";
 
 // The materials of a class's day (its classwork and folder), then every
-// material in Setup's sets and "not used together" pairs, then the sets'
-// names (a set's name stands for all its materials). Out and Away lines
-// know these names; Tab finishes them, the day's first.
-function dayMaterials(c) {
+// other folder's and classwork's, every material in Setup's sets (and
+// remembered from Out lines) and "not used together" pairs, then the
+// sets' names (a set's name stands for all its materials). Out and Away
+// lines know these names; Tab finishes them, the day's first.
+// all: { units, standaloneItems } (the calendar context).
+function dayMaterials(c, all) {
   if (!c) return [];
   const day = [...c.work.flatMap((w) => linesOf(w.item.materials)), ...c.units.filter((u) => !u.paused).flatMap((u) => linesOf(u.unit.materials))];
-  return unique([...day, ...setMaterials(), ...cachedMaterialSets().apart.flat()]);
+  const everywhere = [...(all?.units ?? []).flatMap((u) => linesOf(u.materials)), ...(all?.standaloneItems ?? []).flatMap((i) => linesOf(i.materials))];
+  return unique([...day, ...everywhere, ...setMaterials(), ...cachedMaterialSets().apart.flat()]);
 }
-function knownMaterials(c) {
-  const mats = dayMaterials(c);
+function knownMaterials(c, all) {
+  const mats = dayMaterials(c, all);
   return unique([...mats, ...setNames(mats).keys()]);
 }
 // The materials a line's names put on (or take off) the tables: a set's
 // name becomes every material in it.
-function expandSets(c, names) {
-  const sets = setNames(dayMaterials(c));
+function expandSets(c, all, names) {
+  const sets = setNames(dayMaterials(c, all));
   return unique(names.flatMap((n) => sets.get(n) ?? [n]));
 }
 
@@ -160,7 +168,7 @@ function createView(showDetail, setPanels) {
   // What's on the tables, from the Out and Away lines in order: by the end
   // of each section ({ on, clash }) and after each step ("s:t" → on).
   function tablesOf(L, c) {
-    const known = knownMaterials(c);
+    const known = knownMaterials(c, ctx);
     const jobs = extras.jobData.jobs;
     let on = [];
     let any = false;
@@ -172,7 +180,7 @@ function createView(showDetail, setPanels) {
         for (const ln of st.lines) {
           if (!onTableKind(ln.kind)) continue;
           any = true;
-          const mats = expandSets(c, materialsIn(jobAtStart(ln.text, jobs)?.rest ?? ln.text, known));
+          const mats = expandSets(c, ctx, materialsIn(jobAtStart(ln.text, jobs)?.rest ?? ln.text, known));
           on = ln.kind === "out" ? unique([...on, ...mats]) : on.filter((n) => !mats.some((m) => sameMaterial(m, n)));
           for (const [a, b] of clashes(on)) if (!clash.some(([x, y]) => x === a && y === b)) clash.push([a, b]);
         }
@@ -223,6 +231,42 @@ function createView(showDetail, setPanels) {
   }
   function setSections(c, sections, label) {
     store(c, { sections }, label);
+  }
+  // Where an Out line's new materials go: the running folder's Main
+  // materials, or (no folder) the remembered list with the material sets.
+  const newMaterialsHome = (c) => {
+    const u = c ? runningUnit(c.units) : null;
+    return u ? `Main materials of ${unitName(u.unit)}` : "remembered materials";
+  };
+  // The materials the Out lines name that aren't known yet.
+  function freshMaterials(c, lines) {
+    const known = knownMaterials(c, ctx);
+    const jobs = extras.jobData.jobs;
+    return unique(lines.filter((ln) => ln.kind === "out").flatMap((ln) => newMaterialsIn(jobAtStart(ln.text, jobs)?.rest ?? ln.text, known)));
+  }
+  // Saves the script and its new materials as one Undo step.
+  function setSectionsWithMaterials(c, sections, label, fresh) {
+    const before = scriptOf(c) ?? newScript(c.classId, date, c.units);
+    const next = { ...before, sections };
+    scripts = [...scripts.filter((s) => s.id !== next.id), next];
+    const u = runningUnit(c.units);
+    if (u) addToFolder(u.unit, fresh); // known at once, before the database answers
+    else rememberMaterials(fresh);
+    write(
+      ["scripts", "units"],
+      async (tx) => {
+        await tx.objectStore("scripts").put(next);
+        if (u) {
+          const unit = await tx.objectStore("units").get(u.unit.id);
+          if (unit && addToFolder(unit, fresh)) await tx.objectStore("units").put({ ...unit, updatedAt: new Date().toISOString() });
+        } else {
+          const settings = tx.objectStore(SETTINGS_STORE);
+          await settings.put(withKnown((await settings.get("materialSets")) ?? { sets: [], apart: [] }, fresh), "materialSets");
+        }
+      },
+      { label },
+    ).then(() => !u && document.dispatchEvent(new CustomEvent("settingschange", { detail: { name: "materialSets" } })));
+    announce(`Added to ${newMaterialsHome(c)}: ${fresh.join(", ")}`);
   }
 
   // ── Opening ────────────────────────────
@@ -610,8 +654,10 @@ function createView(showDetail, setPanels) {
       const lines = d.lines.filter((l) => l.text.trim()).map((l) => ({ ...l, text: l.text.trim() }));
       next[at.s].steps[at.t] = { ...next[at.s].steps[at.t], min: Math.max(0, Math.round(Number(d.min) || 0)), lines };
     }
-    if (JSON.stringify(next) !== JSON.stringify(L)) setSections(c, next, at.t == null ? "Change section" : "Change step");
+    const fresh = at.t == null ? [] : freshMaterials(c, next[at.s].steps[at.t].lines);
     announce("");
+    if (fresh.length) setSectionsWithMaterials(c, next, "Change step", fresh);
+    else if (JSON.stringify(next) !== JSON.stringify(L)) setSections(c, next, at.t == null ? "Change section" : "Change step");
     render();
   }
 
@@ -620,7 +666,7 @@ function createView(showDetail, setPanels) {
     const box = h("div", { class: "lines-edit" });
     const c = current();
     const jobs = extras.jobData.jobs;
-    const known = knownMaterials(c);
+    const known = knownMaterials(c, ctx);
     // What Tab finishes from the words before the cursor: a job's name at
     // the start (Job, Out and Away lines), or a material (Out and Away).
     // { from, text }: the words from `from` on become `text`.
@@ -643,13 +689,17 @@ function createView(showDetail, setPanels) {
         parts.push(h("span", {}, `✓ ${found.job.name.trim()}`, who ? [": ", who] : null));
       }
       if (onTableKind(ln.kind)) {
-        const sets = setNames(dayMaterials(c));
+        const sets = setNames(dayMaterials(c, ctx));
         const mats = materialsIn(found?.rest ?? ln.text, known).map((n) => (sets.has(n) ? `${n} (${sets.get(n).join(", ")})` : n));
         if (mats.length) parts.push(`${found ? "" : "✓ "}${mats.join(", ")}`);
       }
+      // New materials (not while Tab could finish a known one: "get pen" is on its way to "pencils").
       const next = finishOf(ln, ln.text);
+      const fresh = ln.kind === "out" ? newMaterialsIn(found?.rest ?? ln.text, known) : [];
+      if (fresh.length && !next) parts.push(`New: ${fresh.join(", ")} → added to ${newMaterialsHome(c)} when done`);
       if (next) parts.push(keyed(`{key:Tab} ${next.text}`));
-      else if (onTableKind(ln.kind) && ln.text.trim() && !materialsIn(ln.text, known).length) parts.push("No material recognized: add it in Plans or Setup → Material sets");
+      else if (onTableKind(ln.kind) && ln.text.trim() && !fresh.length && !materialsIn(ln.text, known).length)
+        parts.push(ln.kind === "out" ? "No material recognized: name it after the verb (“get sponges”)" : "No material recognized");
       return parts.flatMap((p, i) => (i ? [" · ", p] : [p]));
     };
     const draw = (focusAt = null, caret = null) => {
@@ -935,7 +985,7 @@ function createView(showDetail, setPanels) {
     if (ln.kind === "job" || onTableKind(ln.kind)) {
       const found = jobAtStart(ln.text, extras.jobData.jobs);
       const rest = found ? found.rest : ln.text;
-      const words = onTableKind(ln.kind) ? markMaterials(rest, knownMaterials(c)) : rest;
+      const words = onTableKind(ln.kind) ? markMaterials(rest, knownMaterials(c, ctx)) : rest;
       text = found ? [jobMark(c, found.job), words] : words;
     }
     // A line about the class check gets its button (only when a folder

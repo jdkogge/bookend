@@ -8,10 +8,13 @@
 // on the tables (its Out and Away lines).
 //
 // The data setting "materialSets" (in backups):
-//   { sets: [{ id, name, items }], apart: [[a, b]] }
+//   { sets: [{ id, name, items }], apart: [[a, b]], known: [name] }
 //     items: text, one material per line (like Plans' materials).
 //     apart: pairs of material names, matched without caring about
 //            capitals or a plural s.
+//     known: materials first written on a Teach Out line on a day with
+//            no folder (a folder's go into its Main materials), so they
+//            are recognized from then on.
 
 import { getSetting, setDataSetting, newId } from "./db.js";
 import { baseName } from "./fold-materials.js";
@@ -19,7 +22,7 @@ import { baseName } from "./fold-materials.js";
 const linesOf = (text) => String(text ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
 
 const SETTING = "materialSets";
-const EMPTY = { sets: [], apart: [] };
+const EMPTY = { sets: [], apart: [], known: [] };
 
 // Kept in memory too, so Plans' materials lists (drawn at once, not
 // waiting for the database) can offer the sets.
@@ -28,7 +31,7 @@ export const cachedMaterialSets = () => cache;
 
 export async function loadMaterialSets() {
   const saved = (await getSetting(SETTING)) ?? EMPTY;
-  cache = { sets: saved.sets ?? [], apart: saved.apart ?? [] };
+  cache = { sets: saved.sets ?? [], apart: saved.apart ?? [], known: saved.known ?? [] };
   return cache;
 }
 document.addEventListener("settingschange", (e) => {
@@ -77,9 +80,19 @@ export const deleteApart = (i) => change((m) => {
 export { baseName };
 export const sameMaterial = (a, b) => baseName(a) === baseName(b);
 
-// Every material named in the sets, in order, without repeats.
+// Every material named in the sets (and remembered from Out lines), in
+// order, without repeats.
 export function setMaterials(m = cache) {
-  return unique(m.sets.flatMap((s) => linesOf(s.items)));
+  return unique([...m.sets.flatMap((s) => linesOf(s.items)), ...(m.known ?? [])]);
+}
+// Remembered at once in memory (Teach saves the setting itself, in the
+// same Undo step as the script).
+export function rememberMaterials(names) {
+  cache = withKnown(cache, names);
+}
+// The setting with names added to `known` (used inside a database step).
+export function withKnown(m, names) {
+  return { ...m, known: unique([...(m.known ?? []), ...names]) };
 }
 export function unique(names) {
   const seen = new Set();
@@ -154,4 +167,39 @@ export function clashes(on, apart = cache.apart) {
     if (x && y) list.push([x, y]);
   }
   return list;
+}
+
+// ── New materials on an Out line ─────────
+// The materials an Out line names that aren't known yet ("Table
+// managers get sponges and water buckets" → ["Sponges", "Water buckets"]
+// when neither is known). text: the line without its job name. The line
+// is split on commas, "and", "&" and "+"; a leading verb ("get", "pass
+// out"), words like "the" or "each", and a phrase after the material
+// ("for each table", "out of the bin") are left off. Pieces longer than
+// four words are skipped, so a whole sentence never becomes a material.
+const VERBS = ["pass out", "hand out", "put out", "set out", "lay out", "bring out", "take out", "give out", "get out", "pass around", "grab", "get", "bring", "fetch", "collect", "take", "put", "set", "pass", "hand", "give", "use"];
+const LEADING = /^(the|a|an|some|their|your|our|his|her|each|every|all|more|extra|new|enough|one|two|three|four|five|six|\d+)\s+/i;
+const AFTER = /\s+(out|ready|away|for|to|on|onto|at|from|in|into|by|with|per|so|until|when|while|before|after)\b.*$/i;
+const NOT_MATERIALS = new Set(["it", "them", "this", "that", "these", "those", "everything", "everyone", "things", "stuff", "supplies", "materials", "out", "ready"]);
+const capital = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+
+export function newMaterialsIn(text, known) {
+  const found = [];
+  for (let piece of String(text).split(/,|;|\band\b|&|\+/i)) {
+    piece = piece.replace(/[.!?:"“”()]+/g, " ").replace(/\s+/g, " ").trim();
+    for (const v of VERBS) {
+      const m = piece.match(new RegExp(`^${v}\\b\\s*`, "i"));
+      if (m) {
+        piece = piece.slice(m[0].length);
+        break;
+      }
+    }
+    while (LEADING.test(piece)) piece = piece.replace(LEADING, "");
+    piece = piece.replace(AFTER, "").trim();
+    if (!piece || NOT_MATERIALS.has(piece.toLowerCase())) continue;
+    if (piece.split(" ").length > 4 || !/^[a-z][a-z' -]*$/i.test(piece)) continue;
+    if (materialsIn(piece, known).length) continue;
+    found.push(capital(piece));
+  }
+  return unique(found);
 }
