@@ -34,12 +34,16 @@ export function findCheck(checks, classId, date, unitId) {
 // A folder's targets in the order its Learning goals tree shows them:
 // standard by standard, each objective's targets, then the rest.
 export function folderTargetIds(unit) {
+  return [...new Set([...folderObjectives(unit).flatMap((o) => o.targetIds ?? []), ...(unit.targetIds ?? [])])];
+}
+
+// A folder's objectives in tree order (standard by standard, then the rest).
+export function folderObjectives(unit) {
   const objectives = unit.objectives ?? [];
-  const ordered = [
+  return [
     ...(unit.standardIds ?? []).flatMap((sid) => objectives.filter((o) => o.standardIds?.[0] === sid)),
     ...objectives.filter((o) => !(unit.standardIds ?? []).includes(o.standardIds?.[0])),
   ];
-  return [...new Set([...ordered.flatMap((o) => o.targetIds ?? []), ...(unit.targetIds ?? [])])];
 }
 
 // Hands counted in one row.
@@ -115,25 +119,25 @@ export function checksForFolder(checks, unit, items) {
   return checks.filter((c) => c.unitId === unit.id || (!c.unitId && inFolder.has(c.itemId)));
 }
 
-// A folder's targets down the side, one column per check date (oldest
-// first, so change reads left to right), Got it % in each cell:
+// A folder's hand counts, one column per check date (oldest first):
 //   { dates: ["2026-12-01", …], hands: [27, …],
-//     rows: [{ text, cells: [percent or null, …] }] }
+//     rows: [{ key, targetId, text, counts: [{ got, almost, notYet } or null, …] }] }
 // Checks on the same date are added together. Rows: the folder's targets
 // in tree order, then any other rows the checks have (targets taken off
 // the folder since, rows typed on older checks), by their saved text.
-// targets: the library (for current wording).
-export function folderCheckTable(checks, unit, targets) {
+// key: the target's id, or "text:…" for a typed row. targets: the
+// library (for current wording).
+export function folderCheckCounts(checks, unit, targets) {
   const dates = [...new Set(checks.map((c) => c.date))].sort();
   const byId = new Map(targets.map((t) => [t.id, t]));
-  const rows = new Map(); // key → { text, counts: Map(date → { got, almost, notYet }) }
+  const rows = new Map(); // key → { targetId, text, counts: Map(date → { got, almost, notYet }) }
   const keyOf = (r) => r.targetId ?? `text:${r.text}`;
-  for (const id of folderTargetIds(unit)) if (byId.get(id)?.text?.trim()) rows.set(id, { text: byId.get(id).text.trim(), counts: new Map() });
+  for (const id of folderTargetIds(unit)) if (byId.get(id)?.text?.trim()) rows.set(id, { targetId: id, text: byId.get(id).text.trim(), counts: new Map() });
   for (const check of checks) {
     for (const r of check.rows) {
       if (!handsIn(r)) continue;
       const key = keyOf(r);
-      if (!rows.has(key)) rows.set(key, { text: r.text || "Untitled", counts: new Map() });
+      if (!rows.has(key)) rows.set(key, { targetId: r.targetId ?? null, text: r.text || "Untitled", counts: new Map() });
       const sum = rows.get(key).counts.get(check.date) ?? { got: 0, almost: 0, notYet: 0 };
       for (const { key: k } of COUNTS) sum[k] += Number(r[k]) || 0;
       rows.get(key).counts.set(check.date, sum);
@@ -142,8 +146,14 @@ export function folderCheckTable(checks, unit, targets) {
   return {
     dates,
     hands: dates.map((d) => Math.max(0, ...checks.filter((c) => c.date === d).flatMap((c) => c.rows.map(handsIn)))),
-    rows: [...rows.values()].map((row) => ({ text: row.text, cells: dates.map((d) => (row.counts.has(d) ? gotPercent(row.counts.get(d)) : null)) })),
+    rows: [...rows.entries()].map(([key, row]) => ({ key, targetId: row.targetId, text: row.text, counts: dates.map((d) => row.counts.get(d) ?? null) })),
   };
+}
+
+// The same as a table of Got it %: { dates, hands, rows: [{ text, cells: [percent or null, …] }] }.
+export function folderCheckTable(checks, unit, targets) {
+  const t = folderCheckCounts(checks, unit, targets);
+  return { dates: t.dates, hands: t.hands, rows: t.rows.map((row) => ({ text: row.text, cells: row.counts.map((c) => (c ? gotPercent(c) : null)) })) };
 }
 
 // The newest count on one target among these checks (any class):

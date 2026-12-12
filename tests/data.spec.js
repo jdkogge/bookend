@@ -89,7 +89,7 @@ test("arrows pick students (their page and summary); Shift+arrows change class",
   await expect(page.getByText("This class has no students yet.")).toBeVisible();
 });
 
-test("V cycles class, student, assignment; arrows flip classwork and students", async ({ page }) => {
+test("V cycles class, student, assignment, progress; arrows flip classwork and students", async ({ page }) => {
   await setup(page);
   const h1 = page.getByRole("heading", { level: 1 });
   await page.keyboard.press("v");
@@ -118,11 +118,13 @@ test("V cycles class, student, assignment; arrows flip classwork and students", 
   await expect(summary(page)).toContainText("Ben");
   await expect(summary(page)).toContainText("2/4 · 50%");
   await expect(table.locator("tr.is-current")).toContainText("Ben");
-  // Remembered; V again goes back to the class overview.
+  // Remembered; V again goes to Progress, then back to the class overview.
   await page.reload();
   await expect(h1).toHaveText("Ticket 2");
   await page.keyboard.press("v");
-  await expect(h1).toHaveText("3A");
+  await expect(page.locator("main")).toContainText("Whole year · Progress");
+  await page.keyboard.press("v");
+  await expect(grid(page)).toBeVisible();
   // A classwork name in the overview opens its Assignment view.
   await grid(page).getByRole("button", { name: /Ticket 1/ }).click();
   await expect(h1).toHaveText("Ticket 1");

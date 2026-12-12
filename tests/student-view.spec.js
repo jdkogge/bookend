@@ -55,6 +55,9 @@ test("student view keeps class-wide data and hides each student's", async ({ pag
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Ticket/);
   await expect(main).toContainText("Spread of scores");
   await expect(main).not.toContainText("Every student");
+  // Progress (class-wide) stays in student view.
+  await page.keyboard.press("v");
+  await expect(main).toContainText("Whole year · Progress");
   await page.keyboard.press("v");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("3A");
 
