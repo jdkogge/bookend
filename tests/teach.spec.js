@@ -97,6 +97,11 @@ test("Setup → Material sets: a set is added to classwork in Plans in one go", 
   const section = page.locator("#material-sets");
   await expect(section.getByLabel("Materials in Clay")).toHaveValue("Clay\nClay tools");
   await expect(section).toContainText("pencils not with clay");
+  // A set's × shows when its row is hovered.
+  const del = section.getByRole("button", { name: "Delete Glazing" });
+  await expect(del).toHaveCSS("opacity", "0");
+  await section.getByLabel("Materials in Glazing").hover();
+  await expect(del).toHaveCSS("opacity", "1");
   // A new pair is picked from the app's own dropdowns.
   await section.getByLabel("Material", { exact: true }).selectOption("Clay tools");
   await section.getByLabel("Not with this material").selectOption("Pencils");

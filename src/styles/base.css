@@ -7013,6 +7013,14 @@ dialog.class-check::backdrop {
   gap: var(--space-1);
   margin-bottom: var(--space-3);
 }
+/* The × sits at the end of the name row and shows on hover or focus */
+.mat-set .note-delete {
+  position: static;
+}
+.mat-set:hover .note-delete,
+.mat-set:focus-within .note-delete {
+  opacity: 1;
+}
 .mat-set textarea {
   width: 100%;
   max-width: 28rem;
