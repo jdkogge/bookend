@@ -66,7 +66,7 @@ To start a step, clear the conversation (/clear) and say:
 - [x] 6. Students. Double-click a student to open their panel as a full
   page. Daily notes can track behavior by day, printable as a dated log to
   help fill in escalation forms (IEP, 504...). No district form built in.
-- [ ] 7. Data. Success criteria / learning target results over time as a
+- [x] 7. Data. Success criteria / learning target results over time as a
   climbing graph (keep "weakest"), plus more views: what the class did well
   and where it needs growth, to show students.
 

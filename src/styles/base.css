@@ -3562,9 +3562,12 @@ select.flag-filter {
 .progress-modes button + button {
   border-left: none;
 }
+.progress-modes button {
+  color: var(--color-muted);
+}
 .progress-modes button[aria-pressed="true"] {
-  background: var(--color-text);
-  color: var(--color-bg);
+  background: var(--color-hover);
+  color: var(--color-text);
 }
 .progress-tree {
   margin-top: var(--space-2);
@@ -3576,14 +3579,39 @@ select.flag-filter {
 .progress-group {
   font-weight: bold;
 }
+/* Every name in the tree starts at the same place: a tick box takes
+   the width of --tick, and rows without one are indented by it. */
+.progress-tree {
+  --tick: calc(1.25rem + var(--space-2)); /* a tick box (1.25rem) and the gap */
+}
 .progress-kids {
-  padding-left: 1.4rem;
+  padding-left: 0;
+}
+.progress-tree > li > .progress-group,
+.progress-kids > li:not(:has(input)) {
+  padding-left: var(--tick);
+}
+.progress-tree > li > .progress-group {
+  display: block;
+}
+/* A dash under the objective's tick box marks where each row starts. */
+.progress-kids > li:not(:has(input)) {
+  position: relative;
+}
+.progress-kids > li:not(:has(input))::before {
+  content: "–";
+  content: "–" / "";
+  position: absolute;
+  left: 0;
+  width: 1.25rem;
+  text-align: center;
+  color: var(--color-muted);
 }
 .progress-kids li {
   display: flex;
   gap: var(--space-2);
   align-items: baseline;
-  padding: 1px 0;
+  padding: 3px 0;
 }
 .progress-kids li[data-series] {
   cursor: pointer;
@@ -3598,6 +3626,10 @@ select.flag-filter {
   display: flex;
   gap: var(--space-2);
   align-items: baseline;
+}
+.progress-tick input {
+  align-self: flex-start;
+  margin: 0.15em 0 0;
 }
 .progress-graded {
   margin-top: var(--space-3);
@@ -3620,7 +3652,8 @@ select.flag-filter {
   width: 100%;
   height: auto;
   font-family: var(--font-body);
-  font-size: 12.5px;
+  /* The graph scales to its box (about 1.5×), so this reads as small text. */
+  font-size: 9px;
   font-variant-numeric: tabular-nums;
 }
 .progress-grid line {
@@ -3673,7 +3706,17 @@ select.flag-filter {
   opacity: 0.18;
 }
 .progress-series.is-on .progress-line {
-  stroke-width: 3.5;
+  stroke: var(--color-accent);
+  stroke-width: 3;
+}
+.progress-series.is-on .progress-dot,
+.progress-series.is-on .progress-mark,
+.progress-series.is-on .progress-name text,
+.progress-series.is-on .progress-word {
+  fill: var(--color-accent);
+}
+.progress-series.is-on .progress-name circle {
+  stroke: var(--color-accent);
 }
 .progress-key {
   display: flex;
@@ -3687,9 +3730,6 @@ select.flag-filter {
   padding: 0;
   text-align: left;
   font-size: var(--font-size-small);
-}
-.progress-key-entry[aria-pressed="true"] {
-  text-decoration: underline;
 }
 .progress-swatch {
   display: inline-block;

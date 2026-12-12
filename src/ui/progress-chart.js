@@ -41,7 +41,7 @@ export function progressChart({ dates, series, summary }) {
       "g",
       { class: v === 50 ? "progress-half" : "progress-grid" },
       svg("line", { x1: PAD.left, x2: W - PAD.right, y1: y(v), y2: y(v) }),
-      svg("text", { x: PAD.left - 6, y: y(v) + 4, "text-anchor": "end" }, `${v}%`),
+      svg("text", { x: PAD.left - 6, y: y(v) + 3, "text-anchor": "end" }, `${v}%`),
     ),
   );
 
@@ -53,8 +53,8 @@ export function progressChart({ dates, series, summary }) {
       ? svg(
           "g",
           { class: "progress-x" },
-          svg("text", { x: x(i), y: H - PAD.bottom + 16, "text-anchor": "middle" }, d.label),
-          every === 1 && d.hands !== null ? svg("text", { x: x(i), y: H - PAD.bottom + 30, "text-anchor": "middle" }, `${d.hands} ${d.hands === 1 ? "hand" : "hands"}`) : null,
+          svg("text", { x: x(i), y: H - PAD.bottom + 13, "text-anchor": "middle" }, d.label),
+          every === 1 && d.hands !== null ? svg("text", { x: x(i), y: H - PAD.bottom + 24, "text-anchor": "middle" }, `${d.hands} ${d.hands === 1 ? "hand" : "hands"}`) : null,
         )
       : null,
   );
@@ -83,11 +83,11 @@ export function progressChart({ dates, series, summary }) {
           ? svg(
               "g",
               { class: "progress-name" },
-              svg("circle", { cx: x(first.i), cy: y(first.p), r: 8 }),
-              svg("text", { x: x(first.i), y: y(first.p) + 4, "text-anchor": "middle" }, s.short),
+              svg("circle", { cx: x(first.i), cy: y(first.p), r: 6 }),
+              svg("text", { x: x(first.i), y: y(first.p) + 3, "text-anchor": "middle" }, s.short),
               s.tips[first.i] ? svg("title", {}, s.tips[first.i]) : null,
             )
-          : svg("text", { class: "progress-word", x: x(last.i) + 8, y: y(last.p) + 4 }, s.short, s.tips[last.i] ? svg("title", {}, s.tips[last.i]) : null)
+          : svg("text", { class: "progress-word", x: x(last.i) + 8, y: y(last.p) + 3 }, s.short, s.tips[last.i] ? svg("title", {}, s.tips[last.i]) : null)
         : null,
     );
   });
