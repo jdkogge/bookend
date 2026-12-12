@@ -989,9 +989,13 @@ function createView(showDetail, setPanels) {
     const isNow = ns?.s === s && ns.t === t;
     const done = m != null && st.at + st.min <= m;
     const isEditing = editing?.s === s && editing.t === t;
+    // A step whose lines carry minute marks shows no time of its own: each
+    // line says its minutes and the section heading says the total.
     const time = isNow
       ? h("b", {}, `now · ${Math.ceil(st.at + st.min - m)} min left`)
-      : st.min
+      : stepMark(st) != null
+        ? null
+        : st.min
         ? `${st.min} min · ${at(st.at)}`
         : h("span", { title: "Select the step and type its minutes" }, "– min");
     let content;
@@ -1018,7 +1022,7 @@ function createView(showDetail, setPanels) {
     } else {
       let ran = 0; // the step's minute marks so far, for each line's "until" time
       content = [
-        h("span", { class: "st-time num small" }, time),
+        time ? h("span", { class: "st-time num small" }, time) : null,
         st.lines.some((ln) => ln.text.trim())
           ? st.lines.filter((ln) => ln.text.trim()).map((ln) => lineView(c, ln, (n) => at(st.at + (ran += n))))
           : h("p", { class: "muted small step-empty" }, keyed("Empty: {key:teach-edit} or double-click to write it.")),

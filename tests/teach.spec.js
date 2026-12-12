@@ -288,7 +288,7 @@ test("A line ending in a number of minutes sets how long it takes", async ({ pag
   await expect(page.locator(".editing .job-hint").nth(1)).toContainText("Pencils · ✓ takes 2 min");
   await expect(page.getByLabel("Minutes")).toBeDisabled();
   await page.keyboard.press("Escape");
-  await expect(steps.nth(0).locator(".st-time")).toContainText("2 min");
+  await expect(steps.nth(0).locator(".st-time")).toHaveCount(0); // the lines say it
   await expect(steps.nth(0).locator(".line").nth(1).locator(".mat")).toHaveText("pencils");
   await expect(steps.nth(0).locator(".line").nth(1).locator(".mark")).toHaveText("2 min · until 8:02");
   await expect(head).toContainText("7 min");
@@ -300,7 +300,6 @@ test("A line ending in a number of minutes sets how long it takes", async ({ pag
   await expect(page.locator(".editing .job-hint")).not.toContainText("takes");
   await page.keyboard.type(" m");
   await page.keyboard.press("Escape");
-  await expect(steps.nth(1).locator(".st-time")).toContainText("6 min");
   await expect(steps.nth(1).locator(".line .mark")).toHaveText("6 min · until 8:08");
   await expect(head).toContainText("8 min");
   // Number keys don't fight the line's number: they say where it comes from.
