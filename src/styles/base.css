@@ -6779,17 +6779,6 @@ textarea.chip-edit:focus-visible {
   opacity: 1;
 }
 
-.goals-add-button {
-  border-color: transparent;
-  color: var(--color-muted);
-}
-
-.goals-add-button:hover,
-.goals-add-button:focus-visible {
-  border-color: var(--color-border-strong);
-  color: var(--color-text);
-}
-
 .goals-remove.note-delete {
   position: static;
   padding-top: 3px;

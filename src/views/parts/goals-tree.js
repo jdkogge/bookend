@@ -31,7 +31,7 @@
 import { h, fill, autoGrow, enterSaves } from "../../ui/dom.js";
 import { cantDo, announce } from "../../ui/toolbar.js";
 import { keyFor, keyName } from "../../ui/keyboard.js";
-import { keyText } from "../../ui/dom.js";
+import { keyText, keyCaps } from "../../ui/dom.js";
 import { confirmAction } from "../../ui/confirm.js";
 import { newObjective, saveTarget } from "../../data/classwork.js";
 import { words } from "../../data/target-words.js";
@@ -122,7 +122,7 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
         "ol",
         { class: "goals-objectives" },
         objectives.map(objectiveBranch),
-        h("li", { class: "goals-add" }, h("button", { type: "button", class: "small-button goals-add-button", "aria-label": `+ Objective for ${s.code}`, onclick: () => addObjective(s.id) }, "+ Objective")),
+        h("li", { class: "goals-add" }, h("button", { type: "button", class: "small-button", "aria-label": `+ Objective for ${s.code}`, onclick: () => addObjective(s.id) }, "+ Objective ", keyCaps("classwork-add-objective"))),
       ),
       loose.length
         ? h(
