@@ -166,6 +166,9 @@ test("Progress: ←/→ flip folders (newest first); another class with no check
   await expect(page.locator(".progress-name text")).toHaveText(["A"]);
   await page.keyboard.press("ArrowRight");
   await expect(status(page)).toHaveText("This is the last folder in the list.");
+  // The folder is saved in the background: wait for it before reloading.
+  const slabId = await page.evaluate(async () => (await (await import("/src/data/classwork.js")).listUnits()).find((u) => u.title === "Slab boxes")?.id);
+  await expect.poll(() => page.evaluate(async () => (await (await import("/src/data/db.js")).getSetting("dataProgress"))?.unitId)).toBe(slabId);
   await page.reload();
   await expect(h1(page)).toHaveText("Slab boxes");
   await page.locator("#data-progress-folder").selectOption({ label: "Coil pots · 2 checks" });
