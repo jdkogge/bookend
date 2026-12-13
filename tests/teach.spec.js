@@ -230,6 +230,60 @@ test("Print… → Slips lists this class's slips for the day as checkboxes and 
   expect(html).not.toContain("Ticket");
 });
 
+test("Print… → Slides: see-through pictures of the class's day, in a font picked for slides and remembered", async ({ page }) => {
+  await setup(page);
+  await page.evaluate(async () => {
+    const w = await import("/src/data/classwork.js");
+    const target = await w.saveTarget({ text: "I can join coils with slip" });
+    const t = (await w.listAllItems()).find((i) => i.title === "Ticket");
+    await w.saveItem({ ...t, prompt: "What is slip?", targetIds: [target.id] });
+  });
+  await page.reload();
+  await expect(page.locator("main")).toContainText("3A");
+  await page.keyboard.press("Shift+P");
+  const dialog = page.getByRole("dialog", { name: /Print · 3A/ });
+  await dialog.getByRole("radio", { name: /Slides/ }).check();
+  await dialog.getByRole("checkbox", { name: "Standards" }).uncheck();
+  await dialog.getByRole("button", { name: "Make slides…" }).click();
+  const pic = page.getByRole("dialog", { name: "Slides" });
+  // One class, so no Class menu; the font starts as the app's own.
+  await expect(pic.getByRole("combobox", { name: "Class" })).toHaveCount(0);
+  await expect(pic.getByRole("combobox", { name: "Font" })).toHaveValue("0");
+  await expect(pic.getByRole("region", { name: "Jobs" }).locator("img")).toHaveAttribute("alt", /Jobs for 3A, .*Tool managers/);
+  await expect(pic.getByRole("region", { name: "Learning targets" }).locator("img")).toHaveAttribute("alt", /I can join coils with slip/);
+  await expect(pic.getByRole("region", { name: "Exit ticket" }).locator("img")).toHaveAttribute("alt", /What is slip\?/);
+  await expect(pic.getByRole("region", { name: "Do-now" })).toContainText("No do-now");
+  await expect(pic.getByRole("region", { name: "Standards" })).toHaveCount(0);
+
+  // See-through: the corner is empty, the heading's rule is drawn.
+  const alphaAt = (x, y) =>
+    pic.getByRole("region", { name: "Exit ticket" }).locator("img").evaluate(async (img, [x, y]) => {
+      await img.decode();
+      const cv = document.createElement("canvas");
+      cv.width = img.naturalWidth;
+      cv.height = img.naturalHeight;
+      const ctx = cv.getContext("2d");
+      ctx.drawImage(img, 0, 0);
+      return ctx.getImageData(x, y, 1, 1).data[3];
+    }, [x, y]);
+  expect(await alphaAt(2, 2)).toBe(0);
+  expect(await alphaAt(960, 228)).toBe(255);
+
+  // Arial: the slides are drawn again in it, and it's remembered.
+  const before = await pic.getByRole("region", { name: "Exit ticket" }).locator("img").getAttribute("src");
+  await pic.getByRole("combobox", { name: "Font" }).selectOption({ label: "Arial" });
+  await expect(pic.getByRole("region", { name: "Exit ticket" }).locator("img")).not.toHaveAttribute("src", before);
+  const download = page.waitForEvent("download");
+  await pic.getByRole("region", { name: "Jobs" }).getByRole("button", { name: "Save" }).click();
+  expect((await download).suggestedFilename()).toBe("Jobs 3A 2026-12-03.png");
+  await pic.getByRole("button", { name: "Close" }).click();
+  await page.keyboard.press("Shift+P");
+  await expect(dialog.getByRole("radio", { name: /Slides/ })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "Standards" })).not.toBeChecked();
+  await dialog.getByRole("button", { name: "Make slides…" }).click();
+  await expect(pic.getByRole("combobox", { name: "Font" })).toHaveValue("1");
+});
+
 test("A new section's title and Transition box save when you click away", async ({ page }) => {
   await setup(page, [{ title: "Intro", steps: [[["do", "Hello"]]] }]);
   await page.locator(".step").first().click();
