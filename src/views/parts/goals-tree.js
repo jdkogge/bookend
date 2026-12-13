@@ -122,14 +122,14 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
         "ol",
         { class: "goals-objectives" },
         objectives.map(objectiveBranch),
-        h("li", { class: "goals-add" }, h("button", { type: "button", class: "small-button", onclick: () => addObjective(s.id) }, `+ Objective for ${s.code}`)),
+        h("li", { class: "goals-add" }, h("button", { type: "button", class: "small-button goals-add-button", "aria-label": `+ Objective for ${s.code}`, onclick: () => addObjective(s.id) }, "+ Objective")),
       ),
       loose.length
         ? h(
             "div",
             { class: "goals-loose", "data-loose": s.id },
             h("p", { class: "label" }, `${words().Shorts} not under an objective`),
-            h("p", { class: "small muted goals-place" }, objectives.length ? "Drag one onto an objective to put it under." : `Add an objective for ${s.code} to put it under.`),
+            objectives.length ? null : h("p", { class: "small muted goals-place" }, `Add an objective for ${s.code} to put it under.`),
             h("ul", { class: "goals-targets" }, loose.map((t) => targetLeaf(t, null))),
           )
         : null,
@@ -198,7 +198,7 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
     return h(
       "li",
       { class: "goals-target goals-target-new" },
-      h("div", { class: "goals-row" }, h("span", { class: "goals-check", "aria-hidden": "true" }, "+"), newBoxes.get(o.id), h("button", { type: "button", class: "small-button", onclick: () => fromLibrary(o) }, "Library…")),
+      h("div", { class: "goals-row" }, h("span", { class: "goals-check", "aria-hidden": "true" }, "+"), newBoxes.get(o.id), h("button", { type: "button", class: "small-button goals-library", onclick: () => fromLibrary(o) }, "Library…")),
     );
   }
 
@@ -225,7 +225,6 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
       "div",
       { class: "goals-loose goals-unplaced" },
       h("p", { class: "label" }, "Not placed yet"),
-      h("p", { class: "small muted goals-place" }, unitStandards().length ? "Drag each where it belongs: an objective onto a standard, a target onto an objective." : "Choose a standard, then drag each onto it."),
       homeless.length ? h("ol", { class: "goals-objectives" }, homeless.map(objectiveBranch)) : null,
       strays.length ? h("ul", { class: "goals-targets" }, strays.map((t) => targetLeaf(t, null))) : null,
     );

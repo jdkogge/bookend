@@ -6719,8 +6719,6 @@ textarea.auto-grow {
 
 .goals-objectives {
   margin-left: var(--space-2) !important;
-  padding-left: var(--space-2) !important;
-  border-left: var(--border-width) solid var(--color-border);
 }
 
 .goals-objective {
@@ -6729,8 +6727,6 @@ textarea.auto-grow {
 
 .goals-targets {
   margin-left: var(--space-3) !important;
-  padding-left: var(--space-1) !important;
-  border-left: var(--border-width) solid var(--color-border);
 }
 
 .goals-check {
@@ -6766,8 +6762,32 @@ textarea.chip-edit:focus-visible {
   z-index: 1;
 }
 
-.goals-tree textarea.goals-new:not(:focus) {
-  border-style: dashed;
+.goals-tree textarea.goals-new:not(:focus):not(:hover) {
+  border-color: transparent;
+}
+
+/* Library… and the handles show on hover or focus, like the × */
+.goals-library,
+.goals-handle {
+  opacity: 0;
+}
+
+.goals-row:hover > .goals-library,
+.goals-row:focus-within > .goals-library,
+.goals-tile:hover > .goals-handle,
+.goals-tile:focus-within > .goals-handle {
+  opacity: 1;
+}
+
+.goals-add-button {
+  border-color: transparent;
+  color: var(--color-muted);
+}
+
+.goals-add-button:hover,
+.goals-add-button:focus-visible {
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
 }
 
 .goals-remove.note-delete {

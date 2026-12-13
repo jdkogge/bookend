@@ -282,7 +282,6 @@ test("learning goals tree: standards, objectives under each, targets under each 
   await t13.getByRole("button", { name: "+ Objective for T:1.3" }).click();
   await page.keyboard.type("Name fractions.");
   await objectiveBoxes(t13).first().blur();
-  await expect(t13.locator(".goals-loose")).toContainText("Drag one onto an objective");
   await t13.locator(".goals-loose .goals-handle").first().dragTo(t13.locator(".goals-objective > .goals-row"));
   await expect(t13.locator(".goals-objective textarea[data-target]")).toHaveCount(1);
   await expect(t13.locator(".goals-loose textarea[data-target]")).toHaveCount(1);
