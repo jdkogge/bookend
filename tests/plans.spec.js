@@ -175,9 +175,10 @@ test("pressing the sheets sticking out of a cover opens the folder, even right a
   await card(page, "Fiber art").click();
   const stack = page.locator(".plans-stack");
   await expect(stack).toBeVisible();
-  // Edit the big idea, then reach for the sheets: the box saves as it
+  // Edit the GRASPS goal, then reach for the sheets: the box saves as it
   // loses focus, and the sheets must stay put under the pointer.
-  await page.locator("#u-idea").fill("Weaving and sewing");
+  await page.getByRole("button", { name: "GRASPS" }).click();
+  await page.locator("#u-grasps-goal").fill("Weaving and sewing");
   const cover = await page.locator(".plans-cover").boundingBox();
   const box = await stack.boundingBox();
   const x = (cover.x + cover.width + box.x + box.width) / 2; // the part sticking out
@@ -193,7 +194,41 @@ test("pressing the sheets sticking out of a cover opens the folder, even right a
   await expect(path(page)).toHaveText("All folders ▸ Fiber art");
   // The edit was kept.
   await page.keyboard.press("Escape");
-  await expect(page.locator("#u-idea")).toHaveValue("Weaving and sewing");
+  await expect(page.locator("#u-grasps-goal")).toHaveValue("Weaving and sewing");
+});
+
+test("GRASPS on the cover: folded away until opened, an old big idea becomes the goal, the shelf card shows the goal", async ({ page }) => {
+  await seed(page);
+  // A folder saved before GRASPS, with only a big idea.
+  await page.evaluate(async () => {
+    const db = await import("/src/data/db.js");
+    const c = await import("/src/data/classwork.js");
+    const masks = (await c.listUnits()).find((u) => u.title === "Masks");
+    const { grasps, ...old } = masks;
+    await db.put("units", { ...old, idea: "Faces that tell a story" });
+  });
+  await page.reload();
+  await expect(card(page, "Masks")).toContainText("Faces that tell a story");
+  await card(page, "Masks").click();
+  const toggle = page.getByRole("button", { name: "GRASPS" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#u-grasps")).toBeHidden();
+  await expect(page.locator(".plans-cover")).toContainText("1 of 6 filled");
+  // Shift+O opens it and starts in the goal, which holds the old big idea.
+  await page.keyboard.press("Shift+O");
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#u-grasps-goal")).toBeFocused();
+  await expect(page.locator("#u-grasps-goal")).toHaveValue("Faces that tell a story");
+  await page.locator("#u-grasps-role").fill("Mask makers for a school play");
+  await expect(page.locator(".plans-cover")).toContainText("2 of 6 filled");
+  await page.locator("#u-grasps-role").blur();
+  await page.reload();
+  // After a reload it starts folded away; clicking the row opens and folds it.
+  await expect(page.locator("#u-grasps")).toBeHidden();
+  await toggle.click();
+  await expect(page.locator("#u-grasps-role")).toHaveValue("Mask makers for a school play");
+  await toggle.click();
+  await expect(page.locator("#u-grasps")).toBeHidden();
 });
 
 test("drag a folder onto a shelf, then drag it out of the left panel onto the middle to take it off", async ({ page }) => {

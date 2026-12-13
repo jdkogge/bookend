@@ -5732,7 +5732,48 @@ input.plans-cover-title:focus {
   min-width: 0;
 }
 
-.cover-written input#u-idea {
+/* GRASPS (2026-12-13): one row on the cover that opens six optional boxes.
+   The row's button reads like the other labels, with ▸ / ▾. */
+.cover-written dt .cover-grasps-toggle {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.cover-written dt .cover-grasps-toggle:hover {
+  color: var(--color-accent);
+}
+
+.cover-written dt .muted,
+.cover-written dt kbd {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.cover-grasps {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.cover-grasps[hidden] {
+  display: none;
+}
+
+.cover-grasps-field .label {
+  display: block;
+  margin: 0 0 var(--space-1);
+}
+
+.cover-grasps-field .label::before {
+  content: none;
+}
+
+.cover-grasps textarea {
   width: 100%;
 }
 

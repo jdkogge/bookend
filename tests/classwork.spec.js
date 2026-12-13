@@ -215,7 +215,7 @@ test("learning goals tree: standards, objectives under each, targets under each 
   await page.locator("#u-grade").selectOption({ label: "3rd grade" });
   await expect(goals(page)).toContainText("Start with a standard");
   // O with no standard yet says why it can't.
-  await page.locator("#u-idea").focus();
+  await page.locator("#u-title").focus();
   await page.keyboard.press("Escape"); // leave the box
   await page.keyboard.press("o");
   await expect(page.locator(".toolbar-status")).toContainText("Choose a standard first");
@@ -472,8 +472,9 @@ test("stepping in and out: shelf, cover, open folder; Close folder; where you we
   await page.reload();
   await expect(page.locator(".plans-cover")).toBeVisible();
   // Typing on the cover changes the folder.
-  await page.locator("#u-idea").fill("Building with coils");
-  await page.locator("#u-idea").blur();
+  await page.getByRole("button", { name: "GRASPS" }).click();
+  await page.locator("#u-grasps-goal").fill("Building with coils");
+  await page.locator("#u-grasps-goal").blur();
   await page.getByRole("button", { name: "All folders" }).click();
   await expect(page.locator(".plans-folder-card")).toContainText("Building with coils");
 });

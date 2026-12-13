@@ -22,7 +22,7 @@
 //   Delete remove the selected item · Esc back out
 
 import { workJobsField } from "./parts/work-jobs.js";
-import { h, keyCaps, keyed, whileConnected, fill } from "../ui/dom.js";
+import { h, keyCaps, keyed, whileConnected, fill, autoGrow } from "../ui/dom.js";
 import { words } from "../data/target-words.js";
 import { keyFor } from "../ui/keyboard.js";
 import { announce, cantDo } from "../ui/toolbar.js";
@@ -63,6 +63,7 @@ import {
   listTargets,
   saveTarget,
   timelineOrder,
+  GRASPS,
 } from "../data/classwork.js";
 import { renderStandardsField } from "./parts/standards-field.js";
 import { renderTargetsField } from "./parts/targets-field.js";
@@ -105,6 +106,7 @@ import { QUICK_PRESETS, OLD_QUICK_PRESETS, RANGE_LIMIT, quickScoring, rangeScori
 
 let view = null; // the page on screen, for toolbar shortcuts
 let focusWhenBuilt = null; // id of a field to focus once the editor is drawn
+let graspsOpen = false; // the cover's GRASPS boxes are showing (kept from folder to folder)
 
 // Whether the last thing the teacher did was a key press (not a click), so a
 // cover opened with the mouse can keep its sheets tucked in (see openCover).
@@ -1686,7 +1688,7 @@ function createView(showDetail, setPanels) {
           "span",
           { class: "plans-folder-body" },
           h("span", { class: "small muted num" }, `${u.grade ? gradeText(u, bands) : "No grade yet"} · ${days(unitLength(items))}`),
-          u.idea?.trim() || objective ? h("span", { class: "small plans-card-idea" }, u.idea?.trim() || objective) : null,
+          u.grasps?.goal?.trim() || objective ? h("span", { class: "small plans-card-idea" }, u.grasps?.goal?.trim() || objective) : null,
           h(
             "span",
             { class: "plans-card-foot small muted" },
@@ -1770,7 +1772,35 @@ function createView(showDetail, setPanels) {
       renderLeft();
       refresh();
     });
-    const idea = bindText(h("input", { type: "text", id: "u-idea", autocomplete: "off", placeholder: "e.g. Weaving, sewing, knitting" }), unit, "idea", { onEdit, autosave });
+    // GRASPS: optional, folded away under one row until opened.
+    const graspsCount = h("span", { class: "muted" });
+    const countGrasps = () => {
+      const n = GRASPS.filter((g) => unit.grasps[g.key]?.trim()).length;
+      graspsCount.textContent = n ? `${n} of ${GRASPS.length} filled` : "Optional";
+    };
+    const graspsBoxes = h(
+      "div",
+      { id: "u-grasps", class: "cover-grasps", hidden: !graspsOpen },
+      GRASPS.map((g) =>
+        h(
+          "div",
+          { class: "cover-grasps-field" },
+          h("label", { class: "label", for: `u-grasps-${g.key}` }, g.label),
+          bindText(autoGrow(h("textarea", { id: `u-grasps-${g.key}`, rows: 1, placeholder: g.question })), unit.grasps, g.key, { onEdit: countGrasps, autosave }),
+        ),
+      ),
+    );
+    const graspsToggle = h("button", { type: "button", class: "plain-button cover-grasps-toggle", "aria-expanded": String(graspsOpen), "aria-controls": "u-grasps" });
+    function showGrasps(open, { focus = false } = {}) {
+      graspsOpen = open;
+      graspsBoxes.hidden = !open;
+      graspsToggle.setAttribute("aria-expanded", String(open));
+      fill(graspsToggle, open ? "▾" : "▸", " GRASPS");
+      if (open && focus) graspsBoxes.querySelector("textarea")?.focus();
+    }
+    graspsToggle.addEventListener("click", () => showGrasps(!graspsOpen));
+    showGrasps(graspsOpen);
+    countGrasps();
     const lengthDd = h("dd", { class: "num" });
     const scheduledDd = h("dd", {});
     const shelvesDd = h("dd", {});
@@ -1826,7 +1856,8 @@ function createView(showDetail, setPanels) {
               {},
               dt("Grade", "u-grade"), h("dd", {}, grade),
               dt("Length"), lengthDd,
-              dt("Big idea", "u-idea"), h("dd", {}, idea),
+              h("dt", { class: "label" }, graspsToggle, " ", graspsCount, " ", keyCaps(keyFor("classwork-grasps"))),
+              h("dd", { class: "cover-grasps-dd" }, graspsBoxes),
               dt("Scheduled"), scheduledDd,
               dt("Jobs"), h("dd", {}, workJobsField(unit.id, "folder", { bare: true })),
               dt("Shelves"), shelvesDd,
@@ -1866,7 +1897,7 @@ function createView(showDetail, setPanels) {
       // not to the quiet focus a mouse-opened cover gets.
       peek.addEventListener("focus", () => peek.matches(":focus-visible:not(.is-quiet)") && stop(), { once: true });
     }
-    cover = { refresh: refreshCover };
+    cover = { refresh: refreshCover, showGrasps, graspsOpen: () => graspsOpen };
     // Enter opens the folder: the keyboard starts on its classwork.
     // Opened with the mouse, browsers can still show that focus as keyboard
     // focus (after a reload especially), which would fan the sheets out and
@@ -2810,6 +2841,16 @@ function createView(showDetail, setPanels) {
       if (!unit) return cantDo(item ? "Learning goals belong to folders; this classwork isn’t in one." : "Go to a folder’s cover first (click the folder on the shelf).");
       return level === "goals" ? goCover(unit.id) : goGoals(unit.id);
     },
+    // Shift+O: open or fold away the folder's GRASPS on its cover.
+    grasps: () => {
+      if (!unit) return cantDo(item ? "GRASPS belong to folders; this classwork isn’t in one." : "Go to a folder’s cover first (click the folder on the shelf).");
+      if (level !== "cover") {
+        graspsOpen = true;
+        focusWhenBuilt = `u-grasps-${GRASPS[0].key}`;
+        return goCover(unit.id);
+      }
+      cover?.showGrasps(!graspsOpen, { focus: true });
+    },
     reuseUnit: () => reuseTheUnit(),
     editLarge: () => (item ? editLarge(item.id) : unit ? editUnitLarge(unit.id) : cantDo("Open a folder or classwork first (click it on the shelf or on the timeline).")),
     openPage: () => {
@@ -2862,6 +2903,7 @@ export const classworkPage = {
         { ids: ["classwork-add-existing"], text: "Add a copy of classwork you already have" },
         { ids: ["classwork-add-objective"], text: "Add an objective (under the standard you’re in)" },
         { ids: ["classwork-goals-page"], text: "The folder’s learning goals, full page (again: back to the cover)" },
+        { ids: ["classwork-grasps"], text: "Show or hide the folder’s GRASPS on its cover: goal, role, audience, situation, product, standards (all optional)" },
         { ids: ["classwork-new-standalone"], text: "New classwork, not in a folder" },
         { ids: ["classwork-reuse-unit"], text: "Reuse the folder for another grade (a copy that remembers its original)" },
       ],
@@ -2901,6 +2943,7 @@ export const classworkPage = {
     { id: "classwork-open-page", key: "Shift+Enter", description: "Open the selected classwork full page", run: () => view?.openPage(), toolbar: false },
     { id: "classwork-add-objective", key: "o", label: "+ Add objective", description: "Add an objective to the open folder", run: () => view?.addObjective(), toolbar: false },
     { id: "classwork-goals-page", key: "Shift+G", label: "Learning goals", description: "The folder’s learning goals, full page", run: () => view?.goalsPage(), toolbar: false },
+    { id: "classwork-grasps", key: "Shift+O", label: "GRASPS", description: "Show or hide the folder’s GRASPS (goal, role, audience, situation, product, standards)", run: () => view?.grasps(), toolbar: false },
     { id: "classwork-new-standalone", key: "Shift+N", label: "+ Classwork not in a folder", description: "New classwork, not in a folder", run: () => view?.newStandalone() },
     { id: "classwork-reuse-unit", key: "Shift+R", label: "Reuse for another grade…", description: "Copy the folder and its classwork for another grade", run: () => view?.reuseUnit(), toolbar: false },
     { id: "classwork-add-to-folder", key: "f", label: "Shelves…", description: "Put the selected (or open) folder or classwork on shelves", run: () => view?.addToFolder() },

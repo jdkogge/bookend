@@ -13,7 +13,10 @@
 //     lines ticked off in Plans' checklists. Classwork not in a folder
 //     has these too; classwork in a folder doesn't (its folder's list is
 //     the one list, see fold-materials.js).
-//   idea: the big idea, written on the folder's cover.
+//   grasps: { goal, role, audience, situation, product, standards }, an
+//     optional GRASPS plan opened from the folder's cover (2026-12-13).
+//     Older folders had a one-line `idea` (big idea); withGrasps moves it
+//     into the goal.
 //   basedOn: for a copy made for another grade, the master unit's id
 //     (see "Masters and copies")
 //
@@ -74,14 +77,33 @@ const newest = (a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
 // ── Units ──────────────────────────────────
 
 export async function listUnits() {
-  return (await getAll("units")).map(withObjectives).sort(newest);
+  return (await getAll("units")).map((u) => withGrasps(withObjectives(u))).sort(newest);
 }
 
 export const getUnit = async (id) => {
   const u = await get("units", id);
-  return u && withObjectives(u);
+  return u && withGrasps(withObjectives(u));
 };
-export const saveUnit = (u, options) => put("units", tidyObjectives(withObjectives(u)), options);
+export const saveUnit = (u, options) => put("units", tidyObjectives(withGrasps(withObjectives(u))), options);
+
+// GRASPS: the parts of a performance task (goal, role, audience,
+// situation, product, standards), each with the question it answers.
+export const GRASPS = [
+  { key: "goal", label: "Goal", question: "What is the goal?" },
+  { key: "role", label: "Role", question: "What role do students take on?" },
+  { key: "audience", label: "Audience", question: "Who is the audience?" },
+  { key: "situation", label: "Situation", question: "What is the real-world context?" },
+  { key: "product", label: "Product", question: "What will students make or do?" },
+  { key: "standards", label: "Standards", question: "How will success be measured?" },
+];
+
+// A unit with its own GRASPS record. An older unit's big idea becomes the goal.
+export function withGrasps(u) {
+  const { idea, ...rest } = u;
+  const grasps = { ...u.grasps };
+  if (idea?.trim() && !grasps.goal?.trim()) grasps.goal = idea;
+  return { ...rest, grasps };
+}
 
 export const newObjective = (text = "") => ({ id: newId(), text, standardIds: [], targetIds: [] });
 
@@ -155,7 +177,7 @@ async function copyUnit(unit, changes, { label, link = false }) {
   return write(["units", "assignments"], async (tx) => {
     const items = await tx.objectStore("assignments").index("unitId").getAll(unit.id);
     const { id, updatedAt, ...rest } = unit;
-    const copy = tidyObjectives(withObjectives({ ...rest, ...changes, id: newId(), createdAt: now, updatedAt: now }));
+    const copy = tidyObjectives(withGrasps(withObjectives({ ...rest, ...changes, id: newId(), createdAt: now, updatedAt: now })));
     await tx.objectStore("units").put(copy);
     for (const item of items) {
       const { id: itemId, updatedAt: u, ...itemRest } = item;
