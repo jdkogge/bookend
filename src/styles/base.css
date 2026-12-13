@@ -5237,6 +5237,9 @@ dialog.tour-box {
   width: 100%;
   height: auto;
   border: var(--border-width) solid var(--color-border);
+  /* Slides are see-through with dark text: preview them on light paper
+     in both themes. */
+  background: var(--color-slide-paper);
 }
 .slide-actions {
   display: flex;

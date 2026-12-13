@@ -250,7 +250,7 @@ export function openSlides(date, classDays, kinds, { extras, weekFor, agendaFor 
     "dialog",
     { class: "slides-dialog", "aria-labelledby": "slides-title" },
     h("h2", { id: "slides-title" }, "Slides"),
-    h("p", {}, "Wide pictures (16:9) of the class’s day. Copy one and paste it into a slide, or save them as PNG files."),
+    h("p", {}, "Wide pictures (16:9) of the class’s day, with a see-through background so only the words and lines land on your slide. Copy one and paste it in, or save them as PNG files. They use the font chosen in Setup → Appearance."),
     menu,
     list,
     status,

@@ -23,6 +23,9 @@
 
   --border-width: 1px;
 
+  /* Behind slide previews, in both themes (slides are always light). */
+  --color-slide-paper: #f7f5f0;
+
   /* Light theme colors */
   --color-bg: #f7f5f0;          /* off-white page */
   --color-panel: #f7f5f0;       /* panels share the page color; borders give structure */

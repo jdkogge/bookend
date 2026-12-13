@@ -16,7 +16,6 @@ export const PAD = 90;
 // even in dark mode, so these are copied here rather than read from the page.
 export const INK = "#1a1a1a";
 export const MUTED = "#595752";
-export const PAPER = "#f7f5f0";
 const SEAT_INK = {
   red: "#b3261e",
   orange: "#a34c00",
@@ -193,8 +192,8 @@ export function startSlide(title, c, date) {
   canvas.height = H;
   const ctx = canvas.getContext("2d");
   const family = fontFamily();
-  ctx.fillStyle = PAPER;
-  ctx.fillRect(0, 0, W, H);
+  // No background: the picture is see-through, so only the text and
+  // lines land on the slide it's pasted into.
 
   ctx.fillStyle = INK;
   ctx.textBaseline = "alphabetic";
