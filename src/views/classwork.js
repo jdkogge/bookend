@@ -1865,7 +1865,7 @@ function createView(showDetail, setPanels) {
             h(
               "dl",
               { class: "goals-dl" },
-              h("dt", { class: "label goals-dt" }, "Learning goals ", h("button", { type: "button", class: "small-button", onclick: () => goGoals(unit.id) }, "⤢ Full page ", keyCaps(keyFor("classwork-goals-page")))),
+              h("dt", { class: "label goals-dt" }, "Learning goals ", h("span", { class: "goals-dt-buttons" }, h("button", { type: "button", class: "small-button", onclick: () => goGoals(unit.id) }, "⤢ Full page ", keyCaps(keyFor("classwork-goals-page"))), tree.chooseButton)),
               h("dd", { id: "u-goals" }, tree.element),
             ),
           ),
@@ -2260,7 +2260,7 @@ function createView(showDetail, setPanels) {
           "div",
           { class: "goals-page-head" },
           h("h1", {}, "Learning goals ", h("span", { class: "muted goals-page-folder" }, unitName(unit))),
-          h("button", { type: "button", class: "small-button", onclick: () => goCover(unit.id), "aria-label": "Back to the cover" }, "✕ ", keyCaps(keyFor("classwork-zoom-out"))),
+          h("span", { class: "goals-dt-buttons" }, tree.chooseButton, h("button", { type: "button", class: "small-button", onclick: () => goCover(unit.id), "aria-label": "Back to the cover" }, "✕ ", keyCaps(keyFor("classwork-zoom-out")))),
         ),
         h("p", { class: "muted small" }, keyed(`Standards first, then objectives for each, then ${words().many} for each objective. {key:Enter} in an objective moves on to its ${words().shorts}; {key:Enter} in a new ${words().short} adds it.`)),
         tree.element,

@@ -6578,9 +6578,11 @@ input.plans-page-title-input:focus {
 
 .goals-dt {
   display: flex;
+  flex-wrap: wrap; /* the buttons go under the label before it breaks */
   justify-content: space-between;
   align-items: baseline;
   gap: var(--space-2);
+  white-space: nowrap;
 }
 
 .cover-written dd#u-goals {
@@ -6811,8 +6813,12 @@ textarea.chip-edit:focus-visible {
   border-top: var(--border-width) solid var(--color-border);
 }
 
-.goals-tree > .small-button {
-  margin-top: var(--space-2);
+/* Choose standards… and ⤢ Full page (or ✕) side by side, at the right */
+.goals-dt-buttons {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 /* The Learning goals page: the tree with the whole width */

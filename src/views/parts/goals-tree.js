@@ -6,7 +6,9 @@
 //   │   ✓ I can sketch three ideas…      ×
 //   │   [ I can… ]  Library…
 //   │ + Objective for VA:Cr1.1.5
-//   Choose standards…
+//
+// Choose standards… (chooseButton) sits in the header above the tree,
+// wherever the page puts it.
 //
 // Each objective comes from one standard, and each target goes with one
 // objective. Another standard starts another tree. Every box grows with
@@ -41,7 +43,7 @@ import { chooseTargets } from "./target-library.js";
 // unit: the folder (changed in place). standards, packs, targets: lists
 // (targets is the library, kept up to date by the page). autosave: the
 // folder's. checkFor(targetId): the newest class check on a target,
-// { text, title } or null, shown beside it. Returns { element, render, addObjective }.
+// { text, title } or null, shown beside it. Returns { element, chooseButton, render, addObjective, flush }.
 export function goalsTree({ unit, standards, packs, targets, autosave, checkFor = () => null }) {
   const element = h("div", { class: "goals-tree" });
   const pending = new Map(); // target id → wording typed but not saved yet
@@ -87,7 +89,6 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
         ? h("ol", { class: "goals-standards" }, unitStandards().map((s) => standardBranch(s, loose.filter((t) => homeOf(t) === s.id))))
         : h("p", { class: "muted" }, "Start with a standard, then write objectives for it."),
       homeless.length || strays.length ? notPlaced(homeless, strays) : null,
-      h("button", { type: "button", class: "small-button", onclick: addStandards }, "Choose standards…"),
     );
     if (focusId) {
       const el = document.getElementById(focusId);
@@ -257,7 +258,7 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
   function addObjective(standardId = null) {
     const here = document.activeElement?.closest?.(".goals-standard")?.dataset.standard;
     const sid = standardId ?? (element.contains(document.activeElement) ? here : null) ?? unit.standardIds[0];
-    if (!sid) return cantDo("Choose a standard first: each objective comes from one. Use “Choose standards…” under the learning goals.");
+    if (!sid) return cantDo("Choose a standard first: each objective comes from one. Use “Choose standards…” at the top of the learning goals.");
     const o = newObjective();
     o.standardIds = [sid];
     unit.objectives.push(o);
@@ -471,7 +472,7 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
     const o = unit.objectives.find((x) => x.id === id);
     const all = unitStandards();
     const focusId = fromHandle ? handleId("objective", id) : `goal-obj-${id}`;
-    if (!all.length) return cantDo("Choose a standard first: each objective comes from one. Use “Choose standards…” under the learning goals.");
+    if (!all.length) return cantDo("Choose a standard first: each objective comes from one. Use “Choose standards…” at the top of the learning goals.");
     const sid = o.standardIds[0];
     const s = all.findIndex((x) => x.id === sid);
     if (s < 0) {
@@ -505,5 +506,6 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
   });
 
   render();
-  return { element, render, addObjective: () => addObjective(), flush };
+  const chooseButton = h("button", { type: "button", class: "small-button goals-choose", onclick: addStandards }, "Choose standards…");
+  return { element, chooseButton, render, addObjective: () => addObjective(), flush };
 }

@@ -42,9 +42,9 @@ const objectiveBoxes = (at) => at.locator("textarea[data-objective]");
 const targetBoxes = (at) => at.locator("textarea[data-target]");
 const newTargetBox = (at) => at.getByLabel(/^New .* for this objective/);
 
-// On the cover: Choose standards… under the learning goals, and tick these.
+// On the cover: Choose standards… at the top of the learning goals, and tick these.
 async function chooseFolderStandards(page, codes) {
-  await goals(page).getByRole("button", { name: "Choose standards…" }).click();
+  await page.locator(".goals-choose").click();
   const picker = page.getByRole("dialog", { name: "Choose standards" });
   for (const code of codes) await picker.getByLabel(new RegExp(code.replace(".", "\\."))).check();
   await picker.getByRole("button", { name: "Done" }).click();
@@ -183,7 +183,7 @@ test("standards and targets on the cover; classwork picks from the folder's", as
   await loadStandards(page);
   await newFolder(page, "Fractions");
   await page.locator("#u-grade").selectOption({ label: "3rd grade" });
-  await goals(page).getByRole("button", { name: "Choose standards…" }).click();
+  await page.locator(".goals-choose").click();
   await expect(page.getByRole("dialog", { name: "Choose standards" }).locator(".pick-item")).toHaveCount(2); // 3rd grade's
   await page.getByRole("dialog", { name: "Choose standards" }).getByRole("button", { name: "Cancel" }).click();
   await chooseFolderStandards(page, ["T:1.3", "T:2.3"]);
@@ -310,7 +310,7 @@ test("a folder can cover a range of grades; the standards picker starts on the r
   await newFolder(page, "Lines");
   await page.locator("#u-grade").selectOption({ label: "Kindergarten" });
   await page.locator("#u-grade-to").selectOption({ label: "3rd grade" });
-  await goals(page).getByRole("button", { name: "Choose standards…" }).click();
+  await page.locator(".goals-choose").click();
   const picker = page.getByRole("dialog", { name: "Choose standards" });
   await expect(picker.getByLabel("Grade")).toHaveValue("range");
   await expect(picker.getByLabel("Grade").locator("option:checked")).toHaveText("K–3rd grade");
