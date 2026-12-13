@@ -11,7 +11,8 @@ import { formatWithWeekday } from "../../data/dates.js";
 import { classLabel } from "../../data/classes.js";
 import { typeLabel, unitName } from "../../data/classwork.js";
 import { slideContent } from "../../data/itinerary.js";
-import { W, H, PAD, INK, MUTED, fontFamily, wrap, startSlide, drawJobsImage, jobsImageText } from "./jobs-image.js";
+import { getSetting, setSetting } from "../../data/db.js";
+import { W, H, PAD, INK, MUTED, fontFamily, setSlideFont, wrap, startSlide, drawJobsImage, jobsImageText } from "./jobs-image.js";
 
 // The slides, in the order they're made.
 export const SLIDES = [
@@ -23,6 +24,19 @@ export const SLIDES = [
   { id: "targets", get label() { return words().Many; } },
   { id: "week", label: "The week ahead" },
   { id: "exit-ticket", label: "Exit ticket" },
+];
+
+// Fonts for slides, chosen in the Slides box (setting "slideFont"). Each
+// is on both Macs and Windows computers, so a slide looks the same on
+// either; "" is the app's own font (Setup → Appearance).
+export const SLIDE_FONTS = [
+  { id: "", label: "Same as the app" },
+  { id: "arial", label: "Arial", family: "Arial, Helvetica, sans-serif" },
+  { id: "verdana", label: "Verdana", family: "Verdana, Geneva, sans-serif" },
+  { id: "trebuchet", label: "Trebuchet MS", family: "\"Trebuchet MS\", sans-serif" },
+  { id: "georgia", label: "Georgia", family: "Georgia, serif" },
+  { id: "times", label: "Times New Roman", family: "\"Times New Roman\", Times, serif" },
+  { id: "comic", label: "Comic Sans MS", family: "\"Comic Sans MS\", \"Comic Sans\", cursive" },
 ];
 
 const RULE = "#c8c5bd"; // a light gray between rows
@@ -167,8 +181,10 @@ function download(blob, name) {
 // The dialog: pick a class, see its slides, copy or save each (or Save all).
 // classDays: the day's classes (at least one). kinds: slide ids, in order.
 // weekFor(c): the class's week ahead, [{ date, day }].
-export function openSlides(date, classDays, kinds, { extras, weekFor, agendaFor = () => [] }) {
+export async function openSlides(date, classDays, kinds, { extras, weekFor, agendaFor = () => [] }) {
   let current = classDays[0];
+  const savedFont = await getSetting("slideFont", "");
+  let font = SLIDE_FONTS.find((f) => f.id === savedFont) ?? SLIDE_FONTS[0];
   let slides = [];
   const list = h("div", { class: "slides-list" });
   const status = h("p", { class: "muted small", role: "status" });
@@ -176,6 +192,7 @@ export function openSlides(date, classDays, kinds, { extras, weekFor, agendaFor 
   const ordered = SLIDES.map((s) => s.id).filter((id) => kinds.includes(id));
 
   function draw() {
+    setSlideFont(font.family);
     slides = ordered.map((kind) => makeSlide(kind, current, date, { extras, week: weekFor(current), agenda: agendaFor(current) }));
     status.textContent = "";
     fill(
@@ -244,14 +261,31 @@ export function openSlides(date, classDays, kinds, { extras, weekFor, agendaFor 
         )
       : null;
 
+  const fontMenu = h(
+    "label",
+    { class: "field" },
+    h("span", { class: "label" }, "Font"),
+    h(
+      "select",
+      {
+        onchange: (e) => {
+          font = SLIDE_FONTS[Number(e.target.value)];
+          setSetting("slideFont", font.id);
+          draw();
+        },
+      },
+      SLIDE_FONTS.map((f, i) => h("option", { value: String(i), selected: f === font }, f.label)),
+    ),
+  );
+
   const close = h("button", { type: "button" }, "Close");
   const saveAll = h("button", { type: "button", class: "button-strong" }, "Save all");
   const dialog = h(
     "dialog",
     { class: "slides-dialog", "aria-labelledby": "slides-title" },
     h("h2", { id: "slides-title" }, "Slides"),
-    h("p", {}, "Wide pictures (16:9) of the class’s day, with a see-through background so only the words and lines land on your slide. Copy one and paste it in, or save them as PNG files. They use the font chosen in Setup → Appearance."),
-    menu,
+    h("p", {}, "Wide pictures (16:9) of the class’s day, with a see-through background so only the words and lines land on your slide. Copy one and paste it in, or save them as PNG files."),
+    h("div", { class: "slides-menus" }, menu, fontMenu),
     list,
     status,
     h("div", { class: "dialog-actions" }, close, saveAll),
@@ -270,7 +304,10 @@ export function openSlides(date, classDays, kinds, { extras, weekFor, agendaFor 
     }
     status.textContent = `Saved ${made.length} ${made.length === 1 ? "slide" : "slides"} to your downloads.`;
   });
-  dialog.addEventListener("close", () => dialog.remove());
+  dialog.addEventListener("close", () => {
+    setSlideFont("");
+    dialog.remove();
+  });
   document.body.append(dialog);
   draw();
   dialog.showModal();

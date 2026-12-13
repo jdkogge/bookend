@@ -5231,6 +5231,7 @@ dialog.tour-box {
   gap: var(--space-3);
   margin-block: var(--space-3) var(--space-2);
 }
+.slides-menus { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .slide-card h3 { margin: 0 0 var(--space-1); }
 .slide-card img {
   display: block;

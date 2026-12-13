@@ -27,7 +27,11 @@ const SEAT_INK = {
   pink: "#a8306c",
 };
 
-export const fontFamily = () => getComputedStyle(document.documentElement).getPropertyValue("--font-body").trim() || "Georgia, serif";
+// The font for slides: one picked in the Slides box (setSlideFont), else
+// the app's own font from Setup → Appearance.
+let slideFont = "";
+export const setSlideFont = (family) => (slideFont = family || "");
+export const fontFamily = () => slideFont || getComputedStyle(document.documentElement).getPropertyValue("--font-body").trim() || "Georgia, serif";
 
 // How many columns for n jobs, so the boxes stay wide and readable.
 const columnsFor = (n) => (n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : n <= 8 ? 4 : n === 9 ? 3 : n <= 12 ? 4 : 5);
