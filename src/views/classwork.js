@@ -2926,7 +2926,7 @@ export const classworkPage = {
         { ids: ["classwork-prev-item", "classwork-next-item"], text: "Previous / next item (drag a bar to move it, its right edge to change its length)" },
         { ids: ["classwork-extend-up", "classwork-extend-down"], text: "Select the previous / next item too" },
         { ids: ["classwork-earlier", "classwork-later"], text: "Move a day earlier / later (later, on classwork with no day: put it on the first open day)" },
-        { ids: ["classwork-row-up", "classwork-row-down"], text: "Move up / down among classwork starting the same day" },
+        { ids: ["classwork-row-up", "classwork-row-down"], text: "Move up / down among classwork starting the same day. In a folder’s learning goals: move the objective or target you’re in (or drag it by its ⠿)" },
         { ids: ["classwork-shorter", "classwork-longer"], text: "A day shorter / longer" },
         { ids: ["classwork-repeat"], text: "Repeat it on the first open day: a separate copy (or drag its sheet onto a day, or Option/Alt-drag its bar)" },
       ],

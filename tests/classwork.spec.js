@@ -252,6 +252,15 @@ test("learning goals tree: standards, objectives under each, targets under each 
   await expect.poll(() => values(targetBoxes(branch(page, "T:1.3")))).toEqual(["I can name a fraction.", "I can compare two fractions."]);
   await expect.poll(() => values(objectiveBoxes(branch(page, "T:2.3")))).toEqual(["Add fractions."]);
 
+  // An objective moves to the next standard with the move key, and back by dragging its handle.
+  await objectiveBoxes(branch(page, "T:2.3")).first().focus();
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect.poll(() => values(objectiveBoxes(branch(page, "T:1.3")))).toEqual(["Compare fractions.", "Add fractions."]);
+  await expect(objectiveBoxes(branch(page, "T:1.3")).last()).toBeFocused();
+  await branch(page, "T:1.3").locator(".goals-objective .goals-handle").last().dragTo(branch(page, "T:2.3").locator(".goals-standard-head"));
+  await expect.poll(() => values(objectiveBoxes(branch(page, "T:2.3")))).toEqual(["Add fractions."]);
+  await expect.poll(() => values(objectiveBoxes(branch(page, "T:1.3")))).toEqual(["Compare fractions."]);
+
   // Typing in a target changes its wording in the library.
   await targetBoxes(branch(page, "T:1.3")).first().fill("I can name a unit fraction.");
   await targetBoxes(branch(page, "T:1.3")).first().blur();
@@ -269,13 +278,26 @@ test("learning goals tree: standards, objectives under each, targets under each 
   await expect(t13.locator(".goals-loose")).toContainText("not under an objective");
   await expect(targetBoxes(t13)).toHaveCount(2);
   await expect(t13).toContainText("Add an objective for T:1.3 to put it under.");
-  // With a new objective, a menu puts each one under it.
+  // With a new objective, each one is dragged under it by its handle…
   await t13.getByRole("button", { name: "+ Objective for T:1.3" }).click();
   await page.keyboard.type("Name fractions.");
-  await objectiveBoxes(t13).first().blur(); // saved: the menus name it now
-  await t13.getByLabel("Put under").first().selectOption({ label: "Name fractions." });
+  await objectiveBoxes(t13).first().blur();
+  await expect(t13.locator(".goals-loose")).toContainText("Drag one onto an objective");
+  await t13.locator(".goals-loose .goals-handle").first().dragTo(t13.locator(".goals-objective > .goals-row"));
   await expect(t13.locator(".goals-objective textarea[data-target]")).toHaveCount(1);
   await expect(t13.locator(".goals-loose textarea[data-target]")).toHaveCount(1);
+  // …or moved with the keyboard: up from the loose list goes under the objective above, at the end.
+  const last = await targetBoxes(t13.locator(".goals-loose")).inputValue();
+  await targetBoxes(t13.locator(".goals-loose")).focus();
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect(t13.locator(".goals-loose")).toHaveCount(0);
+  await expect.poll(() => values(targetBoxes(t13.locator(".goals-objective")))).toHaveLength(2);
+  await expect(targetBoxes(t13.locator(".goals-objective")).last()).toHaveValue(last);
+  await expect(targetBoxes(t13.locator(".goals-objective")).last()).toBeFocused();
+  // Up again: first in its list.
+  await page.keyboard.press("Alt+ArrowUp");
+  await expect(targetBoxes(t13.locator(".goals-objective")).first()).toHaveValue(last);
+  await expect.poll(() => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listUnits())[0].objectives.find((o) => o.text === "Name fractions.").targetIds.length)).toBe(2);
 
   // Removing a standard asks first, and takes its objectives with it.
   await branch(page, "T:2.3").getByRole("button", { name: "Remove standard T:2.3" }).click();

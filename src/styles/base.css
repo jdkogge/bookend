@@ -6626,6 +6626,79 @@ textarea.auto-grow {
 .goals-target .goals-row {
   grid-template-columns: 1rem minmax(0, 1fr) auto auto;
 }
+
+/* Objectives and targets are tiles, moved by their ⠿ handle (drag, or
+   the move up / down keys). */
+.goals-row.goals-tile {
+  grid-template-columns: 1rem minmax(0, 1fr) auto;
+  border: var(--border-width) solid var(--color-border);
+  background: var(--color-bg);
+}
+
+.goals-target .goals-row.goals-tile {
+  grid-template-columns: 1rem minmax(0, 1fr) auto auto;
+}
+
+.goals-target + .goals-target,
+.goals-objectives .goals-targets {
+  margin-top: 2px;
+}
+
+.goals-handle {
+  align-self: stretch;
+  padding: 3px 0 0;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  font: inherit;
+  line-height: 1.2;
+  cursor: grab;
+}
+
+.goals-handle:hover {
+  color: var(--color-text);
+}
+
+/* In a tile, the box's own border shows only while typing in it. */
+.goals-tile textarea:hover:not(:focus) {
+  border-color: transparent;
+}
+
+.goals-tile.is-dragging {
+  opacity: 0.5;
+}
+
+/* Where a dragged tile will land: a line above or below, or the whole
+   objective / standard / loose list outlined. */
+.goals-tree .drop-before,
+.goals-tree .drop-after,
+.goals-tree .drop-into {
+  position: relative;
+}
+
+.goals-tree .drop-before::before,
+.goals-tree .drop-after::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--color-accent);
+  z-index: 2;
+}
+
+.goals-tree .drop-before::before {
+  top: -2px;
+}
+
+.goals-tree .drop-after::after {
+  bottom: -2px;
+}
+
+.goals-tree .drop-into {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
 /* A target's newest class check, "60% · Dec 9" (Got it) */
 .goals-got {
   white-space: nowrap;

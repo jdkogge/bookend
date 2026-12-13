@@ -20,9 +20,18 @@
 // one standard each), so printing, slides, rubrics and grading read it as
 // they always have. Older objectives with no standard, and targets with no
 // objective, show in "Not placed yet" until moved.
+//
+// Objectives and targets are tiles that can be dragged by their ⠿ handle
+// (Jesse, 2026-12-13; replaces the "Put under" and "From standard" menus):
+// a target onto another objective or between targets, an objective onto
+// another standard or between objectives. The keyboard does the same with
+// the timeline's move up / down keys (classwork-row-up / -down), one step
+// at a time, from the tile's box or its handle.
 
 import { h, fill, autoGrow, enterSaves } from "../../ui/dom.js";
-import { cantDo } from "../../ui/toolbar.js";
+import { cantDo, announce } from "../../ui/toolbar.js";
+import { keyFor, keyName } from "../../ui/keyboard.js";
+import { keyText } from "../../ui/dom.js";
 import { confirmAction } from "../../ui/confirm.js";
 import { newObjective, saveTarget } from "../../data/classwork.js";
 import { words } from "../../data/target-words.js";
@@ -96,11 +105,6 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
       const t = tgt(box.dataset.target);
       if (t && box !== document.activeElement && box.value !== textOf(t)) box.value = textOf(t);
     }
-    // "Put under" menus name objectives by their wording, which may have changed.
-    for (const option of element.querySelectorAll("select[data-move] option[value]:not([value=''])")) {
-      const o = unit.objectives.find((x) => x.id === option.value);
-      if (o) option.textContent = short(o.text) || `Objective ${option.index}`;
-    }
   }
 
   function standardBranch(s, loose) {
@@ -120,7 +124,15 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
         objectives.map(objectiveBranch),
         h("li", { class: "goals-add" }, h("button", { type: "button", class: "small-button", onclick: () => addObjective(s.id) }, `+ Objective for ${s.code}`)),
       ),
-      loose.length ? h("div", { class: "goals-loose" }, h("p", { class: "label" }, `${words().Shorts} not under an objective`), h("ul", { class: "goals-targets" }, loose.map((t) => targetLeaf(t, null)))) : null,
+      loose.length
+        ? h(
+            "div",
+            { class: "goals-loose", "data-loose": s.id },
+            h("p", { class: "label" }, `${words().Shorts} not under an objective`),
+            h("p", { class: "small muted goals-place" }, objectives.length ? "Drag one onto an objective to put it under." : `Add an objective for ${s.code} to put it under.`),
+            h("ul", { class: "goals-targets" }, loose.map((t) => targetLeaf(t, null))),
+          )
+        : null,
     );
   }
 
@@ -137,12 +149,10 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
       autosave.flush();
       document.getElementById(`goal-new-${o.id}`)?.focus();
     });
-    const standardPick = o.standardIds.length ? null : standardMenu(o);
     return h(
       "li",
-      { class: "goals-objective" },
-      h("div", { class: "goals-row" }, box, removeButton("Remove objective", () => removeObjective(o))),
-      standardPick,
+      { class: "goals-objective", "data-objective-tile": o.id },
+      h("div", { class: "goals-row goals-tile" }, handle("objective", o.id, "Move objective"), box, removeButton("Remove objective", () => removeObjective(o))),
       h("ul", { class: "goals-targets" }, o.targetIds.map(tgt).filter(Boolean).map((t) => targetLeaf(t, o)), o.standardIds.length ? newTargetRow(o) : null),
     );
   }
@@ -171,16 +181,15 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
     });
     return h(
       "li",
-      { class: "goals-target" },
+      { class: "goals-target", "data-target-tile": t.id, "data-in": o?.id ?? "" },
       h(
         "div",
-        { class: "goals-row" },
-        h("span", { class: "goals-check", "aria-hidden": "true" }, "✓"),
+        { class: "goals-row goals-tile" },
+        handle("target", t.id, `Move ${words().short}`),
         box,
         checked(t),
         removeButton(`Remove ${words().short} from this folder`, () => removeTarget(t)),
       ),
-      o ? null : moveMenu(t),
     );
   }
 
@@ -211,44 +220,12 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
     return box;
   }
 
-  // For an objective with no standard yet (from before the tree).
-  function standardMenu(o) {
-    const id = `goal-std-${o.id}`;
-    const select = h("select", { id }, h("option", { value: "" }, "Choose…"), unitStandards().map((s) => h("option", { value: s.id }, s.code)));
-    select.addEventListener("change", () => {
-      if (!select.value) return;
-      o.standardIds = [select.value];
-      changed(`goal-obj-${o.id}`);
-    });
-    return h("p", { class: "small goals-place" }, h("label", { for: id }, "From standard "), select);
-  }
-
-  // For a target with no objective: put it under one.
-  function moveMenu(t) {
-    const id = `goal-move-${t.id}`;
-    const home = homeOf(t);
-    const options = unit.objectives.filter((o) => !home || o.standardIds[0] === home);
-    if (!options.length) return h("p", { class: "small muted goals-place" }, home ? `Add an objective for ${std(home)?.code} to put it under.` : "Add an objective to put it under.");
-    const select = h(
-      "select",
-      { id, "data-move": t.id },
-      h("option", { value: "" }, "Choose…"),
-      options.map((o, i) => h("option", { value: o.id }, short(o.text) || `Objective ${i + 1}`)),
-    );
-    select.addEventListener("change", () => {
-      const o = unit.objectives.find((x) => x.id === select.value);
-      if (!o) return;
-      o.targetIds = [...o.targetIds, t.id];
-      changed(`goal-tgt-${o.id}-${t.id}`);
-    });
-    return h("p", { class: "small goals-place" }, h("label", { for: id }, "Put under "), select);
-  }
-
   function notPlaced(homeless, strays) {
     return h(
       "div",
       { class: "goals-loose goals-unplaced" },
       h("p", { class: "label" }, "Not placed yet"),
+      h("p", { class: "small muted goals-place" }, unitStandards().length ? "Drag each where it belongs: an objective onto a standard, a target onto an objective." : "Choose a standard, then drag each onto it."),
       homeless.length ? h("ol", { class: "goals-objectives" }, homeless.map(objectiveBranch)) : null,
       strays.length ? h("ul", { class: "goals-targets" }, strays.map((t) => targetLeaf(t, null))) : null,
     );
@@ -346,6 +323,187 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
     for (const o of unit.objectives) o.targetIds = o.targetIds.filter((id) => id !== t.id);
     changed();
   }
+
+  // ── Moving tiles: drag by the handle, or the move up / down keys ──
+  const DRAG_TYPE = "application/x-bookended-goal";
+  let drag = null; // { kind: "objective" | "target", id }
+  let spotShown = null;
+
+  const handleId = (kind, id) => `goal-handle-${kind}-${id}`;
+  function handle(kind, id, label) {
+    const tip = `${label}: drag it, or ${keyText("classwork-row-up")} / ${keyText("classwork-row-down")}`;
+    const button = h("button", { type: "button", id: handleId(kind, id), class: "goals-handle", draggable: "true", "aria-label": tip, title: tip }, "⠿");
+    button.addEventListener("dragstart", (e) => {
+      drag = { kind, id };
+      e.dataTransfer.setData(DRAG_TYPE, id);
+      e.dataTransfer.effectAllowed = "move";
+      const tile = button.closest(".goals-tile");
+      if (tile) e.dataTransfer.setDragImage(tile, 8, 8);
+      // After the drag has begun (changing the source at dragstart can cancel it in Chrome).
+      setTimeout(() => drag && tile?.classList.add("is-dragging"), 0);
+    });
+    button.addEventListener("dragend", () => {
+      drag = null;
+      showSpot(null);
+      element.querySelector(".is-dragging")?.classList.remove("is-dragging");
+    });
+    return button;
+  }
+
+  // Where a drop at this point would put the dragged tile:
+  // { el, where: "before" | "after" | "into", ... } or null.
+  function dropSpot(e) {
+    const at = e.target instanceof Element ? e.target : null;
+    if (!at || !drag) return null;
+    const half = (el) => (e.clientY < el.getBoundingClientRect().top + el.getBoundingClientRect().height / 2 ? "before" : "after");
+    if (drag.kind === "target") {
+      const leaf = at.closest("[data-target-tile]");
+      if (leaf) {
+        if (leaf.dataset.targetTile === drag.id) return null;
+        return { el: leaf, where: half(leaf), objectiveId: leaf.dataset.in || null, nextTo: leaf.dataset.targetTile };
+      }
+      const branch = at.closest("[data-objective-tile]");
+      if (branch) return { el: branch, where: "into", objectiveId: branch.dataset.objectiveTile };
+      const loose = at.closest(".goals-loose");
+      if (loose) return { el: loose, where: "into", objectiveId: null };
+      return null;
+    }
+    const moving = unit.objectives.find((o) => o.id === drag.id);
+    const branch = at.closest("[data-objective-tile]");
+    if (branch) {
+      const o = unit.objectives.find((x) => x.id === branch.dataset.objectiveTile);
+      if (!o || o === moving || !o.standardIds.length) return null;
+      return { el: branch, where: half(branch.querySelector(".goals-row")), standardId: o.standardIds[0], nextTo: o.id };
+    }
+    const standard = at.closest(".goals-standard");
+    if (standard) return { el: standard, where: "into", standardId: standard.dataset.standard };
+    return null;
+  }
+
+  function showSpot(spot) {
+    if (spotShown) spotShown.classList.remove("drop-before", "drop-after", "drop-into");
+    spotShown = spot?.el ?? null;
+    spotShown?.classList.add(`drop-${spot.where}`);
+  }
+
+  element.addEventListener("dragover", (e) => {
+    if (!drag) return;
+    const spot = dropSpot(e);
+    showSpot(spot);
+    if (!spot) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+  });
+  element.addEventListener("dragleave", (e) => {
+    if (drag && !element.contains(e.relatedTarget)) showSpot(null);
+  });
+  element.addEventListener("drop", (e) => {
+    if (!drag) return;
+    e.preventDefault(); // never drop text into a box
+    const spot = dropSpot(e);
+    const { kind, id } = drag;
+    showSpot(null);
+    if (!spot) return;
+    if (kind === "target") {
+      const list = spot.objectiveId ? unit.objectives.find((o) => o.id === spot.objectiveId)?.targetIds.filter((x) => x !== id) ?? [] : [];
+      const at = spot.nextTo && spot.objectiveId ? list.indexOf(spot.nextTo) + (spot.where === "after" ? 1 : 0) : list.length;
+      putTarget(id, spot.objectiveId, at);
+    } else {
+      const list = unit.objectives.filter((o) => o.standardIds[0] === spot.standardId && o.id !== id);
+      const at = spot.nextTo ? list.findIndex((o) => o.id === spot.nextTo) + (spot.where === "after" ? 1 : 0) : list.length;
+      putObjective(id, spot.standardId, at);
+    }
+  });
+
+  // A target under an objective (null: under none), at place `at` in its list.
+  function putTarget(id, objectiveId, at, focusId = null) {
+    for (const o of unit.objectives) o.targetIds = o.targetIds.filter((x) => x !== id);
+    const o = unit.objectives.find((x) => x.id === objectiveId);
+    if (o) o.targetIds = [...o.targetIds.slice(0, at), id, ...o.targetIds.slice(at)];
+    changed(focusId);
+  }
+
+  // An objective under a standard, at place `at` among that standard's objectives.
+  function putObjective(id, standardId, at, focusId = null) {
+    const o = unit.objectives.find((x) => x.id === id);
+    const rest = unit.objectives.filter((x) => x !== o);
+    o.standardIds = [standardId];
+    const theirs = rest.filter((x) => x.standardIds[0] === standardId);
+    const index = at < theirs.length ? rest.indexOf(theirs[at]) : theirs.length ? rest.indexOf(theirs.at(-1)) + 1 : rest.length;
+    rest.splice(index, 0, o);
+    unit.objectives = rest;
+    changed(focusId);
+  }
+
+  // The objectives in the order they're shown, with the loose targets'
+  // places between them: [{ o } | { loose: standard id or null }].
+  function shownOrder() {
+    const seq = [];
+    for (const s of unitStandards()) {
+      for (const o of unit.objectives.filter((x) => x.standardIds[0] === s.id)) seq.push({ o });
+      seq.push({ loose: s.id });
+    }
+    for (const o of unit.objectives.filter((x) => !x.standardIds.length)) seq.push({ o });
+    seq.push({ loose: null });
+    return seq;
+  }
+
+  // One step up (-1) or down (1): within its list, then into the next one.
+  function moveTargetBy(id, step, fromHandle) {
+    const seq = shownOrder();
+    const t = tgt(id);
+    const here = seq.findIndex((x) => x.o?.targetIds.includes(id));
+    const focusIn = (oid) => (fromHandle ? handleId("target", id) : `goal-tgt-${oid}-${id}`);
+    if (here >= 0) {
+      const list = seq[here].o.targetIds;
+      const to = list.indexOf(id) + step;
+      if (to >= 0 && to < list.length) return putTarget(id, seq[here].o.id, to, focusIn(seq[here].o.id));
+    }
+    const from = here >= 0 ? here : seq.findIndex((x) => "loose" in x && x.loose === (t && homeOf(t)));
+    let i = from + step;
+    while (i >= 0 && i < seq.length && !seq[i].o) i += step;
+    const next = seq[i]?.o;
+    if (!next) return cantDo(`Already the ${step < 0 ? "first" : "last"} ${words().short} in the learning goals.`);
+    putTarget(id, next.id, step < 0 ? next.targetIds.length : 0, focusIn(next.id));
+    announce(`Moved under “${short(next.text) || "an objective"}”.`);
+  }
+
+  function moveObjectiveBy(id, step, fromHandle) {
+    const o = unit.objectives.find((x) => x.id === id);
+    const all = unitStandards();
+    const focusId = fromHandle ? handleId("objective", id) : `goal-obj-${id}`;
+    if (!all.length) return cantDo("Choose a standard first: each objective comes from one. Use “Choose standards…” under the learning goals.");
+    const sid = o.standardIds[0];
+    const s = all.findIndex((x) => x.id === sid);
+    if (s < 0) {
+      if (step > 0) return cantDo("Already last. Move it up onto a standard, or drag it onto one.");
+      return putObjective(id, all.at(-1).id, Infinity, focusId);
+    }
+    const list = unit.objectives.filter((x) => x.standardIds[0] === sid);
+    const to = list.indexOf(o) + step;
+    if (to >= 0 && to < list.length) return putObjective(id, sid, to, focusId);
+    const other = all[s + step];
+    if (!other) return cantDo(`Already the ${step < 0 ? "first" : "last"} objective in the learning goals.`);
+    putObjective(id, other.id, step < 0 ? Infinity : 0, focusId);
+    announce(`Moved to ${other.code}.`);
+  }
+
+  element.addEventListener("keydown", (e) => {
+    const name = keyName(e);
+    const step = name === keyFor("classwork-row-up") ? -1 : name === keyFor("classwork-row-down") ? 1 : 0;
+    if (!step) return;
+    const el = e.target;
+    const fromHandle = el.classList?.contains("goals-handle");
+    const objectiveId = el.dataset?.objective ?? (fromHandle ? el.closest("[data-objective-tile]")?.dataset.objectiveTile : null);
+    const targetId = el.dataset?.target ?? (fromHandle ? el.closest("[data-target-tile]")?.dataset.targetTile : null);
+    if (!objectiveId && !targetId) return;
+    e.preventDefault(); // the page's own move keys (the timeline's) stay out of it
+    autosave.flush();
+    if (targetId) {
+      saveWording(targetId);
+      moveTargetBy(targetId, step, fromHandle);
+    } else moveObjectiveBy(objectiveId, step, fromHandle);
+  });
 
   render();
   return { element, render, addObjective: () => addObjective(), flush };
