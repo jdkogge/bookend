@@ -1965,7 +1965,9 @@ function createView(showDetail, setPanels) {
   let headInfo = null;
   let materialsBox = null;
   let blankSheet = null; // the "+ New classwork" sheet, kept so typing in it survives redraws
-  let showQuick = localStorage.getItem("plansShowQuick") === "1";
+  // Which sheets show: "main" (all but do-nows and exit tickets, which have
+  // their own timeline rows), "all", or one type's id. Kept between visits.
+  let sheetType = localStorage.getItem("plansSheetType") ?? (localStorage.getItem("plansShowQuick") === "1" ? "all" : "main");
 
   const dayText = (i) => (!onTimeline(i) ? "No day yet" : i.days > 1 ? `Days ${i.startDay}–${i.startDay + i.days - 1}` : `Day ${i.startDay}`);
 
@@ -1994,8 +1996,13 @@ function createView(showDetail, setPanels) {
     if (!sheetsBox) return;
     const sorted = [...items].sort(timelineOrder);
     const quickCount = sorted.filter((i) => isQuick(i.type)).length;
-    // Quick checks with no day always show: they're on no timeline to find.
-    const shown = sorted.filter((i) => showQuick || !isQuick(i.type) || !onTimeline(i) || itemSel.has(i.id));
+    const types = ITEM_TYPES.filter((t) => sorted.some((i) => i.type === t.id));
+    // A saved choice this folder can't use (no classwork of that type) falls back.
+    const filter = sheetType === "all" || (sheetType === "main" && quickCount) || types.some((t) => t.id === sheetType) ? sheetType : quickCount ? "main" : "all";
+    // In "main", quick checks with no day always show (they're on no
+    // timeline to find), and so does selected classwork.
+    const shows = (f) => (i) => f === "all" || (f === "main" ? !isQuick(i.type) || !onTimeline(i) || itemSel.has(i.id) : i.type === f);
+    const shown = sorted.filter(shows(filter));
     const goal = [...unit.standardIds, ...unit.targetIds];
     const sheet = (i) => {
       const covered = goal.filter((id) => i.standardIds?.includes(id) || i.targetIds?.includes(id)).length;
@@ -2029,18 +2036,25 @@ function createView(showDetail, setPanels) {
       dragSheet(button, i);
       return button;
     };
-    const toggle = h("input", { type: "checkbox", id: "show-quick", checked: showQuick });
-    toggle.addEventListener("change", () => {
-      showQuick = toggle.checked;
-      localStorage.setItem("plansShowQuick", showQuick ? "1" : "0");
+    const count = (f) => sorted.filter(shows(f)).length;
+    const typeFilter = h(
+      "select",
+      { id: "sheet-type", class: `filter-chip${filter === (quickCount ? "main" : "all") ? "" : " is-on"}`, "aria-label": "Show classwork of type" },
+      h("option", { value: "all", selected: filter === "all" }, `All types (${sorted.length})`),
+      quickCount ? h("option", { value: "main", selected: filter === "main" }, `All but do-nows and exit tickets (${count("main")})`) : null,
+      types.map((t) => h("option", { value: t.id, selected: filter === t.id }, `${t.label} (${count(t.id)})`)),
+    );
+    typeFilter.addEventListener("change", () => {
+      sheetType = typeFilter.value;
+      localStorage.setItem("plansSheetType", sheetType);
       renderSheets(itemsNow());
-      sheetsBox.querySelector("#show-quick")?.focus();
+      sheetsBox.querySelector("#sheet-type")?.focus();
     });
     const blankHadFocus = blankSheet?.contains(document.activeElement);
     blankSheet.classList.toggle("is-first", !items.length);
     fill(
       sheetsBox,
-      quickCount ? h("div", { class: "pick-item sheets-head" }, toggle, h("label", { for: "show-quick" }, `Show do-nows and exit tickets (${quickCount})`)) : null,
+      sorted.length ? h("div", { class: "sheets-head" }, typeFilter) : null,
       h("div", { class: "plans-pages" }, shown.map(sheet), blankSheet),
     );
     if (blankHadFocus) blankSheet.querySelector("input")?.focus();

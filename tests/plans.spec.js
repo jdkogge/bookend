@@ -365,6 +365,22 @@ test("quick checks are one day long and drag to another day on the timeline", as
   await expect(page.locator(".toolbar-status")).toContainText("Quick checks are always one day long.");
   // The right panel shows its day as text, with no length.
   await expect(page.getByRole("complementary", { name: "Details" }).locator(".days-fields")).toHaveText("Day 6");
+  // The sheets leave out do-nows and exit tickets (they have their own
+  // timeline rows) until the type filter says otherwise; it's remembered.
+  await page.keyboard.press("Escape");
+  const sheets = page.locator(".plans-pages button.plans-page");
+  const sheetType = page.locator("#sheet-type");
+  await expect(sheetType).toHaveValue("main");
+  await expect(sheets).toHaveCount(3);
+  await sheetType.selectOption("do-now");
+  await expect(sheets).toHaveCount(1);
+  await expect(sheets).toContainText("Yarn warm-up");
+  await sheetType.selectOption("project-work");
+  await expect(sheets).toHaveText([/Sewing/, /Knitting/]);
+  await page.reload();
+  await expect(page.locator("#sheet-type")).toHaveValue("project-work");
+  await page.locator("#sheet-type").selectOption("all");
+  await expect(sheets).toHaveCount(4);
 });
 
 test("pressing the sheets while they fan out still opens the folder", async ({ page }) => {
