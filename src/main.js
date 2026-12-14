@@ -30,6 +30,7 @@ import { exportWorkspace } from "./data/backup.js";
 import { undoNow, redoNow } from "./ui/undo-buttons.js";
 import { isMac } from "./ui/selection.js";
 import { initDropdowns } from "./ui/dropdown.js";
+import { initTabSync } from "./ui/other-tabs.js";
 import { isStudentView, toggleStudentView, hiddenInStudentView } from "./ui/student-view.js";
 import { calendarPage } from "./views/calendar.js";
 import { classworkPage } from "./views/classwork.js";
@@ -201,6 +202,16 @@ document.addEventListener("studentviewchange", () => {
   showPage();
 });
 onNavigate(showPage);
+// Another tab saved something: draw this page again from the database,
+// keeping the scroll position (ui/other-tabs.js decides when).
+initTabSync(async () => {
+  const scroll = window.scrollY;
+  await loadTargetWords().catch(() => {});
+  document.dispatchEvent(new CustomEvent("datachange", { detail: { store: "all" } }));
+  currentPath = null;
+  showPage();
+  window.scrollTo(0, scroll);
+});
 initTheme();
 initKeyboard();
 initDropdowns();

@@ -7,6 +7,7 @@
 // Everything stays on this computer. Nothing here talks to the internet.
 
 import { openDB } from "idb";
+import { tellOtherTabs } from "./tab-sync.js";
 import { STARTER_FLAGS } from "./flags.js";
 import { STARTER_NOTE_TAGS } from "./note-tags.js";
 import { foldItemMaterials } from "./fold-materials.js";
@@ -291,6 +292,7 @@ export async function write(stores, work, { label = "Change", undoable = true, c
   collect?.push(...changes);
   if (undoable && changes.length) undoListener?.({ label, changes, at: Date.now() });
   for (const store of stores) announceChange(store);
+  tellOtherTabs(); // other open tabs draw their page again (tab-sync.js)
   return result;
 }
 
@@ -346,7 +348,8 @@ export async function countAll() {
 
 // ── Settings ───────────────────────────────
 // Settings are app preferences, not student data, so they don't
-// count as "changes" for the backup reminder.
+// count as "changes" for the backup reminder. Nor do they tell other tabs
+// (most are "where you are": the open class, a filter).
 
 export async function getSetting(name, fallback = null) {
   return (await (await db()).get(SETTINGS_STORE, name)) ?? fallback;

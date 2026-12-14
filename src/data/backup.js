@@ -11,6 +11,7 @@
 import { STARTER_FLAGS } from "./flags.js";
 import { foldItemMaterials } from "./fold-materials.js";
 import { readText, guessWhatItIs } from "./read-text.js";
+import { tellOtherTabs } from "./tab-sync.js";
 import { db, RECORD_STORES, SETTINGS_STORE, HANDLES_STORE, getSetting, setSetting, deleteSetting, newId, write } from "./db.js";
 
 // The app was first called Grading Studio. This mark (and the database
@@ -237,6 +238,7 @@ export async function importWorkspace(backup) {
 
   document.dispatchEvent(new CustomEvent("datachange", { detail: { store: "all" } }));
   document.dispatchEvent(new CustomEvent("settingschange", { detail: { name: "all" } }));
+  tellOtherTabs();
 }
 
 // Start over: erase every record and setting, as on a brand-new computer
@@ -248,6 +250,7 @@ export async function eraseWorkspace() {
   for (const store of [...RECORD_STORES, SETTINGS_STORE, HANDLES_STORE]) await tx.objectStore(store).clear();
   for (const flag of STARTER_FLAGS) await tx.objectStore("flags").put(flag);
   await tx.done;
+  tellOtherTabs("erased");
   // So the welcome box greets the fresh start.
   try {
     localStorage.removeItem("welcomeSeen");
