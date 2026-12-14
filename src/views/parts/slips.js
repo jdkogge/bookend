@@ -59,18 +59,23 @@ export function slipFor(item, targets = []) {
 // would get the same one. Standards and targets come from the day's
 // classwork, or if it has none, from the folders running that day (like
 // the Slides). A target goes under the standards it's linked to.
-export function criteriaSlipsForDay(classDays, { students = [], standards = [], targets = [] }) {
+// Standards for another grade than the class's are left off (a target
+// shared with another grade's folder can be linked to that grade's
+// standard); its targets still print, with no standard heading.
+export function criteriaSlipsForDay(classDays, { students = [], standards = [], targets = [], classes = [] }) {
   const standardById = new Map(standards.map((s) => [s.id, s]));
   const targetById = new Map(targets.map((t) => [t.id, t]));
   const byKey = new Map();
   for (const c of classDays) {
+    const grade = classes.find((k) => k.id === c.classId)?.grade;
+    const fits = (id) => !grade || grade === "other" || !standardById.get(id).grades?.length || standardById.get(id).grades.includes(grade);
     const running = c.units.filter((u) => !u.paused).map((u) => u.unit);
     const idsOf = (key) => {
       const fromWork = [...new Set(c.work.flatMap((w) => w.item[key] ?? []))];
       return fromWork.length ? fromWork : [...new Set(running.flatMap((u) => u[key] ?? []))];
     };
     const ts = idsOf("targetIds").map((id) => targetById.get(id)).filter((t) => t?.text?.trim());
-    const stdIds = [...new Set([...idsOf("standardIds"), ...ts.flatMap((t) => t.standardIds ?? [])])].filter((id) => standardById.has(id));
+    const stdIds = [...new Set([...idsOf("standardIds"), ...ts.flatMap((t) => t.standardIds ?? [])])].filter((id) => standardById.has(id) && fits(id));
     if (!ts.length && !stdIds.length) continue;
     const groups = stdIds.map((id) => ({
       standard: standardById.get(id),

@@ -350,14 +350,16 @@ test("Print… → Slips: do-now, Feedback and exit ticket slips in class order,
 test("Print… → Slips: a learning target checklist lists each standard with its targets and a box to tick", async ({ page, browserName }) => {
   await setup(page);
   // The exit ticket covers a standard with one linked target, plus a target with no standard.
+  // A 4th grade standard (on the ticket, and linked to a shared target) is left off for a 3rd grade class.
   await page.evaluate(async () => {
     const w = await import("/src/data/classwork.js");
     const st = await import("/src/data/standards.js");
-    await st.saveStandard({ id: "s-make", code: "VA:Cr1.1.3", text: "Elaborate on an imaginative idea." });
+    await st.saveStandard({ id: "s-make", code: "VA:Cr1.1.3", text: "Elaborate on an imaginative idea.", grades: ["3"] });
+    await st.saveStandard({ id: "s-four", code: "VA:Cr2.1.4", text: "Explore and invent art-making techniques.", grades: ["4"] });
     await w.saveTarget({ id: "t-join", text: "I can join coils with slip.", standardIds: ["s-make"] });
-    await w.saveTarget({ id: "t-smooth", text: "I can smooth the inside." });
+    await w.saveTarget({ id: "t-smooth", text: "I can smooth the inside.", standardIds: ["s-four"] });
     const t = (await w.listAllItems()).find((i) => i.title === "Ticket");
-    await w.saveItem({ ...t, standardIds: ["s-make"], targetIds: ["t-join", "t-smooth"] });
+    await w.saveItem({ ...t, standardIds: ["s-make", "s-four"], targetIds: ["t-join", "t-smooth"] });
   });
   await page.reload();
   await catchPrint(page);
@@ -372,6 +374,7 @@ test("Print… → Slips: a learning target checklist lists each standard with i
   expect((html.match(/class="slip-page"/g) ?? []).length).toBe(1);
   expect((html.match(/class="slip-box"/g) ?? []).length).toBe(4);
   expect(html).toContain("<b>VA:Cr1.1.3</b> Elaborate on an imaginative idea.");
+  expect(html).not.toContain("VA:Cr2.1.4");
   expect(html.indexOf("I can join coils with slip.")).toBeLessThan(html.indexOf("I can smooth the inside."));
   for (const blank of ["Name", "Date", "Class"]) expect(html).toContain(`>${blank}<`);
 

@@ -643,7 +643,7 @@ function createView(showDetail, setPanels) {
     if (!c) return cantDo(`${className(classId)} doesn’t meet ${dayWords(date)}. {key:teach-next-meeting} goes to its next meeting.`);
     finishEditing();
     const script = scriptOf(c);
-    const slips = allSlipsForDay([c], { students: extras.grades.students, standards: extras.standards, targets: extras.targets });
+    const slips = allSlipsForDay([c], { students: extras.grades.students, standards: extras.standards, targets: extras.targets, classes: ctx.classes });
     const saved = (await getSetting("teachPrint")) ?? {};
     const choice = await chooseTeachPrint({
       heading: `${className(c.classId)} · ${formatShort(date)}`,
