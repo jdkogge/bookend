@@ -407,7 +407,7 @@ test("A new section's title and Transition box save when you click away", async 
   await expect(page.locator(".sec-head.transition h3")).toHaveText("Warm up");
 });
 
-test("Drag a section by its heading to move it; a line shows where it lands", async ({ page }) => {
+test("Drag a section by its heading or a step to move it; a line shows where it lands", async ({ page }) => {
   await setup(page, [
     { title: "Do now", steps: [[["say", "Good morning"]]] },
     { title: "Clay", steps: [[["do", "Roll coils"]], [["do", "Join coils"]]] },
@@ -419,10 +419,10 @@ test("Drag a section by its heading to move it; a line shows where it lands", as
   await page.locator('.sec-head[data-sec="2"]').dragTo(page.locator('.sec-head[data-sec="0"]'), { targetPosition: { x: 10, y: 2 } });
   await expect(titles).toHaveText(["Clean up", "Do now", "Clay"]);
   await expect(page.locator('.sec-head[data-sec="0"]')).toHaveClass(/sel/);
-  // Below the last step: Clean up goes last again, with its step.
+  // Grabbed by one of its steps, below the last step: Clean up goes last again, with its step.
   const last = page.locator(".step").last();
   const box = await last.boundingBox();
-  await page.locator('.sec-head[data-sec="0"]').dragTo(last, { targetPosition: { x: 10, y: box.height - 2 } });
+  await page.locator('.step[data-s="0"]').dragTo(last, { targetPosition: { x: 10, y: box.height - 2 } });
   await expect(titles).toHaveText(["Do now", "Clay", "Clean up"]);
   await expect(page.locator('.step[data-s="2"]')).toContainText("Tool managers");
   // One Undo step puts it back.

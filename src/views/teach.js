@@ -938,19 +938,7 @@ function createView(showDetail, setPanels) {
           {
             class: `sec-head${sec.transition ? " transition" : ""}${sel?.s === s && sel.t == null ? " sel" : ""}${editing?.s === s && editing.t == null ? " editing" : ""}`,
             "data-sec": s,
-            draggable: editing ? null : "true",
-            title: editing ? null : "Drag to move the section",
-            ondragstart: (e) => {
-              dragSec = s;
-              e.dataTransfer.effectAllowed = "move";
-              e.dataTransfer.setData("text/plain", sec.title);
-              e.currentTarget.classList.add("dragging");
-            },
-            ondragend: (e) => {
-              dragSec = null;
-              e.currentTarget.classList.remove("dragging");
-              clearDropMarks();
-            },
+            ...dragHandle(s, sec),
             onclick: () => !editing && select({ s, t: null }, { scroll: false }),
             ondblclick: () => {
               sel = { s, t: null };
@@ -990,10 +978,31 @@ function createView(showDetail, setPanels) {
   }
 
   // ── Dragging a section ─────────────────
-  // A section is dragged by its heading. It lands in the gap between
+  // A section is dragged by its heading or any of its steps. It lands in the gap between
   // sections nearest the pointer (0 = before the first, n = after the
   // last); a line shows where. Alt+↑/↓ does the same from the keyboard.
   let dragSec = null; // the index of the section being dragged
+  // A section's heading and steps all grab the whole section (so pressing
+  // and moving on a step drags instead of selecting its words). Not while
+  // anything is being changed, so the boxes can still select text.
+  function dragHandle(s, sec) {
+    if (editing) return {};
+    const parts = () => main.querySelectorAll(`.sec-head[data-sec="${s}"], .step[data-s="${s}"]`);
+    return {
+      draggable: "true",
+      ondragstart: (e) => {
+        dragSec = s;
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", sec.title);
+        parts().forEach((el) => el.classList.add("dragging"));
+      },
+      ondragend: () => {
+        dragSec = null;
+        main.querySelectorAll(".dragging").forEach((el) => el.classList.remove("dragging"));
+        clearDropMarks();
+      },
+    };
+  }
   function dropGap(script, y) {
     const heads = [...script.querySelectorAll(".sec-head")];
     const lines = [...heads.map((el) => el.getBoundingClientRect().top), script.getBoundingClientRect().bottom];
@@ -1094,6 +1103,7 @@ function createView(showDetail, setPanels) {
         class: `step${sel?.s === s && sel.t === t ? " sel" : ""}${isNow ? " now" : ""}${done ? " done" : ""}${isEditing ? " editing" : ""}`,
         "data-s": s,
         "data-t": t,
+        ...dragHandle(s, sec),
         onclick: () => !isEditing && !editing && select({ s, t }, { scroll: false }),
         ondblclick: () => {
           if (isEditing) return;
@@ -1497,7 +1507,7 @@ export const teachPage = {
         { ids: ["teach-min-0", "teach-min-9"], text: "Type the selected step’s minutes (0 to 9; two numbers quickly for 10 or more)" },
         { ids: ["teach-longer", "teach-shorter"], text: "A minute longer / shorter (later blocks move)" },
         { ids: ["teach-longer-cut"], text: "A minute longer, cutting into the next block" },
-        { ids: ["teach-move-up", "teach-move-down"], text: "Move the step or section up / down (or drag a section by its heading)" },
+        { ids: ["teach-move-up", "teach-move-down"], text: "Move the step or section up / down (or drag a section by its heading or a step)" },
         { ids: ["teach-delete"], text: "Delete the step or section" },
         { ids: ["teach-class-check"], text: "Class check (count hands for each of the folder’s targets)" },
         { ids: ["teach-copy-block", "teach-paste-block"], text: "Copy the selected step or section / paste it after the selected one (any class or day)" },

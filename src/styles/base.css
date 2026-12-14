@@ -4469,12 +4469,18 @@ select.flag-filter {
 .sec-head.sel {
   border-bottom: 2px solid var(--color-accent);
 }
-/* Dragging a section by its heading: a line shows where it will land. */
+/* Dragging a section by its heading or a step: a line shows where it will land. */
 .sec-head {
   border-top: 2px solid transparent;
 }
-.sec-head.dragging {
+.sec-head.dragging,
+.step.dragging {
   opacity: 0.5;
+}
+/* A heading or step can be grabbed to drag its section. */
+.sec-head[draggable="true"],
+.step[draggable="true"] {
+  cursor: grab;
 }
 .sec-head.drop-here {
   border-top-color: var(--color-accent);
