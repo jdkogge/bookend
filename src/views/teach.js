@@ -75,6 +75,7 @@ import {
   addSection,
   removeBlock,
   moveBlock,
+  moveSectionTo,
   shorthand,
   jobAtStart,
   jobToFinish,
@@ -928,7 +929,7 @@ function createView(showDetail, setPanels) {
       on.length ? `On tables: ${on.join(", ")}` : null,
       clash.map(([a, b]) => h("span", { class: "mat-clash" }, `⚠ ${a} and ${b} out together`)),
     ];
-    return h(
+    const box = h(
       "div",
       { class: "script" },
       L.map((sec, s) => [
@@ -937,6 +938,19 @@ function createView(showDetail, setPanels) {
           {
             class: `sec-head${sec.transition ? " transition" : ""}${sel?.s === s && sel.t == null ? " sel" : ""}${editing?.s === s && editing.t == null ? " editing" : ""}`,
             "data-sec": s,
+            draggable: editing ? null : "true",
+            title: editing ? null : "Drag to move the section",
+            ondragstart: (e) => {
+              dragSec = s;
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("text/plain", sec.title);
+              e.currentTarget.classList.add("dragging");
+            },
+            ondragend: (e) => {
+              dragSec = null;
+              e.currentTarget.classList.remove("dragging");
+              clearDropMarks();
+            },
             onclick: () => !editing && select({ s, t: null }, { scroll: false }),
             ondblclick: () => {
               sel = { s, t: null };
@@ -953,6 +967,51 @@ function createView(showDetail, setPanels) {
         sec.steps.map((st, t) => stepBox(c, sec, st, s, t, { m, ns, at, onTable: tables.any ? tables.steps.get(`${s}:${t}`) : null })),
       ]),
     );
+    box.addEventListener("dragover", (e) => {
+      if (dragSec == null) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      markDrop(box, dropGap(box, e.clientY));
+    });
+    box.addEventListener("dragleave", (e) => {
+      if (!box.contains(e.relatedTarget)) clearDropMarks();
+    });
+    box.addEventListener("drop", (e) => {
+      if (dragSec == null) return;
+      e.preventDefault();
+      const r = moveSectionTo(L, dragSec, dropGap(box, e.clientY));
+      dragSec = null;
+      clearDropMarks();
+      if (!r) return;
+      setSections(c, r.sections, "Move section");
+      select(r.pos, { scroll: false });
+    });
+    return box;
+  }
+
+  // ── Dragging a section ─────────────────
+  // A section is dragged by its heading. It lands in the gap between
+  // sections nearest the pointer (0 = before the first, n = after the
+  // last); a line shows where. Alt+↑/↓ does the same from the keyboard.
+  let dragSec = null; // the index of the section being dragged
+  function dropGap(script, y) {
+    const heads = [...script.querySelectorAll(".sec-head")];
+    const lines = [...heads.map((el) => el.getBoundingClientRect().top), script.getBoundingClientRect().bottom];
+    let best = 0;
+    lines.forEach((top, i) => Math.abs(y - top) < Math.abs(y - lines[best]) && (best = i));
+    return best;
+  }
+  function clearDropMarks() {
+    main.querySelectorAll(".drop-here").forEach((el) => el.classList.remove("drop-here"));
+    main.querySelector(".script.drop-end")?.classList.remove("drop-end");
+  }
+  function markDrop(script, gap) {
+    clearDropMarks();
+    // No line where the section already is: dropping there changes nothing.
+    if (gap === dragSec || gap === dragSec + 1) return;
+    const head = script.querySelectorAll(".sec-head")[gap];
+    if (head) head.classList.add("drop-here");
+    else script.classList.add("drop-end");
   }
 
   function sectionEditor() {
@@ -1378,7 +1437,7 @@ function createView(showDetail, setPanels) {
   // The now line moves on its own.
   const timer = setInterval(() => {
     if (!main.isConnected) return clearInterval(timer);
-    if (!editing && !main.contains(document.activeElement)) render();
+    if (!editing && dragSec == null && !main.contains(document.activeElement)) render();
   }, 20000);
 
   // A shortcut pressed while the page is still loading waits for it,
@@ -1438,7 +1497,7 @@ export const teachPage = {
         { ids: ["teach-min-0", "teach-min-9"], text: "Type the selected step’s minutes (0 to 9; two numbers quickly for 10 or more)" },
         { ids: ["teach-longer", "teach-shorter"], text: "A minute longer / shorter (later blocks move)" },
         { ids: ["teach-longer-cut"], text: "A minute longer, cutting into the next block" },
-        { ids: ["teach-move-up", "teach-move-down"], text: "Move the step or section up / down" },
+        { ids: ["teach-move-up", "teach-move-down"], text: "Move the step or section up / down (or drag a section by its heading)" },
         { ids: ["teach-delete"], text: "Delete the step or section" },
         { ids: ["teach-class-check"], text: "Class check (count hands for each of the folder’s targets)" },
         { ids: ["teach-copy-block", "teach-paste-block"], text: "Copy the selected step or section / paste it after the selected one (any class or day)" },

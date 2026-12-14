@@ -300,6 +300,18 @@ export function moveBlock(sections, pos, dir) {
   return { sections: next, pos: { s, t } };
 }
 
+// Move section `from` into the gap `to` (0 = before the first section,
+// sections.length = after the last), as when it is dragged there.
+// Null when it would stay where it is.
+export function moveSectionTo(sections, from, to) {
+  if (to === from || to === from + 1) return null;
+  const next = copy(sections);
+  const [sec] = next.splice(from, 1);
+  const at = to > from ? to - 1 : to;
+  next.splice(at, 0, sec);
+  return { sections: next, pos: { s: at, t: null } };
+}
+
 // ── Lines ─────────────────────────────────
 // "say: Good morning" → kind say, text "Good morning". A colon is needed,
 // so a line like "Do the warm-up" isn't mistaken for one.

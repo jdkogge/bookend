@@ -4469,6 +4469,22 @@ select.flag-filter {
 .sec-head.sel {
   border-bottom: 2px solid var(--color-accent);
 }
+/* Dragging a section by its heading: a line shows where it will land. */
+.sec-head {
+  border-top: 2px solid transparent;
+}
+.sec-head.dragging {
+  opacity: 0.5;
+}
+.sec-head.drop-here {
+  border-top-color: var(--color-accent);
+}
+.script {
+  border-bottom: 2px solid transparent;
+}
+.script.drop-end {
+  border-bottom-color: var(--color-accent);
+}
 .sec-edit {
   flex: 1;
   display: flex;

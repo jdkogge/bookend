@@ -407,6 +407,29 @@ test("A new section's title and Transition box save when you click away", async 
   await expect(page.locator(".sec-head.transition h3")).toHaveText("Warm up");
 });
 
+test("Drag a section by its heading to move it; a line shows where it lands", async ({ page }) => {
+  await setup(page, [
+    { title: "Do now", steps: [[["say", "Good morning"]]] },
+    { title: "Clay", steps: [[["do", "Roll coils"]], [["do", "Join coils"]]] },
+    { title: "Clean up", steps: [[["job", "Tool managers"]]] },
+  ]);
+  const titles = page.locator(".sec-head h3");
+  await expect(titles).toHaveText(["Do now", "Clay", "Clean up"]);
+  // Onto the top of Do now's heading: Clean up goes first.
+  await page.locator('.sec-head[data-sec="2"]').dragTo(page.locator('.sec-head[data-sec="0"]'), { targetPosition: { x: 10, y: 2 } });
+  await expect(titles).toHaveText(["Clean up", "Do now", "Clay"]);
+  await expect(page.locator('.sec-head[data-sec="0"]')).toHaveClass(/sel/);
+  // Below the last step: Clean up goes last again, with its step.
+  const last = page.locator(".step").last();
+  const box = await last.boundingBox();
+  await page.locator('.sec-head[data-sec="0"]').dragTo(last, { targetPosition: { x: 10, y: box.height - 2 } });
+  await expect(titles).toHaveText(["Do now", "Clay", "Clean up"]);
+  await expect(page.locator('.step[data-s="2"]')).toContainText("Tool managers");
+  // One Undo step puts it back.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(titles).toHaveText(["Clean up", "Do now", "Clay"]);
+});
+
 test("Copy block copies one step or section, and paste puts it after the selected one", async ({ page }) => {
   await setup(page, [
     { title: "Do now", steps: [[["say", "Good morning"]], [["do", "Warm-up sketch"]]] },
