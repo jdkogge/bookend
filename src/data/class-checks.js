@@ -87,6 +87,25 @@ export function deleteClassChecks(ids) {
   }, { label: ids.length === 1 ? "Delete class check" : `Delete ${ids.length} class checks` });
 }
 
+// What tells one line of hand counts from another: the target's id, or
+// the text of a row typed on the spot.
+export const rowKey = (row) => row.targetId ?? `text:${row.text}`;
+
+// Take one learning target (its rowKey) out of these checks, as one Undo
+// step. A check with no counts left is deleted.
+export function deleteTargetCounts(ids, key) {
+  return write([STORE], async (tx) => {
+    const store = tx.objectStore(STORE);
+    for (const id of ids) {
+      const check = await store.get(id);
+      if (!check?.rows.some((r) => rowKey(r) === key)) continue;
+      const rows = check.rows.filter((r) => rowKey(r) !== key);
+      if (rows.some(hasCounts)) await store.put({ ...check, rows, updatedAt: new Date().toISOString() });
+      else await store.delete(id);
+    }
+  }, { label: "Delete hand counts" });
+}
+
 // Delete the checks that match (used inside another write(), so deleting a
 // class or classwork deletes its checks in the same Undo step).
 export async function removeChecksWhere(tx, test) {
@@ -138,12 +157,11 @@ export function folderCheckCounts(checks, unit, targets) {
   const dates = [...new Set(checks.map((c) => c.date))].sort();
   const byId = new Map(targets.map((t) => [t.id, t]));
   const rows = new Map(); // key → { targetId, text, counts: Map(date → { got, almost, notYet }) }
-  const keyOf = (r) => r.targetId ?? `text:${r.text}`;
   for (const id of folderTargetIds(unit)) if (byId.get(id)?.text?.trim()) rows.set(id, { targetId: id, text: byId.get(id).text.trim(), counts: new Map() });
   for (const check of checks) {
     for (const r of check.rows) {
       if (!handsIn(r)) continue;
-      const key = keyOf(r);
+      const key = rowKey(r);
       if (!rows.has(key)) rows.set(key, { targetId: r.targetId ?? null, text: r.text || "Untitled", counts: new Map() });
       const sum = rows.get(key).counts.get(check.date) ?? { got: 0, almost: 0, notYet: 0 };
       for (const { key: k } of COUNTS) sum[k] += Number(r[k]) || 0;

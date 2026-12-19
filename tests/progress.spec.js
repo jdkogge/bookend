@@ -85,19 +85,47 @@ test("Progress: L opens it on the newest folder; a line per target, lettered onc
   await expect(status(page)).toContainText("The Progress view is for the whole class.");
 });
 
-test("Progress: unticking objectives takes their lines away, remembered", async ({ page }) => {
+test("Progress: click a target and press Backspace to delete its hand counts; a reworded one goes, the rest stay; Undo", async ({ page }) => {
   await openProgress(page);
-  await page.getByRole("checkbox", { name: "Build a coil pot that stands on its own" }).uncheck();
-  await expect(series(page)).toHaveCount(1);
-  await expect(page.locator(".progress-key-entry")).toHaveText(["B I can roll an even coil."]);
-  await expect(panel(page)).not.toContainText("I can join coils");
-  await page.getByRole("checkbox", { name: "Other targets" }).uncheck();
-  await expect(main(page)).toContainText("Tick an objective on the left to draw its lines.");
-  await page.reload();
-  await expect(h1(page)).toHaveText("Coil pots");
-  await expect(page.getByRole("checkbox", { name: "Other targets" })).not.toBeChecked();
-  await page.getByRole("checkbox", { name: "Other targets" }).check();
-  await expect(series(page)).toHaveCount(1);
+  // An older wording, no longer on the folder, counted on its own on Nov 30
+  // and beside the others on Dec 1.
+  await page.evaluate(async () => {
+    const cc = await import("/src/data/class-checks.js");
+    const check = (await cc.listClassChecks()).find((c) => c.date === "2026-12-01");
+    const old = { targetId: "gone", text: "I can stick coils together.", got: 1, almost: 1, notYet: 1 };
+    await cc.saveClassCheck({ ...check, rows: [...check.rows, old] });
+    await cc.saveClassCheck({ classId: check.classId, date: "2026-11-30", unitId: check.unitId, rows: [old] });
+  });
+  await expect(series(page)).toHaveCount(3);
+  const tree = page.getByRole("list", { name: "Learning goals" });
+  await expect(tree.getByRole("checkbox")).toHaveCount(0);
+
+  // Nothing picked: it says what to do.
+  await page.keyboard.press("Backspace");
+  await expect(status(page)).toContainText("Click a target in the list on the left first");
+
+  const oldRow = tree.locator("[data-series]", { hasText: "I can stick coils together." });
+  await oldRow.locator(".progress-row").click();
+  await page.keyboard.press("Backspace");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("I can stick coils together.");
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await page.keyboard.press("Backspace");
+  await expect(oldRow).toHaveCount(0);
+  await expect(series(page)).toHaveCount(2);
+  // Nov 30 held nothing else, so it goes; Dec 1 keeps its other counts.
+  await expect(page.locator(".progress-x")).toHaveText(["Dec 14 hands", "Dec 34 hands"]);
+  await page.keyboard.press(undoKey);
+  await expect(series(page)).toHaveCount(3);
+  await expect(page.locator(".progress-x")).toHaveCount(3);
+
+  // By level too, and with the row's ×.
+  await page.keyboard.press("l");
+  await oldRow.hover();
+  await oldRow.getByRole("button", { name: /Delete the hand counts/ }).click();
+  await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(oldRow).toHaveCount(0);
+  await expect(main(page)).toContainText("2 targets added together");
 });
 
 test("Progress: hover highlights a line; click keeps it (remembered); Esc lets go, then goes to the class overview", async ({ page }) => {
@@ -143,9 +171,6 @@ test("Progress: I adds graded work as squares on its due date; L for lines by le
   await expect(main(page)).toContainText("2 targets added together");
   const firstGot = page.locator('g[data-series="got"] .progress-dot title').first();
   await expect(firstGot).toHaveText("Got it · Dec 1 · 43% of the hands"); // 3 of 7
-  await page.getByRole("checkbox", { name: "I can roll an even coil." }).uncheck();
-  await expect(firstGot).toHaveText("Got it · Dec 1 · 33% of the hands"); // 1 of 3
-  await expect(main(page)).toContainText("1 target added together");
   await expect(page.getByRole("checkbox", { name: /Include graded work/ })).toBeDisabled();
   await page.keyboard.press("i");
   await expect(status(page)).toContainText("Graded work has no Got it / Almost / Not yet.");

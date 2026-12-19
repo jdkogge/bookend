@@ -3602,39 +3602,25 @@ select.flag-filter {
 .progress-group {
   font-weight: bold;
 }
-/* Every name in the tree starts at the same place: a tick box takes
-   the width of --tick, and rows without one are indented by it. */
-.progress-tree {
-  --tick: calc(1.25rem + var(--space-2)); /* a tick box (1.25rem) and the gap */
-}
-.progress-kids {
-  padding-left: 0;
-}
-.progress-tree > li > .progress-group,
-.progress-kids > li:not(:has(input)) {
-  padding-left: var(--tick);
-}
 .progress-tree > li > .progress-group {
   display: block;
 }
-/* A dash under the objective's tick box marks where each row starts. */
-.progress-kids > li:not(:has(input)) {
+/* A dash marks where each row starts. */
+.progress-kids > li {
   position: relative;
 }
-.progress-kids > li:not(:has(input))::before {
+.progress-kids > li::before {
   content: "–";
   content: "–" / "";
   position: absolute;
   left: 0;
-  width: 1.25rem;
-  text-align: center;
   color: var(--color-muted);
 }
 .progress-kids li {
   display: flex;
   gap: var(--space-2);
   align-items: baseline;
-  padding: 3px 0;
+  padding: 3px 0 3px 1rem;
 }
 .progress-kids li[data-series] {
   cursor: pointer;
@@ -3667,11 +3653,14 @@ select.flag-filter {
   align-items: baseline;
   padding: 2px 0;
 }
-.progress-checks .note-delete {
+.progress-checks .note-delete,
+.progress-kids .note-delete {
   position: static;
 }
 .progress-checks li:hover .note-delete,
-.progress-checks .note-delete:focus-visible {
+.progress-kids li:hover .note-delete,
+.progress-checks .note-delete:focus-visible,
+.progress-kids .note-delete:focus-visible {
   opacity: 1;
 }
 .progress-graded:has(input:disabled) {

@@ -3,11 +3,10 @@
 // checks are hand counts, never names.
 //
 // Two graph modes (PLANS-REWORK step 7):
-//   "criterion": tick objectives; each of their targets gets a line of
-//                Got it % (the share of hands that said Got it).
-//   "level":     tick targets; three lines (Got it / Almost / Not yet),
-//                each level's share of the hands, the ticked targets'
-//                hands added together.
+//   "criterion": each target gets a line of Got it % (the share of hands
+//                that said Got it).
+//   "level":     three lines (Got it / Almost / Not yet), each level's
+//                share of the hands, all the targets' hands added together.
 // Graded work can be added (mode "criterion" only): the class average on
 // each graded piece that counts toward a target (as in "By learning
 // target" on the Data tab), on its due date.

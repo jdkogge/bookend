@@ -56,7 +56,7 @@ import { confirmAction } from "../ui/confirm.js";
 import { flagMark } from "../ui/flag-mark.js";
 import { curveFor, curveWords, saveCurve } from "../data/grading.js";
 import { openCurveDialog } from "./parts/curve-dialog.js";
-import { deleteClassChecks, classChecksIn, notThereYet, checksForFolder, folderCheckTable, LOW_GOT, handsIn } from "../data/class-checks.js";
+import { deleteClassChecks, deleteTargetCounts, classChecksIn, notThereYet, checksForFolder, folderCheckTable, LOW_GOT, handsIn } from "../data/class-checks.js";
 import { progressFolders, folderProgress, levelLines, gradedByTarget, wellAndGrowing, LEVELS, DID_WELL } from "../data/progress.js";
 import { progressChart } from "../ui/progress-chart.js";
 import { taskKey as keyOf } from "../data/scores.js";
@@ -147,8 +147,8 @@ function createView(showDetail) {
   let checks = []; // this class's class checks in the period, newest first
   let folders = []; // folders this class was checked on in the period: [{ unit, checks }]
   // The Progress view's choices (setting "dataProgress"): include graded
-  // work, the folder shown, and per folder the graph mode, what's ticked
-  // off and the line kept highlighted.
+  // work, the folder shown, and per folder the graph mode and the line
+  // (or target) kept highlighted.
   let progress = { graded: false, unitId: null, folders: {} };
 
   // Only the newest load counts (two can overlap, and the older one
@@ -756,7 +756,7 @@ function createView(showDetail) {
   // ── Progress: class checks over time ─────
 
   const currentFolder = () => folders.find((f) => f.unit.id === progress.unitId) ?? folders[0] ?? null;
-  const folderState = (unitId) => ({ mode: "criterion", groupsOff: [], rowsOff: [], pinned: null, ...(progress.folders[unitId] ?? {}) });
+  const folderState = (unitId) => ({ mode: "criterion", pinned: null, ...(progress.folders[unitId] ?? {}) });
   function saveProgress(change = {}) {
     const folder = currentFolder();
     if (folder) progress.folders = { ...progress.folders, [folder.unit.id]: { ...folderState(folder.unit.id), ...change } };
@@ -771,11 +771,7 @@ function createView(showDetail) {
     if (!folder) return null;
     const fp = folderProgress(folder.checks, folder.unit, data.targets);
     const st = folderState(folder.unit.id);
-    const byKey = new Map(fp.rows.map((r) => [r.key, r]));
-    const shown =
-      st.mode === "level"
-        ? fp.rows.filter((r) => r.checked && !st.rowsOff.includes(r.key))
-        : fp.groups.filter((g) => !st.groupsOff.includes(g.id)).flatMap((g) => g.keys.map((k) => byKey.get(k)));
+    const shown = st.mode === "level" ? fp.rows.filter((r) => r.checked) : fp.rows;
     const graded =
       st.mode === "criterion" && progress.graded
         ? gradedByTarget(data, tasks, (t) => students.map((s) => grid.get(s.id).get(t.key)), (t) => itemName(t.item))
@@ -808,15 +804,17 @@ function createView(showDetail) {
     return { folder, fp, st, shown, series, dates, graded: (row) => gradedOf(row) };
   }
 
-  // The line kept highlighted, if it's still drawn.
+  // The line or target kept highlighted, if it's still there. (By level,
+  // a target has no line of its own but can still be picked in the tree.)
   const pinnedKey = () => {
     const m = progressModel();
-    return m?.series.some((s) => s.key === m.st.pinned) ? m.st.pinned : null;
+    return m?.series.some((s) => s.key === m.st.pinned) || m?.fp.rows.some((r) => r.checked && r.key === m.st.pinned) ? m.st.pinned : null;
   };
 
   // Bring one line forward (and its name in the tree and key); null = none.
   function highlight(key) {
-    main.querySelector(".progress-chart")?.classList.toggle("has-highlight", !!key);
+    const lines = [...main.querySelectorAll(".progress-chart [data-series]")];
+    main.querySelector(".progress-chart")?.classList.toggle("has-highlight", lines.some((l) => l.dataset.series === key));
     for (const root of [left, main]) for (const el of root.querySelectorAll("[data-series]")) el.classList.toggle("is-on", !!key && el.dataset.series === key);
   }
 
@@ -838,7 +836,7 @@ function createView(showDetail) {
     root.addEventListener("mouseleave", () => mode === "progress" && highlight(pinnedKey()));
     root.addEventListener("focusout", () => mode === "progress" && highlight(pinnedKey()));
     root.addEventListener("click", (e) => {
-      if (mode !== "progress" || e.target.closest("input, select")) return;
+      if (mode !== "progress" || e.target.closest("input, select, .note-delete")) return;
       const t = e.target.closest("[data-series]");
       if (t) pin(t.dataset.series);
     });
@@ -887,7 +885,8 @@ function createView(showDetail) {
   }
 
   // Left panel in the Progress view: folder, graph mode, the folder's
-  // Learning goals tree to tick, and Include graded work.
+  // Learning goals tree (click a target to pick it, ⌫ or its × to delete
+  // its hand counts), and Include graded work.
   function progressLeft() {
     const m = progressModel();
     if (!m) return null; // the main area says why
@@ -904,41 +903,32 @@ function createView(showDetail) {
     });
     const modeButton = (value, label) =>
       h("button", { type: "button", "aria-pressed": String(m.st.mode === value), onclick: () => m.st.mode !== value && toggleProgressMode() }, label);
-    const tick = (id, checked, onchange, ...label) => {
-      const box = h("input", { type: "checkbox", id, checked });
-      box.addEventListener("change", () => {
-        onchange(box.checked);
-        render();
-        document.getElementById(id)?.focus();
-      });
-      return h("label", { class: "progress-tick" }, box, ...label);
-    };
-    const toggleIn = (list, id, on) => (on ? list.filter((x) => x !== id) : [...list, id]);
     const byKey = new Map(m.fp.rows.map((r) => [r.key, r]));
     const tree = h(
       "ul",
-      { class: "plain-list progress-tree", "aria-label": level ? `Pick ${words().shorts}` : "Pick objectives" },
-      m.fp.groups.map((g, gi) => {
-        const name = g.text ?? `Other ${words().shorts}`;
-        return h(
+      { class: "plain-list progress-tree", "aria-label": "Learning goals" },
+      m.fp.groups.map((g) =>
+        h(
           "li",
           {},
-          level
-            ? h("span", { class: "progress-group" }, name)
-            : tick(`progress-g${gi}`, !m.st.groupsOff.includes(g.id), (on) => saveProgress({ groupsOff: toggleIn(m.st.groupsOff, g.id, on) }), h("span", { class: "progress-group" }, name)),
+          h("span", { class: "progress-group" }, g.text ?? `Other ${words().shorts}`),
           h(
             "ul",
             { class: "plain-list progress-kids" },
             g.keys.map((k) => {
               const row = byKey.get(k);
-              const ri = m.fp.rows.indexOf(row);
-              if (!level) return h("li", { "data-series": row.checked ? row.key : null }, h("span", { class: "progress-row" }, row.text), h("span", { class: "progress-letter small" }, row.checked ? row.letter : "not checked"));
-              if (!row.checked) return h("li", { class: "muted" }, h("span", { class: "progress-row" }, row.text), h("span", { class: "progress-letter small" }, "not checked"));
-              return h("li", {}, tick(`progress-r${ri}`, !m.st.rowsOff.includes(row.key), (on) => saveProgress({ rowsOff: toggleIn(m.st.rowsOff, row.key, on) }), row.text));
+              if (!row.checked) return h("li", { class: level ? "muted" : null }, h("span", { class: "progress-row" }, row.text), h("span", { class: "progress-letter small" }, "not checked"));
+              return h(
+                "li",
+                { "data-series": row.key },
+                h("span", { class: "progress-row" }, row.text),
+                level ? null : h("span", { class: "progress-letter small" }, row.letter),
+                h("button", { type: "button", class: "note-delete", title: "Delete its hand counts", "aria-label": `Delete the hand counts on ${row.text}`, onclick: () => deleteCounts(row) }, h("span", { "aria-hidden": "true" }, "×")),
+              );
             }),
           ),
-        );
-      }),
+        ),
+      ),
     );
     const gradedBox = h("input", { type: "checkbox", id: "data-progress-graded", checked: progress.graded && !level, disabled: level });
     gradedBox.addEventListener("change", () => {
@@ -953,9 +943,34 @@ function createView(showDetail) {
       h("h2", { class: "label" }, "Lines ", keyCaps("data-progress-mode")),
       h("div", { class: "progress-modes", role: "group", "aria-label": "Lines" }, modeButton("criterion", `By ${words().short}`), modeButton("level", "By level")),
       tree,
+      h("p", { class: "muted small progress-note" }, keyed(`Click a ${words().short}, then {key:data-progress-delete} to delete its hand counts.`)),
       h("label", { class: "progress-tick progress-graded" }, gradedBox, " Include graded work ", keyCaps("data-progress-graded")),
       checkList(m.folder),
     );
+  }
+
+  // ⌫: delete the picked line's hand counts (an old wording, say).
+  function deletePicked() {
+    if (mode !== "progress") return cantDo("Nothing to delete here. In the Progress view ({key:data-progress-mode}), click a line first.");
+    const m = progressModel();
+    if (!m) return cantDo("No class checks in this period, so there’s nothing to delete.");
+    const key = pinnedKey();
+    const row = m.fp.rows.find((r) => r.key === key);
+    if (!row) return cantDo(`Click a ${words().short} in the list on the left first, then press {key:data-progress-delete}.`);
+    if (!row.checked) return cantDo("This line is graded work only, so it has no hand counts to delete. Press {key:data-progress-graded} to leave graded work out.");
+    return deleteCounts(row);
+  }
+  async function deleteCounts(row) {
+    const folder = currentFolder();
+    const days = row.counts.filter(Boolean).length;
+    const ok = await confirmAction({
+      title: `Delete the hand counts on “${row.text}”?`,
+      message: `${classLabel(data.classes.find((k) => k.id === classId))} · ${unitName(folder.unit)} · ${period().label} · ${days} class ${days === 1 ? "check" : "checks"}. They leave this graph, the class overview and the folder’s cover. The ${words().short} itself and other ${words().shorts}’ counts stay. Undo brings them back.`,
+      confirmLabel: "Delete",
+    });
+    if (!ok) return;
+    await deleteTargetCounts(folder.checks.map((c) => c.id), row.key);
+    announce("Deleted the hand counts.");
   }
 
   // The folder's class checks, newest first, each with a × to take it off
@@ -1023,7 +1038,7 @@ function createView(showDetail) {
       return;
     }
     if (!m.series.some((s) => s.points.some((p) => p !== null) || s.marks.length)) {
-      fill(main, head, h("p", { class: "muted" }, level ? `Tick a ${words().short} on the left to draw it.` : "Tick an objective on the left to draw its lines."));
+      fill(main, head, h("p", { class: "muted" }, "No hands were counted in these class checks."));
       return;
     }
     const pinned = pinnedKey();
@@ -1060,7 +1075,7 @@ function createView(showDetail) {
         "p",
         { class: "muted small progress-note" },
         level
-          ? `Each line: that answer’s share of the hands on the ticked ${words().shorts}.`
+          ? `Each line: that answer’s share of the hands on all the ${words().shorts} together.`
           : `Got it %: the share of hands that said Got it. The dotted line is 50%. Click a line or its name to keep it highlighted.`,
         " Hand counts can be off: some students raise a hand twice or not at all.",
       ),
@@ -1069,7 +1084,7 @@ function createView(showDetail) {
   }
 
   // "What we did well" and "Where we're growing" (to show the class): the
-  // ticked targets by their newest Got it %.
+  // folder's targets by their newest Got it %.
   function progressLists(m) {
     const { well, growing } = wellAndGrowing(m.shown);
     const level = m.st.mode === "level";
@@ -1091,7 +1106,7 @@ function createView(showDetail) {
       { class: "progress-lists" },
       list("What we did well", well, `None at ${DID_WELL}% yet.`),
       list("Where we’re growing", growing, `None under ${LOW_GOT}%.`),
-      h("p", { class: "muted small progress-note" }, `From the newest check on each ${words().short} ticked. Did well: ${DID_WELL}% or more said Got it. Growing: under ${LOW_GOT}%.`),
+      h("p", { class: "muted small progress-note" }, `From the newest check on each ${words().short}. Did well: ${DID_WELL}% or more said Got it. Growing: under ${LOW_GOT}%.`),
     );
   }
 
@@ -1677,7 +1692,7 @@ function createView(showDetail) {
 
   // Esc: in the Progress view it first lets go of a highlighted line.
   const overview = () => (mode === "progress" && pinnedKey() ? pin(pinnedKey()) : select(null));
-  return { left, main, load, step, stepClass, stepTask, cycleView, printView, overview, openExport, openCurve, toggleProgressMode, toggleGraded };
+  return { left, main, load, step, stepClass, stepTask, cycleView, printView, overview, openExport, openCurve, toggleProgressMode, toggleGraded, deletePicked };
 }
 
 export const dataPage = {
@@ -1709,6 +1724,7 @@ export const dataPage = {
       rows: [
         { ids: ["data-progress-mode"], text: "Lines by target / by level" },
         { ids: ["data-progress-graded"], text: "Include graded work" },
+        { ids: ["data-progress-delete"], text: "Delete the hand counts on the line you clicked" },
       ],
     },
   ],
@@ -1719,6 +1735,7 @@ export const dataPage = {
     { id: "data-view", key: "v", label: "Class / Student / Assignment / Progress", description: "Switch between the class overview, a student, one assignment, and progress", run: () => view?.cycleView() },
     { id: "data-progress-mode", key: "l", description: "Progress: lines by target or by level", run: () => view?.toggleProgressMode(), toolbar: false },
     { id: "data-progress-graded", key: "i", description: "Progress: include graded work", run: () => view?.toggleGraded(), toolbar: false },
+    { id: "data-progress-delete", key: "Backspace", description: "Progress: delete the hand counts on the line you clicked", run: () => view?.deletePicked(), toolbar: false },
     { id: "data-prev-task", key: "ArrowLeft", description: "Previous classwork", run: () => view?.stepTask(-1), toolbar: false },
     { id: "data-next-task", key: "ArrowRight", description: "Next classwork", run: () => view?.stepTask(1), toolbar: false },
     { id: "data-up", key: "ArrowUp", description: "Previous student", run: () => view?.step(-1), toolbar: false, private: true },
