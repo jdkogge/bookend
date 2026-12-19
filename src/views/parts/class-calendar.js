@@ -7,9 +7,12 @@
 //     busy:  Map(date -> [labels])   from data/availability.js
 //     span:  dates the work would cover (e.g. a unit's class days)
 //     month: "2026-12" (the first of the two months shown)
+//     meets: which days can be chosen (normally teachesOn: not the sub
+//            days that push work later)
+//     words: what the outline, the • and a day without one mean
 
 import { h } from "../../ui/dom.js";
-import { addDays, formatRange, formatWithWeekday, weekday } from "../../data/dates.js";
+import { addDays, formatRange, formatWithWeekday, isWeekend, weekday } from "../../data/dates.js";
 import { isSchoolDay } from "../../data/schedule.js";
 import { teachesOn } from "../../data/scheduling.js";
 
@@ -23,18 +26,22 @@ export function addMonths(month, n) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
+// Every date of a month.
+export function monthDays(month) {
+  const days = [];
+  for (let d = `${month}-01`; monthOf(d) === month; d = addDays(d, 1)) days.push(d);
+  return days;
+}
+
+const WORDS = { span: "this work", busy: "has work", none: "Nothing planned" };
+
 function monthName(month) {
   const [y, m] = month.split("-").map(Number);
   return new Date(y, m - 1, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
 }
 
-function monthGrid({ classId, schedule, busy, span, month, onPick }) {
-  const first = `${month}-01`;
-  const days = [];
-  for (let d = first; monthOf(d) === month; d = addDays(d, 1)) {
-    const wd = weekday(d); // 0 = Sunday
-    if (wd !== 0 && wd !== 6) days.push(d);
-  }
+function monthGrid({ classId, schedule, busy, span, month, meets, words, onPick }) {
+  const days = monthDays(month).filter((d) => !isWeekend(d));
   // Blank cells before the first weekday (Monday = column 1).
   const lead = (weekday(days[0]) + 6) % 7;
   const cells = [];
@@ -46,10 +53,10 @@ function monthGrid({ classId, schedule, busy, span, month, onPick }) {
     if (!isSchoolDay(d, schedule.closed)) {
       const why = schedule.closed.get(d) ?? "No school";
       cells.push(h("span", { class: "cc-day cc-closed", title: why }, String(n), h("span", { class: "visually-hidden" }, `, ${why}`)));
-    } else if (!teachesOn(classId, d, schedule)) {
+    } else if (!meets(classId, d, schedule)) {
       cells.push(h("span", { class: "cc-day cc-off", title: "Doesn’t meet" }, String(n)));
     } else {
-      const what = work.length ? work.join(", ") : "Nothing planned";
+      const what = work.length ? work.join(", ") : words.none;
       cells.push(
         h(
           "button",
@@ -75,9 +82,9 @@ function monthGrid({ classId, schedule, busy, span, month, onPick }) {
   );
 }
 
-export function classCalendar({ classId, schedule, busy, span = [], month, onPick, onMonth }) {
+export function classCalendar({ classId, schedule, busy, span = [], month, meets = teachesOn, words = WORDS, onPick, onMonth }) {
   const spanSet = new Set(span);
-  const opts = { classId, schedule, busy, span: spanSet, onPick };
+  const opts = { classId, schedule, busy, span: spanSet, meets, words, onPick };
   return h(
     "div",
     { class: "class-calendar" },
@@ -92,9 +99,9 @@ export function classCalendar({ classId, schedule, busy, span = [], month, onPic
         h("span", { class: "cc-key cc-meets", "aria-hidden": "true" }, "12"),
         " meets  ",
         h("span", { class: "cc-key cc-meets cc-span", "aria-hidden": "true" }, "12"),
-        " this work  ",
+        ` ${words.span}  `,
         h("span", { class: "cc-key cc-off", "aria-hidden": "true" }, "12"),
-        " no class  • has work",
+        ` no class  • ${words.busy}`,
       ),
     ),
     h("div", { class: "cc-months" }, monthGrid({ ...opts, month }), monthGrid({ ...opts, month: addMonths(month, 1) })),

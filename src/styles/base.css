@@ -1550,6 +1550,23 @@ textarea {
   color: var(--color-text);
 }
 
+.go-to-dialog {
+  width: min(44rem, calc(100vw - 2 * var(--space-3)));
+}
+.go-to-top,
+.go-to-runs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.go-to-top {
+  margin-bottom: var(--space-2);
+}
+.go-to-dialog .dialog-actions {
+  margin-top: var(--space-2);
+}
+
 .schedule-dialog {
   width: min(64rem, calc(100vw - 2 * var(--space-3)));
 }

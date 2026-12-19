@@ -68,7 +68,7 @@ The whole class from top to bottom, one block per section, sized by its minutes.
 
 ## The script
 @ .workspace-center
-What happens in this class, step by step: what you say, cues, checks for understanding, jobs. {key:teach-add-step} adds a step, {key:teach-edit} changes the selected one, {key:teach-longer} and {key:teach-shorter} change its minutes. It belongs to this class's folder day, so it comes back the next time you teach it. {key:teach-copy} copies it to your other classes; {key:teach-print} prints it, makes slides, or prints a slip for this class.
+What happens in this class, step by step: what you say, cues, checks for understanding, jobs. {key:teach-add-step} adds a step, {key:teach-edit} changes the selected one, {key:teach-longer} and {key:teach-shorter} change its minutes. It belongs to this class's folder day, so it comes back the next time you teach it. {key:teach-go-to} goes to any class and day, past or far ahead. {key:teach-copy} copies it to your other classes; {key:teach-print} prints it, makes slides, or prints a slip for this class.
 
 ## Getting ready
 @ .side-panel-right

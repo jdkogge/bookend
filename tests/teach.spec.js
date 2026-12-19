@@ -512,3 +512,65 @@ test("Adding lines at the bottom of the script keeps the line being typed on scr
     expect(await line.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThan(0);
   }
 });
+
+// Saturday Dec 19, 2026, between rotations: 3A met Nov 30 – Dec 18, 4B
+// meets Jan 5 – 22, and 3A again Apr 5 – 23.
+async function rotations(page, { later = true } = {}) {
+  await page.clock.install({ time: new Date("2026-12-19T09:00:00") });
+  await page.goto("/#/calendar");
+  await page.evaluate(async (later) => {
+    const c = await import("/src/data/classes.js");
+    const sch = await import("/src/data/schedule.js");
+    const sc = await import("/src/data/scripts.js");
+    await sch.saveScheduleSettings({ kind: "rotations", yearStart: "2026-08-24", yearEnd: "2027-06-11" });
+    const p1 = await sch.savePeriod({ name: "Period 1", start: "08:00", end: "08:46" });
+    const a = await c.saveClass({ name: "3A", grade: "3" });
+    const b = await c.saveClass({ name: "4B", grade: "4" });
+    const ga = await sch.saveGroup({ name: "A", slots: [{ periodId: p1.id, classId: a.id }] });
+    const gb = await sch.saveGroup({ name: "B", slots: [{ periodId: p1.id, classId: b.id }] });
+    await sch.saveRotation({ number: 1, start: "2026-11-30", end: "2026-12-18", groupId: ga.id });
+    if (later) {
+      await sch.saveRotation({ number: 2, start: "2027-01-05", end: "2027-01-22", groupId: gb.id });
+      await sch.saveRotation({ number: 3, start: "2027-04-05", end: "2027-04-23", groupId: ga.id });
+    }
+    await sc.saveScript({ ...sc.newScript(a.id, "2026-12-17", []), title: "Glaze day", sections: [sc.newSection("Glazing", [sc.newStep(5, [sc.newLine("do", "Glaze")])])] });
+  }, later);
+  await openPage(page, "teach");
+}
+
+test("Go to… reaches last rotation's classes and days far ahead when no class meets today", async ({ page }) => {
+  await rotations(page);
+  await expect(page.locator(".t-sub")).toContainText("4B");
+  await expect(page.locator(".t-sub")).toContainText("Jan 5");
+
+  // Back: last rotation's class, with its script.
+  await page.keyboard.press("Shift+G");
+  const dialog = page.getByRole("dialog", { name: "Go to a class’s day" });
+  await dialog.getByLabel("Class").selectOption("3A");
+  await dialog.getByRole("button", { name: /Dec 17, Glaze day/ }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".t-sub")).toContainText("3A");
+  await expect(page.getByRole("heading", { name: "Glazing" })).toBeVisible();
+
+  // Far ahead: April, where a script can be started.
+  await page.getByRole("button", { name: /^Go to…/ }).click();
+  await dialog.getByRole("button", { name: /^Apr 5/ }).click();
+  await dialog.getByRole("button", { name: /Apr 6, No script yet/ }).click();
+  await expect(page.locator(".t-sub")).toContainText("Apr 6");
+  await page.keyboard.press("Shift+A");
+  await page.keyboard.type("Pinch pots");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("heading", { name: "Pinch pots" })).toBeVisible();
+
+  // The day now has a dot, and Escape goes nowhere.
+  await page.keyboard.press("Shift+G");
+  await expect(dialog.getByRole("button", { name: /Apr 6, Untitled day, chosen/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".t-sub")).toContainText("Apr 6");
+});
+
+test("With no class ahead, Teach opens on the last day one met", async ({ page }) => {
+  await rotations(page, { later: false });
+  await expect(page.locator(".t-sub")).toContainText("3A");
+  await expect(page.locator(".t-sub")).toContainText("Dec 18");
+});

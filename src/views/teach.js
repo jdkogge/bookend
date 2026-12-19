@@ -25,7 +25,7 @@
 // Student view: only the agenda, big.
 //
 // Keys: ←/→ previous/next class today · Shift+←/→ this class's other
-//       meetings · N now · ↑/↓ step, Shift+↑/↓ section · Enter change it
+//       meetings · Shift+G go to any class and day · N now · ↑/↓ step, Shift+↑/↓ section · Enter change it
 //       (Esc done) · A new step, Shift+A new section · = longer, - shorter
 //       (later blocks move), + longer, cutting into the next block ·
 //       Alt+↑/↓ move · Backspace delete · ⌘C / ⌘V (Ctrl on Windows) copy
@@ -45,6 +45,7 @@ import { addToFolder } from "../data/fold-materials.js";
 import { chooseTeachPrint, printScript } from "./parts/teach-print.js";
 import { allSlipsForDay, slipLabel, sheetsFor, printSlips } from "./parts/slips.js";
 import { openSlides } from "./parts/slides.js";
+import { openGoToDay } from "./parts/go-to-day.js";
 import { confirmAction } from "../ui/confirm.js";
 import { isSchoolDay } from "../data/schedule.js";
 import { classLabel } from "../data/classes.js";
@@ -292,9 +293,27 @@ function createView(showDetail, setPanels) {
     for (let i = 0; i < 30 && !isSchoolDay(d, ctx.schedule.closed); i++) d = addDays(d, direction);
     return isSchoolDay(d, ctx.schedule.closed) ? d : from;
   }
+  // The first day after (or before) `from` that any of these classes meets
+  // (ids: a Set, or null for every class), about a year out; or null.
+  function findMeeting(from, direction, ids = null) {
+    for (let i = 1; i <= 400; i += 40) {
+      const dates = Array.from({ length: 40 }, (_, k) => addDays(from, (i + k) * direction));
+      const found = dayEntries(dates, { ...ctx, onlyClassIds: ids });
+      const day = dates.find((d) => isSchoolDay(d, ctx.schedule.closed) && found.get(d)?.length);
+      if (day) return day;
+    }
+    return null;
+  }
+  // The day to open on: today if a class meets, else the next day one
+  // does, else (after the last day of school) the last day one did.
+  function openingDay() {
+    const today = todayIso();
+    if (isSchoolDay(today, ctx.schedule.closed) && classDaysOn(today).length) return today;
+    return findMeeting(today, 1) ?? findMeeting(today, -1) ?? schoolDay(today, 1);
+  }
   function pickClass(d) {
     const list = classDaysOn(d);
-    if (!list.length) return classId;
+    if (!list.length) return classId ?? ctx.classes[0]?.id ?? null;
     const now = d === todayIso() ? classNow(list) : null;
     if (now) return now.classId;
     return list.some((c) => c.classId === classId) ? classId : list[0].classId;
@@ -311,7 +330,7 @@ function createView(showDetail, setPanels) {
   // ── Moving around ──────────────────────
   function stepClass(direction) {
     const list = classDaysOn(date);
-    if (!list.length) return cantDo(`No classes meet ${dayWords(date)}. {key:teach-next-meeting} goes to this class’s next meeting.`);
+    if (!list.length) return cantDo(`No classes meet ${dayWords(date)}. {key:teach-go-to} goes to any class and day.`);
     const i = list.findIndex((c) => c.classId === classId);
     const next = i < 0 ? list[direction > 0 ? 0 : list.length - 1] : list[i + direction];
     if (!next) return cantDo(`That’s the ${direction < 0 ? "first" : "last"} class ${dayWords(date)}. {key:teach-${direction < 0 ? "prev" : "next"}-meeting} goes to this class’s ${direction < 0 ? "previous" : "next"} meeting.`);
@@ -319,13 +338,30 @@ function createView(showDetail, setPanels) {
   }
   function stepMeeting(direction) {
     if (!classOf(classId)) return cantDo("No class to follow yet. Add classes and a schedule in Setup.");
-    const dates = [];
-    for (let i = 1; i <= 180; i++) dates.push(addDays(date, i * direction));
-    const found = dayEntries(dates, { ...ctx, onlyClassIds: new Set([classId]) });
-    const next = dates.find((d) => isSchoolDay(d, ctx.schedule.closed) && found.get(d)?.length);
-    if (!next) return cantDo(`${className(classId)} has no ${direction < 0 ? "earlier" : "later"} meeting in the next six months.`);
+    const next = findMeeting(date, direction, new Set([classId]));
+    if (!next) return cantDo(`${className(classId)} has no ${direction < 0 ? "earlier" : "later"} meeting. {key:teach-go-to} goes to another class.`);
     announce(`${className(classId)} · ${formatWithWeekday(next)}`);
     goToClass(classId, next);
+  }
+  // Any class, any day: last rotation's classes, or one months ahead.
+  async function goToDay() {
+    if (!ctx.classes.length) return cantDo("No classes yet. Add classes and a schedule in Setup.");
+    finishEditing();
+    const spot = await openGoToDay({
+      classes: ctx.classes,
+      schedule: ctx.schedule,
+      classId: classOf(classId) ? classId : ctx.classes[0].id,
+      date,
+      scriptsFor: (id, dates) => {
+        const ready = new Map();
+        for (const [d, [entry]] of dayEntries(dates, { ...ctx, onlyClassIds: new Set([id]) })) {
+          const script = entry ? findScript(scripts, id, d, entry.units) : null;
+          if (script?.sections.length) ready.set(d, [script.title || "Untitled day"]);
+        }
+        return ready;
+      },
+    });
+    if (spot) goToClass(spot.classId, spot.date);
   }
   function goNow() {
     const today = todayIso();
@@ -919,6 +955,8 @@ function createView(showDetail, setPanels) {
               ` · ${u ? `${unitName(u.unit)}, day ${u.day} of ${u.total}` : "this date only"}`,
             )
           : null,
+        " ",
+        h("button", { type: "button", class: "small-button", title: "Any class, any day", onclick: () => goToDay() }, "Go to… ", keyed("{key:teach-go-to}")),
       ),
     );
   }
@@ -928,7 +966,7 @@ function createView(showDetail, setPanels) {
     if (!ctx.classes.length) return h("p", {}, "Add classes and a schedule in Setup to see them here.");
     if (!classOf(classId)) return h("p", { class: "muted" }, `No classes meet ${dayWords(date)}.`);
     if (closed) return h("p", { class: "muted" }, `No school: ${closed}`);
-    if (!c) return h("p", { class: "muted" }, keyed(`${className(classId)} doesn’t meet ${dayWords(date)}. {key:teach-next-meeting} goes to its next meeting.`));
+    if (!c) return h("p", { class: "muted" }, keyed(`${className(classId)} doesn’t meet ${dayWords(date)}. {key:teach-next-meeting} goes to its next meeting; {key:teach-go-to} to any class and day.`));
     if (!L.length) return emptyDay(c);
     const start = c.period ? toMinutes(c.period.start) : null;
     const at = (min) => (start == null ? `${min}′` : clockText(start + min));
@@ -1434,7 +1472,7 @@ function createView(showDetail, setPanels) {
       first = false;
       if (pending) ({ classId, date } = pending);
       else {
-        date = schoolDay(todayIso(), 1);
+        date = openingDay();
         classId = pickClass(date);
       }
       pending = null;
@@ -1465,6 +1503,7 @@ function createView(showDetail, setPanels) {
   const actions = {
     stepClass,
     stepMeeting,
+    goToDay,
     goNow,
     moveSel,
     moveSection,
@@ -1502,6 +1541,7 @@ export const teachPage = {
       rows: [
         { ids: ["teach-prev-class", "teach-next-class"], text: "Previous / next class today" },
         { ids: ["teach-prev-meeting", "teach-next-meeting"], text: "This class’s previous / next meeting" },
+        { ids: ["teach-go-to"], text: "Go to any class and day (past rotations, or far ahead)" },
         { ids: ["teach-now"], text: "The class going on now" },
         { ids: ["teach-prev-step", "teach-next-step"], text: "Previous / next step" },
         { ids: ["teach-prev-section", "teach-next-section"], text: "Previous / next section" },
@@ -1530,6 +1570,7 @@ export const teachPage = {
     { id: "teach-next-class", key: "ArrowRight", label: "Class ›", description: "Next class today", run: () => view?.stepClass(1) },
     { id: "teach-prev-meeting", key: "Shift+ArrowLeft", label: "‹ Meeting", description: "This class’s previous meeting", run: () => view?.stepMeeting(-1) },
     { id: "teach-next-meeting", key: "Shift+ArrowRight", label: "Meeting ›", description: "This class’s next meeting", run: () => view?.stepMeeting(1) },
+    { id: "teach-go-to", key: "Shift+G", label: "Go to…", description: "Go to any class and day", run: () => view?.goToDay(), toolbar: false },
     { id: "teach-now", key: "n", label: "Now", description: "The class going on now", run: () => view?.goNow() },
     { id: "teach-add-step", key: "a", label: "+ Step", description: "New step after the selected one", run: () => view?.addStep(), private: true },
     { id: "teach-add-section", key: "Shift+A", label: "+ Section", description: "New section", run: () => view?.addSection(), private: true },
