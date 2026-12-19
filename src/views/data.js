@@ -27,7 +27,7 @@ import { classLabel } from "../data/classes.js";
 import { itemName, unitName } from "../data/classwork.js";
 import { itemScoring } from "../data/scores.js";
 import { categoryScores, categoriesUsed } from "../data/categories.js";
-import { formatShort, formatLong } from "../data/dates.js";
+import { formatShort, formatWithWeekday, formatLong } from "../data/dates.js";
 import {
   loadGradeData,
   periodChoices,
@@ -52,10 +52,11 @@ import { buildGradebook, downloadCsv } from "../data/gradebook-export.js";
 import { inPeriod } from "../data/insights.js";
 import { todayIso } from "../data/dates.js";
 import { announce, cantDo } from "../ui/toolbar.js";
+import { confirmAction } from "../ui/confirm.js";
 import { flagMark } from "../ui/flag-mark.js";
 import { curveFor, curveWords, saveCurve } from "../data/grading.js";
 import { openCurveDialog } from "./parts/curve-dialog.js";
-import { classChecksIn, notThereYet, checksForFolder, folderCheckTable, LOW_GOT, handsIn } from "../data/class-checks.js";
+import { deleteClassChecks, classChecksIn, notThereYet, checksForFolder, folderCheckTable, LOW_GOT, handsIn } from "../data/class-checks.js";
 import { progressFolders, folderProgress, levelLines, gradedByTarget, wellAndGrowing, LEVELS, DID_WELL } from "../data/progress.js";
 import { progressChart } from "../ui/progress-chart.js";
 import { taskKey as keyOf } from "../data/scores.js";
@@ -953,7 +954,41 @@ function createView(showDetail) {
       h("div", { class: "progress-modes", role: "group", "aria-label": "Lines" }, modeButton("criterion", `By ${words().short}`), modeButton("level", "By level")),
       tree,
       h("label", { class: "progress-tick progress-graded" }, gradedBox, " Include graded work ", keyCaps("data-progress-graded")),
+      checkList(m.folder),
     );
+  }
+
+  // The folder's class checks, newest first, each with a × to take it off
+  // the graph for good (an old try-out, say).
+  function checkList(folder) {
+    const dates = [...new Set(folder.checks.map((c) => c.date))].sort().reverse();
+    return [
+      h("h2", { class: "label" }, "Class checks"),
+      h(
+        "ul",
+        { class: "plain-list progress-checks", "aria-label": "Class checks" },
+        dates.map((date) =>
+          h(
+            "li",
+            {},
+            h("span", { class: "num" }, formatWithWeekday(date)),
+            h("button", { type: "button", class: "note-delete", title: "Delete", "aria-label": `Delete the class check on ${formatShort(date)}`, onclick: () => deleteChecks(folder, [date]) }, h("span", { "aria-hidden": "true" }, "×")),
+          ),
+        ),
+      ),
+      dates.length > 1 ? h("button", { type: "button", class: "small-button", onclick: () => deleteChecks(folder, dates) }, `Delete all ${dates.length}…`) : null,
+    ];
+  }
+  async function deleteChecks(folder, dates) {
+    const what = dates.length === 1 ? `the class check on ${formatShort(dates[0])}` : `${dates.length} class checks`;
+    const ok = await confirmAction({
+      title: `Delete ${what}?`,
+      message: `${classLabel(data.classes.find((k) => k.id === classId))} · ${unitName(folder.unit)}${dates.length > 1 ? ` · ${period().label}` : ""}. The hand counts leave this graph, the class overview and the folder’s cover. Undo brings them back.`,
+      confirmLabel: "Delete",
+    });
+    if (!ok) return;
+    await deleteClassChecks(folder.checks.filter((c) => dates.includes(c.date)).map((c) => c.id));
+    announce(`Deleted ${what}.`);
   }
 
   function renderProgress(klass) {

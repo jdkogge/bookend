@@ -38,6 +38,7 @@
 import { getAll, get, put, remove, write, newId } from "./db.js";
 import { removeScansWhere } from "./scans.js";
 import { removeChecksWhere } from "./class-checks.js";
+import { deleteToTrash, TRASH_STORE } from "./trash.js";
 import { foldItemMaterials } from "./fold-materials.js";
 
 export const ITEM_TYPES = [
@@ -366,29 +367,43 @@ export const hideTarget = (t) => put("targets", { ...t, retired: true }, { label
 
 // ── Several at once ────────────────────────
 
-// Delete several classwork items (and where they were scheduled) in one step.
+const DELETE_STORES = ["units", "assignments", "scheduled", "submissions", "scans", "scanFiles", "classChecks", "scripts", TRASH_STORE];
+
+// Delete several classwork items (and where they were scheduled) in one
+// step. Each goes to Recently deleted (trash.js).
 export async function deleteItems(ids) {
-  await write(["assignments", "scheduled", "submissions", "scans", "scanFiles", "classChecks"], async (tx) => {
-    for (const id of ids) await tx.objectStore("assignments").delete(id);
-    await removePlacements(tx, { itemIds: ids });
-    await removeSubmissions(tx, ids);
+  await write(DELETE_STORES, async (tx) => {
+    for (const id of ids) {
+      const item = await tx.objectStore("assignments").get(id);
+      if (!item) continue;
+      await deleteToTrash(tx, { kind: "item", title: itemName(item) }, async (t) => {
+        await t.objectStore("assignments").delete(id);
+        await removePlacements(t, { itemIds: [id] });
+        await removeSubmissions(t, [id]);
+      });
+    }
   }, { label: `Delete ${ids.length === 1 ? "classwork" : `${ids.length} classwork items`}` });
 }
 
 // Delete several units (with their classwork and schedules) in one step.
+// Each goes to Recently deleted (trash.js).
 export async function deleteUnits(ids) {
-  await write(["units", "assignments", "scheduled", "submissions", "scans", "scanFiles", "classChecks", "scripts"], async (tx) => {
-    const scripts = tx.objectStore("scripts");
-    for (const s of await scripts.getAll()) if (ids.includes(s.unitId)) await scripts.delete(s.id);
-    await removeChecksWhere(tx, (c) => ids.includes(c.unitId)); // the folder's class checks
-    const items = tx.objectStore("assignments");
+  await write(DELETE_STORES, async (tx) => {
     for (const unitId of ids) {
-      const itemIds = await items.index("unitId").getAllKeys(unitId);
-      await removeSubmissions(tx, itemIds);
-      for (const key of itemIds) await items.delete(key);
-      await tx.objectStore("units").delete(unitId);
+      const unit = await tx.objectStore("units").get(unitId);
+      if (!unit) continue;
+      await deleteToTrash(tx, { kind: "unit", title: unitName(unit) }, async (t) => {
+        await t.objectStore("units").delete(unitId);
+        const items = t.objectStore("assignments");
+        const itemIds = await items.index("unitId").getAllKeys(unitId);
+        for (const key of itemIds) await items.delete(key);
+        await removePlacements(t, { unitIds: [unitId], itemIds });
+        await removeSubmissions(t, itemIds);
+        await removeChecksWhere(t, (c) => c.unitId === unitId); // the folder's class checks
+        const scripts = t.objectStore("scripts");
+        for (const s of await scripts.getAll()) if (s.unitId === unitId) await scripts.delete(s.id);
+      });
     }
-    await removePlacements(tx, { unitIds: ids });
   }, { label: `Delete ${ids.length === 1 ? "folder" : `${ids.length} folders`}` });
 }
 

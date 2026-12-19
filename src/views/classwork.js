@@ -77,10 +77,11 @@ import { beforeUndo } from "../data/undo.js";
 import { openPickDialog } from "../ui/pick-dialog.js";
 import { SLIP_TYPES, slipFor, printSlips } from "./parts/slips.js";
 import { goalsFor, hasGoals, printGoals } from "./parts/goals-print.js";
+import { listTrash, restoreFromTrash, deleteForGood, daysLeft, TRASH_DAYS } from "../data/trash.js";
 import { openSmartFolderDialog } from "./parts/smart-folder-dialog.js";
 import { todayIso } from "../data/dates.js";
 import { openUnitGuide, openItemGuide, guidesOn } from "./parts/guides.js";
-import { listFolders, saveFolder, deleteFolder, addToFolder, removeFromFolder, moveFolder, sortFolders, ruleFields, matchesRules, contentsOf, LIBRARY, EVERYTHING } from "../data/folders.js";
+import { listFolders, saveFolder, deleteFolder, addToFolder, removeFromFolder, moveFolder, sortFolders, ruleFields, matchesRules, contentsOf, LIBRARY, EVERYTHING, RECENTLY_DELETED } from "../data/folders.js";
 import { classLabel } from "../data/classes.js";
 import { listLabels, toggleLabel } from "../data/labels.js";
 import { loadCategories, categoryName } from "../data/categories.js";
@@ -118,6 +119,7 @@ document.addEventListener("pointerdown", () => (lastInputWasKey = false), true);
 // classwork not in a folder. level: "shelf", "cover", "open" or "page"; without
 // one (older saves, and new work) what's named is open.
 const SELECTION = "classworkSelection";
+const KEPT = `It stays on the Recently deleted shelf for ${TRASH_DAYS} days, where you can restore it.`;
 
 async function defaultGrade() {
   return (await currentClass(await listClasses()))?.grade ?? "";
@@ -210,6 +212,7 @@ function createView(showDetail, setPanels) {
   // folder, or a smart folder), narrow it with the filter
   // bar, and the units and classwork it holds are listed below.
   let folders = [];
+  let trash = []; // Recently deleted, newest first (data/trash.js)
   let allItems = []; // every classwork item, for looking inside units
   // The selected view or folder; null = nothing selected (everything shows).
   let sourceId = null;
@@ -274,7 +277,7 @@ function createView(showDetail, setPanels) {
     ];
   }
 
-  const sources = () => [...LIBRARY, ...folders];
+  const sources = () => [...LIBRARY, ...folders, RECENTLY_DELETED];
   const currentSource = () => sources().find((x) => x.id === sourceId) ?? EVERYTHING;
   const isUserFolder = (x) => Boolean(x?.kind);
 
@@ -553,6 +556,7 @@ function createView(showDetail, setPanels) {
   // A shelf's count: its folders (a copy listed with its master isn't
   // counted again) and its classwork, but not All folders' loose classwork.
   function countOf(x, all, fields) {
+    if (x.id === RECENTLY_DELETED.id) return trash.length;
     const shown = listed(x, all, fields);
     const ids = new Set(shown.map((t) => t.record.id));
     return shown.filter((t) => {
@@ -583,7 +587,7 @@ function createView(showDetail, setPanels) {
             }
           },
           // Double-click: edit (rename, rules). All folders can't change.
-          ondblclick: () => (isUserFolder(x) ? editFolder(x) : cantDo("All folders is built in, so it can’t be edited. + Smart shelf makes a shelf that fills itself the way you choose.")),
+          ondblclick: () => (isUserFolder(x) ? editFolder(x) : x.id === RECENTLY_DELETED.id ? cantDo("Recently deleted is built in, so it can’t be edited.") : cantDo("All folders is built in, so it can’t be edited. + Smart shelf makes a shelf that fills itself the way you choose.")),
         },
         h("span", { class: "folder-name" }, sourceMark(x), x.name),
         h("span", { class: "muted num" }, String(count(x))),
@@ -630,6 +634,8 @@ function createView(showDetail, setPanels) {
         LIBRARY.map((x) => row(x)),
         sortFolders(folders).map((f) => row(f)),
         h("li", { class: "shelf-add" }, h("button", { type: "button", class: "add-line", onclick: () => newFolder("folder") }, "+ New shelf"), h("button", { type: "button", class: "add-line", onclick: () => newFolder("smart") }, "+ Smart shelf")),
+        // Only when there's something in it (or it's open).
+        trash.length || sourceId === RECENTLY_DELETED.id ? row(RECENTLY_DELETED) : null,
       ),
       folders.length ? null : h("p", { class: "muted small plans-left-hint" }, "Drag folders onto a shelf to sort them (a folder can sit on several). A ◇ smart shelf fills itself, by grade, standard and more."),
     );
@@ -798,7 +804,7 @@ function createView(showDetail, setPanels) {
       section(looseOnly ? "Not in a folder" : "Classwork", "classwork-list", shownWork, workButton),
       shownUnits.length || shownWork.length
         ? null
-        : h("p", { class: "muted small" }, filtered ? "Nothing matches." : currentSource().kind === "folder" ? keyed("This shelf is empty. Drag folders onto it, or select them and press {key:classwork-add-to-folder}.") : "Nothing here yet."),
+        : h("p", { class: "muted small" }, currentSource().id === RECENTLY_DELETED.id ? "Listed in the middle, to restore." : filtered ? "Nothing matches." : currentSource().kind === "folder" ? keyed("This shelf is empty. Drag folders onto it, or select them and press {key:classwork-add-to-folder}.") : "Nothing here yet."),
     );
     if (hadFocus) restoreFocus(lists, listSel);
     if (level === "shelf") renderShelf();
@@ -928,7 +934,7 @@ function createView(showDetail, setPanels) {
     if (itemIds.length) parts.push(`${itemIds.length} classwork`);
     const ok = await confirmAction({
       title: `Delete ${parts.join(" and ")}?`,
-      message: [unitIds.length ? `A folder’s classwork is deleted with it. ${words().Many} stay in your library.` : "This can’t be undone, except by importing a backup."],
+      message: [unitIds.length ? `A folder’s classwork is deleted with it. ${words().Many} stay in your library.` : null, KEPT].filter(Boolean),
       confirmLabel: "Delete",
     });
     if (!ok) return;
@@ -1661,6 +1667,7 @@ function createView(showDetail, setPanels) {
   function renderShelf() {
     if (!shelfGrid || level !== "shelf") return;
     renderPath();
+    if (currentSource().id === RECENTLY_DELETED.id) return renderTrash();
     const { units: shownUnits, work } = shelfShown;
     const masters = shownUnits.filter((t) => !nestedUnder(t));
     const copiesCount = (t) => shownUnits.filter((c) => nestedUnder(c) === t.record.id).length;
@@ -1747,6 +1754,52 @@ function createView(showDetail, setPanels) {
       loose,
     );
     if (hadFocus) shelfGrid.querySelector(`[data-id="${CSS.escape(hadFocus)}"]`)?.focus();
+  }
+
+  // Recently deleted, in place of the shelf's folders: what was deleted,
+  // how long it stays, and Restore.
+  function renderTrash() {
+    const count = (n, one, many) => (n ? `${n} ${n === 1 ? one : many}` : null);
+    const row = (entry) => {
+      const has = (store) => entry.records.filter((x) => x.store === store).length;
+      const left = daysLeft(entry);
+      const what = [
+        entry.kind === "unit" ? "Folder" : "Classwork",
+        entry.kind === "unit" ? count(has("assignments"), "piece of classwork", "pieces of classwork") : null,
+        count(has("submissions"), "grade", "grades"),
+        count(has("scans"), "set of scans", "sets of scans"),
+        `${left} ${left === 1 ? "day" : "days"} left`,
+      ].filter(Boolean);
+      return h(
+        "li",
+        {},
+        h("span", {}, entry.title, h("span", { class: "muted small num" }, ` · ${what.join(" · ")}`)),
+        h("button", { type: "button", class: "small-button", "aria-label": `Restore ${entry.title}`, onclick: () => restoreDeleted(entry) }, "Restore"),
+        h("button", { type: "button", class: "note-delete", title: "Delete for good", "aria-label": `Delete ${entry.title} for good`, onclick: () => deleteTrash([entry]) }, h("span", { "aria-hidden": "true" }, "×")),
+      );
+    };
+    fill(
+      shelfGrid,
+      h("p", { class: "muted small" }, `Deleted folders and classwork stay here ${TRASH_DAYS} days, with their schedule, grades and scans, then they’re gone for good.`),
+      trash.length ? h("ul", { class: "plain-list trash-list", "aria-label": "Recently deleted" }, trash.map(row)) : h("p", { class: "muted" }, "Nothing deleted recently."),
+      trash.length > 1 ? h("button", { type: "button", onclick: () => deleteTrash(trash) }, "Delete all for good…") : null,
+    );
+  }
+  async function restoreDeleted(entry) {
+    const back = await restoreFromTrash(entry.id);
+    if (!back) return;
+    announce(`Restored ${entry.title}.${back.folderGone ? " Its folder is gone, so it’s under Not in a folder." : ""}`);
+  }
+  async function deleteTrash(entries) {
+    const what = entries.length === 1 ? entries[0].title : `all ${entries.length}`;
+    const ok = await confirmAction({
+      title: `Delete ${what} for good?`,
+      message: ["Grades and scans that went with it can’t be restored after this, except with Undo right away or from a backup."],
+      confirmLabel: "Delete for good",
+    });
+    if (!ok) return;
+    await deleteForGood(entries.map((e) => e.id));
+    announce(`Deleted ${what} for good.`);
   }
 
   // ── The cover: the folder's info written on it ──
@@ -2500,7 +2553,7 @@ function createView(showDetail, setPanels) {
     const name = one ? itemName(one) : `${ids.length} items`;
     const ok = await confirmAction({
       title: `Delete ${name}?`,
-      message: [`This removes ${one ? "it" : "them"} from the ${unit ? `folder for good (Undo brings ${one ? "it" : "them"} back).` : "classwork list."}`],
+      message: [`This removes ${one ? "it" : "them"} from the ${unit ? "folder." : "classwork list."}`, KEPT],
       confirmLabel: "Delete",
     });
     if (!ok) return;
@@ -2562,7 +2615,7 @@ function createView(showDetail, setPanels) {
   async function removeUnit() {
     const ok = await confirmAction({
       title: `Delete ${unitName(unit)}?`,
-      message: [`This deletes the folder and its ${unitItems.length} classwork ${unitItems.length === 1 ? "item" : "items"}. ${words().Many} stay in your library.`],
+      message: [`This deletes the folder and its ${unitItems.length} classwork ${unitItems.length === 1 ? "item" : "items"}. ${words().Many} stay in your library.`, KEPT],
       confirmLabel: "Delete folder",
     });
     if (!ok) return;
@@ -2696,7 +2749,7 @@ function createView(showDetail, setPanels) {
     rebuildNext = false;
     let freshTargets;
     let savedSource;
-    [units, standalone, standards, packs, freshTargets, classes, schedule, placements, folders, allItems, savedSource, labels, bands, classChecks, categories] = await Promise.all([
+    [units, standalone, standards, packs, freshTargets, classes, schedule, placements, folders, allItems, savedSource, labels, bands, classChecks, categories, trash] = await Promise.all([
       listUnits(),
       listItems(null),
       listStandards(),
@@ -2712,6 +2765,7 @@ function createView(showDetail, setPanels) {
       listBands(),
       listClassChecks(),
       loadCategories(),
+      listTrash(),
     ]);
     // The remembered view or folder, on first opening only (later loads
     // might read it before a new choice is saved). A deleted folder: none.

@@ -156,7 +156,7 @@ test("scans not kept in the app: the file is asked for again after a reload", as
   await expect.poll(() => drawn(page), { timeout: 10000 }).toBe(true);
 });
 
-test("scans are in backups, and deleting the classwork removes them", async ({ page }) => {
+test("scans are in backups, and deleting the classwork removes them (the file once it leaves Recently deleted)", async ({ page }) => {
   await ticketToGrade(page);
   await addFiles(page, [pdf(["Ben"])]);
   await expect(strip(page)).toHaveCount(1);
@@ -171,9 +171,19 @@ test("scans are in backups, and deleting the classwork removes them", async ({ p
     const db = await import("/src/data/db.js");
     const [item] = await w.listAllItems();
     await w.deleteItems([item.id]);
-    return (await db.getAll("scans")).length + (await db.getAll("scanFiles")).length;
+    const t = await import("/src/data/trash.js");
+    const counts = async () => [(await db.getAll("scans")).length, (await db.getAll("scanFiles")).length];
+    const deleted = await counts();
+    const [entry] = await t.listTrash();
+    await t.restoreFromTrash(entry.id);
+    const restored = await counts();
+    await w.deleteItems([item.id]);
+    await t.emptyOldTrash(Date.now() + 29 * 864e5);
+    const day29 = await counts();
+    await t.emptyOldTrash(Date.now() + 31 * 864e5);
+    return { deleted, restored, day29, day31: await counts() };
   });
-  expect(left).toBe(0);
+  expect(left).toEqual({ deleted: [0, 1], restored: [1, 1], day29: [0, 1], day31: [0, 0] });
 });
 
 test("a backup with scans restores them, pages and all", async ({ page }) => {

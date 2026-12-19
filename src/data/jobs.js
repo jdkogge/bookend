@@ -29,20 +29,23 @@
 //          Who has which job in one class for one week (or day), when set
 //          by hand. The rest is filled in automatically (if that's on).
 //
-// Automatic: every week (or school day) the jobs move on to the next
-// students on the roster (alphabetical), so everyone gets a turn before
-// anyone repeats. It's worked out from the date, not stored. (Adding or
-// removing students shifts who's next.) A class only rotates the jobs it
-// needs that week or day: clay jobs take no turns in a week with no clay.
-// Table jobs rotate through the seats instead (Reds this week, Blues
-// next), each table job on a different seat when there are enough.
+// Automatic: every week (or school day) the class meets, jobs go to the
+// students who have had the fewest turns, so everyone has a job before
+// anyone has one again; a student's next job is one they've done least.
+// It's worked out by going through the school year so far (periods, from
+// jobPeriods in calendar.js), not stored, so changing the roster, jobs or
+// schedule can shift who's next. Weeks the class doesn't meet use no
+// turns, weeks set by hand count as they were set, and a class only
+// rotates the jobs it needs that week or day: clay jobs take no turns in a
+// week with no clay. Table jobs rotate through the seats instead (Reds
+// this week, Blues next), each on a different seat when there are enough.
 //
 // Seats: the data setting "tableSeats" = { kind: "colors" | "numbers",
 // count: seats at a table }. Students know which seat is theirs, so no
 // seating chart is needed.
 
 import { getAll, write, newId, getSetting, setSetting, setDataSetting, SETTINGS_STORE } from "./db.js";
-import { addDays, mondayOf, toDate } from "./dates.js";
+import { addDays, mondayOf } from "./dates.js";
 import { listBands, bandGrades } from "./grade-bands.js";
 import { listClasses } from "./classes.js";
 import { FLAG_COLORS } from "./flags.js";
@@ -240,8 +243,8 @@ export function seatInfo(index, seats) {
   return { name: c.label, group: `${c.label}s`, color: c.id };
 }
 
-// Which seat does each table job this week or day? Seats move on one
-// each time, and table jobs on the same day start on different seats.
+// Which seat does each table job this week or day? n: how many weeks or
+// days the class has met, counting this one. Seats move on one each time, and table jobs on the same day start on different seats.
 export function autoSeats(tableJobs, seats, n) {
   return Object.fromEntries(tableJobs.map((j, k) => [j.id, (((n + k) % seats.count) + seats.count) % seats.count]));
 }
@@ -256,45 +259,77 @@ export function clearJobWeek(classId, week) {
   return write(["jobWeeks"], (tx) => tx.objectStore("jobWeeks").delete(`${classId}|${week}`), { label: "Jobs back to automatic" });
 }
 
-// Weeks (or weekdays) counted from a fixed Monday, so each has its own number.
-const BASE = "2024-01-01";
-const daysSince = (date) => Math.round((toDate(date) - toDate(BASE)) / 864e5);
-export function periodNumber(date, rotate) {
-  const week = Math.floor(daysSince(mondayOf(date)) / 7);
-  if (rotate !== "day") return week;
-  return week * 5 + Math.min(4, daysSince(date) - week * 7); // a weekend counts as Friday
-}
-
-// The automatic jobs for one week or day: { jobId: [studentId...] }.
-// n: that week's or day's number (periodNumber).
-// Table jobs take no students (see autoSeats).
-export function autoAssign(jobs, students, n) {
-  const slots = jobs.filter((j) => !j.perTable).flatMap((j) => Array.from({ length: Math.max(1, j.count || 1) }, () => j.id));
-  const assign = Object.fromEntries(jobs.map((j) => [j.id, []]));
-  const total = students.length;
-  if (!total || !slots.length) return assign;
-  const start = (((n * slots.length) % total) + total) % total;
-  slots.slice(0, total).forEach((jobId, i) => assign[jobId].push(students[(start + i) % total].id));
-  return assign;
+// Picks who does which job, remembering every turn so far.
+// students: in roster order, which settles ties.
+function turnTaker(students) {
+  const turns = new Map(students.map((s) => [s.id, { total: 0, last: -1, jobs: new Map() }]));
+  let round = 0;
+  const timesAt = (id, jobId) => turns.get(id).jobs.get(jobId) ?? 0;
+  return {
+    // Count a week or day as done: { jobId: [studentId...] }.
+    record(assign) {
+      for (const [jobId, ids] of Object.entries(assign)) {
+        for (const id of ids) {
+          const t = turns.get(id);
+          if (!t) continue; // no longer in the class
+          t.total++;
+          t.last = round;
+          t.jobs.set(jobId, (t.jobs.get(jobId) ?? 0) + 1);
+        }
+      }
+      round++;
+    },
+    // Who's next for these jobs. Table jobs take no students.
+    pick(jobs) {
+      const slots = jobs.filter((j) => !j.perTable).flatMap((j) => Array.from({ length: Math.max(1, j.count || 1) }, () => j.id));
+      // Fewest turns first, then longest since the last one (the sort keeps
+      // roster order for ties).
+      const next = students
+        .map((s) => s.id)
+        .sort((a, b) => turns.get(a).total - turns.get(b).total || turns.get(a).last - turns.get(b).last)
+        .slice(0, slots.length);
+      // Swap jobs between them while that means fewer repeats of a job.
+      for (let swapped = true; swapped; ) {
+        swapped = false;
+        for (let i = 0; i < next.length; i++) {
+          for (let k = i + 1; k < next.length; k++) {
+            const now = timesAt(next[i], slots[i]) + timesAt(next[k], slots[k]);
+            if (timesAt(next[k], slots[i]) + timesAt(next[i], slots[k]) >= now) continue;
+            [next[i], next[k]] = [next[k], next[i]];
+            swapped = true;
+          }
+        }
+      }
+      const assign = Object.fromEntries(jobs.map((j) => [j.id, []]));
+      next.forEach((id, i) => assign[slots[i]].push(id));
+      return assign;
+    },
+  };
 }
 
 // Who has which job in a class on a date.
-// data: loadJobData() plus the class's students. workIds: the units and
-// classwork the class has that week (or day) — see periodDates — so jobs
-// for other work take no turn; null counts every job the class could have.
+// data: loadJobData() plus the class's students.
+// periods: jobPeriods() in calendar.js: the weeks (or days) the class has
+// met this school year, then the one asked about, each with the units and
+// classwork it had ({ start, workIds }), so jobs for other work take no turn.
 //   -> { week (start), rotate, byHand, auto,
 //        rows: [{ job, students: [student...], seat (table jobs: index or null) }] }
-export function jobsFor(data, classId, date, workIds = null) {
+export function jobsFor(data, classId, date, periods) {
   const { jobs, students, jobWeeks, auto, rotate, classes, seats } = data;
   const week = periodStart(date, rotate);
   const klass = classes.find((c) => c.id === classId) ?? { id: classId, grade: "" };
-  const saved = jobWeeks.find((w) => w.classId === classId && w.week === week);
-  const sorted = [...students].sort((a, b) => a.name.localeCompare(b.name));
-  const mine = jobs.filter((j) => jobApplies(j, data, klass, workIds));
-  const n = periodNumber(date, rotate);
-  const assign = saved?.assign ?? (auto ? autoAssign(mine, sorted, n) : {});
+  const byHand = new Map(jobWeeks.filter((w) => w.classId === classId).map((w) => [w.week, w]));
+  const saved = byHand.get(week);
+  const jobsIn = (period) => jobs.filter((j) => jobApplies(j, data, klass, period.workIds));
+  const mine = jobsIn(periods[periods.length - 1]);
+  let assign = saved?.assign ?? {};
+  if (auto && !saved) {
+    const taker = turnTaker([...students].sort((a, b) => a.name.localeCompare(b.name)));
+    for (const p of periods.slice(0, -1)) taker.record(byHand.get(p.start)?.assign ?? taker.pick(jobsIn(p)));
+    assign = taker.pick(mine);
+  }
   // A table job not in a week set by hand (added since) keeps rotating.
-  const seatOf = { ...(auto ? autoSeats(mine.filter((j) => j.perTable), seats, n) : {}), ...(saved ? saved.seats ?? {} : {}) };
+  const seatOf = { ...(auto ? autoSeats(mine.filter((j) => j.perTable), seats, periods.length) : {}), ...(saved ? saved.seats ?? {} : {}) };
   const byId = new Map(students.map((s) => [s.id, s]));
   return {
     week,

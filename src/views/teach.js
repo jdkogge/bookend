@@ -754,13 +754,21 @@ function createView(showDetail, setPanels) {
     };
     const draw = (focusAt = null, caret = null) => {
       syncMin();
+      const top = window.scrollY;
       fill(box, draft.lines.map((ln, i) => lineRow(ln, i)));
+      // Each box gets its height right away: while they're all one line
+      // high the page is shorter, and the browser would scroll it up.
+      for (const ta of box.querySelectorAll("textarea")) (ta.fit ? ta : autoGrow(ta)).fit?.();
       if (focusAt != null) {
         const ta = box.querySelectorAll("textarea")[focusAt];
-        ta?.focus();
+        if (window.scrollY !== top) window.scrollTo(0, top);
+        ta?.focus({ preventScroll: true });
         if (ta && caret != null) ta.setSelectionRange(caret, caret);
+        keepInView(ta);
       }
     };
+    // The line being typed stays on screen, with room under it.
+    const keepInView = (ta) => ta?.closest(".line-edit")?.scrollIntoView({ block: "nearest" });
     const lineRow = (ln, i) => {
       const kind = h(
         "select",
@@ -776,6 +784,7 @@ function createView(showDetail, setPanels) {
         ln.text = sh ? sh.text : ta.value;
         fill(hint, lineHint(ln));
         syncMin();
+        keepInView(ta);
         if (sh) {
           // "say:" typed at the start: the line becomes a Say line and the cursor stays put.
           ln.kind = sh.kind;
@@ -822,7 +831,7 @@ function createView(showDetail, setPanels) {
           draw(i + 1, 0);
         }
       });
-      queueMicrotask(() => autoGrow(ta));
+      autoGrow(ta);
       const hint = h("span", { class: "job-hint muted small" }, lineHint(ln));
       return h("div", { class: `line-edit kind-${ln.kind}`, style: `--indent:${ln.indent}` }, kind, ta, hint);
     };

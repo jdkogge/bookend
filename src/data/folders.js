@@ -238,6 +238,10 @@ export const EVERYTHING = { id: "lib:all", name: "All folders", test: () => true
 // or "Scheduled this week".
 export const LIBRARY = [EVERYTHING];
 
+// Not a shelf of things in Plans: folders and classwork deleted in the
+// last 30 days (trash.js), which the page lists with Restore.
+export const RECENTLY_DELETED = { id: "lib:trash", name: "Recently deleted", test: () => false };
+
 // Which things a library view, folder, or smart folder shows.
 // (Classwork inside a unit, kind "unit-item", shows only in hand-made
 // folders it was added to; views and smart folders list units instead.)

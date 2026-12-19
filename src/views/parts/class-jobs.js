@@ -5,8 +5,8 @@
 
 import { h, fill } from "../../ui/dom.js";
 import { addDays, formatShort, todayIso } from "../../data/dates.js";
-import { loadJobData, jobsFor, saveJobWeek, clearJobWeek, jobOnlySomeDays, periodStart, periodDates, jobInUse, seatInfo } from "../../data/jobs.js";
-import { loadCalendarContext, workIdsFor } from "../../data/calendar.js";
+import { loadJobData, jobsFor, saveJobWeek, clearJobWeek, jobOnlySomeDays, periodStart, jobInUse, seatInfo } from "../../data/jobs.js";
+import { loadCalendarContext, jobPeriods } from "../../data/calendar.js";
 import { isSchoolDay } from "../../data/schedule.js";
 import { announce, cantDo } from "../../ui/toolbar.js";
 
@@ -56,8 +56,7 @@ export function createJobsBox() {
     const [data, ctx] = await Promise.all([loadJobData(), loadCalendarContext()]);
     const now = data.rotate === "day" ? nextSchoolDay(todayIso(), 1, ctx.schedule.closed) : todayIso();
     const at = date ?? now;
-    const workIds = workIdsFor(klass.id, periodDates(at, data.rotate), ctx);
-    shown = { data, ctx, at, now, result: jobsFor({ ...data, students }, klass.id, at, workIds) };
+    shown = { data, ctx, at, now, result: jobsFor({ ...data, students }, klass.id, at, jobPeriods(klass.id, at, data.rotate, ctx)) };
     draw();
   }
 

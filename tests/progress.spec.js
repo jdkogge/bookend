@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { catchPrint, printedText } from "./helpers.js";
+import { catchPrint, printedText, undoKey } from "./helpers.js";
 
 // Data → Progress: a folder's class checks over time (PLANS-REWORK step 7).
 //
@@ -184,4 +184,20 @@ test("Progress: ←/→ flip folders (newest first); another class with no check
   await expect(main(page)).toContainText("No class checks in this period.");
   await page.keyboard.press("ArrowRight");
   await expect(status(page)).toContainText("No class checks in this period.");
+});
+
+test("Progress: × deletes a day's class check from the graph, Delete all the rest; Undo brings them back", async ({ page }) => {
+  await openProgress(page);
+  const list = page.getByRole("list", { name: "Class checks" });
+  await expect(list.locator("li")).toHaveText([/Dec 3/, /Dec 1/]);
+  await list.getByRole("button", { name: "Delete the class check on Dec 1" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(list.locator("li")).toHaveCount(1);
+  await expect(page.locator(".progress-x")).toHaveText(["Dec 34 hands"]);
+  await page.keyboard.press(undoKey);
+  await expect(list.locator("li")).toHaveCount(2);
+  await page.getByRole("button", { name: "Delete all 2…" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+  // The folder leaves the list; the other folder's check stays.
+  await expect(h1(page)).toHaveText("Slab boxes");
 });

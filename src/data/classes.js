@@ -14,6 +14,7 @@
 //          the class is seated. Missing = not set.
 
 import { removeScansWhere } from "./scans.js";
+import { removeFromTrash } from "./trash.js";
 import { getAll, getAllByIndex, put, putMany, remove, write, getSetting, setSetting } from "./db.js";
 import { gradeOrder } from "./grades.js";
 
@@ -42,7 +43,8 @@ export function saveClass(record) {
 // Deletes the class, everyone on its roster, and where classwork was
 // scheduled for it, in one step.
 export async function deleteClass(classId) {
-  await write(["classes", "students", "scheduled", "submissions", "scans", "scanFiles", "studentNotes", "jobWeeks", "assignments", "classChecks", "scripts"], async (tx) => {
+  await write(["classes", "students", "scheduled", "submissions", "scans", "scanFiles", "studentNotes", "jobWeeks", "assignments", "classChecks", "scripts", "trash"], async (tx) => {
+    await removeFromTrash(tx, (r) => r.classId === classId);
     for (const store of ["studentNotes", "jobWeeks", "classChecks", "scripts"]) {
       const s = tx.objectStore(store);
       for (const r of await s.getAll()) if (r.classId === classId) await s.delete(r.id);
@@ -201,12 +203,13 @@ export function renameStudent(student, name) {
 }
 
 export function removeStudent(studentId) {
-  return remove("students", studentId, { label: "Remove student" });
+  return removeStudents([studentId]);
 }
 
 // Remove several students in one step.
 export async function removeStudents(ids) {
-  await write(["students", "submissions", "studentNotes"], async (tx) => {
+  await write(["students", "submissions", "studentNotes", "scanFiles", "trash"], async (tx) => {
+    await removeFromTrash(tx, (r) => ids.includes(r.studentId));
     const notes = tx.objectStore("studentNotes");
     for (const n of await notes.getAll()) if (ids.includes(n.studentId)) await notes.delete(n.id);
     for (const id of ids) await tx.objectStore("students").delete(id);

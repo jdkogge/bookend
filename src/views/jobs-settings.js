@@ -92,7 +92,7 @@ function jobListSection({ table }) {
       ? h("p", { class: "muted small" }, "Table jobs rotate along with the other jobs (Setup → Jobs). Job groups are shared with Jobs.")
       : [
           h("p", {}, h("label", { class: "check-label", for: "jobs-auto" }, auto, " Rotate automatically"), " ", rotate),
-          h("p", { class: "muted small" }, "Jobs move on to the next students in the roster (alphabetical), so everyone gets a turn before anyone repeats. A class only rotates the jobs it needs that week or day. A week or day you change by hand stays as you set it."),
+          h("p", { class: "muted small" }, "Everyone in a class has a job before anyone has one again, and next time it’s a different job when possible. Weeks a class doesn’t meet don’t count. A class only rotates the jobs it needs that week or day. A week or day you change by hand stays as you set it."),
         ],
   );
 

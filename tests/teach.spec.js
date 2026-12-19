@@ -493,3 +493,22 @@ test("A line ending in a number of minutes sets how long it takes", async ({ pag
   await page.keyboard.press("3");
   await expect(page.locator(".toolbar-status")).toContainText("number ending its line");
 });
+
+test("Adding lines at the bottom of the script keeps the line being typed on screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1093, height: 520 });
+  const long = "Walk the room and look at how each coil is joined, and stop to show the slip and score again at any table that needs it before moving on to the next.";
+  await setup(page, [{ title: "Class", steps: [...Array(6)].map(() => [["do", long], ["do", long]]) }]);
+  await page.locator(".step").last().dblclick();
+  await expect(page.getByRole("textbox", { name: "Line 2" })).toBeVisible();
+  await page.getByRole("textbox", { name: "Line 2" }).press("End");
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
+  for (let i = 3; i <= 14; i++) {
+    await page.keyboard.press("Enter");
+    await page.keyboard.type(i % 3 ? "Short line" : long);
+    const line = page.locator(".line-text:focus");
+    await expect(line).toHaveValue(i % 3 ? "Short line" : long);
+    const gap = await line.evaluate((el) => innerHeight - el.getBoundingClientRect().bottom);
+    expect(gap, `room under line ${i}`).toBeGreaterThan(20);
+    expect(await line.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThan(0);
+  }
+});

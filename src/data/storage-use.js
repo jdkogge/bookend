@@ -21,14 +21,19 @@ export async function scanLimitBytes() {
 export const setScanLimit = (mb) => setSetting("scanLimitMB", mb);
 
 // Scans kept in the app: the total, and each task's share, largest first.
-//   { total, byScan: [{ scan, bytes }] }
+// Scans of classwork in Recently deleted still take space (trashed).
+//   { total, trashed, byScan: [{ scan, bytes }] }
 export async function scanUsage() {
   const scans = await getAll("scans");
+  const keptBytes = (scan) => scan.files.filter((f) => f.where === "app").reduce((n, f) => n + (f.size || 0), 0);
+  const trashed = (await getAll("trash"))
+    .flatMap((e) => e.records.filter((x) => x.store === "scans"))
+    .reduce((n, x) => n + keptBytes(x.record), 0);
   const byScan = scans
-    .map((scan) => ({ scan, bytes: scan.files.filter((f) => f.where === "app").reduce((n, f) => n + (f.size || 0), 0) }))
+    .map((scan) => ({ scan, bytes: keptBytes(scan) }))
     .filter((x) => x.bytes > 0)
     .sort((a, b) => b.bytes - a.bytes);
-  return { total: byScan.reduce((n, x) => n + x.bytes, 0), byScan };
+  return { total: byScan.reduce((n, x) => n + x.bytes, trashed), trashed, byScan };
 }
 
 // Everything else (classes, plans, grades...), roughly: its size as text.

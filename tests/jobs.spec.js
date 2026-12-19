@@ -444,3 +444,49 @@ test("a class with assigned seats names who does a table job at each table", asy
   await dialog.getByLabel("This class has assigned seats").check();
   await expect(dialog.getByLabel("Cy: table")).toHaveValue("2");
 });
+
+// Who does each job in each week: [{ jobName: "Ana, Ben" }], one per Monday.
+const weeks = (page, classId, mondays) =>
+  page.evaluate(async ({ classId, mondays }) => {
+    const j = await import("/src/data/jobs.js");
+    const cal = await import("/src/data/calendar.js");
+    const c = await import("/src/data/classes.js");
+    const data = { ...(await j.loadJobData()), students: await c.listStudents(classId) };
+    const ctx = await cal.loadCalendarContext();
+    return mondays.map((m) => Object.fromEntries(j.jobsFor(data, classId, m, cal.jobPeriods(classId, m, data.rotate, ctx)).rows.map((r) => [r.job.name, r.students.map((s) => s.name)])));
+  }, { classId, mondays });
+
+test("a class that meets every third week still gives everyone a job before anyone has a second", async ({ page }) => {
+  await page.goto("/#/classes");
+  const { classId } = await seedClass(page, { students: ["Ana", "Ben", "Cara", "Dev", "Eli", "Fay"] });
+  const mondays = ["2026-09-07", "2026-09-28", "2026-10-19", "2026-11-09", "2026-11-30", "2026-12-21"];
+  await page.evaluate(async ({ classId, mondays }) => {
+    const sch = await import("/src/data/schedule.js");
+    const j = await import("/src/data/jobs.js");
+    const d = await import("/src/data/dates.js");
+    await sch.saveScheduleSettings({ kind: "rotations", yearStart: "2026-09-07", yearEnd: "2027-06-10" });
+    const p = await sch.savePeriod({ name: "Period 1", start: "08:00", end: "08:50" });
+    const g = await sch.saveGroup({ name: "A", slots: [{ periodId: p.id, classId }] });
+    for (const [i, m] of mondays.entries()) await sch.saveRotation({ number: i + 1, groupId: g.id, start: m, end: d.addDays(m, 4) });
+    for (const name of ["Materials", "Cleanup"]) await j.updateJob((await j.addJob(name)).id, { everyClass: true });
+  }, { classId, mondays });
+  const got = await weeks(page, classId, mondays);
+  const all = ["Ana", "Ben", "Cara", "Dev", "Eli", "Fay"];
+  const names = (w) => Object.values(w).flat();
+  expect(got.slice(0, 3).flatMap(names).sort()).toEqual(all);
+  expect(got.slice(3).flatMap(names).sort()).toEqual(all);
+  // The second time around, everyone does the other job.
+  expect(got.flatMap((w) => w.Materials).sort()).toEqual(all);
+
+  // A week set by hand counts: Fay and Eli went first, so they go last.
+  await page.evaluate(async (classId) => {
+    const j = await import("/src/data/jobs.js");
+    const c = await import("/src/data/classes.js");
+    const id = async (name) => (await c.listStudents(classId)).find((s) => s.name === name).id;
+    const [a, b] = await j.listJobs();
+    await j.saveJobWeek(classId, "2026-09-07", { [a.id]: [await id("Fay")], [b.id]: [await id("Eli")] });
+  }, classId);
+  const after = await weeks(page, classId, mondays.slice(0, 3));
+  expect(after.flatMap(names).sort()).toEqual(all);
+  expect(after[0]).toEqual({ Materials: ["Fay"], Cleanup: ["Eli"] });
+});

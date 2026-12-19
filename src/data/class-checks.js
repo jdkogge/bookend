@@ -80,6 +80,13 @@ export async function saveClassChecks(checks) {
 }
 export const saveClassCheck = async (check) => (await saveClassChecks([check]))[0] ?? null;
 
+// Delete some checks (Data → Progress), as one Undo step.
+export function deleteClassChecks(ids) {
+  return write([STORE], async (tx) => {
+    for (const id of ids) await tx.objectStore(STORE).delete(id);
+  }, { label: ids.length === 1 ? "Delete class check" : `Delete ${ids.length} class checks` });
+}
+
 // Delete the checks that match (used inside another write(), so deleting a
 // class or classwork deletes its checks in the same Undo step).
 export async function removeChecksWhere(tx, test) {

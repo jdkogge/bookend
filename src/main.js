@@ -24,6 +24,7 @@ import { goTo, onNavigate } from "./ui/navigate.js";
 import { createBackupReminder } from "./ui/backup-reminder.js";
 import { createUpdateNotice } from "./ui/offline.js";
 import { requestPersistentStorage } from "./data/db.js";
+import { emptyOldTrash } from "./data/trash.js";
 import { loadTargetWords } from "./data/target-words.js";
 import { createProblemNotices } from "./ui/problems.js";
 import { exportWorkspace } from "./data/backup.js";
@@ -229,4 +230,5 @@ Promise.race([loadTargetWords(), new Promise((resolve) => setTimeout(resolve, 15
     // phone page's Continue anyway.
     if (currentPath !== "about" && !isPhone()) maybeWelcome().catch(() => {});
     showPhonePage();
+    emptyOldTrash().catch(() => {}); // Plans → Recently deleted keeps things 30 days
   });

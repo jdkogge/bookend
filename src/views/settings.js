@@ -463,6 +463,7 @@ function storageSection() {
         " of ",
         h("span", { class: "num" }, formatSize(limit)),
         over ? h("strong", {}, " · over the limit: new scans are added without a copy") : ` · ${formatSize(Math.max(0, limit - usage.total))} free`,
+        usage.trashed ? ` · ${formatSize(usage.trashed)} is in Plans → Recently deleted` : null,
       ),
     );
     fill(

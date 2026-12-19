@@ -3641,6 +3641,22 @@ select.flag-filter {
   margin-top: var(--space-3);
   font-size: var(--font-size-small);
 }
+.progress-checks {
+  font-size: var(--font-size-small);
+}
+.progress-checks li {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 2px 0;
+}
+.progress-checks .note-delete {
+  position: static;
+}
+.progress-checks li:hover .note-delete,
+.progress-checks .note-delete:focus-visible {
+  opacity: 1;
+}
 .progress-graded:has(input:disabled) {
   color: var(--color-muted);
 }
@@ -4623,6 +4639,15 @@ select.flag-filter {
   gap: var(--space-2);
   align-items: start;
   padding-left: calc(var(--indent, 0) * 1.5rem);
+}
+/* Kept on screen while typing (teach.js keepInView), with room for the
+   next lines under it. */
+.line-edit {
+  scroll-margin: 6rem 0;
+}
+/* Room to scroll the last step up from the bottom of the window. */
+.teach:has(.step) {
+  padding-bottom: 35vh;
 }
 .line-edit + .line-edit {
   margin-top: 2px;
@@ -7026,6 +7051,32 @@ select.filter-chip.is-on {
 
 .list-row .list-detail {
   display: block;
+}
+
+/* Recently deleted (Plans) */
+.trash-list {
+  max-width: 44rem;
+  margin: var(--space-3) 0;
+  border-top: var(--border-width) solid var(--color-border);
+}
+.trash-list li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+.trash-list li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.trash-list .note-delete {
+  position: static;
+}
+.trash-list li:hover .note-delete,
+.trash-list li:focus-within .note-delete {
+  opacity: 1;
 }
 
 .shelf-add {

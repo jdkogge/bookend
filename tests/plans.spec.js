@@ -394,3 +394,51 @@ test("pressing the sheets while they fan out still opens the folder", async ({ p
   await page.mouse.click(box.x + box.width - 6, box.y + box.height / 2);
   await expect(page.locator(".plans-open")).toBeVisible();
 });
+
+test("Recently deleted: a deleted folder comes back with its classwork, schedule and grades; classwork whose folder is gone comes back on its own", async ({ page }) => {
+  await page.goto("/#/classwork");
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classes.js");
+    const w = await import("/src/data/classwork.js");
+    const s = await import("/src/data/scheduling.js");
+    const db = await import("/src/data/db.js");
+    const k = await c.saveClass({ name: "3A", grade: "3" });
+    await c.addStudents(k.id, ["Ana", "Ben"]);
+    const students = await c.listStudents(k.id);
+    const u = await w.createUnit({ grade: "3" });
+    await w.saveUnit({ ...u, title: "Coil pots" });
+    const a = await w.createItem({ unitId: u.id, startDay: 1, type: "project" });
+    await w.saveItem({ ...a, title: "Pot" });
+    const b = await w.createItem({ unitId: u.id, startDay: 2 });
+    await w.saveItem({ ...b, title: "Sketch" });
+    await s.scheduleUnit(u.id, [{ classId: k.id, date: "2026-12-02" }]);
+    for (const st of students) await db.put("submissions", { itemId: a.id, classId: k.id, studentId: st.id, scores: {} });
+    await w.deleteItems([b.id]);
+    await w.deleteUnits([u.id]);
+    await c.removeStudents([students.find((x) => x.name === "Ben").id]); // Ben's grade goes for good
+  });
+  const shelf = page.getByRole("button", { name: /^Recently deleted/ });
+  await expect(shelf).toContainText("2");
+  await shelf.click();
+  const list = page.getByRole("list", { name: "Recently deleted" });
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await expect(list).toContainText("Coil pots · Folder · 1 piece of classwork · 1 grade · 30 days left");
+  await list.getByRole("button", { name: "Restore Sketch" }).click();
+  await expect(page.locator(".toolbar-status")).toContainText("Its folder is gone");
+  await list.getByRole("button", { name: "Restore Coil pots" }).click();
+  await expect(page.getByRole("main")).toContainText("Nothing deleted recently.");
+  const counts = await page.evaluate(async () => (await import("/src/data/db.js")).countAll());
+  expect(counts).toMatchObject({ units: 1, assignments: 2, scheduled: 1, submissions: 1, trash: 0 });
+
+  // Deleted from the screen, then deleted for good.
+  await page.getByRole("button", { name: /^All folders/ }).click();
+  await page.getByRole("button", { name: /^Coil pots, / }).click();
+  await page.getByRole("button", { name: "Delete folder…" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Recently deleted shelf for 30 days");
+  await dialog.getByRole("button", { name: "Delete folder" }).click();
+  await shelf.click();
+  await list.getByRole("button", { name: "Delete Coil pots for good" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete for good" }).click();
+  await expect(page.getByRole("main")).toContainText("Nothing deleted recently.");
+});

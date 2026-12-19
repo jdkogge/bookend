@@ -20,6 +20,7 @@ const KIND = {
   flags: ["Flag", "flags"],
   studentNotes: ["Student note", "student notes"],
   noteTags: ["Note tag", "note tags"],
+  trash: ["Recently deleted", "recently deleted items"],
   dayNotes: ["Day note", "day notes"],
   classChecks: ["Class check", "class checks"],
   merits: ["Star", "stars"],

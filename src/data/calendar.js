@@ -18,6 +18,8 @@ import { classesOn, isSchoolDay, loadSchedule } from "./schedule.js";
 import { unitDates, effectiveDate, hasSchedule, meetsOn, listPlacements } from "./scheduling.js";
 import { absencesFor } from "./absences.js";
 import { listClasses } from "./classes.js";
+import { addDays } from "./dates.js";
+import { periodDates, periodStart } from "./jobs.js";
 import { listUnits, listAllItems, onTimeline } from "./classwork.js";
 
 // ── Day notes ──────────────────────────────
@@ -110,16 +112,38 @@ export async function loadCalendarContext() {
   return { schedule, classes, units, itemsByUnit, standaloneItems: allItems.filter((i) => !i.unitId), placements, dayNotes: [], onlyClassIds: null };
 }
 
-// The ids of the units (not paused) and classwork a class has on any of
-// the dates, e.g. to tell which jobs it needs that week.
-export function workIdsFor(classId, dates, ctx) {
-  const ids = new Set();
-  for (const entries of dayEntries(dates, { ...ctx, onlyClassIds: new Set([classId]) }).values()) {
-    for (const e of entries) {
-      for (const u of e.units) if (!u.paused) ids.add(u.unit.id);
-      for (const i of e.items) ids.add(i.item.id);
-      for (const s of e.standalone) ids.add(s.item.id);
-    }
+// The weeks (or school days, when jobs rotate daily) a class has met this
+// school year before the date, then the date's own, met or not:
+//   [{ start, workIds }]  (for jobsFor in jobs.js)
+// workIds: the units (not paused) and classwork the class had then, to
+// tell which jobs it needed.
+export function jobPeriods(classId, date, rotate, ctx) {
+  const { yearStart } = ctx.schedule.settings;
+  // No start date set (or it's later): count from August 1.
+  const august = `${Number(date.slice(0, 4)) - (date.slice(5) < "08-01" ? 1 : 0)}-08-01`;
+  const last = periodStart(date, rotate);
+  const periods = [];
+  for (let at = periodStart(yearStart && yearStart <= date ? yearStart : august, rotate); at <= last; at = addDays(at, rotate === "day" ? 1 : 7)) {
+    periods.push({ start: at, dates: periodDates(at, rotate) });
   }
-  return ids;
+  const days = classDays(classId, periods.flatMap((p) => p.dates), ctx);
+  return periods
+    .filter((p) => p.start === last || p.dates.some((d) => days.get(d).met))
+    .map((p) => ({ start: p.start, workIds: new Set(p.dates.flatMap((d) => days.get(d).ids)) }));
+}
+
+// date -> { met, ids } for one class. Kept while the same loaded data is
+// on screen, since pages ask about many dates.
+const dayCache = new WeakMap(); // ctx.schedule -> Map(classId -> Map(date -> …))
+function classDays(classId, dates, ctx) {
+  if (!dayCache.has(ctx.schedule)) dayCache.set(ctx.schedule, new Map());
+  const byClass = dayCache.get(ctx.schedule);
+  if (!byClass.has(classId)) byClass.set(classId, new Map());
+  const days = byClass.get(classId);
+  const missing = dates.filter((d) => !days.has(d));
+  for (const [date, entries] of dayEntries(missing, { ...ctx, onlyClassIds: new Set([classId]) })) {
+    const ids = entries.flatMap((e) => [...e.units.filter((u) => !u.paused).map((u) => u.unit.id), ...e.items.map((i) => i.item.id), ...e.standalone.map((s) => s.item.id)]);
+    days.set(date, { met: meetsOn(classId, date, ctx.schedule), ids });
+  }
+  return days;
 }
