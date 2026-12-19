@@ -33,6 +33,9 @@
 //
 // target: { id, text, standardIds }  an "I can..." statement in the library
 //
+// Folders, objectives, items and targets can also have `translations`
+// (see translations.js).
+//
 // (Items are kept in the "assignments" store, their name before units.)
 
 import { getAll, get, put, remove, write, newId } from "./db.js";
@@ -342,6 +345,7 @@ async function swapEverywhere(tx, from, to, { unitIds = null, itemIds = null } =
 export async function rewriteTarget(old, text, { unitIds, itemIds }) {
   const now = new Date().toISOString();
   const fresh = { id: newId(), text: text.trim(), standardIds: [...(old.standardIds ?? [])], createdAt: now, updatedAt: now };
+  if (old.translations) fresh.translations = old.translations; // marked as out of date (see translations.js)
   await write(["targets", "units", "assignments"], async (tx) => {
     await tx.objectStore("targets").put(fresh);
     const { units, items } = await targetUses(old.id, tx);

@@ -77,6 +77,9 @@ import { beforeUndo } from "../data/undo.js";
 import { openPickDialog } from "../ui/pick-dialog.js";
 import { SLIP_TYPES, slipFor, printSlips } from "./parts/slips.js";
 import { goalsFor, hasGoals, printGoals } from "./parts/goals-print.js";
+import { openTranslations } from "./parts/translations-dialog.js";
+import { unitRows, itemRows } from "../data/translations.js";
+import { listLanguages } from "../data/languages.js";
 import { listTrash, restoreFromTrash, deleteForGood, daysLeft, TRASH_DAYS } from "../data/trash.js";
 import { openSmartFolderDialog } from "./parts/smart-folder-dialog.js";
 import { todayIso } from "../data/dates.js";
@@ -172,6 +175,7 @@ function createView(showDetail, setPanels) {
   let standards = [];
   let packs = [];
   let targets = [];
+  let languages = []; // translated into (Setup → Languages)
   let labels = []; // color labels (Setup → Color labels)
   let categories = { list: [], byType: {} }; // gradebook categories (Setup → Gradebook categories)
   let bands = []; // grade bands (Setup → Grade bands)
@@ -1246,6 +1250,7 @@ function createView(showDetail, setPanels) {
     const typeSel = h("select", { id: "i-type", "aria-label": "Type" }, ITEM_TYPES.map((t) => h("option", { value: t.id, selected: t.id === item.type }, t.label)));
     const prompt = field("i-prompt", "Question", bindText(h("textarea", { id: "i-prompt", rows: 2 }), item, "prompt", { onEdit, autosave }), "what students answer");
     prompt.hidden = !isQuick(item.type);
+    const translateRow = languages.length ? h("div", { class: "translate-row" }, translateButton("i-translate")) : null;
     typeSel.addEventListener("change", () => {
       item.type = typeSel.value;
       prompt.hidden = !isQuick(item.type);
@@ -1535,7 +1540,7 @@ function createView(showDetail, setPanels) {
 
     let element;
     if (mode === "panel") {
-      element = h("div", { class: "item-editor item-panel" }, head, title, typeRow, prompt, scoringBox, datesBox, covers, notes, jobs, foot);
+      element = h("div", { class: "item-editor item-panel" }, head, title, typeRow, prompt, translateRow, scoringBox, datesBox, covers, notes, jobs, foot);
     } else {
       element = h(
         "div",
@@ -1546,7 +1551,7 @@ function createView(showDetail, setPanels) {
         h(
           "div",
           { class: "full-cols" },
-          h("div", {}, prompt, notes, inFolder ? null : [h("h4", { class: "label" }, "Materials"), materialsBox], jobs),
+          h("div", {}, prompt, translateRow, notes, inFolder ? null : [h("h4", { class: "label" }, "Materials"), materialsBox], jobs),
           h("div", {}, scoringBox, datesBox, covers, labelsBox),
         ),
         foot,
@@ -1918,7 +1923,7 @@ function createView(showDetail, setPanels) {
             h(
               "dl",
               { class: "goals-dl" },
-              h("dt", { class: "label goals-dt" }, "Learning goals ", h("span", { class: "goals-dt-buttons" }, h("button", { type: "button", class: "small-button", onclick: () => goGoals(unit.id) }, "⤢ Full page ", keyCaps(keyFor("classwork-goals-page"))), tree.chooseButton)),
+              h("dt", { class: "label goals-dt" }, "Learning goals ", h("span", { class: "goals-dt-buttons" }, h("button", { type: "button", class: "small-button", onclick: () => goGoals(unit.id) }, "⤢ Full page ", keyCaps(keyFor("classwork-goals-page"))), translateButton("u-translate"), tree.chooseButton)),
               h("dd", { id: "u-goals" }, tree.element),
             ),
           ),
@@ -2300,6 +2305,10 @@ function createView(showDetail, setPanels) {
     };
   }
 
+  // Opens the Translations window; only there once a language is chosen.
+  const translateButton = (id) =>
+    languages.length ? h("button", { type: "button", id, class: "small-button", onclick: () => view.translate() }, "Translations… ", keyCaps(keyFor("classwork-translate"))) : null;
+
   // The same tree (views/parts/goals-tree.js) is on the cover and on the
   // folder's Learning goals page.
   let redrawUnitFields = null; // redraws the tree after a background refresh
@@ -2327,7 +2336,7 @@ function createView(showDetail, setPanels) {
           "div",
           { class: "goals-page-head" },
           h("h1", {}, "Learning goals ", h("span", { class: "muted goals-page-folder" }, unitName(unit))),
-          h("span", { class: "goals-dt-buttons" }, tree.chooseButton, h("button", { type: "button", class: "small-button", onclick: () => goCover(unit.id), "aria-label": "Back to the cover" }, "✕ ", keyCaps(keyFor("classwork-zoom-out")))),
+          h("span", { class: "goals-dt-buttons" }, translateButton("u-translate"), tree.chooseButton, h("button", { type: "button", class: "small-button", onclick: () => goCover(unit.id), "aria-label": "Back to the cover" }, "✕ ", keyCaps(keyFor("classwork-zoom-out")))),
         ),
         h("p", { class: "muted small" }, keyed(`Standards first, then objectives for each, then ${words().many} for each objective. {key:Enter} in an objective moves on to its ${words().shorts}; {key:Enter} in a new ${words().short} adds it.`)),
         tree.element,
@@ -2749,7 +2758,7 @@ function createView(showDetail, setPanels) {
     rebuildNext = false;
     let freshTargets;
     let savedSource;
-    [units, standalone, standards, packs, freshTargets, classes, schedule, placements, folders, allItems, savedSource, labels, bands, classChecks, categories, trash] = await Promise.all([
+    [units, standalone, standards, packs, freshTargets, classes, schedule, placements, folders, allItems, savedSource, labels, bands, classChecks, categories, trash, languages] = await Promise.all([
       listUnits(),
       listItems(null),
       listStandards(),
@@ -2766,6 +2775,7 @@ function createView(showDetail, setPanels) {
       listClassChecks(),
       loadCategories(),
       listTrash(),
+      listLanguages(),
     ]);
     // The remembered view or folder, on first opening only (later loads
     // might read it before a new choice is saved). A deleted folder: none.
@@ -2945,6 +2955,17 @@ function createView(showDetail, setPanels) {
         return cantDo(picked.length ? "Slips are for do-nows, exit tickets and Feedback. Select one on the timeline first." : "Select a do-now, exit ticket or Feedback first (click it on the timeline or in the list).");
       printSlips(slips.map((i) => slipFor(i, targets)));
     },
+    // Shift+L: the open classwork's question and targets, or on a folder's
+    // cover its title and learning goals, in the teacher's languages.
+    translate: async () => {
+      if (!unit && !item) return cantDo("Open a folder or classwork first, then translate it.");
+      if (!languages.length) return cantDo("Choose a language first, in Setup → Languages.");
+      await flushAll(); // translate what was just typed
+      const rows = item ? itemRows(item, targets) : unitRows(unit, targets);
+      if (!rows.length) return cantDo(item ? "Nothing to translate yet. Give this classwork a title or question first." : "Nothing to translate yet. Give the folder a title or learning goals first.");
+      const saved = await openTranslations({ name: item ? itemName(item) : unitName(unit), rows, languages, records: [item, unit, ...targets] });
+      if (saved) announce("Translations saved.");
+    },
     addToFolder: () => addToFolderFlow(),
     armLabel,
   };
@@ -2984,6 +3005,7 @@ export const classworkPage = {
         { ids: ["classwork-edit-scoring"], text: "Edit its rubric or scale" },
         { ids: ["classwork-schedule"], text: "Schedule it for classes" },
         { ids: ["classwork-print-slips"], text: "Print a do-now, exit ticket or Feedback as slips (two half pages on a sheet); on a folder’s cover, its learning goals on one sideways page" },
+        { ids: ["classwork-translate"], text: "Translations: the classwork’s title, question and targets, or on a folder’s cover its title and learning goals (choose languages in Setup → Languages)" },
         { ids: ["classwork-label"], text: "Color label: L, then the label’s number (several selected: all of them)" },
         { ids: ["classwork-delete-item"], text: "In an open folder: take it off the timeline (it stays in the folder with no day); with no day, delete it. Elsewhere: delete the highlighted classwork, or with none highlighted, the selected shelf or the whole folder" },
       ],
@@ -3018,6 +3040,7 @@ export const classworkPage = {
     { id: "classwork-schedule", key: "Shift+S", label: "Schedule…", description: "Schedule the folder (or classwork) for classes", run: () => view?.schedule() },
     { id: "classwork-zoom-out", key: "Escape", label: "Back", description: "Step back out (the folder’s cover, then the shelf)", run: () => view?.zoomOut() },
     { id: "classwork-print-slips", key: "Shift+P", label: "Print slips…", description: "Print the selected do-now, exit ticket or Feedback as half-page slips (on a folder’s cover: its learning goals)", run: () => view?.printSlips() },
+    { id: "classwork-translate", key: "Shift+L", label: "Translations…", description: "Translate the open classwork or folder", run: () => view?.translate(), toolbar: false },
     { id: "classwork-label", key: "l", label: "Color label", description: "Color label: L, then the label’s number", run: () => view?.armLabel(), toolbar: false },
     { id: "classwork-edit-large", key: "Shift+E", label: "Edit all…", description: "Edit the open classwork (or folder) with every field at once", run: () => view?.editLarge(), toolbar: false },
     { id: "classwork-edit-scoring", key: "e", label: "Edit rubric", description: "Edit the selected classwork’s rubric or scale", run: () => view?.editScoring() },

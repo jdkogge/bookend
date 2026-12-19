@@ -110,6 +110,7 @@ import { labelsSection } from "./labels-settings.js";
 import { noteTagsSection } from "./note-tags-settings.js";
 import { categoriesSection } from "./categories-settings.js";
 import { gradeBandsSection } from "./grade-bands-settings.js";
+import { languagesSection } from "./languages-settings.js";
 import { jobsSection, tableJobsSection } from "./jobs-settings.js";
 import { materialsSection } from "./material-sets-settings.js";
 import { seatingSection } from "./seating-settings.js";
@@ -602,6 +603,7 @@ const GROUPS = [
       ["flags", "⚑", "Flags", "Your markers for student work"],
       ["labels", "●", "Color labels", "Marks on classwork, like rigor or focus"],
       ["grade-bands", "≡", "Grade bands", "Optional: names for groups of grades"],
+      ["languages", "Aa", "Languages", "Optional: translate what students see"],
     ],
   },
   {
@@ -624,7 +626,7 @@ export const settingsPage = {
   // Settings is a single page with no side panels: every section in
   // groups, each one line (symbol, name, description) until opened.
   render: () => {
-    const built = [appearanceSection(), guidesSection(), backupSection(), storageSection(), ...scheduleSections(), standardsSection(), gradingSection(), categoriesSection(), flagsSection(), labelsSection(), gradeBandsSection(), jobsSection(), tableJobsSection(), seatingSection(), noteTagsSection(), materialsSection()];
+    const built = [appearanceSection(), guidesSection(), backupSection(), storageSection(), ...scheduleSections(), standardsSection(), gradingSection(), categoriesSection(), flagsSection(), labelsSection(), gradeBandsSection(), languagesSection(), jobsSection(), tableJobsSection(), seatingSection(), noteTagsSection(), materialsSection()];
     const byId = new Map(built.map((el) => [el.id, el]));
     const all = [];
 
