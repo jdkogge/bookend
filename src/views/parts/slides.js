@@ -12,6 +12,7 @@ import { classLabel } from "../../data/classes.js";
 import { typeLabel, unitName } from "../../data/classwork.js";
 import { slideContent } from "../../data/itinerary.js";
 import { getSetting, setSetting } from "../../data/db.js";
+import { ENGLISH_ONLY } from "./print-language.js";
 import { W, H, PAD, INK, MUTED, fontFamily, setSlideFont, wrap, startSlide, drawJobsImage, jobsImageText } from "./jobs-image.js";
 
 // The slides, in the order they're made.
@@ -46,9 +47,26 @@ const LINE = 1.25;
 // own line (wrapping long ones).
 const textLines = (ctx, text, width) => (Array.isArray(text) ? text.flatMap((t) => wrap(ctx, t, width)) : wrap(ctx, text, width));
 
-// Lay out rows of { lead, text } at a size: the leads (bold) in a column
-// on the left, the text beside them. null if they don't fit the height.
-function layout(ctx, rows, width, height, size, family) {
+// A translation's lines. Chinese, Japanese, Thai and Burmese are written
+// without spaces, so the browser finds the words to break between.
+function trLines(ctx, text, width, code) {
+  if (Array.isArray(text)) return text.flatMap((t) => trLines(ctx, t, width, code));
+  if (!/^(zh|ja|th|my)/.test(code) || !Intl.Segmenter) return wrap(ctx, text, width);
+  const lines = [""];
+  for (const { segment, isWordLike } of new Intl.Segmenter(code, { granularity: "word" }).segment(text)) {
+    const last = lines.length - 1;
+    // Punctuation stays with the word before it.
+    if (isWordLike && lines[last] && ctx.measureText(lines[last] + segment).width > width) lines.push(segment);
+    else lines[last] += segment;
+  }
+  return lines;
+}
+const isRtl = (code) => /^(ar|fa|ur|ps)/.test(code ?? "");
+const SMALLER = 0.75; // a translation's size next to the English above it
+
+// Lay out rows of { lead, text, tr } at a size: the leads (bold) in a column
+// on the left, the text beside them, its translation (tr) under it. null if they don't fit the height.
+function layout(ctx, rows, width, height, size, family, code) {
   const hasLead = rows.some((r) => r.lead);
   ctx.font = `bold ${size}px ${family}`;
   const leadW = hasLead ? Math.min(width * 0.38, Math.max(...rows.map((r) => ctx.measureText(r.lead ?? "").width)) + size * 1.2) : 0;
@@ -60,9 +78,11 @@ function layout(ctx, rows, width, height, size, family) {
     const lead = r.lead ? wrap(ctx, r.lead, leadW - size * 0.8) : [];
     ctx.font = `${size}px ${family}`;
     const text = textLines(ctx, r.text, textW);
-    const lines = Math.max(lead.length, text.length, 1);
-    total += lines * size * LINE;
-    return { lead, text, lines };
+    ctx.font = `${size * SMALLER}px ${family}`;
+    const tr = r.tr?.length ? trLines(ctx, r.tr, textW, code) : [];
+    const height = Math.max(Math.max(lead.length, 1) * size, text.length * size + tr.length * size * SMALLER) * LINE;
+    total += height;
+    return { lead, text, tr, height };
   });
   total += gap * (rows.length - 1);
   return { placed, leadW, gap, total, fits: total <= height };
@@ -70,21 +90,21 @@ function layout(ctx, rows, width, height, size, family) {
 
 // A slide of rows: the biggest type (72 down to 24px) at which they all
 // fit; at the smallest, whatever doesn't fit is left off with "…".
-function drawRows(title, c, date, rows) {
-  const { canvas, ctx, top } = startSlide(title, c, date);
+function drawRows(title, c, date, rows, tr) {
+  const { canvas, ctx, top } = startSlide(title, c, date, tr.word(title));
   const family = fontFamily();
   const width = W - PAD * 2;
   const height = H - PAD - top;
   let size = 72;
-  let lay = layout(ctx, rows, width, height, size, family);
+  let lay = layout(ctx, rows, width, height, size, family, tr.code);
   while (!lay.fits && size > 24) {
     size -= 2;
-    lay = layout(ctx, rows, width, height, size, family);
+    lay = layout(ctx, rows, width, height, size, family, tr.code);
   }
   ctx.textBaseline = "top";
   let y = top;
   lay.placed.forEach((p, i) => {
-    const rowH = p.lines * size * LINE;
+    const rowH = p.height;
     if (y + rowH > top + height + 1) {
       if (y + size * LINE <= top + height) {
         ctx.fillStyle = MUTED;
@@ -103,6 +123,17 @@ function drawRows(title, c, date, rows) {
     p.lead.forEach((l, k) => ctx.fillText(l, PAD, y + k * size * LINE));
     ctx.font = `${size}px ${family}`;
     p.text.forEach((l, k) => ctx.fillText(l, PAD + lay.leadW, y + k * size * LINE));
+    if (p.tr.length) {
+      const rtl = isRtl(tr.code);
+      ctx.save();
+      ctx.fillStyle = MUTED;
+      ctx.font = `${size * SMALLER}px ${family}`;
+      ctx.direction = rtl ? "rtl" : "ltr";
+      ctx.textAlign = rtl ? "right" : "left";
+      const from = y + p.text.length * size * LINE;
+      p.tr.forEach((l, k) => ctx.fillText(l, rtl ? PAD + width : PAD + lay.leadW, from + k * size * SMALLER * LINE));
+      ctx.restore();
+    }
     y += rowH + lay.gap;
   });
   return canvas;
@@ -114,18 +145,24 @@ function workLine(w) {
   return name ? `${typeLabel(w.item.type)}: ${name}` : typeLabel(w.item.type);
 }
 
+// The same in the other language; null unless its own words are translated.
+function workLineIn(tr, w) {
+  const name = tr.of(w.item, w.item.title?.trim() ? "title" : "prompt");
+  return name && [tr.word(typeLabel(w.item.type)), name].filter(Boolean).join(": ");
+}
+
 // The rows for each kind of slide, or [] when there's nothing to show.
 // week: [{ date, day }] the class's meetings in the week ahead (day from
 // data/itinerary.js classDay).
 // agenda: [{ time, title, min }] the class's Teach script, in order.
-function rowsFor(kind, c, extras, week, agenda) {
+function rowsFor(kind, c, extras, week, agenda, tr) {
   if (kind === "agenda") return agenda.map((a) => ({ lead: a.time || null, text: `${a.title} · ${a.min} min` }));
   const content = slideContent(c, extras);
   if (kind === "standards") return content.standards.map((s) => ({ lead: s.code, text: s.text }));
-  if (kind === "targets") return content.targets.map((t) => ({ text: t }));
+  if (kind === "targets") return content.targets.map((t) => ({ text: t.text.trim(), tr: tr.of(t, "text") }));
   if (kind === "objectives") {
     const several = new Set(content.objectives.map((o) => o.unit.id)).size > 1;
-    return content.objectives.map((o) => ({ lead: several ? unitName(o.unit) : null, text: o.text }));
+    return content.objectives.map((o) => ({ lead: several ? unitName(o.unit) : null, text: o.objective.text.trim(), tr: tr.of(o.objective, "text") }));
   }
   if (kind === "do-now" || kind === "exit-ticket") {
     // The question, as big as fits; with several, each one's title in front.
@@ -133,13 +170,13 @@ function rowsFor(kind, c, extras, week, agenda) {
     return work.map((w, i) => {
       const title = w.item.title?.trim();
       const question = w.item.prompt?.trim();
-      return { lead: work.length > 1 ? title || String(i + 1) : null, text: question || title || "(No question written yet)" };
+      return { lead: work.length > 1 ? title || String(i + 1) : null, text: question || title || "(No question written yet)", tr: tr.of(w.item, question ? "prompt" : "title") };
     });
   }
   if (kind === "week")
     return week.map(({ date, day }) => {
       const lines = [...(day.sub ? ["Sub day"] : []), ...day.work.map(workLine)];
-      return { lead: formatWithWeekday(date), text: lines.length ? lines : "—" };
+      return { lead: formatWithWeekday(date), text: lines.length ? lines : "—", tr: day.work.map((w) => workLineIn(tr, w)).filter(Boolean) };
     });
   return [];
 }
@@ -156,14 +193,15 @@ const EMPTY = {
 };
 
 // One slide for one class: { kind, title, canvas, alt } or { kind, title, empty }.
-export function makeSlide(kind, c, date, { extras, week = [], agenda = [] }) {
+export function makeSlide(kind, c, date, { extras, week = [], agenda = [], tr = ENGLISH_ONLY }) {
   const title = SLIDES.find((s) => s.id === kind).label;
   const name = c.klass ? classLabel(c.klass) : "A deleted class";
   if (kind === "jobs") return c.jobs.length ? { kind, title, canvas: drawJobsImage(c, date), alt: jobsImageText(c, date) } : { kind, title, empty: EMPTY.jobs };
-  const rows = rowsFor(kind, c, extras, week, agenda);
+  const rows = rowsFor(kind, c, extras, week, agenda, tr);
   if (!rows.length) return { kind, title, empty: EMPTY[kind] };
-  const words = rows.map((r) => [r.lead, Array.isArray(r.text) ? r.text.join("; ") : r.text].filter(Boolean).join(": "));
-  return { kind, title, canvas: drawRows(title, c, date, rows), alt: `${title} for ${name}, ${formatWithWeekday(date)}. ${words.join(". ")}.` };
+  const flat = (text) => (Array.isArray(text) ? text.join("; ") : text);
+  const words = rows.map((r) => [r.lead, [flat(r.text), flat(r.tr)].filter(Boolean).join(" / ")].filter(Boolean).join(": "));
+  return { kind, title, canvas: drawRows(title, c, date, rows, tr), alt: `${title} for ${name}, ${formatWithWeekday(date)}. ${words.join(". ")}.` };
 }
 
 const toBlob = (canvas) => new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
@@ -181,7 +219,7 @@ function download(blob, name) {
 // The dialog: pick a class, see its slides, copy or save each (or Save all).
 // classDays: the day's classes (at least one). kinds: slide ids, in order.
 // weekFor(c): the class's week ahead, [{ date, day }].
-export async function openSlides(date, classDays, kinds, { extras, weekFor, agendaFor = () => [] }) {
+export async function openSlides(date, classDays, kinds, { extras, weekFor, agendaFor = () => [], tr = ENGLISH_ONLY }) {
   let current = classDays[0];
   const savedFont = await getSetting("slideFont", "");
   let font = SLIDE_FONTS.find((f) => f.id === savedFont) ?? SLIDE_FONTS[0];
@@ -193,7 +231,7 @@ export async function openSlides(date, classDays, kinds, { extras, weekFor, agen
 
   function draw() {
     setSlideFont(font.family);
-    slides = ordered.map((kind) => makeSlide(kind, current, date, { extras, week: weekFor(current), agenda: agendaFor(current) }));
+    slides = ordered.map((kind) => makeSlide(kind, current, date, { extras, week: weekFor(current), agenda: agendaFor(current), tr }));
     status.textContent = "";
     fill(
       list,

@@ -45,6 +45,8 @@ import { addToFolder } from "../data/fold-materials.js";
 import { chooseTeachPrint, printScript } from "./parts/teach-print.js";
 import { allSlipsForDay, slipLabel, sheetsFor, printSlips } from "./parts/slips.js";
 import { openSlides } from "./parts/slides.js";
+import { languageField, rememberPrintLanguage, loadPrintLanguage } from "./parts/print-language.js";
+import { itemRows, unitRows } from "../data/translations.js";
 import { openGoToDay } from "./parts/go-to-day.js";
 import { confirmAction } from "../ui/confirm.js";
 import { isSchoolDay } from "../data/schedule.js";
@@ -681,19 +683,24 @@ function createView(showDetail, setPanels) {
     const script = scriptOf(c);
     const slips = allSlipsForDay([c], { students: extras.grades.students, standards: extras.standards, targets: extras.targets, classes: ctx.classes });
     const saved = (await getSetting("teachPrint")) ?? {};
+    // Slides and slips can have a translation under the English.
+    const language = await languageField([...c.work.flatMap((w) => itemRows(w.item, extras.targets)), ...c.units.filter((u) => !u.paused).flatMap((u) => unitRows(u.unit, extras.targets))]);
     const choice = await chooseTeachPrint({
       heading: `${className(c.classId)} · ${formatShort(date)}`,
       kind: saved.kind ?? "script",
       notes: Boolean(saved.notes),
       slides: (await getSetting("itinerarySlides")) ?? undefined,
       slips: slips.map((sl) => ({ key: sl.key, label: slipLabel(sl), students: sl.students, sheets: sheetsFor(sl) })),
+      language,
     });
     if (!choice) return;
+    if (language && choice.kind !== "script") await rememberPrintLanguage(language.value());
+    const tr = await loadPrintLanguage(language?.value());
     setSetting("teachPrint", { kind: choice.kind, notes: choice.kind === "script" ? choice.notes : Boolean(saved.notes) });
-    if (choice.kind === "slip") return printSlips(slips.filter((sl) => choice.keys.includes(sl.key)));
+    if (choice.kind === "slip") return printSlips(slips.filter((sl) => choice.keys.includes(sl.key)), tr);
     if (choice.kind === "slides") {
       setSetting("itinerarySlides", choice.slides);
-      return openSlides(date, [c], choice.slides, { extras, weekFor: (x) => weekAhead(x.classId), agendaFor: agendaOf });
+      return openSlides(date, [c], choice.slides, { extras, weekFor: (x) => weekAhead(x.classId), agendaFor: agendaOf, tr });
     }
     if (!script?.sections.length) return cantDo("No script for this day yet. Start one in the middle, then print it.");
     printScript(programOf(c, script), { notes: choice.notes });

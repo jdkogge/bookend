@@ -123,3 +123,146 @@ test("a folder’s objectives and targets keep their translations as the goals c
   }, unitId);
   await expect.poll(read).toEqual(["Students will build pots.", "Van a construir.", "Puedo enrollar."]);
 });
+
+// ── Printing ──
+
+// Two languages chosen; the ticket's question and target are translated.
+async function translatedTicket(page) {
+  const id = await openTicket(page, ["es", "ar"]);
+  await page.evaluate(async (id) => {
+    const w = await import("/src/data/classwork.js");
+    const t = (await w.listTargets())[0];
+    await w.saveTarget({ ...t, translations: { es: { text: { text: "Puedo marcar la arcilla.", from: t.text } } } });
+    const item = (await w.listAllItems()).find((i) => i.id === id);
+    await w.saveItem({ ...item, translations: { es: { prompt: { text: "¿Qué es la barbotina?", from: "What was slip?" } } } });
+  }, id);
+  await page.reload();
+  await expect(page.locator("#i-prompt")).toHaveValue("What is slip?");
+  await page.evaluate(() => {
+    window.print = () => (window.printed = [...document.querySelectorAll(".print-area")].pop().outerHTML);
+  });
+  return id;
+}
+const printed = (page) => page.evaluate(() => window.printed ?? "");
+
+test("slips print with the translation under the English, and say what isn’t ready", async ({ page }) => {
+  await fakeTranslator(page, false);
+  await translatedTicket(page);
+  await page.keyboard.press("Shift+P");
+  const ask = page.getByRole("dialog", { name: "Print slips" });
+  await expect(ask.getByLabel("Language")).toHaveValue("");
+  await ask.getByLabel("Language").selectOption({ label: "English and Arabic" });
+  await expect(ask).toContainText("2 texts have no Arabic yet");
+  await ask.getByLabel("Language").selectOption({ label: "English and Spanish" });
+  await expect(ask).toContainText("1 translation is older than the English.");
+  await expect(ask).not.toContainText("no Spanish yet");
+  await ask.getByRole("button", { name: "Print" }).click();
+  await expect.poll(() => printed(page)).toContain("¿Qué es la barbotina?");
+  const html = await printed(page);
+  for (const text of ["What is slip?", "Nombre", "Boleto de salida", "Meta de aprendizaje: Puedo marcar la arcilla.", 'lang="es"']) expect(html).toContain(text);
+
+  // Remembered; English only prints as it always has. Cancel prints nothing.
+  await page.keyboard.press("Shift+P");
+  await expect(ask.getByLabel("Language")).toHaveValue("es");
+  await page.evaluate(() => (window.printed = ""));
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(ask).toBeHidden();
+  expect(await printed(page)).toBe("");
+  await page.keyboard.press("Shift+P");
+  await ask.getByLabel("Language").selectOption("");
+  await ask.getByRole("button", { name: "Print" }).click();
+  await expect.poll(() => printed(page)).toContain("What is slip?");
+  expect(await printed(page)).not.toContain("Nombre");
+});
+
+test("a long bilingual slip gets smaller type, so nothing is cut off and lines are left", async ({ page }) => {
+  await openPage(page, "classwork");
+  const result = await page.evaluate(async () => {
+    const { printSlips } = await import("/src/views/parts/slips.js");
+    const { loadPrintLanguage } = await import("/src/views/parts/print-language.js");
+    await (await import("/src/data/languages.js")).addLanguage({ code: "es" });
+    const tr = await loadPrintLanguage("es");
+    const long = (n, t) => Array.from({ length: n }, () => t).join(" ");
+    const targets = Array.from({ length: 7 }, (_, i) => ({ id: `${i}`, text: `${i} ${long(3, "I can join two coils with slip.")}`, translations: { es: { text: { text: long(3, "Puedo unir dos rollos con barbotina."), from: "" } } } }));
+    const item = { id: "x", type: "exit-ticket", title: "", prompt: long(12, "What is slip for?"), translations: { es: { prompt: { text: long(12, "¿Para qué sirve la barbotina?"), from: "" } } } };
+    const slips = [
+      { kind: "criteria", title: "Pots", named: [], groups: [{ standard: null, targets }] },
+      { item, question: item.prompt, targets },
+      { item: { ...item, type: "critique" }, question: item.prompt, targets: targets.slice(0, 2) },
+      { item: { ...item, prompt: "Why?", translations: {} }, question: "Why?", targets: [] },
+    ];
+    window.print = () => {};
+    printSlips(slips, tr);
+    // Lay the sheet out on screen at paper size and look for cut-off text.
+    const sheet = [...document.querySelectorAll(".print-area.slips-print")].pop();
+    sheet.style.cssText = "display:block;position:fixed;top:0;left:0;width:7.7in";
+    return [...sheet.querySelectorAll(".slip-page")].map((p) => ({
+      scale: Number(p.style.getPropertyValue("--slip-scale")),
+      cut: [...p.children].some((s) => s.scrollHeight > s.clientHeight + 1),
+      room: p.lastElementChild.querySelector(":scope > .slip-lines")?.clientHeight ?? null,
+    }));
+  });
+  expect(result.map((r) => r.cut)).toEqual([false, false, false, false]);
+  expect(result[0].scale).toBeLessThan(1);
+  expect(result[3].scale).toBe(1);
+  expect(result[1].room).toBeGreaterThan(90);
+});
+
+test("learning goals print in both languages", async ({ page }) => {
+  await openPage(page, "classwork");
+  const html = await page.evaluate(async () => {
+    const g = await import("/src/views/parts/goals-print.js");
+    const { loadPrintLanguage } = await import("/src/views/parts/print-language.js");
+    await (await import("/src/data/languages.js")).addLanguage({ code: "es" });
+    let out = "";
+    window.print = () => (out = document.querySelector(".print-area.goals-print").outerHTML);
+    const es = (text) => ({ es: { text: { text, from: "" }, title: { text, from: "" } } });
+    const unit = { title: "Pots", translations: es("Vasijas"), objectives: [{ text: "Students will build.", translations: es("Van a construir.") }], targetIds: ["t"] };
+    g.printGoals(g.goalsFor(unit, { targets: [{ id: "t", text: "I can coil." }] }), await loadPrintLanguage("es"));
+    return out;
+  });
+  for (const text of ["Pots / Vasijas", "Objetivo", "Van a construir.", "I can coil.", "Meta de aprendizaje"]) expect(html).toContain(text);
+});
+
+test("slides: the translation is on the picture, also right-to-left and without spaces", async ({ page }) => {
+  await openPage(page, "teach");
+  const result = await page.evaluate(async () => {
+    const { makeSlide } = await import("/src/views/parts/slides.js");
+    const { loadPrintLanguage } = await import("/src/views/parts/print-language.js");
+    const l = await import("/src/data/languages.js");
+    const out = {};
+    for (const [code, text] of [["es", "¿Qué es la barbotina?"], ["ar", "ما هي الطينة السائلة؟"], ["zh", "什么是泥浆？为什么我们在连接两块粘土之前要先刻划并涂上泥浆？".repeat(4)]]) {
+      await l.addLanguage({ code });
+      const tr = await loadPrintLanguage(code);
+      const item = { type: "exit-ticket", title: "Slip", prompt: "What is slip?", translations: { [code]: { prompt: { text, from: "" } } } };
+      const s = makeSlide("exit-ticket", { klass: { name: "3A" }, work: [{ item }], units: [], jobs: [] }, "2026-12-03", { extras: {}, tr });
+      // Nothing drawn in the margins: no line ran off the picture.
+      const ctx = s.canvas.getContext("2d");
+      const inked = (x, w) => ctx.getImageData(x, 280, w, 800).data.some((v, i) => i % 4 === 3 && v);
+      out[code] = { alt: s.alt, margins: inked(0, 80) || inked(1840, 80), rightHalf: inked(1500, 330) };
+    }
+    return out;
+  });
+  expect(result.es.alt).toContain("What is slip? / ¿Qué es la barbotina?");
+  expect([result.es.margins, result.ar.margins, result.zh.margins]).toEqual([false, false, false]);
+  expect(result.ar.rightHalf).toBe(true);
+});
+
+test("words on printed pages: Spanish is ready, and can be changed or emptied", async ({ page }) => {
+  await fakeTranslator(page, false);
+  await openPage(page, "settings/languages");
+  const section = page.locator("#languages");
+  await expect(section.getByRole("button", { name: "Words on printed pages…" })).toBeHidden();
+  await section.getByLabel("Add a language").selectOption({ label: "Spanish" });
+  await section.getByRole("button", { name: "Words on printed pages…" }).click();
+  const ticket = dialog(page).getByLabel("Spanish for: Exit ticket");
+  await expect(ticket).toHaveValue("Boleto de salida");
+  await ticket.fill("Pase de salida");
+  await dialog(page).getByLabel("Spanish for: Date").fill("");
+  await dialog(page).getByRole("button", { name: "Done" }).click();
+  const read = () => page.evaluate(async () => {
+    const w = await (await import("/src/data/print-words.js")).printWords("es");
+    return [w["Exit ticket"], w.Date, w.Name];
+  });
+  await expect.poll(read).toEqual(["Pase de salida", "", "Nombre"]);
+});

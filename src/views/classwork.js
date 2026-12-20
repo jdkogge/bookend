@@ -77,6 +77,7 @@ import { beforeUndo } from "../data/undo.js";
 import { openPickDialog } from "../ui/pick-dialog.js";
 import { SLIP_TYPES, slipFor, printSlips } from "./parts/slips.js";
 import { goalsFor, hasGoals, printGoals } from "./parts/goals-print.js";
+import { askPrintLanguage } from "./parts/print-language.js";
 import { openTranslations } from "./parts/translations-dialog.js";
 import { unitRows, itemRows } from "../data/translations.js";
 import { listLanguages } from "../data/languages.js";
@@ -2945,7 +2946,8 @@ function createView(showDetail, setPanels) {
       if (unit && (level === "cover" || level === "goals")) {
         const goals = goalsFor(unit, { standards, targets });
         if (!hasGoals(goals)) return cantDo(`${unitName(unit)} has no standards, objectives or ${words().many} yet. Add them on its cover first.`);
-        return printGoals(goals);
+        const tr = await askPrintLanguage("Print learning goals", unitRows(unit, targets));
+        return tr && printGoals(goals, tr);
       }
       // The open classwork's editor holds the newest copy of it.
       const latest = (id) => (item?.id === id ? item : unitItems.find((i) => i.id === id));
@@ -2953,7 +2955,8 @@ function createView(showDetail, setPanels) {
       const slips = picked.filter((i) => SLIP_TYPES.includes(i.type));
       if (!slips.length)
         return cantDo(picked.length ? "Slips are for do-nows, exit tickets and Feedback. Select one on the timeline first." : "Select a do-now, exit ticket or Feedback first (click it on the timeline or in the list).");
-      printSlips(slips.map((i) => slipFor(i, targets)));
+      const tr = await askPrintLanguage("Print slips", slips.flatMap((i) => itemRows(i, targets)));
+      if (tr) printSlips(slips.map((i) => slipFor(i, targets)), tr);
     },
     // Shift+L: the open classwork's question and targets, or on a folder's
     // cover its title and learning goals, in the teacher's languages.

@@ -15,9 +15,10 @@ import { cantDo } from "../../ui/toolbar.js";
 import { SLIDES } from "./slides.js";
 
 // Ask what to print. slips: [{ key, label, students, sheets }].
+// language: a Language menu for slides and slips (see print-language.js), or null.
 // Resolves { kind: "script", notes } / { kind: "slides", slides: [ids] } /
 // { kind: "slip", keys: [slip keys] }, or null when cancelled.
-export function chooseTeachPrint({ heading, kind = "script", notes = false, slides = SLIDES.map((s) => s.id), slips = [] }) {
+export function chooseTeachPrint({ heading, kind = "script", notes = false, slides = SLIDES.map((s) => s.id), slips = [], language = null }) {
   return new Promise((resolve) => {
     let answer = null;
     const radio = (value, label, detail) =>
@@ -80,12 +81,14 @@ export function chooseTeachPrint({ heading, kind = "script", notes = false, slid
       scriptBox,
       slideBox,
       slipBox,
+      language?.element,
       h("div", { class: "dialog-actions" }, cancel, go),
     );
     const chosen = () => dialog.querySelector('input[name="tp-kind"]:checked')?.value ?? "script";
     const update = () => {
       const k = chosen();
       for (const f of [scriptBox, slideBox, slipBox]) f.hidden = f.dataset.for !== k;
+      if (language) language.element.hidden = k === "script";
       go.textContent = k === "slides" ? "Make slides…" : k === "slip" ? "Print slips" : "Print";
       const ticked = slips.filter((x) => dialog.querySelector(`input[name="tp-slip"][value="${CSS.escape(x.key)}"]`)?.checked);
       copies.textContent =

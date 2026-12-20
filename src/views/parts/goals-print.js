@@ -8,16 +8,18 @@
 
 import { h } from "../../ui/dom.js";
 import { words } from "../../data/target-words.js";
+import { ENGLISH_ONLY, below, beside } from "./print-language.js";
 
-// What goes on the page: { title, standards [{code, text}], objectives [text], targets [text] }.
+// What goes on the page: { unit, title, standards, objectives, targets } (the records).
 export function goalsFor(unit, { standards = [], targets = [] }) {
   const standardById = new Map(standards.map((s) => [s.id, s]));
   const targetById = new Map(targets.map((t) => [t.id, t]));
   return {
+    unit,
     title: unit.title?.trim() ?? "",
     standards: (unit.standardIds ?? []).map((id) => standardById.get(id)).filter(Boolean),
-    objectives: (unit.objectives ?? []).map((o) => o.text?.trim()).filter(Boolean),
-    targets: (unit.targetIds ?? []).map((id) => targetById.get(id)?.text?.trim()).filter(Boolean),
+    objectives: (unit.objectives ?? []).filter((o) => o.text?.trim()),
+    targets: (unit.targetIds ?? []).map((id) => targetById.get(id)).filter((t) => t?.text?.trim()),
   };
 }
 
@@ -58,13 +60,17 @@ function page(title, label, items, { checks = false } = {}) {
   );
 }
 
-export function printGoals(g) {
+// tr: the language printed under the English (see print-language.js).
+export function printGoals(g, tr = ENGLISH_ONLY) {
   const standard = (s) => [h("b", {}, s.code ?? ""), s.code && s.text ? " " : "", s.text ?? ""];
   const many = (n, one, more) => (n === 1 ? one : more);
+  const title = g.title ? [g.title, tr.of(g.unit, "title") ? ` / ${tr.of(g.unit, "title")}` : null] : null;
+  const label = (english) => beside(tr, english);
+  const lines = (records) => records.map((r) => [r.text.trim(), below(tr, tr.of(r, "text"))]);
   const pages = [
-    page(g.title, many(g.standards.length, "Standard", "Standards"), g.standards.map((s) => h("span", {}, ...standard(s)))),
-    page(g.title, many(g.objectives.length, "Objective", "Objectives"), g.objectives),
-    page(g.title, many(g.targets.length, words().One, words().Many), g.targets, { checks: true }),
+    page(title, label(many(g.standards.length, "Standard", "Standards")), g.standards.map((s) => h("span", {}, ...standard(s)))),
+    page(title, label(many(g.objectives.length, "Objective", "Objectives")), lines(g.objectives)),
+    page(title, label(many(g.targets.length, words().One, words().Many)), lines(g.targets), { checks: true }),
   ].filter(Boolean);
   const sheet = h("div", { class: "print-area goals-print" }, pages.map(fitText));
   const pageSize = h("style", {}, "@page { size: letter landscape; margin: 0.4in; }");

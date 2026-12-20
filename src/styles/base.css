@@ -5341,147 +5341,183 @@ dialog.tour-box {
    than the page's 10.2in (after the 0.4in margins), with room to spare
    for browsers that measure the page a little differently, so it never
    spills onto an extra blank page. */
-@media print {
-  .slips-print .slip-page {
-    height: 9.8in;
-    display: flex;
-    flex-direction: column;
-    break-after: page;
-    break-inside: avoid;
-    overflow: hidden;
-  }
-  .slips-print .slip-page:last-child {
-    break-after: auto;
-  }
-  .slips-print .slip {
-    flex: 1 1 0;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    padding: 0.15in 0.1in 0.2in;
-    font-size: 11pt;
-    box-sizing: border-box;
-  }
-  .slips-print .slip + .slip {
-    border-top: 1px dashed #777;
-    padding-top: 0.3in;
-  }
-  .slips-print .slip-blanks {
-    display: flex;
-    gap: 0.25in;
-    align-items: baseline;
-  }
-  .slips-print .slip-blank {
-    display: flex;
-    align-items: baseline;
-    gap: 0.06in;
-  }
-  .slips-print .slip-blank.is-name {
-    flex: 3;
-  }
-  .slips-print .slip-blank.is-date,
-  .slips-print .slip-blank.is-class {
-    flex: 1.2;
-  }
-  .slips-print .slip-blank-line {
-    flex: 1;
-    border-bottom: 1px solid #000;
-    height: 1em;
-  }
-  .slips-print .slip-type {
-    margin: 0.2in 0 0.04in;
-    font-size: 8pt;
-    font-weight: bold;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: #444;
-  }
-  .slips-print .slip-question {
-    margin: 0;
-    font-size: 13pt;
-    font-weight: bold;
-    line-height: 1.3;
-  }
-  .slips-print .slip-target {
-    margin: 0.05in 0 0;
-    font-size: 8pt;
-    font-style: italic;
-    color: #444;
-  }
-  .slips-print .slip-group {
-    margin-top: 0.12in;
-  }
-  .slips-print .slip-standard {
-    margin: 0 0 0.06in;
-    font-size: 10pt;
-    color: #444;
-  }
-  .slips-print .slip-checks {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  /* Big enough to mark with dry erase in a sleeve. */
-  .slips-print .slip-check {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.15in;
-    margin: 0 0 0.14in;
-    font-size: 15pt;
-    line-height: 1.3;
-  }
-  .slips-print .slip-box {
-    flex: none;
-    width: 0.26in;
-    height: 0.26in;
-    margin-top: 0.02in;
-    border: 1.5px solid #000;
-  }
-  .slips-print .slip-lines {
-    flex: 1 1 0;
-    min-height: 0;
-    overflow: hidden;
-    margin-top: 0.1in;
-  }
-  .slips-print .slip-line {
-    height: 0.33in;
-    border-bottom: 1px solid #999;
-  }
-  /* Feedback worksheet: partners, then Glow, Grow and Change sharing the
-     rest of the slip. Partner A is wider: a group of 3 writes two names. */
-  .slips-print .slip-partners {
-    margin-top: 0.14in;
-  }
-  .slips-print .slip-blank.is-partner-a {
-    flex: 3;
-  }
-  .slips-print .slip-blank.is-partner-b {
-    flex: 2;
-  }
-  .slips-print .slip-section {
-    flex: 1 1 0;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-    margin-top: 0.1in;
-  }
-  .slips-print .slip-section-head {
-    margin: 0;
-    font-size: 10pt;
-    color: #444;
-  }
-  .slips-print .slip-section-head b {
-    color: #000;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-  }
-  .slips-print .slip-section .slip-lines {
-    margin-top: 0;
-  }
-  .slips-print .slip-section .slip-line {
-    height: 0.3in;
-  }
+/* (Not only @media print: .print-area is hidden on screen anyway.) */
+.slips-print .slip-page {
+  height: 9.8in;
+  display: flex;
+  flex-direction: column;
+  break-after: page;
+  break-inside: avoid;
+  overflow: hidden;
+}
+.slips-print .slip-page:last-child {
+  break-after: auto;
+}
+.slips-print .slip {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0.15in 0.1in 0.2in;
+  font-size: calc(11pt * var(--slip-scale, 1));
+  box-sizing: border-box;
+}
+.slips-print .slip + .slip {
+  border-top: 1px dashed #777;
+  padding-top: 0.3in;
+}
+.slips-print .slip-blanks {
+  display: flex;
+  gap: 0.25in;
+  align-items: baseline;
+}
+.slips-print .slip-blank {
+  display: flex;
+  align-items: baseline;
+  gap: 0.06in;
+}
+.slips-print .slip-blank.is-name {
+  flex: 3;
+}
+.slips-print .slip-blank.is-date,
+.slips-print .slip-blank.is-class {
+  flex: 1.2;
+}
+.slips-print .slip-blank-line {
+  flex: 1;
+  border-bottom: 1px solid #000;
+  height: 1em;
+}
+.slips-print .slip-type {
+  margin: 0.2in 0 0.04in;
+  font-size: calc(8pt * var(--slip-scale, 1));
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #444;
+}
+.slips-print .slip-question {
+  margin: 0;
+  font-size: calc(13pt * var(--slip-scale, 1));
+  font-weight: bold;
+  line-height: 1.3;
+}
+.slips-print .slip-target {
+  margin: 0.05in 0 0;
+  font-size: calc(8pt * var(--slip-scale, 1));
+  font-style: italic;
+  color: #444;
+}
+.slips-print .slip-group {
+  margin-top: 0.12in;
+}
+.slips-print .slip-standard {
+  margin: 0 0 0.06in;
+  font-size: calc(10pt * var(--slip-scale, 1));
+  color: #444;
+}
+.slips-print .slip-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+/* Big enough to mark with dry erase in a sleeve. */
+.slips-print .slip-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.15in;
+  margin: 0 0 calc(0.14in * var(--slip-scale, 1));
+  font-size: calc(15pt * var(--slip-scale, 1));
+  line-height: 1.3;
+}
+.slips-print .slip-box {
+  flex: none;
+  width: calc(0.26in * var(--slip-scale, 1));
+  height: calc(0.26in * var(--slip-scale, 1));
+  margin-top: 0.02in;
+  border: 1.5px solid #000;
+}
+.slips-print .slip-lines {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  margin-top: 0.1in;
+}
+.slips-print .slip-line {
+  height: 0.33in;
+  border-bottom: 1px solid #999;
+}
+/* Feedback worksheet: partners, then Glow, Grow and Change sharing the
+   rest of the slip. Partner A is wider: a group of 3 writes two names. */
+.slips-print .slip-partners {
+  margin-top: 0.14in;
+}
+.slips-print .slip-blank.is-partner-a {
+  flex: 3;
+}
+.slips-print .slip-blank.is-partner-b {
+  flex: 2;
+}
+.slips-print .slip-section {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-top: 0.1in;
+}
+.slips-print .slip-section-head {
+  margin: 0;
+  font-size: calc(10pt * var(--slip-scale, 1));
+  color: #444;
+}
+.slips-print .slip-section-head b {
+  color: #000;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.slips-print .slip-section .slip-lines {
+  margin-top: 0;
+}
+.slips-print .slip-section .slip-line {
+  height: 0.3in;
+}
+
+/* Text runs the slip's whole width, to leave more room to write. */
+.slips-print p {
+  max-width: none;
+}
+/* Off screen, where a slip's text is measured before printing (fitSlips).
+   A little narrower than the paper, so a wrap never surprises. */
+.slips-measure {
+  position: fixed;
+  left: -20in;
+  top: 0;
+  width: 7.4in;
+  font-family: var(--font-body);
+}
+/* Two languages: the translation under the English, smaller, and always
+   some room left to write. */
+.tr-below {
+  display: block;
+  font-size: 0.85em;
+  font-weight: normal;
+  text-indent: 0;
+}
+.slips-print .slip-question .tr-below {
+  font-style: italic;
+}
+.slips-print .slip-target .tr-below {
+  font-size: 1em;
+}
+.slips-print .slip-blank .tr-beside {
+  font-size: 0.8em;
+}
+.slips-print.is-bilingual .slip > .slip-lines {
+  min-height: 1in;
+}
+.slips-print.is-bilingual .slip-section {
+  min-height: 0.7in;
 }
 
 /* A folder's learning goals (views/parts/goals-print.js): landscape

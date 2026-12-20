@@ -190,7 +190,8 @@ const inOrder = (c) => inShowOrder(c.jobs);
 // A blank slide with the heading: the title big on the left, the class
 // and the day on the right, and a rule. Returns { canvas, ctx, top }, top
 // being where the slide's content starts.
-export function startSlide(title, c, date) {
+// sub: the title in another language, small under it (or null).
+export function startSlide(title, c, date, sub = null) {
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -201,10 +202,19 @@ export function startSlide(title, c, date) {
 
   ctx.fillStyle = INK;
   ctx.textBaseline = "alphabetic";
-  const big = fit(ctx, { max: 120, min: 64, weight: "bold", width: W * 0.58, height: 140, lines: () => [title] });
+  const big = fit(ctx, { max: sub ? 76 : 120, min: sub ? 40 : 64, weight: "bold", width: W * 0.58, height: 140, lines: () => [title] });
   ctx.font = `bold ${big.size}px ${family}`;
-  ctx.fillText(title, PAD, PAD + 100);
-  const titleEnd = PAD + ctx.measureText(title).width + 60;
+  ctx.fillText(title, PAD, PAD + (sub ? 56 : 100));
+  let titleWidth = ctx.measureText(title).width;
+  if (sub) {
+    const small = fit(ctx, { max: 48, min: 28, width: W * 0.58, height: 60, lines: () => [sub] });
+    ctx.font = `${small.size}px ${family}`;
+    ctx.fillStyle = MUTED;
+    ctx.fillText(sub, PAD, PAD + 114);
+    ctx.fillStyle = INK;
+    titleWidth = Math.max(titleWidth, ctx.measureText(sub).width);
+  }
+  const titleEnd = PAD + titleWidth + 60;
   ctx.textAlign = "right";
   const name = c.klass ? classLabel(c.klass) : "";
   const side = fit(ctx, { max: 60, min: 28, weight: "bold", width: W - PAD - titleEnd, height: 70, lines: () => [name] });

@@ -113,8 +113,8 @@ export const byPeriod = (a, b) => (a.period?.start ?? "99") .localeCompare(b.per
 
 // What a class's slides show for the day (views/parts/slides.js):
 //   standards  [{ code, text }]   the day's classwork's standards
-//   targets    [text]             the day's classwork's learning targets
-//   objectives [{ unit, text }]   the objectives of each running unit
+//   targets    [target]           the day's classwork's learning targets
+//   objectives [{ unit, objective }]  the objectives of each running unit
 // Standards and targets come from the day's classwork; if it has none,
 // from the units running that day.
 export function slideContent(c, { standards = [], targets = [] }) {
@@ -131,10 +131,10 @@ export function slideContent(c, { standards = [], targets = [] }) {
       .filter(Boolean)
       .map((s) => ({ code: s.code, text: s.text })),
     targets: idsOf("targetIds")
-      .map((id) => targetById.get(id)?.text?.trim())
-      .filter(Boolean),
+      .map((id) => targetById.get(id))
+      .filter((t) => t?.text?.trim()),
     objectives: running.flatMap((u) =>
-      withObjectives(u).objectives.filter((o) => o.text?.trim()).map((o) => ({ unit: u, text: o.text.trim() })),
+      withObjectives(u).objectives.filter((o) => o.text?.trim()).map((o) => ({ unit: u, objective: o })),
     ),
   };
 }

@@ -11,6 +11,7 @@
 import { write } from "./db.js";
 import { typeLabel } from "./classwork.js";
 import { words } from "./target-words.js";
+import { PRINT_WORDS, printWords, putPrintWords } from "./print-words.js";
 
 // Saved translation of one field: { text, from } or null.
 export const translationOf = (record, code, field) => record?.translations?.[code]?.[field] ?? null;
@@ -50,6 +51,18 @@ export function itemRows(item, targets) {
   ]);
 }
 
+// The fixed words on printed pages (see print-words.js), as rows.
+export async function wordRows(languages) {
+  const byCode = await Promise.all(languages.map(async (l) => [l.code, await printWords(l.code)]));
+  return PRINT_WORDS.map((english) => ({
+    key: `words:${english}`,
+    label: "On the page",
+    store: "words",
+    english,
+    translations: Object.fromEntries(byCode.filter(([, fixed]) => fixed[english]).map(([code, fixed]) => [code, { text: fixed[english], from: english }])),
+  }));
+}
+
 // The record with one change made (a changed copy).
 function withChange(record, { row, code, text, from }) {
   const change = (holder) => {
@@ -77,12 +90,16 @@ export function applyTranslations(changes, records) {
 // Save changes in one step. changes: [{ row, code, text, from }]; empty
 // text takes the translation away. Each record is read again here, so
 // nothing else about it is overwritten.
-export function saveTranslations(changes) {
-  return write([...new Set(changes.map((c) => c.row.store))], async (tx) => {
-    for (const c of changes) {
+export async function saveTranslations(changes) {
+  const fixed = changes.filter((c) => c.row.store === "words");
+  const onRecords = changes.filter((c) => c.row.store !== "words");
+  await write([...new Set(onRecords.map((c) => c.row.store))], async (tx) => {
+    if (fixed.length) await putPrintWords(tx, fixed.map((c) => ({ code: c.code, english: c.row.english, text: c.text })));
+    for (const c of onRecords) {
       const store = tx.objectStore(c.row.store);
       const record = await store.get(c.row.id);
       if (record) await store.put({ ...withChange(record, c), updatedAt: new Date().toISOString() });
     }
   }, { label: "Translate" });
+  if (fixed.length) document.dispatchEvent(new CustomEvent("settingschange", { detail: { name: "printWords" } }));
 }

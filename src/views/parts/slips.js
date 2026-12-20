@@ -17,6 +17,7 @@
 // what the student will change because of it.
 
 import { h } from "../../ui/dom.js";
+import { ENGLISH_ONLY, below, beside } from "./print-language.js";
 import { words } from "../../data/target-words.js";
 import { typeLabel, itemName } from "../../data/classwork.js";
 
@@ -41,14 +42,14 @@ export function slipsForDay(classDays, { students = [], targets = [] }) {
   return [...byId.values()];
 }
 
-// One slip's content: { key, item, question, targets [text], classes, students }.
+// One slip's content: { key, item, question, targets, classes, students }.
 export function slipFor(item, targets = []) {
-  const textById = new Map(targets.map((t) => [t.id, t.text?.trim()]));
+  const byId = new Map(targets.map((t) => [t.id, t]));
   return {
     key: item.id,
     item,
     question: item.prompt?.trim() || itemName(item),
-    targets: (item.targetIds ?? []).map((id) => textById.get(id)).filter(Boolean),
+    targets: (item.targetIds ?? []).map((id) => byId.get(id)).filter((t) => t?.text?.trim()),
     classes: 0,
     students: 0,
   };
@@ -79,13 +80,15 @@ export function criteriaSlipsForDay(classDays, { students = [], standards = [], 
     if (!ts.length && !stdIds.length) continue;
     const groups = stdIds.map((id) => ({
       standard: standardById.get(id),
-      targets: ts.filter((t) => (t.standardIds ?? []).includes(id)).map((t) => t.text.trim()),
+      targets: ts.filter((t) => (t.standardIds ?? []).includes(id)),
     }));
-    const loose = ts.filter((t) => !(t.standardIds ?? []).some((id) => stdIds.includes(id))).map((t) => t.text.trim());
+    const loose = ts.filter((t) => !(t.standardIds ?? []).some((id) => stdIds.includes(id)));
     if (loose.length) groups.push({ standard: null, targets: loose });
     const title = running.length ? running.map((u) => u.title?.trim()).filter(Boolean).join(" · ") : c.work.map((w) => itemName(w.item)).join(" · ");
+    // The records the title comes from, for its translation.
+    const named = running.length ? running.filter((u) => u.title?.trim()) : c.work.map((w) => w.item);
     const key = JSON.stringify([title, stdIds, ts.map((t) => t.id)]);
-    const slip = byKey.get(key) ?? { kind: "criteria", key: `criteria:${byKey.size}`, title, groups, classes: 0, students: 0 };
+    const slip = byKey.get(key) ?? { kind: "criteria", key: `criteria:${byKey.size}`, title, named, groups, classes: 0, students: 0 };
     slip.students += students.filter((s) => s.classId === c.classId).length;
     slip.classes += 1;
     byKey.set(key, slip);
@@ -105,29 +108,47 @@ export const sheetsFor = (slip) => Math.max(1, Math.ceil(slip.students / 2));
 export const slipLabel = (slip) =>
   slip.kind === "criteria" ? `${words().One} checklist${slip.title ? `: ${slip.title}` : ""}` : `${typeLabel(slip.item.type)}: ${slip.item.type === "critique" ? itemName(slip.item) : slip.question}`;
 
-const blanks = () => {
-  const blank = (label, cls) => h("span", { class: `slip-blank ${cls}` }, h("span", { class: "slip-blank-label" }, label), h("span", { class: "slip-blank-line" }));
-  return h("div", { class: "slip-blanks" }, blank("Name", "is-name"), blank("Date", "is-date"), blank("Class", "is-class"));
-};
+// tr: the language printed under the English (see print-language.js).
+const blank = (tr, label, cls) => h("span", { class: `slip-blank ${cls}` }, h("span", { class: "slip-blank-label" }, beside(tr, label)), h("span", { class: "slip-blank-line" }));
+const blanks = (tr) => h("div", { class: "slip-blanks" }, blank(tr, "Name", "is-name"), blank(tr, "Date", "is-date"), blank(tr, "Class", "is-class"));
+const typeLine = (tr, label) => h("p", { class: "slip-type" }, beside(tr, label));
+
+// Several records' translations on one line; null if none has one.
+const joined = (tr, records, field) => records.map((r) => tr.of(r, field)).filter(Boolean).join(" · ") || null;
+
+// The question (or the title, when there's no question).
+const questionLine = (tr, s) => h("p", { class: "slip-question" }, s.question, below(tr, tr.of(s.item, s.item.prompt?.trim() ? "prompt" : "title")));
+
+function targetLine(tr, s) {
+  if (!s.targets.length) return null;
+  const label = s.targets.length > 1 ? words().Many : words().One;
+  const translated = joined(tr, s.targets, "text");
+  return h(
+    "p",
+    { class: "slip-target" },
+    `${label}: ${s.targets.map((t) => t.text.trim()).join(" · ")}`,
+    below(tr, translated && [tr.word(label), translated].filter(Boolean).join(": ")),
+  );
+}
 
 // A checklist slip: a box to tick beside each target. A standard with no
 // targets gets the box itself, so there's always something to tick.
-function criteriaSlip(s) {
+function criteriaSlip(s, tr) {
   const row = (...text) => h("li", { class: "slip-check" }, h("span", { class: "slip-box", "aria-hidden": "true" }), h("span", {}, ...text));
   const standard = (st) => [h("b", {}, st.code ?? ""), st.code && st.text ? " " : "", st.text ?? ""];
   return h(
     "div",
     { class: "slip" },
-    blanks(),
-    h("p", { class: "slip-type" }, words().Many),
-    s.title ? h("p", { class: "slip-question" }, s.title) : null,
-    h("p", { class: "slip-target" }, "Tick each box when you can do it."),
+    blanks(tr),
+    typeLine(tr, words().Many),
+    s.title ? h("p", { class: "slip-question" }, s.title, below(tr, joined(tr, s.named, "title"))) : null,
+    h("p", { class: "slip-target" }, "Tick each box when you can do it.", below(tr, tr.word("Tick each box when you can do it."))),
     s.groups.map((g) =>
       h(
         "div",
         { class: "slip-group" },
         g.standard && g.targets.length ? h("p", { class: "slip-standard" }, ...standard(g.standard)) : null,
-        h("ul", { class: "slip-checks" }, g.targets.length ? g.targets.map((t) => row(t)) : row(...standard(g.standard))),
+        h("ul", { class: "slip-checks" }, g.targets.length ? g.targets.map((t) => row(t.text.trim(), below(tr, tr.of(t, "text")))) : row(...standard(g.standard))),
       ),
     ),
   );
@@ -136,43 +157,52 @@ function criteriaSlip(s) {
 const writingLines = () => h("div", { class: "slip-lines", "aria-hidden": "true" }, Array.from({ length: LINES }, () => h("div", { class: "slip-line" })));
 
 // A Feedback worksheet: partners, then Glow, Grow and Change to write in.
-function feedbackSlip(s) {
-  const blank = (label, cls) => h("span", { class: `slip-blank ${cls}` }, h("span", { class: "slip-blank-label" }, label), h("span", { class: "slip-blank-line" }));
+function feedbackSlip(s, tr) {
   const section = (name, detail) =>
-    h("div", { class: "slip-section" }, h("p", { class: "slip-section-head" }, h("b", {}, name), ` · ${detail}`), writingLines());
+    h("div", { class: "slip-section" }, h("p", { class: "slip-section-head" }, h("b", {}, name), " · ", beside(tr, detail)), writingLines());
   return h(
     "div",
     { class: "slip is-feedback" },
-    blanks(),
-    h("p", { class: "slip-type" }, typeLabel(s.item.type)),
-    h("p", { class: "slip-question" }, s.question),
-    s.targets.length ? h("p", { class: "slip-target" }, `${s.targets.length > 1 ? words().Many : words().One}: ${s.targets.join(" · ")}`) : null,
-    h("div", { class: "slip-blanks slip-partners" }, blank("Partner A", "is-partner-a"), blank("Partner B", "is-partner-b")),
+    blanks(tr),
+    typeLine(tr, typeLabel(s.item.type)),
+    questionLine(tr, s),
+    targetLine(tr, s),
+    h("div", { class: "slip-blanks slip-partners" }, blank(tr, "Partner A", "is-partner-a"), blank(tr, "Partner B", "is-partner-b")),
     section("Glow", "what I did well"),
     section("Grow", "what I can do better"),
     section("Change", "what I will change"),
   );
 }
 
-function slip(s) {
-  if (s.kind === "criteria") return criteriaSlip(s);
-  if (s.item.type === "critique") return feedbackSlip(s);
-  return h(
-    "div",
-    { class: "slip" },
-    blanks(),
-    h("p", { class: "slip-type" }, typeLabel(s.item.type)),
-    h("p", { class: "slip-question" }, s.question),
-    s.targets.length ? h("p", { class: "slip-target" }, `${s.targets.length > 1 ? words().Many : words().One}: ${s.targets.join(" · ")}`) : null,
-    writingLines(),
-  );
+function slip(s, tr) {
+  if (s.kind === "criteria") return criteriaSlip(s, tr);
+  if (s.item.type === "critique") return feedbackSlip(s, tr);
+  return h("div", { class: "slip" }, blanks(tr), typeLine(tr, typeLabel(s.item.type)), questionLine(tr, s), targetLine(tr, s), writingLines());
+}
+
+// Make a sheet's type smaller, only as much as needed, when its text
+// wouldn't fit the half page (a long checklist, or two languages), so
+// nothing is cut off. Measured off screen at the printed size.
+function fitSlips(pages, cls) {
+  const box = h("div", { class: `${cls} slips-measure`, "aria-hidden": "true" }, pages);
+  document.body.append(box);
+  for (const page of pages) {
+    const fits = () => [...page.children].every((s) => s.scrollHeight <= s.clientHeight + 1);
+    for (let percent = 100; percent >= 50; percent -= 5) {
+      page.style.setProperty("--slip-scale", percent / 100);
+      if (fits()) break;
+    }
+  }
+  box.remove();
+  return pages;
 }
 
 // Print one sheet (two slips) of each. The teacher types how many copies
 // into the print window (Print the day shows the count for each).
-export function printSlips(slips) {
-  const sheet = h("div", { class: "print-area slips-print" });
-  for (const s of slips) sheet.append(h("div", { class: "slip-page" }, slip(s), slip(s)));
+export function printSlips(slips, tr = ENGLISH_ONLY) {
+  const cls = `slips-print${tr.code ? " is-bilingual" : ""}`;
+  const pages = fitSlips(slips.map((s) => h("div", { class: "slip-page" }, slip(s, tr), slip(s, tr))), cls);
+  const sheet = h("div", { class: `print-area ${cls}` }, pages);
   document.body.append(sheet);
   document.body.classList.add("printing");
   const done = () => {

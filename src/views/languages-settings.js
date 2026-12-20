@@ -4,6 +4,8 @@ import { h, fill, whileConnected } from "../ui/dom.js";
 import { announce } from "../ui/toolbar.js";
 import { openFormDialog } from "../ui/form-dialog.js";
 import { translatorState } from "../ui/translator.js";
+import { openTranslations } from "./parts/translations-dialog.js";
+import { wordRows } from "../data/translations.js";
 import { LANGUAGE_CHOICES, listLanguages, addLanguage, removeLanguage } from "../data/languages.js";
 
 const OTHER = "other";
@@ -11,6 +13,7 @@ const OTHER = "other";
 export function languagesSection() {
   const list = h("ul", { class: "plain-list flag-list", "aria-label": "Languages" });
   const choose = h("select", { id: "language-add" });
+  const wordsButton = h("button", { type: "button", class: "small-button", onclick: editWords }, "Words on printed pages…");
   const section = h(
     "section",
     { class: "panel", id: "languages", "aria-labelledby": "languages-heading" },
@@ -19,6 +22,7 @@ export function languagesSection() {
     h("p", { class: "muted small" }, "You can always type or paste a translation. Chrome on a computer can also translate for you, on the computer itself: the text isn’t sent anywhere."),
     list,
     h("div", { class: "form-row" }, h("label", { for: "language-add" }, "Add a language"), choose),
+    wordsButton,
   );
 
   async function draw() {
@@ -37,6 +41,7 @@ export function languagesSection() {
         ),
       ),
     );
+    wordsButton.hidden = !languages.length;
     fill(
       choose,
       h("option", { value: "" }, "Choose…"),
@@ -61,6 +66,12 @@ export function languagesSection() {
     }
     await addLanguage(picked);
   });
+
+  // "Name", "Exit ticket"…: Spanish is filled in to start.
+  async function editWords() {
+    const languages = await listLanguages();
+    if (await openTranslations({ name: "Words on printed pages", rows: await wordRows(languages), languages })) announce("Translations saved.");
+  }
 
   // Nothing is lost (translations stay with their text), so no confirm box.
   async function remove(l) {
