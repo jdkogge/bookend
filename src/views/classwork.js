@@ -71,6 +71,8 @@ import { goalsTree } from "./parts/goals-tree.js";
 import { renderFolderTimeline, timelineTarget, ghostDrag } from "./parts/folder-timeline.js";
 import { renderChecklist } from "./parts/checklist.js";
 import { openRubricEditor } from "./parts/rubric-editor.js";
+import { openBlueprint } from "./parts/blueprint-dialog.js";
+import { hasBlueprint, describeBlueprint } from "../data/blueprint.js";
 import { openScheduleDialog } from "./parts/schedule-dialog.js";
 import { openFormDialog } from "../ui/form-dialog.js";
 import { beforeUndo } from "../data/undo.js";
@@ -1259,6 +1261,7 @@ function createView(showDetail, setPanels) {
       if (daysLine) daysLine.textContent = whenText();
       title.placeholder = `Untitled ${typeLabel(item.type).split(" /")[0].toLowerCase()}`;
       renderScoring(); // a type's default scoring may differ
+      renderBlueprint();
       renderFoot();
       if (unit) refreshTimeline();
       renderLeft();
@@ -1411,6 +1414,23 @@ function createView(showDetail, setPanels) {
     }
     renderScoring();
 
+    // ── Blueprint: quizzes and tests only, in its own window ──
+    const blueprintBox = h("div", { class: "blueprint-box" });
+    function renderBlueprint() {
+      blueprintBox.hidden = !hasBlueprint(item);
+      fill(
+        blueprintBox,
+        h("h4", { class: "label" }, "Blueprint"),
+        h("p", { class: "muted small" }, describeBlueprint(item)),
+        h("button", { type: "button", class: "small-button", onclick: () => view.blueprint() }, "Blueprint… ", keyCaps(keyFor("classwork-blueprint"))),
+      );
+    }
+    async function editBlueprint() {
+      await openBlueprint({ item: record, name: itemName(record), autosave, saveStep: (label) => saveItem({ ...record }, { label }), linkable: linkableTargets(), covered: coveredTargets() });
+      if (item === record) renderBlueprint();
+    }
+    renderBlueprint();
+
     // ── When: this classwork's dates for each class ──
     const datesBox = h("div", { class: "scheduled-list" });
     function refreshDates() {
@@ -1541,7 +1561,7 @@ function createView(showDetail, setPanels) {
 
     let element;
     if (mode === "panel") {
-      element = h("div", { class: "item-editor item-panel" }, head, title, typeRow, prompt, translateRow, scoringBox, datesBox, covers, notes, jobs, foot);
+      element = h("div", { class: "item-editor item-panel" }, head, title, typeRow, prompt, translateRow, scoringBox, blueprintBox, datesBox, covers, notes, jobs, foot);
     } else {
       element = h(
         "div",
@@ -1553,7 +1573,7 @@ function createView(showDetail, setPanels) {
           "div",
           { class: "full-cols" },
           h("div", {}, prompt, translateRow, notes, inFolder ? null : [h("h4", { class: "label" }, "Materials"), materialsBox], jobs),
-          h("div", {}, scoringBox, datesBox, covers, labelsBox),
+          h("div", {}, blueprintBox, scoringBox, datesBox, covers, labelsBox),
         ),
         foot,
       );
@@ -1561,6 +1581,7 @@ function createView(showDetail, setPanels) {
     return {
       element,
       editScoring,
+      editBlueprint,
       refreshDates,
       renderLabels,
       syncPosition() {
@@ -2938,6 +2959,12 @@ function createView(showDetail, setPanels) {
       return cantDo(unit && level === "open" ? "Select classwork first: click a sheet or a bar on the timeline." : "Open a folder and select its classwork first.");
     },
     editScoring: () => (itemEditor ? itemEditor.editScoring() : cantDo("Open a classwork item first (click it on the timeline or in the list).")),
+    // B: the quiz's blueprint, in its own window.
+    blueprint: () => {
+      if (!item) return cantDo("Open a quiz or test first, then plan its blueprint.");
+      if (!hasBlueprint(item)) return cantDo("Blueprints are for quizzes and tests. Change this classwork’s type to Quiz / test first.");
+      return itemEditor?.editBlueprint();
+    },
     schedule: () => (unit ? scheduleUnitFlow() : item ? scheduleStandaloneFlow() : cantDo("Go to a folder’s cover or open classwork first.")),
     // Shift+P: one sheet (two slips) of each selected do-now, exit ticket or
     // Feedback. On a folder's cover: its learning goals on one landscape page.
@@ -3006,6 +3033,7 @@ export const classworkPage = {
         { ids: ["classwork-open-page"], text: "Open the selected classwork full page (or double-click it)" },
         { ids: ["classwork-edit-large"], text: "Edit everything at once, in the guide’s big window" },
         { ids: ["classwork-edit-scoring"], text: "Edit its rubric or scale" },
+        { ids: ["classwork-blueprint"], text: "A quiz or test’s blueprint: content areas, weights, and questions at each level of thinking" },
         { ids: ["classwork-schedule"], text: "Schedule it for classes" },
         { ids: ["classwork-print-slips"], text: "Print a do-now, exit ticket or Feedback as slips (two half pages on a sheet); on a folder’s cover, its learning goals on one sideways page" },
         { ids: ["classwork-translate"], text: "Translations: the classwork’s title, question and targets, or on a folder’s cover its title and learning goals (choose languages in Setup → Languages)" },
@@ -3047,6 +3075,7 @@ export const classworkPage = {
     { id: "classwork-label", key: "l", label: "Color label", description: "Color label: L, then the label’s number", run: () => view?.armLabel(), toolbar: false },
     { id: "classwork-edit-large", key: "Shift+E", label: "Edit all…", description: "Edit the open classwork (or folder) with every field at once", run: () => view?.editLarge(), toolbar: false },
     { id: "classwork-edit-scoring", key: "e", label: "Edit rubric", description: "Edit the selected classwork’s rubric or scale", run: () => view?.editScoring() },
+    { id: "classwork-blueprint", key: "b", label: "Blueprint", description: "Plan the selected quiz or test’s blueprint", run: () => view?.blueprint(), toolbar: false },
     { id: "classwork-next-item", key: "ArrowDown", description: "Next item on the timeline", run: () => view?.stepItem(1), toolbar: false },
     { id: "classwork-prev-item", key: "ArrowUp", description: "Previous item on the timeline", run: () => view?.stepItem(-1), toolbar: false },
     { id: "classwork-row-up", key: "Alt+ArrowUp", description: "Move the item up among classwork starting the same day", run: () => view?.moveRow(-1), toolbar: false },

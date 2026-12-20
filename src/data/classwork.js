@@ -30,6 +30,7 @@
 //   copied from (see "Masters and copies")
 //   prompt: the question, for do-nows and exit tickets
 //   notes:  lesson notes ("Day 2: practice rolling coils")
+//   blueprint: for quizzes and tests, see blueprint.js
 //
 // target: { id, text, standardIds }  an "I can..." statement in the library
 //
@@ -302,14 +303,14 @@ export const deleteTarget = (id) => remove("targets", id);
 // 2026-12-11): rewritten in the folders and classwork that use it, deleted
 // everywhere, or hidden (retired: kept where it's used, no longer offered).
 
-// The folders (units) and classwork (items, their rubrics included) that
+// The folders (units) and classwork (items, their rubrics and blueprints included) that
 // use a target. Inside a write(), pass its tx (reading through another
 // transaction would let the write's own close early).
 export async function targetUses(id, tx = null) {
   const has = (ids) => (ids ?? []).includes(id);
   const all = (store) => (tx ? tx.objectStore(store).getAll() : getAll(store));
   const units = (await all("units")).map(withObjectives).filter((u) => has(u.targetIds) || u.objectives.some((o) => has(o.targetIds)));
-  const items = (await all("assignments")).filter((i) => has(i.targetIds) || (i.scoring?.criteria ?? []).some((c) => has(c.targetIds)));
+  const items = (await all("assignments")).filter((i) => has(i.targetIds) || (i.scoring?.criteria ?? []).some((c) => has(c.targetIds)) || (i.blueprint?.areas ?? []).some((a) => has(a.targetIds)));
   return { units, items };
 }
 
@@ -320,6 +321,7 @@ function swapTarget(record, from, to) {
   const out = { ...record, targetIds: swapIds(record.targetIds, from, to), updatedAt: new Date().toISOString() };
   if (record.objectives) out.objectives = record.objectives.map((o) => ({ ...o, targetIds: swapIds(o.targetIds, from, to) }));
   if (record.scoring?.criteria) out.scoring = { ...record.scoring, criteria: record.scoring.criteria.map((c) => ({ ...c, targetIds: swapIds(c.targetIds, from, to) })) };
+  if (record.blueprint?.areas) out.blueprint = { ...record.blueprint, areas: record.blueprint.areas.map((a) => ({ ...a, targetIds: swapIds(a.targetIds, from, to) })) };
   return out;
 }
 
@@ -330,6 +332,7 @@ export function swapTargetIn(record, from, to) {
   if (record.targetIds) record.targetIds = swapIds(record.targetIds, from, to);
   for (const o of record.objectives ?? []) o.targetIds = swapIds(o.targetIds, from, to);
   for (const c of record.scoring?.criteria ?? []) c.targetIds = swapIds(c.targetIds, from, to);
+  for (const a of record.blueprint?.areas ?? []) a.targetIds = swapIds(a.targetIds, from, to);
 }
 
 async function swapEverywhere(tx, from, to, { unitIds = null, itemIds = null } = {}) {
