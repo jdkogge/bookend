@@ -33,6 +33,7 @@ import { confirmAction } from "../ui/confirm.js";
 import { createPagesView } from "./parts/pages-view.js";
 import { CLOUD_EXAMPLES } from "../ui/cloud-tip.js";
 import { scanUsage, scanLimitBytes, estimateKeptSize } from "../data/storage-use.js";
+import { openManageStorage } from "./parts/storage-dialog.js";
 import { listFlags, markShape } from "../data/flags.js";
 import { flagMark, flagMarks, flagKeys } from "../ui/flag-mark.js";
 
@@ -1360,7 +1361,7 @@ function createView(showDetail) {
     // How full the app is (Settings → Storage has the limit).
     const space = h("p", { class: "muted small" });
     Promise.all([scanUsage(), scanLimitBytes()]).then(([usage, limit]) => {
-      fill(space, `Scans kept in the app: ${formatSize(usage.total)} of your ${formatSize(limit)} limit (`, h("a", { href: "#/settings/storage" }, "Storage"), ").");
+      fill(space, `Scans kept in the app: ${formatSize(usage.total)} of your ${formatSize(limit)} limit. `, h("button", { type: "button", class: "link-button", onclick: openManageStorage }, "Manage storage…"));
     });
     const choose = h("button", { type: "button", class: "button-strong" }, "Choose files…");
     const cancel = h("button", { type: "button" }, "Cancel");
@@ -1404,10 +1405,16 @@ function createView(showDetail) {
             title: "That’s over your limit for scans in the app",
             message: [
               `Scans kept in the app: ${formatSize(usage.total)} of ${formatSize(limit)}. These files add about ${formatSize(adding)}.`,
-              "Add them without keeping a copy: they stay in your folder (ideally your cloud folder) and open from there. Or cancel, and remove older scans or change the limit in Setup → Storage.",
+              "Add them without keeping a copy: they stay in your folder (ideally your cloud folder) and open from there. Or clear out older scans in Manage storage, then add these again.",
             ],
             confirmLabel: "Add without a copy",
+            alternative: { label: "Manage storage…" },
           });
+          if (ok === "alternative") {
+            message.textContent = "Nothing added yet. Clear some space, then choose the files again.";
+            openManageStorage();
+            return;
+          }
           if (!ok) {
             message.textContent = "Nothing added.";
             return;

@@ -138,6 +138,16 @@ export async function removeScan(scan) {
   }, { label: "Remove scans" });
 }
 
+// Remove several tasks' scans at once: one Undo step (Manage storage).
+export async function removeScans(list) {
+  await write(["scans", "scanFiles"], async (tx) => {
+    for (const scan of list) {
+      for (const f of scan.files) await tx.objectStore("scanFiles").delete(f.id);
+      await tx.objectStore("scans").delete(scan.id);
+    }
+  }, { label: list.length === 1 ? "Remove scans" : `Remove ${list.length} sets of scans` });
+}
+
 // For deletes elsewhere (classwork, classes): remove scans matching a test,
 // with their files, inside the caller's save step.
 export async function removeScansWhere(tx, test) {

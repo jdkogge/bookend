@@ -28,6 +28,7 @@ import { emptyOldTrash } from "./data/trash.js";
 import { loadTargetWords } from "./data/target-words.js";
 import { createProblemNotices } from "./ui/problems.js";
 import { exportWorkspace } from "./data/backup.js";
+import { openManageStorage } from "./views/parts/storage-dialog.js";
 import { undoNow, redoNow } from "./ui/undo-buttons.js";
 import { isMac } from "./ui/selection.js";
 import { initDropdowns } from "./ui/dropdown.js";
@@ -59,6 +60,7 @@ registerShortcut({ id: "cheatsheet", key: "?", description: "Show keyboard short
 registerShortcut({ id: "student-view", key: "Shift+X", description: "Student view on/off (hides grades and each student’s data)", action: toggleStudentView });
 registerShortcut({ id: "theme", key: "Shift+T", description: "Switch light/dark theme", action: toggleTheme });
 registerShortcut({ id: "backup", key: "Shift+B", description: "Back up now (export everything)", action: exportWorkspace });
+registerShortcut({ id: "manage-storage", key: "Shift+U", description: "Manage storage (clear out large scans)", action: openManageStorage });
 // Undo/redo app changes (inside a text box, the browser undoes typing instead).
 registerShortcut({ id: "undo", key: isMac ? "Meta+z" : "Ctrl+z", description: "Undo the last change", action: undoNow });
 registerShortcut({ id: "redo", key: isMac ? "Meta+Shift+Z" : "Ctrl+y", description: "Redo", action: redoNow });
@@ -89,6 +91,7 @@ setEverywhereLayout([
       { ids: ["student-view"], text: "Student view on / off" },
       { ids: ["theme"], text: "Light / dark theme" },
       { ids: ["backup"], text: "Back up now" },
+      { ids: ["manage-storage"], text: "Manage storage" },
     ],
   },
   { title: "Panels", rows: [{ ids: ["toggle-left", "toggle-right"], text: "Hide or show the left / right panel" }] },

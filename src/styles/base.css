@@ -8246,3 +8246,11 @@ dialog.questions-dialog {
 .page-marker.is-dragging {
   cursor: grabbing;
 }
+
+/* Manage storage window */
+.storage-dialog {
+  width: min(48rem, calc(100vw - 2 * var(--space-3)));
+}
+.storage-dialog .tick-cell {
+  width: 1.5rem;
+}

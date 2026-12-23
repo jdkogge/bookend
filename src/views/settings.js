@@ -95,11 +95,10 @@ import { scheduleSections } from "./schedule-settings.js";
 import { makeCollapsible } from "../ui/collapsible.js";
 import { gradingSection } from "./grading-settings.js";
 import { scanUsage, scanLimitBytes, setScanLimit, otherDataBytes, browserEstimate, SCAN_LIMIT_CHOICES } from "../data/storage-use.js";
-import { removeScan, formatSize } from "../data/scans.js";
-import { taskKey } from "../data/scores.js";
+import { formatSize } from "../data/scans.js";
+import { spaceBar, manageStorageButton } from "./parts/storage-dialog.js";
 import { itemName } from "../data/classwork.js";
 import { classLabel } from "../data/classes.js";
-import { goTo } from "../ui/navigate.js";
 import { cloudFolderTip } from "../ui/cloud-tip.js";
 import { standardsSection } from "./standards-settings.js";
 import { planMerge, applyMerge } from "../data/merge.js";
@@ -435,96 +434,23 @@ function storageSection() {
       getAll("classes"),
     ]);
     limitSelect.value = String(Math.round(limit / 1e6));
-    const share = Math.min(1, usage.total / limit);
-    const over = usage.total > limit;
+    fill(scansPart, spaceBar(usage, limit));
+    const biggest = usage.byScan[0];
     const nameOf = (scan) => {
       const item = items.find((i) => i.id === scan.itemId);
       const klass = classes.find((k) => k.id === scan.classId);
       return `${item ? itemName(item) : "Deleted classwork"} · ${klass ? classLabel(klass) : "deleted class"}`;
     };
     fill(
-      scansPart,
-      h(
-        "div",
-        {
-          class: ["space-bar", over ? "is-over" : ""].join(" ").trim(),
-          role: "meter",
-          "aria-label": "Scans kept in the app",
-          "aria-valuemin": "0",
-          "aria-valuemax": String(limit),
-          "aria-valuenow": String(Math.min(usage.total, limit)),
-          "aria-valuetext": `${formatSize(usage.total)} of ${formatSize(limit)}`,
-        },
-        h("span", { class: "space-bar-fill", style: `width: ${(share * 100).toFixed(1)}%` }),
-      ),
+      scanList,
       h(
         "p",
-        { class: "small space-text" },
-        h("span", { class: "num" }, usage.total ? formatSize(usage.total) : "0 MB"),
-        " of ",
-        h("span", { class: "num" }, formatSize(limit)),
-        over ? h("strong", {}, " · over the limit: new scans are added without a copy") : ` · ${formatSize(Math.max(0, limit - usage.total))} free`,
-        usage.trashed ? ` · ${formatSize(usage.trashed)} is in Plans → Recently deleted` : null,
+        { class: "small" },
+        usage.byScan.length
+          ? `${usage.byScan.length} ${usage.byScan.length === 1 ? "set" : "sets"} of scans kept. Largest: ${nameOf(biggest.scan)} (${formatSize(biggest.bytes)}).`
+          : "No scans are kept in the app.",
       ),
-    );
-    fill(
-      scanList,
-      usage.byScan.length
-        ? h(
-            "table",
-            { class: "data-table storage-table", "aria-label": "Scans kept in the app, largest first" },
-            h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Classwork · class"), h("th", { scope: "col", class: "num" }, "Size"), h("th", { scope: "col" }, h("span", { class: "visually-hidden" }, "Actions")))),
-            h(
-              "tbody",
-              {},
-              usage.byScan.map(({ scan, bytes }) =>
-                h(
-                  "tr",
-                  {},
-                  h("td", {}, nameOf(scan), h("span", { class: "muted small" }, ` · ${scan.pages.length} ${scan.pages.length === 1 ? "page" : "pages"}`)),
-                  h("td", { class: "num" }, formatSize(bytes)),
-                  h(
-                    "td",
-                    { class: "storage-actions" },
-                    h(
-                      "button",
-                      {
-                        type: "button",
-                        class: "small-button private", // Grades is hidden in student view
-                        "aria-label": `Open ${nameOf(scan)} in Grades`,
-                        onclick: async () => {
-                          await setSetting("gradesTask", taskKey(scan.itemId, scan.classId));
-                          goTo("grades");
-                        },
-                      },
-                      "Open",
-                    ),
-                    h(
-                      "button",
-                      {
-                        type: "button",
-                        class: "small-button",
-                        "aria-label": `Remove scans for ${nameOf(scan)}`,
-                        onclick: async () => {
-                          const ok = await confirmAction({
-                            title: "Remove these scans?",
-                            message: [
-                              `${nameOf(scan)}: ${scan.pages.length} pages (${formatSize(bytes)}) are removed from the app. Grades, notes, and flags stay.`,
-                              "Your own files (like the ones in your cloud folder) aren’t touched. Undo brings the scans back.",
-                            ],
-                            confirmLabel: "Remove scans",
-                          });
-                          if (ok) await removeScan(scan);
-                        },
-                      },
-                      "Remove…",
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          )
-        : h("p", { class: "muted small" }, "No scans are kept in the app."),
+      h("div", { class: "button-row" }, manageStorageButton()),
     );
     otherLine.textContent = `${formatSize(other)} (classes, rosters, plans, grades, settings)`;
     browserLine.textContent = estimate

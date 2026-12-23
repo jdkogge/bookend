@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { makePdf } from "./fixtures/make-pdf.js";
+import { undoKey } from "./helpers.js";
 
 const storage = (page) => page.getByRole("region", { name: "Storage" });
 
@@ -38,27 +39,49 @@ async function addPdf(page) {
   await dialog.locator('input[type="file"]').setInputFiles([{ name: "stack.pdf", mimeType: "application/pdf", buffer: makePdf(["Ben", "Ana"]) }]);
 }
 
-test("Storage shows scans kept in the app, largest first, against the limit", async ({ page }) => {
+test("Manage storage lists scans kept in the app, largest first, against the limit", async ({ page }) => {
   await setup(page, { bigScanMB: 50 });
   await addPdf(page);
   await expect(page.getByRole("list", { name: "Pages" }).getByRole("button")).toHaveCount(2);
   await page.goto("/#/settings/storage");
-  const rows = storage(page).getByRole("table").locator("tbody tr");
+  await expect(storage(page).getByRole("meter")).toHaveAttribute("aria-valuetext", /^50(\.\d)? MB of 300 MB$/);
+  await expect(storage(page)).toContainText("2 sets of scans kept. Largest: Exit ticket: color · 4B (50 MB)");
+  await storage(page).getByRole("button", { name: /Manage storage/ }).click();
+  const box = page.getByRole("dialog", { name: "Manage storage" });
+  const rows = box.getByRole("table").locator("tbody tr");
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText("Exit ticket: color · 4B");
   await expect(rows.nth(0)).toContainText("50 MB");
   await expect(rows.nth(1)).toContainText("3A");
-  await expect(storage(page).getByRole("meter")).toHaveAttribute("aria-valuetext", "50 MB of 300 MB");
   // Remove the big one; Undo brings it back.
   await rows.nth(0).getByRole("button", { name: /^Remove scans for/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: "Remove scans" }).click();
+  await page.getByRole("dialog", { name: "Remove these scans?" }).getByRole("button", { name: "Remove scans" }).click();
   await expect(rows).toHaveCount(1);
-  await page.getByRole("button", { name: /^Undo/ }).click();
+  await page.keyboard.press(undoKey);
   await expect(rows).toHaveCount(2);
   // Open goes to that classwork in Grades.
   await rows.nth(1).getByRole("button", { name: /^Open / }).click();
+  await expect(box).toBeHidden();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Exit ticket: color");
   await expect(page.getByText("3A · due")).toBeVisible();
+});
+
+test("Manage storage opens with its shortcut anywhere and removes ticked scans in one step", async ({ page }) => {
+  await setup(page, { bigScanMB: 50 });
+  await addPdf(page);
+  await expect(page.getByRole("list", { name: "Pages" }).getByRole("button")).toHaveCount(2);
+  await page.goto("/#/calendar");
+  await page.keyboard.press("Shift+U");
+  const box = page.getByRole("dialog", { name: "Manage storage" });
+  const rows = box.getByRole("table").locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await expect(box.getByRole("button", { name: "Remove ticked…" })).toBeDisabled();
+  await box.getByLabel("Tick all scans").check();
+  await box.getByRole("button", { name: /^Remove 2 ticked/ }).click();
+  await page.getByRole("dialog", { name: "Remove 2 sets of scans?" }).getByRole("button", { name: "Remove scans" }).click();
+  await expect(box).toContainText("No scans are kept in the app.");
+  await page.keyboard.press(undoKey);
+  await expect(rows).toHaveCount(2); // one Undo brings both back
 });
 
 test("adding scans past the limit offers to add them without a copy", async ({ page }) => {
@@ -66,6 +89,7 @@ test("adding scans past the limit offers to add them without a copy", async ({ p
   await addPdf(page);
   const warning = page.getByRole("dialog", { name: "That’s over your limit for scans in the app" });
   await expect(warning).toBeVisible();
+  await expect(warning.getByRole("button", { name: "Manage storage…" })).toBeVisible();
   await warning.getByRole("button", { name: "Add without a copy" }).click();
   await expect(page.getByRole("list", { name: "Pages" }).getByRole("button")).toHaveCount(2);
   await expect(page.getByText("kept on your computer, not in the app")).toBeVisible();
