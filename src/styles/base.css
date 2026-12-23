@@ -7599,3 +7599,181 @@ dialog.blueprint-dialog {
 .blueprint-table tr:is(:hover, :focus-within) .note-delete {
   opacity: 1;
 }
+
+/* ── Questions window (views/parts/questions-dialog.js) ──
+   The list on the left, one question on the right. Plain like the
+   Blueprint window: boxes show their outline on hover and focus. */
+dialog.questions-dialog {
+  width: min(64rem, calc(100vw - 2 * var(--space-3)));
+}
+.questions-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.questions-totals {
+  margin-left: auto;
+}
+.questions-cols {
+  display: grid;
+  grid-template-columns: minmax(12rem, 18rem) 1fr;
+  margin-top: var(--space-2);
+  border-top: var(--border-width) solid var(--color-border);
+  min-height: 16rem;
+}
+.questions-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) 0;
+  border-right: var(--border-width) solid var(--color-border);
+}
+.questions-right {
+  padding: var(--space-2) 0 var(--space-2) var(--space-3);
+  min-width: 0;
+}
+.questions-list,
+.questions-todo,
+.questions-todo ul {
+  width: 100%;
+}
+.question-pick {
+  display: grid;
+  grid-template-columns: 1.6rem 1fr auto;
+  gap: var(--space-1);
+  width: 100%;
+  border: none;
+  padding: 2px var(--space-1);
+  text-align: left;
+}
+.question-pick[aria-current="true"] {
+  background: var(--color-hover);
+}
+.question-pick-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.questions-dialog .questions-add {
+  border: none;
+  padding-left: 0;
+  color: var(--color-muted);
+}
+.questions-dialog .questions-add:hover {
+  color: var(--color-accent);
+  background: none;
+}
+.questions-todo h3 {
+  margin-bottom: var(--space-1);
+}
+.questions-todo button {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  border: none;
+  padding: 1px var(--space-1);
+  text-align: left;
+}
+.questions-todo li.done {
+  color: var(--color-muted);
+}
+.questions-dialog .plain-box {
+  border-color: transparent;
+  background: none;
+}
+.questions-dialog .plain-box:is(:hover, :focus) {
+  border-color: var(--color-border-strong);
+}
+.question-top {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.question-points {
+  margin-left: auto;
+}
+.question-number {
+  width: 3.5rem;
+  text-align: center;
+  appearance: textfield;
+}
+.question-number::-webkit-inner-spin-button,
+.question-number::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.questions-dialog .note-delete {
+  position: static;
+}
+.questions-dialog :is(li, .question-top):is(:hover, :focus-within) .note-delete {
+  opacity: 1;
+}
+.question-text {
+  display: block;
+  width: 100%;
+  margin: var(--space-2) 0;
+  font-size: 1.05rem;
+  resize: none;
+}
+.question-answers li,
+.question-pairs li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.question-pairs li {
+  display: grid;
+  grid-template-columns: 1fr 1.5rem 1fr auto;
+}
+.question-answers input,
+.question-pairs input {
+  flex: 1;
+  min-width: 0;
+}
+.question-mark {
+  border: none;
+  width: 1.6rem;
+  padding: 0;
+  font-size: 1rem;
+}
+.question-mark[aria-pressed="true"] {
+  color: var(--color-accent);
+}
+.questions-right textarea:not(.question-text) {
+  display: block;
+  width: 100%;
+  resize: none;
+}
+.question-lines {
+  margin-top: var(--space-2);
+}
+.question-key:empty {
+  display: none;
+}
+.question-note:empty {
+  margin: 0;
+}
+.question-note,
+.question-key {
+  margin-top: var(--space-1);
+}
+.question-tags {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--color-border);
+}
+.questions-keys {
+  margin-right: auto;
+}
+.questions-dialog :is(.questions-list, .questions-todo ul, .question-answers, .question-pairs) {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.question-points .question-number {
+  text-align: right;
+}

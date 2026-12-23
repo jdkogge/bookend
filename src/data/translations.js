@@ -2,7 +2,8 @@
 //
 //   record.translations = { [language code]: { [field]: { text, from } } }
 //     on a folder (title), an objective (text), a learning target (text),
-//     and classwork (title, prompt).
+//     and classwork (title, prompt), and inside a quiz's questions
+//     (text; a choice's, a pair's and an extra answer's text and match).
 //     from: the English it was translated from. If the English has been
 //     changed since, the translation is out of date (see isStale).
 //
@@ -19,12 +20,14 @@ export const translationOf = (record, code, field) => record?.translations?.[cod
 export const isStale = (translation, english) => Boolean(translation) && translation.from !== (english ?? "").trim();
 
 // One row of the Translations window: which text, and where it's kept.
-const row = (label, store, record, field, objectiveId = null, holder = record) => ({
-  key: `${store}:${record.id}:${objectiveId ?? ""}:${field}`,
+//   path: where inside the record, when not on the record itself:
+//     [["objectives", id]], or [["questions", id], ["choices", id]]
+const row = (label, store, record, field, path = [], holder = record) => ({
+  key: `${store}:${record.id}:${path.map(([, id]) => id).join("/")}:${field}`,
   label,
   store,
   id: record.id,
-  objectiveId,
+  path,
   field,
   english: (holder[field] ?? "").trim(),
   translations: Object.fromEntries(Object.entries(holder.translations ?? {}).map(([code, fields]) => [code, fields[field]]).filter(([, t]) => t)),
@@ -37,7 +40,7 @@ export function unitRows(unit, targets) {
   const placed = new Set(unit.objectives.flatMap((o) => o.targetIds));
   return written([
     row("Title", "units", unit, "title"),
-    ...unit.objectives.flatMap((o) => [row("Objective", "units", unit, "text", o.id, o), ...targetRows(o.targetIds, targets)]),
+    ...unit.objectives.flatMap((o) => [row("Objective", "units", unit, "text", [["objectives", o.id]], o), ...targetRows(o.targetIds, targets)]),
     ...targetRows(unit.targetIds.filter((id) => !placed.has(id)), targets),
   ]);
 }
@@ -49,6 +52,28 @@ export function itemRows(item, targets) {
     row(`${typeLabel(item.type)}: question`, "assignments", item, "prompt"),
     ...targetRows(item.targetIds, targets),
   ]);
+}
+
+// From a quiz's questions: what students read (not the sample answers,
+// which are for the answer key). Kept apart from itemRows, so a quiz's
+// questions don't count as missing when printing slips or slides.
+export function questionRows(item) {
+  return written(
+    (item.questions ?? []).flatMap((q, i) => {
+      const at = [["questions", q.id]];
+      const name = `Question ${i + 1}`;
+      const letter = (n) => String.fromCharCode(65 + n);
+      return [
+        row(name, "assignments", item, "text", at, q),
+        ...(q.kind === "choice" ? q.choices ?? [] : []).map((c, n) => row(`${name}: choice ${letter(n)}`, "assignments", item, "text", [...at, ["choices", c.id]], c)),
+        ...(q.kind === "matching" ? q.pairs ?? [] : []).flatMap((p, n) => [
+          row(`${name}: pair ${n + 1}`, "assignments", item, "text", [...at, ["pairs", p.id]], p),
+          row(`${name}: pair ${n + 1}, its match`, "assignments", item, "match", [...at, ["pairs", p.id]], p),
+        ]),
+        ...(q.kind === "matching" ? q.extras ?? [] : []).map((x) => row(`${name}: extra answer`, "assignments", item, "text", [...at, ["extras", x.id]], x)),
+      ];
+    }),
+  );
 }
 
 // The fixed words on printed pages (see print-words.js), as rows.
@@ -63,6 +88,9 @@ export async function wordRows(languages) {
   }));
 }
 
+// What a path leads to inside a record (see row), or undefined.
+const holderAt = (record, path) => path.reduce((holder, [list, id]) => holder?.[list]?.find((x) => x.id === id), record);
+
 // The record with one change made (a changed copy).
 function withChange(record, { row, code, text, from }) {
   const change = (holder) => {
@@ -71,19 +99,21 @@ function withChange(record, { row, code, text, from }) {
     else delete fields[row.field];
     return { ...holder, translations: { ...holder.translations, [code]: fields } };
   };
-  if (!row.objectiveId) return change(record);
-  return { ...record, objectives: record.objectives.map((o) => (o.id === row.objectiveId ? change(o) : o)) };
+  const along = (holder, path) => {
+    if (!path.length) return change(holder);
+    const [[list, id], ...rest] = path;
+    return { ...holder, [list]: (holder[list] ?? []).map((x) => (x.id === id ? along(x, rest) : x)) };
+  };
+  return along(record, row.path ?? []);
 }
 
 // Make the same changes to records open on screen, in place, so an editor
 // that saves its own copy a moment later keeps the translations.
-// (Objectives are changed in place too: their boxes hold on to them.)
+// (Objectives and questions are changed in place too: their boxes hold on to them.)
 export function applyTranslations(changes, records) {
   for (const c of changes) {
-    const record = records.find((r) => r?.id === c.row.id);
-    if (!record) continue;
-    const holder = c.row.objectiveId ? record.objectives.find((o) => o.id === c.row.objectiveId) : record;
-    if (holder) holder.translations = withChange(holder, { ...c, row: { ...c.row, objectiveId: null } }).translations;
+    const holder = holderAt(records.find((r) => r?.id === c.row.id), c.row.path ?? []);
+    if (holder) holder.translations = withChange(holder, { ...c, row: { ...c.row, path: [] } }).translations;
   }
 }
 

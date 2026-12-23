@@ -72,6 +72,8 @@ import { renderFolderTimeline, timelineTarget, ghostDrag } from "./parts/folder-
 import { renderChecklist } from "./parts/checklist.js";
 import { openRubricEditor } from "./parts/rubric-editor.js";
 import { openBlueprint } from "./parts/blueprint-dialog.js";
+import { openQuestions } from "./parts/questions-dialog.js";
+import { describeQuestions } from "../data/questions.js";
 import { hasBlueprint, describeBlueprint } from "../data/blueprint.js";
 import { openScheduleDialog } from "./parts/schedule-dialog.js";
 import { openFormDialog } from "../ui/form-dialog.js";
@@ -81,7 +83,7 @@ import { SLIP_TYPES, slipFor, printSlips } from "./parts/slips.js";
 import { goalsFor, hasGoals, printGoals } from "./parts/goals-print.js";
 import { askPrintLanguage } from "./parts/print-language.js";
 import { openTranslations } from "./parts/translations-dialog.js";
-import { unitRows, itemRows } from "../data/translations.js";
+import { unitRows, itemRows, questionRows } from "../data/translations.js";
 import { listLanguages } from "../data/languages.js";
 import { listTrash, restoreFromTrash, deleteForGood, daysLeft, TRASH_DAYS } from "../data/trash.js";
 import { openSmartFolderDialog } from "./parts/smart-folder-dialog.js";
@@ -1262,6 +1264,7 @@ function createView(showDetail, setPanels) {
       title.placeholder = `Untitled ${typeLabel(item.type).split(" /")[0].toLowerCase()}`;
       renderScoring(); // a type's default scoring may differ
       renderBlueprint();
+      renderQuestions();
       renderFoot();
       if (unit) refreshTimeline();
       renderLeft();
@@ -1431,6 +1434,23 @@ function createView(showDetail, setPanels) {
     }
     renderBlueprint();
 
+    // ── Questions: quizzes and tests only, in their own window ──
+    const questionsBox = h("div", { class: "questions-box" });
+    function renderQuestions() {
+      questionsBox.hidden = !hasBlueprint(item);
+      fill(
+        questionsBox,
+        h("h4", { class: "label" }, "Questions"),
+        h("p", { class: "muted small" }, describeQuestions(item)),
+        h("button", { type: "button", class: "small-button", onclick: () => view.questions() }, "Questions… ", keyCaps(keyFor("classwork-questions"))),
+      );
+    }
+    async function editQuestions() {
+      await openQuestions({ item: record, name: itemName(record), autosave, saveStep: (label) => saveItem({ ...record }, { label }) });
+      if (item === record) renderQuestions();
+    }
+    renderQuestions();
+
     // ── When: this classwork's dates for each class ──
     const datesBox = h("div", { class: "scheduled-list" });
     function refreshDates() {
@@ -1561,7 +1581,7 @@ function createView(showDetail, setPanels) {
 
     let element;
     if (mode === "panel") {
-      element = h("div", { class: "item-editor item-panel" }, head, title, typeRow, prompt, translateRow, scoringBox, blueprintBox, datesBox, covers, notes, jobs, foot);
+      element = h("div", { class: "item-editor item-panel" }, head, title, typeRow, prompt, translateRow, scoringBox, blueprintBox, questionsBox, datesBox, covers, notes, jobs, foot);
     } else {
       element = h(
         "div",
@@ -1573,7 +1593,7 @@ function createView(showDetail, setPanels) {
           "div",
           { class: "full-cols" },
           h("div", {}, prompt, translateRow, notes, inFolder ? null : [h("h4", { class: "label" }, "Materials"), materialsBox], jobs),
-          h("div", {}, blueprintBox, scoringBox, datesBox, covers, labelsBox),
+          h("div", {}, blueprintBox, questionsBox, scoringBox, datesBox, covers, labelsBox),
         ),
         foot,
       );
@@ -1582,6 +1602,7 @@ function createView(showDetail, setPanels) {
       element,
       editScoring,
       editBlueprint,
+      editQuestions,
       refreshDates,
       renderLabels,
       syncPosition() {
@@ -2965,6 +2986,12 @@ function createView(showDetail, setPanels) {
       if (!hasBlueprint(item)) return cantDo("Blueprints are for quizzes and tests. Change this classwork’s type to Quiz / test first.");
       return itemEditor?.editBlueprint();
     },
+    // Q: the quiz's questions, in their own window.
+    questions: () => {
+      if (!item) return cantDo("Open a quiz or test first, then write its questions.");
+      if (!hasBlueprint(item)) return cantDo("Questions are for quizzes and tests. Change this classwork’s type to Quiz / test first.");
+      return itemEditor?.editQuestions();
+    },
     schedule: () => (unit ? scheduleUnitFlow() : item ? scheduleStandaloneFlow() : cantDo("Go to a folder’s cover or open classwork first.")),
     // Shift+P: one sheet (two slips) of each selected do-now, exit ticket or
     // Feedback. On a folder's cover: its learning goals on one landscape page.
@@ -2991,7 +3018,7 @@ function createView(showDetail, setPanels) {
       if (!unit && !item) return cantDo("Open a folder or classwork first, then translate it.");
       if (!languages.length) return cantDo("Choose a language first, in Setup → Languages.");
       await flushAll(); // translate what was just typed
-      const rows = item ? itemRows(item, targets) : unitRows(unit, targets);
+      const rows = item ? [...itemRows(item, targets), ...(hasBlueprint(item) ? questionRows(item) : [])] : unitRows(unit, targets);
       if (!rows.length) return cantDo(item ? "Nothing to translate yet. Give this classwork a title or question first." : "Nothing to translate yet. Give the folder a title or learning goals first.");
       const saved = await openTranslations({ name: item ? itemName(item) : unitName(unit), rows, languages, records: [item, unit, ...targets] });
       if (saved) announce("Translations saved.");
@@ -3034,6 +3061,7 @@ export const classworkPage = {
         { ids: ["classwork-edit-large"], text: "Edit everything at once, in the guide’s big window" },
         { ids: ["classwork-edit-scoring"], text: "Edit its rubric or scale" },
         { ids: ["classwork-blueprint"], text: "A quiz or test’s blueprint: content areas and questions at each level of thinking" },
+        { ids: ["classwork-questions"], text: "A quiz or test’s questions: multiple choice, true / false, matching, fill in the blank, short answer, extended response" },
         { ids: ["classwork-schedule"], text: "Schedule it for classes" },
         { ids: ["classwork-print-slips"], text: "Print a do-now, exit ticket or Feedback as slips (two half pages on a sheet); on a folder’s cover, its learning goals on one sideways page" },
         { ids: ["classwork-translate"], text: "Translations: the classwork’s title, question and targets, or on a folder’s cover its title and learning goals (choose languages in Setup → Languages)" },
@@ -3076,6 +3104,7 @@ export const classworkPage = {
     { id: "classwork-edit-large", key: "Shift+E", label: "Edit all…", description: "Edit the open classwork (or folder) with every field at once", run: () => view?.editLarge(), toolbar: false },
     { id: "classwork-edit-scoring", key: "e", label: "Edit rubric", description: "Edit the selected classwork’s rubric or scale", run: () => view?.editScoring() },
     { id: "classwork-blueprint", key: "b", label: "Blueprint", description: "Plan the selected quiz or test’s blueprint", run: () => view?.blueprint(), toolbar: false },
+    { id: "classwork-questions", key: "q", label: "Questions", description: "Write the selected quiz or test’s questions", run: () => view?.questions(), toolbar: false },
     { id: "classwork-next-item", key: "ArrowDown", description: "Next item on the timeline", run: () => view?.stepItem(1), toolbar: false },
     { id: "classwork-prev-item", key: "ArrowUp", description: "Previous item on the timeline", run: () => view?.stepItem(-1), toolbar: false },
     { id: "classwork-row-up", key: "Alt+ArrowUp", description: "Move the item up among classwork starting the same day", run: () => view?.moveRow(-1), toolbar: false },

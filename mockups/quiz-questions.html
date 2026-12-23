@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: a quiz's Questions window</title>
+<!--
+  Step 5 of the translation and assessments plan (DECISIONS.md): a sketch
+  for review, not app code. Open this file in a browser. Colors and type are
+  copied from src/styles/theme.css (as in the other mockups). Everything in
+  it is made up, and nothing is saved.
+-->
+<style>
+:root {
+  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-size-small: 0.875rem;
+  --font-size-label: 0.75rem;
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 1rem; --space-4: 1.5rem;
+  --color-bg: #f7f5f0;
+  --color-text: #1a1a1a;
+  --color-muted: #595752;
+  --color-border: #b3b0a8;
+  --color-border-strong: #6b6964;
+  --color-accent: #1f4e8c;
+  --color-hover: #e4e1da;
+  --color-surround: #808080;
+}
+.dark {
+  --color-bg: #141414;
+  --color-text: #ecebe6;
+  --color-muted: #a8a6a0;
+  --color-border: #4a4a48;
+  --color-border-strong: #8a8884;
+  --color-accent: #8fb3e8;
+  --color-hover: #262626;
+}
+* { box-sizing: border-box; }
+html { background: var(--color-bg); }
+body { margin: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); line-height: 1.5; }
+h1, h2, h3, h4, p, ul, ol { margin: 0; }
+ul.plain, ol.plain { list-style: none; padding: 0; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--color-muted); }
+.small { font-size: var(--font-size-small); }
+.label { font-size: var(--font-size-label); text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-muted); font-weight: normal; }
+kbd { display: inline-block; min-width: 1.6em; padding: 0 0.35em; font-family: var(--font-body); font-size: var(--font-size-label); line-height: 1.4; text-align: center; border: 1px solid var(--color-border-strong); }
+button, select, input, textarea { font: inherit; font-size: var(--font-size-small); color: var(--color-text); background: transparent; border: 1px solid var(--color-border-strong); padding: 2px var(--space-2); }
+button { cursor: pointer; }
+button:hover { background: var(--color-hover); }
+.strong { border-color: var(--color-text); font-weight: bold; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+/* Plain until used, like the Blueprint window */
+.plain-box { border-color: transparent; }
+.plain-box:is(:hover, :focus) { border-color: var(--color-border-strong); }
+textarea.plain-box { width: 100%; resize: none; display: block; }
+.link-button { border: none; padding: 0; color: var(--color-muted); }
+.link-button:hover { background: none; color: var(--color-accent); }
+
+.intro { max-width: 46rem; margin: var(--space-3) auto; padding: 0 var(--space-3); font-size: var(--font-size-small); }
+.intro p + p { margin-top: var(--space-1); }
+.backdrop { padding: var(--space-3); }
+
+/* The window */
+.window { max-width: 64rem; margin: 0 auto; border: 1px solid var(--color-border-strong); background: var(--color-bg); padding: var(--space-3); }
+.window-head { display: flex; align-items: baseline; gap: var(--space-2); padding-bottom: var(--space-2); }
+.window-head h2 { font-size: 1.15rem; font-weight: normal; }
+.window-head .totals { margin-left: auto; }
+.cols { display: grid; grid-template-columns: 19rem 1fr; border-top: 1px solid var(--color-border); min-height: 24rem; }
+.left { border-right: 1px solid var(--color-border); padding: var(--space-2) var(--space-2) var(--space-2) 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.right { padding: var(--space-2) 0 var(--space-2) var(--space-3); }
+
+.qlist li button { display: grid; grid-template-columns: 1.6rem 1fr auto; gap: var(--space-1); width: 100%; text-align: left; border: none; padding: 2px var(--space-1); }
+.qlist li button[aria-current="true"] { background: var(--color-hover); }
+.qlist li button[aria-current="true"] .n::before { content: "▸"; position: absolute; margin-left: -0.9em; }
+.qlist .n { color: var(--color-muted); position: relative; }
+.qlist .t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.qlist .p { color: var(--color-muted); }
+.qlist .t.empty { color: var(--color-muted); font-style: italic; }
+
+.todo h4 { margin-bottom: var(--space-1); }
+.todo li button { display: flex; width: 100%; border: none; padding: 1px var(--space-1); text-align: left; }
+.todo li button span:last-child { margin-left: auto; color: var(--color-muted); }
+.todo li.done { color: var(--color-muted); }
+.todo li.done button span:last-child::before { content: "✓ "; }
+
+.q-top { display: flex; gap: var(--space-2); align-items: baseline; }
+.q-top .points { margin-left: auto; display: flex; gap: var(--space-1); align-items: baseline; }
+.q-top .points input { width: 3.2rem; text-align: center; }
+.q-text { font-size: 1.05rem; margin: var(--space-2) 0; min-height: 3em; }
+.q-tags { display: flex; gap: var(--space-2); align-items: baseline; margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--color-border); }
+.q-tags .warn { margin-left: auto; }
+.answers li { display: flex; gap: var(--space-2); align-items: center; }
+.answers li input[type="text"] { flex: 1; }
+.answers .mark { border: none; width: 1.6rem; padding: 0; font-size: 1rem; }
+.answers .mark[aria-pressed="true"] { color: var(--color-accent); }
+.answers .x { border: none; opacity: 0; color: var(--color-muted); }
+.answers li:is(:hover, :focus-within) .x { opacity: 1; }
+.pairs { display: grid; grid-template-columns: 1fr 1.5rem 1fr 1.5rem; gap: 2px var(--space-2); align-items: center; }
+.pairs .arrow { color: var(--color-muted); text-align: center; }
+.blank-help { margin-top: var(--space-1); }
+.blank-preview { margin-top: var(--space-2); padding: var(--space-2); border: 1px solid var(--color-border); }
+.blank-preview .gap { display: inline-block; min-width: 5rem; border-bottom: 1px solid var(--color-text); }
+.lines { display: flex; gap: var(--space-2); align-items: baseline; margin-top: var(--space-2); }
+.lines input { width: 3rem; text-align: center; }
+
+.image { margin: var(--space-2) 0; background: var(--color-surround); padding: var(--space-2); display: inline-block; position: relative; }
+.image svg { display: block; background: #f2efe8; }
+.image .pin { position: absolute; width: 1.5rem; height: 1.5rem; border: 1px solid #1a1a1a; background: #f7f5f0; color: #1a1a1a; font-size: var(--font-size-label); display: grid; place-items: center; transform: translate(-50%, -50%); }
+.image-actions { display: flex; gap: var(--space-2); }
+
+.foot { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--color-border); padding-top: var(--space-2); margin-top: var(--space-2); }
+
+.theme { position: fixed; top: var(--space-2); right: var(--space-2); }
+</style>
+</head>
+<body>
+<button class="theme" type="button" onclick="document.documentElement.classList.toggle('dark')">Light / dark</button>
+
+<div class="intro">
+  <p class="label">Mockup · step 5 · the questions</p>
+  <p>This is what <kbd>Q</kbd> (or <em>Questions…</em> on a Quiz / test) would open. Click a question on the left to see each kind. Change its kind with the menu. Click a line under <em>Still to write</em> to start a question with that area and level already set. Nothing here is saved.</p>
+  <p class="muted">On the quiz's page, under Blueprint, there would be one more line: “6 questions · 11 points” and a <em>Questions…</em> button.</p>
+</div>
+
+<div class="backdrop">
+  <div class="window" role="dialog" aria-labelledby="w-title">
+    <div class="window-head">
+      <h2 id="w-title">Questions <span class="muted">Clay quiz</span></h2>
+      <span class="totals muted small num" id="totals"></span>
+    </div>
+    <div class="cols">
+      <div class="left">
+        <ol class="plain qlist" id="qlist"></ol>
+        <button type="button" class="link-button" style="text-align:left" onclick="addQuestion()">+ Add question</button>
+        <div class="todo">
+          <h4 class="label">Still to write <span class="muted" style="text-transform:none;letter-spacing:0">· from the blueprint</span></h4>
+          <ul class="plain small" id="todo"></ul>
+        </div>
+      </div>
+      <div class="right" id="editor"></div>
+    </div>
+    <div class="foot">
+      <span class="muted small"><kbd>↑</kbd> <kbd>↓</kbd> next question · <kbd>Alt</kbd>+<kbd>↑</kbd> move it up · <kbd>N</kbd> new question</span>
+      <button type="button" class="strong">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const AREAS = ["Joining clay", "Glazing", "Studio safety"];
+const LEVELS = ["Remember", "Apply", "Analyze"];
+const PLAN = [
+  ["Joining clay", "Remember", 2], ["Joining clay", "Apply", 1],
+  ["Glazing", "Apply", 2], ["Glazing", "Analyze", 1],
+  ["Studio safety", "Remember", 2],
+];
+const KINDS = ["Multiple choice", "True / false", "Matching", "Fill in the blank", "Short answer", "Extended response", "Label the image"];
+
+const questions = [
+  { kind: "Multiple choice", text: "What is slip used for?", points: 1, area: "Joining clay", level: "Remember",
+    choices: [["Gluing two pieces of clay together", true], ["Cleaning the wheel", false], ["Making glaze shiny", false], ["Drying clay faster", false]] },
+  { kind: "True / false", text: "Clay can go in the kiln while it is still wet.", points: 1, area: "Studio safety", level: "Remember", answer: false },
+  { kind: "Matching", text: "Match each tool to what it does.", points: 3, area: "Joining clay", level: "Remember",
+    pairs: [["Needle tool", "Scores lines in clay"], ["Rib", "Smooths the surface"], ["Wire cutter", "Cuts clay off the block"]], extras: ["Paints glaze"] },
+  { kind: "Fill in the blank", text: "Clay shrinks as it [dries] and again when it is [fired].", points: 2, area: "Glazing", level: "Apply" },
+  { kind: "Extended response", text: "Look at the two mugs. Which glaze would you choose for a mug you drink from, and why?", points: 3, area: "Glazing", level: "Analyze",
+    image: "mugs", sample: "The food-safe gloss, because it seals the clay and is safe to drink from. The other one is only for decoration.", lines: 8 },
+  { kind: "Label the image", text: "Label the parts of the pot.", points: 3, area: "Studio safety", level: "Remember",
+    image: "pot", labels: [["Rim", 50, 12], ["Body", 30, 52], ["Foot", 52, 90]] },
+];
+let current = 0;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+const short = (q) => q.text.replace(/\[[^\]]*\]/g, "___").trim();
+
+function drawLeft() {
+  const points = questions.reduce((s, q) => s + (Number(q.points) || 0), 0);
+  $("totals").textContent = `${questions.length} question${questions.length === 1 ? "" : "s"} · ${points} point${points === 1 ? "" : "s"}`;
+
+  $("qlist").innerHTML = questions.map((q, i) => `
+    <li><button type="button" aria-current="${i === current}" onclick="pick(${i})">
+      <span class="n num">${i + 1}</span>
+      <span class="t ${q.text ? "" : "empty"}">${q.text ? esc(short(q)) : "New question"}</span>
+      <span class="p num">${q.points || "–"}</span>
+    </button></li>`).join("");
+
+  $("todo").innerHTML = PLAN.map(([area, level, want]) => {
+    const have = questions.filter((q) => q.area === area && q.level === level).length;
+    const done = have >= want;
+    return `<li class="${done ? "done" : ""}"><button type="button" ${done ? "disabled" : ""} onclick="addQuestion('${area}','${level}')"
+      title="${done ? "" : "Start a question for this"}"><span>${area} · ${level}</span><span class="num">${have} of ${want}</span></button></li>`;
+  }).join("");
+}
+function draw() { drawLeft(); drawEditor(); }
+
+function pick(i) { current = i; draw(); }
+function addQuestion(area = "", level = "") {
+  questions.push({ kind: "Multiple choice", text: "", points: 1, area, level, choices: [["", false], ["", false]] });
+  current = questions.length - 1;
+  draw();
+  document.querySelector(".q-text")?.focus();
+}
+function removeQuestion() {
+  questions.splice(current, 1);
+  current = Math.max(0, Math.min(current, questions.length - 1));
+  draw();
+}
+
+function drawEditor() {
+  const q = questions[current];
+  if (!q) { $("editor").innerHTML = `<p class="muted">No questions yet.</p>`; return; }
+  const sel = (opts, value, onchange, label) =>
+    `<select class="plain-box" aria-label="${label}" onchange="${onchange}">${value ? "" : `<option value="">${label}…</option>`}${opts.map((o) => `<option ${o === value ? "selected" : ""}>${o}</option>`).join("")}</select>`;
+
+  const top = `
+    <div class="q-top">
+      <span class="label num">Question ${current + 1}</span>
+      ${sel(KINDS, q.kind, "changeKind(this.value)", "Kind")}
+      <span class="points"><input class="plain-box num" type="number" min="0" value="${q.points}" aria-label="Points"
+        oninput="questions[current].points=this.value; draw.later()"> <span class="muted small">point${q.points == 1 ? "" : "s"}</span></span>
+      <button type="button" class="link-button" title="Delete question" onclick="removeQuestion()">×</button>
+    </div>
+    <textarea class="plain-box q-text" rows="2" placeholder="Type the question" aria-label="Question"
+      oninput="questions[current].text=this.value; draw.later()">${esc(q.text)}</textarea>`;
+
+  $("editor").innerHTML = top + body(q) + `
+    <div class="q-tags small">
+      ${sel(AREAS, q.area, "questions[current].area=this.value; draw()", "Content area")}
+      ${sel(LEVELS, q.level, "questions[current].level=this.value; draw()", "Level")}
+      ${q.image ? "" : `<button type="button" class="link-button" onclick="questions[current].image='mugs'; drawEditor()">+ Image</button>`}
+      <button type="button" class="link-button">Translations… <kbd>Shift</kbd>+<kbd>L</kbd></button>
+    </div>`;
+}
+// While typing, only the list on the left is redrawn (so the box keeps its place).
+draw.later = () => { clearTimeout(draw.t); draw.t = setTimeout(drawLeft, 300); };
+
+function changeKind(kind) {
+  const q = questions[current];
+  q.kind = kind;
+  if (kind === "Multiple choice" && !q.choices) q.choices = [["", false], ["", false]];
+  if (kind === "Matching" && !q.pairs) { q.pairs = [["", ""], ["", ""]]; q.extras = []; }
+  if (kind === "Label the image") { q.image = "pot"; q.labels ??= []; }
+  if (/response|Short/.test(kind)) q.lines ??= kind === "Short answer" ? 3 : 8;
+  draw();
+}
+
+function image(q) {
+  if (!q.image) return "";
+  const pot = `<svg width="260" height="220" viewBox="0 0 100 100" role="img" aria-label="A drawing of a pot">
+      <path d="M28 10 H72 M32 10 C20 35 15 60 30 85 H70 C85 60 80 35 68 10" fill="none" stroke="#1a1a1a" stroke-width="1.2"/>
+      <path d="M33 85 H67 V92 H33 Z" fill="none" stroke="#1a1a1a" stroke-width="1.2"/></svg>`;
+  const mugs = `<svg width="300" height="160" viewBox="0 0 150 80" role="img" aria-label="Two mugs, one glossy, one matte">
+      <rect x="15" y="15" width="40" height="50" fill="#5f7f95"/><path d="M55 25 h10 v25 h-10" fill="none" stroke="#5f7f95" stroke-width="4"/>
+      <rect x="85" y="15" width="40" height="50" fill="#b08968"/><path d="M125 25 h10 v25 h-10" fill="none" stroke="#b08968" stroke-width="4"/>
+      <text x="35" y="76" font-size="6" text-anchor="middle">A</text><text x="105" y="76" font-size="6" text-anchor="middle">B</text></svg>`;
+  const pins = q.kind === "Label the image" ? (q.labels ?? []).map(([, x, y], i) => `<span class="pin num" style="left:calc(${x}% );top:${y}%">${i + 1}</span>`).join("") : "";
+  return `<div><div class="image" ${q.kind === "Label the image" ? `onclick="placeMark(event)" title="Click to place a mark" style="cursor:crosshair"` : ""}>
+      <div style="position:relative">${q.image === "pot" ? pot : mugs}${pins}</div></div>
+    <div class="image-actions small"><button type="button" class="link-button">Replace image…</button>
+      <button type="button" class="link-button" onclick="questions[current].image=null; drawEditor()">Take off image</button></div></div>`;
+}
+function placeMark(event) {
+  const box = event.currentTarget.firstElementChild.getBoundingClientRect();
+  const x = Math.round(((event.clientX - box.left) / box.width) * 100);
+  const y = Math.round(((event.clientY - box.top) / box.height) * 100);
+  questions[current].labels.push(["", x, y]);
+  drawEditor();
+  [...document.querySelectorAll(".answers input[type=text]")].pop()?.focus();
+}
+
+function body(q) {
+  const row = (inner, i, list) => `<li>${inner}<button type="button" class="x" title="Delete" onclick="questions[current].${list}.splice(${i},1); drawEditor()">×</button></li>`;
+  switch (q.kind) {
+    case "Multiple choice":
+      return image(q) + `<ul class="plain answers">${q.choices.map(([text, right], i) => row(`
+          <button type="button" class="mark" aria-pressed="${right}" title="${right ? "A right answer" : "Mark as right"}"
+            onclick="questions[current].choices[${i}][1]=!questions[current].choices[${i}][1]; drawEditor()">${right ? "●" : "○"}</button>
+          <input type="text" class="plain-box" value="${esc(text)}" placeholder="Choice ${String.fromCharCode(65 + i)}" oninput="questions[current].choices[${i}][0]=this.value">`, i, "choices")).join("")}
+        </ul>
+        <p class="small" style="margin-top:var(--space-1)"><button type="button" class="link-button" onclick="questions[current].choices.push(['',false]); drawEditor()">+ Add choice</button>
+        <span class="muted"> · ● is the right answer; mark more than one if needed. Choices print in this order.</span></p>`;
+    case "True / false":
+      return image(q) + `<ul class="plain answers">${["True", "False"].map((t) => `<li>
+          <button type="button" class="mark" aria-pressed="${q.answer === (t === "True")}" onclick="questions[current].answer=${t === "True"}; drawEditor()">${q.answer === (t === "True") ? "●" : "○"}</button> ${t}</li>`).join("")}</ul>`;
+    case "Matching":
+      return image(q) + `<div class="pairs">${q.pairs.map(([a, b], i) => `
+          <input type="text" class="plain-box" value="${esc(a)}" placeholder="Term" oninput="questions[current].pairs[${i}][0]=this.value">
+          <span class="arrow" aria-hidden="true">─</span>
+          <input type="text" class="plain-box" value="${esc(b)}" placeholder="Its match" oninput="questions[current].pairs[${i}][1]=this.value">
+          <button type="button" class="link-button" title="Delete pair" onclick="questions[current].pairs.splice(${i},1); drawEditor()">×</button>`).join("")}
+        ${q.extras.map((b, i) => `<span class="muted small" style="text-align:right">extra</span><span></span>
+          <input type="text" class="plain-box" value="${esc(b)}" placeholder="A wrong answer" oninput="questions[current].extras[${i}]=this.value">
+          <button type="button" class="link-button" title="Delete" onclick="questions[current].extras.splice(${i},1); drawEditor()">×</button>`).join("")}
+        </div>
+        <p class="small" style="margin-top:var(--space-1)"><button type="button" class="link-button" onclick="questions[current].pairs.push(['','']); drawEditor()">+ Add pair</button>
+        · <button type="button" class="link-button" onclick="questions[current].extras.push(''); drawEditor()">+ Extra wrong answer</button>
+        <span class="muted"> · The right column is mixed up when printed.</span></p>`;
+    case "Fill in the blank": {
+      const preview = esc(q.text || "").replace(/\[[^\]]*\]/g, '<span class="gap"></span>');
+      const answers = [...(q.text || "").matchAll(/\[([^\]]*)\]/g)].map((m) => esc(m[1]));
+      return image(q) + `<p class="small muted blank-help">Put each answer in [brackets] in the question above.</p>
+        <div class="blank-preview small"><span class="label">On paper</span><br>${preview || "<span class='muted'>–</span>"}
+          <br><span class="label">Answer key</span><br>${answers.length ? answers.join(", ") : "<span class='muted'>No [answers] yet</span>"}</div>`;
+    }
+    case "Short answer":
+    case "Extended response":
+      return image(q) + `<h4 class="label" style="margin-top:var(--space-2)">Sample answer <span class="muted" style="text-transform:none;letter-spacing:0">· for the answer key</span></h4>
+        <textarea class="plain-box" rows="3" placeholder="What a good answer says" oninput="questions[current].sample=this.value">${esc(q.sample ?? "")}</textarea>
+        <div class="lines small"><span class="muted">Writing lines</span><input class="plain-box num" type="number" min="1" max="30" value="${q.lines}" aria-label="Writing lines"></div>`;
+    case "Label the image":
+      return image(q) + `<p class="small muted">Click the image to place a numbered mark, then type what goes there.</p>
+        <ul class="plain answers">${q.labels.map(([text], i) => row(`<span class="num muted" style="width:1.6rem;text-align:center">${i + 1}</span>
+          <input type="text" class="plain-box" value="${esc(text)}" placeholder="Answer for mark ${i + 1}" oninput="questions[current].labels[${i}][0]=this.value">`, i, "labels")).join("")}</ul>`;
+  }
+  return "";
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("input, textarea, select")) return;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    const step = e.key === "ArrowDown" ? 1 : -1;
+    const to = current + step;
+    if (to < 0 || to >= questions.length) return;
+    if (e.altKey) [questions[current], questions[to]] = [questions[to], questions[current]];
+    current = to;
+    draw();
+    document.querySelector('.qlist [aria-current="true"]')?.focus();
+  } else if (e.key === "n") { e.preventDefault(); addQuestion(); }
+});
+
+draw();
+</script>
+</body>
+</html>
