@@ -71,6 +71,7 @@ export function questionRows(item) {
           row(`${name}: pair ${n + 1}, its match`, "assignments", item, "match", [...at, ["pairs", p.id]], p),
         ]),
         ...(q.kind === "matching" ? q.extras ?? [] : []).map((x) => row(`${name}: extra answer`, "assignments", item, "text", [...at, ["extras", x.id]], x)),
+        ...(q.kind === "label" ? q.labels ?? [] : []).map((l, n) => row(`${name}: label ${n + 1}`, "assignments", item, "text", [...at, ["labels", l.id]], l)),
       ];
     }),
   );

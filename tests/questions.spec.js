@@ -53,3 +53,86 @@ test("write questions: start one from the blueprint, choices, kinds, points; it'
   ]);
   expect(qs[0].choices.filter((c) => c.text).map((c) => [c.text, c.right])).toEqual([["Underglaze only", false], ["Food-safe gloss", true]]);
 });
+
+// A plain 400×200 picture, made in the page, as a file to pick.
+async function picture(page) {
+  const base64 = await page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 400;
+    canvas.height = 200;
+    const g = canvas.getContext("2d");
+    g.fillStyle = "#c96";
+    g.fillRect(0, 0, 400, 200);
+    return canvas.toDataURL("image/png").split(",")[1];
+  });
+  return { name: "pot.png", mimeType: "image/png", buffer: Buffer.from(base64, "base64") };
+}
+const addPicture = async (page) => dialog(page).locator("input[type=file]").setInputFiles(await picture(page));
+
+test("a question's image: add it, describe it, size it, remove it", async ({ page }) => {
+  const id = await openQuiz(page);
+  await page.keyboard.press("q");
+  await dialog(page).getByRole("button", { name: "+ Add question" }).first().click();
+  await page.keyboard.type("What is wrong with this pot?");
+  await addPicture(page);
+  await expect(dialog(page).getByLabel("Describe the image")).toBeFocused();
+  await page.keyboard.type("A pot with a crack");
+  await dialog(page).getByLabel("Image size when printed").selectOption("full");
+  await expect(dialog(page).getByRole("img", { name: "A pot with a crack" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  let [q] = await saved(page, id);
+  expect([q.image.alt, q.image.size, q.image.width, q.image.height]).toEqual(["A pot with a crack", "full", 400, 200]);
+  const bytes = await page.evaluate(async (id) => (await (await import("/src/data/classwork.js")).getItem(id)).questions[0].image.bytes.byteLength, id);
+  expect(bytes).toBeGreaterThan(0);
+  // A backup keeps the picture: through the file's text and back.
+  const restored = await page.evaluate(async (id) => {
+    const b = await import("/src/data/backup.js");
+    await b.importWorkspace(JSON.parse(JSON.stringify(await b.buildBackup())));
+    return (await (await import("/src/data/classwork.js")).getItem(id)).questions[0].image.bytes.byteLength;
+  }, id);
+  expect(restored).toBe(bytes);
+
+  await page.reload();
+  await expect(summary(page)).toContainText("1 question · 1 point");
+  await page.keyboard.press("q");
+  await expect(dialog(page).getByRole("img", { name: "A pot with a crack" })).toBeVisible();
+  await dialog(page).getByRole("button", { name: "Delete image" }).click();
+  await expect(dialog(page).getByRole("button", { name: "+ Add image…" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  [q] = await saved(page, id);
+  expect(q.image).toBeNull();
+});
+
+test("label the image: click to place spots, type answers, 1 point each, word bank", async ({ page }) => {
+  const id = await openQuiz(page);
+  await page.keyboard.press("q");
+  await dialog(page).getByRole("button", { name: "+ Add question" }).first().click();
+  await page.keyboard.type("Label the parts of the pot.");
+  await dialog(page).getByLabel("Question 1: kind").selectOption("label");
+  await expect(dialog(page).getByRole("status")).toHaveText(/Add an image/);
+  await addPicture(page);
+  await expect(dialog(page).getByRole("status")).toHaveText(/Click the image/);
+
+  const image = dialog(page).locator(".label-stage img");
+  await image.click({ position: { x: 50, y: 150 } });
+  await expect(dialog(page).getByLabel("Label 1", { exact: true })).toBeFocused();
+  await page.keyboard.type("foot ring");
+  await image.click({ position: { x: 200, y: 20 } });
+  await page.keyboard.type("rim");
+  await expect(dialog(page).getByLabel("Question 1: points")).toHaveValue("2");
+  await dialog(page).getByRole("button", { name: /^Label 1: where it points/ }).press("ArrowRight");
+  await image.click({ position: { x: 300, y: 100 } });
+  await dialog(page).getByRole("button", { name: "Delete label 3" }).click();
+  await expect(dialog(page).getByLabel("Question 1: points")).toHaveValue("2");
+  await expect(dialog(page).getByRole("status")).toHaveText("");
+  await dialog(page).getByLabel(/Print a word bank/).check();
+  await page.keyboard.press("Escape");
+
+  const [q] = await saved(page, id);
+  expect(q.points).toBe(2);
+  expect(q.wordBank).toBe(true);
+  expect(q.labels.map((l) => l.text)).toEqual(["foot ring", "rim"]);
+  // Where each spot is, as a share of the picture (the first moved right a little).
+  const [a, b] = q.labels;
+  expect([a.x, a.y, b.x, b.y].map((n) => Math.round(n * 100))).toEqual([14, 75, 50, 10]);
+});

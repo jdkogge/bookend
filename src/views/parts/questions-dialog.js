@@ -10,10 +10,15 @@
 // Typing saves as you go (quick edits are one Undo step). Adding, deleting
 // and moving a question are each their own step. Done or Esc closes it.
 // In the list: ↑/↓ the next question, Alt+↑/↓ moves it.
+//
+// Any question can have one image (added, pasted or dropped; adding,
+// replacing and removing are each their own step). For "Label the image",
+// clicking the image places a numbered spot; drag it or use the arrow
+// keys to move it.
 
 import { h, fill, autoGrow, keyCaps } from "../../ui/dom.js";
 import { THINKING, blueprintAreas } from "../../data/blueprint.js";
-import { KINDS, asKind, isWritten, newQuestion, newChoice, newPair, newExtra, questionsOf, questionLine, blankAnswers, describeQuestions, stillToWrite } from "../../data/questions.js";
+import { KINDS, SIZES, asKind, isWritten, newQuestion, newChoice, newPair, newExtra, newLabel, setLabels, readImage, questionsOf, questionLine, blankAnswers, describeQuestions, stillToWrite } from "../../data/questions.js";
 
 const letter = (n) => String.fromCharCode(65 + n);
 
@@ -65,8 +70,43 @@ export function openQuestions({ item, name: quizName, autosave, saveStep }) {
   }
   function pick(i) {
     current = i;
+    problem = "";
     draw();
   }
+
+  // ── The image: adding, replacing and removing are each one step ──
+  let problem = ""; // why the last picture couldn't be added
+  const urls = new Map(); // image id → a local address to show it (freed on close)
+  const urlOf = (image) => {
+    if (!urls.has(image.id)) urls.set(image.id, URL.createObjectURL(new Blob([image.bytes], { type: image.type })));
+    return urls.get(image.id);
+  };
+  async function setImage(q, image, label) {
+    await autosave.flush();
+    q.image = image;
+    problem = "";
+    draw();
+    editor.querySelector(image ? ".question-alt" : ".question-image-add")?.focus();
+    return saveStep(label);
+  }
+  async function addImage(file) {
+    const q = list()[current];
+    if (!q || !file) return;
+    try {
+      const image = await readImage(file);
+      if (q.image) image.size = q.image.size; // a new picture in the same place
+      await setImage(q, image, q.image ? "Replace image" : "Add image");
+    } catch (error) {
+      problem = error.message;
+      drawEditor();
+    }
+  }
+  const picker = h("input", { type: "file", accept: "image/*", hidden: true });
+  picker.addEventListener("change", () => {
+    addImage(picker.files[0]);
+    picker.value = "";
+  });
+  const pictureIn = (data) => [...(data?.files ?? [])].find((f) => f.type.startsWith("image/") || /\.(hei[cf]|png|jpe?g|gif|webp)$/i.test(f.name));
   // A small edit: saved soon, merged with the next ones into one step.
   let refreshNote = () => {};
   function edited({ left = true, body = false } = {}) {
@@ -290,6 +330,41 @@ export function openQuestions({ item, name: quizName, autosave, saveStep }) {
       return [h("ul", { class: "plain question-pairs" }, pairs, extras), h("div", { class: "button-row" }, addButton("+ Add pair", addPair), addButton("+ Extra wrong answer", addExtra))];
     }
     if (q.kind === "blank") return h("p", { class: "small muted question-key" }, blankKey(q));
+    if (q.kind === "label") {
+      const boxes = () => [...editor.querySelectorAll(".label-text")];
+      const bank = h("input", { type: "checkbox", checked: Boolean(q.wordBank) });
+      bank.addEventListener("change", () => {
+        q.wordBank = bank.checked;
+        edited({ left: false });
+      });
+      return [
+        q.labels.length
+          ? h(
+              "ol",
+              { class: "plain question-answers question-labels" },
+              q.labels.map((l, n) => {
+                const box = textBox(l.text, { class: "plain-box label-text", "aria-label": `Label ${n + 1}`, placeholder: "What goes here" }, (v) => {
+                  l.text = v;
+                  edited({ left: false });
+                });
+                enterGoesDown(box, boxes, () => {});
+                return h(
+                  "li",
+                  {},
+                  h("span", { class: "label-number num", "aria-hidden": "true" }, String(n + 1)),
+                  box,
+                  deleteButton(`Delete label ${n + 1}`, () => {
+                    setLabels(q, q.labels.filter((x) => x !== l));
+                    edited({ body: true });
+                    (boxes()[Math.min(n, q.labels.length - 1)] ?? editor.querySelector(".label-stage img"))?.focus();
+                  }),
+                );
+              }),
+            )
+          : null,
+        h("label", { class: "small question-bank" }, bank, " Print a word bank (the answers, mixed up)"),
+      ];
+    }
     if (isWritten(q.kind)) {
       const sample = autoGrow(h("textarea", { id: "question-sample", rows: 2, class: "plain-box", placeholder: "What a good answer says" }));
       sample.value = q.sample ?? "";
@@ -326,7 +401,110 @@ export function openQuestions({ item, name: quizName, autosave, saveStep }) {
     if (q.kind === "choice" && q.choices.some((c) => c.text.trim()) && !q.choices.some((c) => c.right)) return "No right answer marked yet: click its ○.";
     if (q.kind === "true-false" && q.text.trim() && q.answer == null) return "Mark True or False as the right answer.";
     if (q.kind === "blank" && q.text.trim() && !blankAnswers(q.text).some(Boolean)) return "Put each answer in [brackets], where students fill it in.";
+    if (q.kind === "label" && !q.image) return "Add an image, then click it to place each label.";
+    if (q.kind === "label" && !q.labels.length) return "Click the image where each label goes.";
+    if (q.kind === "label" && q.labels.some((l) => !l.text.trim())) return "Type the answer for each numbered spot.";
     return "";
+  }
+
+  // The image with its description, size, Replace and ×; or a way to add one.
+  function imageFor(q) {
+    const said = problem ? h("p", { class: "small question-problem", role: "alert" }, problem) : null;
+    if (!q.image)
+      return h(
+        "div",
+        { class: "question-image" },
+        h(
+          "p",
+          { class: "small" },
+          h("button", { type: "button", class: "questions-add question-image-add", onclick: () => picker.click() }, "+ Add image…"),
+          h("span", { class: "muted" }, " or paste or drop one here"),
+        ),
+        said,
+      );
+    const image = q.image;
+    const alt = textBox(image.alt, { class: "plain-box question-alt", "aria-label": "Describe the image", placeholder: "Describe it (for screen readers)" }, (v) => {
+      image.alt = v;
+      picture.alt = v;
+      edited({ left: false });
+    });
+    const size = h("select", { class: "plain-box", "aria-label": "Image size when printed" }, SIZES.map((z) => h("option", { value: z.id, selected: z.id === image.size }, z.label)));
+    size.addEventListener("change", () => {
+      image.size = size.value;
+      edited({ left: false, body: true });
+      editor.querySelector("[aria-label='Image size when printed']")?.focus();
+    });
+    const picture = h("img", { src: urlOf(image), alt: image.alt, draggable: "false" });
+    return h(
+      "div",
+      { class: "question-image" },
+      q.kind === "label" ? stageFor(q, picture) : h("div", { class: `question-picture size-${image.size}` }, picture),
+      h(
+        "div",
+        { class: "question-image-tools small" },
+        alt,
+        size,
+        h("button", { type: "button", class: "questions-add", onclick: () => picker.click() }, "Replace…"),
+        deleteButton("Delete image", () => setImage(q, null, "Delete image")),
+      ),
+      said,
+    );
+  }
+
+  // Label the image: click to place a numbered spot; drag or use the arrow
+  // keys to move one. Where it is is kept as a share of the width and height.
+  function stageFor(q, picture) {
+    const stage = h("div", { class: "label-stage" }, picture);
+    const at = (event) => {
+      const box = picture.getBoundingClientRect();
+      const share = (n) => Math.round(Math.min(1, Math.max(0, n)) * 1000) / 1000;
+      return { x: share((event.clientX - box.left) / box.width), y: share((event.clientY - box.top) / box.height) };
+    };
+    picture.title = "Click where a label goes";
+    picture.addEventListener("click", (event) => {
+      const { x, y } = at(event);
+      setLabels(q, [...q.labels, newLabel(x, y)]);
+      edited({ body: true });
+      [...editor.querySelectorAll(".label-text")].pop()?.focus();
+    });
+    q.labels.forEach((l, n) => {
+      const spot = h("button", { type: "button", class: "label-spot num", title: "Drag to move", "aria-label": `Label ${n + 1}: where it points. Arrow keys move it.` }, String(n + 1));
+      const place = () => {
+        spot.style.left = `${l.x * 100}%`;
+        spot.style.top = `${l.y * 100}%`;
+      };
+      place();
+      let dragged = false;
+      spot.addEventListener("pointerdown", (event) => {
+        spot.setPointerCapture(event.pointerId);
+        dragged = false;
+      });
+      spot.addEventListener("pointermove", (event) => {
+        if (!spot.hasPointerCapture(event.pointerId)) return;
+        Object.assign(l, at(event));
+        dragged = true;
+        place();
+      });
+      spot.addEventListener("pointerup", () => {
+        if (dragged) edited({ left: false });
+      });
+      spot.addEventListener("click", () => {
+        if (!dragged) editor.querySelectorAll(".label-text")[n]?.focus();
+      });
+      spot.addEventListener("keydown", (event) => {
+        const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+        if (!move) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const step = event.shiftKey ? 0.05 : 0.01;
+        l.x = Math.round(Math.min(1, Math.max(0, l.x + move[0] * step)) * 1000) / 1000;
+        l.y = Math.round(Math.min(1, Math.max(0, l.y + move[1] * step)) * 1000) / 1000;
+        place();
+        edited({ left: false });
+      });
+      stage.append(spot);
+    });
+    return stage;
   }
 
   function drawEditor() {
@@ -388,6 +566,7 @@ export function openQuestions({ item, name: quizName, autosave, saveStep }) {
         deleteButton(`Delete question ${n}`, () => removeQuestion(q)),
       ),
       text,
+      imageFor(q),
       answers,
       note,
       h(
@@ -424,7 +603,29 @@ export function openQuestions({ item, name: quizName, autosave, saveStep }) {
         h("button", { type: "button", class: "button-strong", onclick: () => dialog.close() }, "Done"),
       ),
     );
+    // A picture pasted or dropped onto the window goes on the chosen question.
+    dialog.addEventListener("paste", (event) => {
+      const file = pictureIn(event.clipboardData);
+      if (!file) return; // text: pasted as usual
+      event.preventDefault();
+      addImage(file);
+    });
+    editor.addEventListener("dragover", (event) => {
+      if (![...(event.dataTransfer?.types ?? [])].includes("Files") || !list()[current]) return;
+      event.preventDefault();
+      editor.classList.add("drop-target");
+    });
+    editor.addEventListener("dragleave", () => editor.classList.remove("drop-target"));
+    editor.addEventListener("drop", (event) => {
+      editor.classList.remove("drop-target");
+      const file = pictureIn(event.dataTransfer);
+      if (!file) return;
+      event.preventDefault();
+      addImage(file);
+    });
+    dialog.append(picker);
     dialog.addEventListener("close", async () => {
+      for (const url of urls.values()) URL.revokeObjectURL(url);
       dialog.remove();
       await autosave.flush();
       resolve();
