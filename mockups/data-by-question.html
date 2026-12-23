@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: an assessment's results by question (Data)</title>
+<!--
+  After step 7 of the translation and assessments plan: a sketch for
+  review, not app code. Data → Assignment view of an assessment scored by
+  question. Everything in it is made up.
+-->
+<style>
+:root {
+  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-size-small: 0.875rem;
+  --font-size-label: 0.75rem;
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 1rem; --space-4: 1.5rem;
+  --color-bg: #f7f5f0;
+  --color-text: #1a1a1a;
+  --color-muted: #595752;
+  --color-border: #b3b0a8;
+  --color-border-strong: #6b6964;
+  --color-accent: #1f4e8c;
+  --color-hover: #e4e1da;
+  --color-surround: #808080;
+}
+.dark {
+  --color-bg: #141414;
+  --color-text: #ecebe6;
+  --color-muted: #a8a6a0;
+  --color-border: #4a4a48;
+  --color-border-strong: #8a8884;
+  --color-accent: #8fb3e8;
+  --color-hover: #262626;
+}
+* { box-sizing: border-box; }
+html { background: var(--color-bg); }
+body { margin: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); line-height: 1.5; }
+h1, h2, h3, h4, p, ul, ol { margin: 0; }
+ul.plain, ol.plain { list-style: none; padding: 0; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--color-muted); }
+.small { font-size: var(--font-size-small); }
+.label { font-size: var(--font-size-label); text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-muted); font-weight: normal; }
+kbd { display: inline-block; min-width: 1.6em; padding: 0 0.35em; font-family: var(--font-body); font-size: var(--font-size-label); line-height: 1.4; text-align: center; border: 1px solid var(--color-border-strong); }
+button, select, input { font: inherit; font-size: var(--font-size-small); color: var(--color-text); background: transparent; border: 1px solid var(--color-border-strong); padding: 2px var(--space-2); }
+button { cursor: pointer; }
+button:hover { background: var(--color-hover); }
+button[aria-pressed="true"] { border-color: var(--color-text); font-weight: bold; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+.intro { max-width: 52rem; margin: var(--space-3) auto; padding: 0 var(--space-3); font-size: var(--font-size-small); }
+.intro p + p { margin-top: var(--space-1); }
+.part { max-width: 64rem; margin: var(--space-4) auto; padding: 0 var(--space-3); }
+.part > .label { display: block; margin-bottom: var(--space-2); }
+.box { border: 1px solid var(--color-border-strong); padding: var(--space-3); }
+
+
+.page { max-width: 52rem; margin: var(--space-4) auto; padding: 0 var(--space-3); }
+h1 { font-weight: normal; font-size: 1.4rem; }
+.data-section { margin-top: var(--space-4); }
+.data-section > .label { display: block; margin-bottom: var(--space-2); }
+.bars li { display: grid; grid-template-columns: minmax(0, 1fr) 10rem 9rem; align-items: center; gap: var(--space-3); padding: var(--space-1) 0; border-bottom: 1px solid var(--color-border); }
+.bars .l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track { display: block; height: 0.6rem; border: 1px solid var(--color-border-strong); }
+.fill { display: block; height: 100%; background: var(--color-text); }
+.sort { display: flex; gap: var(--space-1); align-items: baseline; margin-bottom: var(--space-2); }
+.sort button { border-color: transparent; }
+.sort button[aria-pressed="true"] { background: var(--color-hover); border-color: var(--color-border); font-weight: normal; }
+table { border-collapse: collapse; font-size: var(--font-size-small); }
+th, td { padding: 2px var(--space-2); text-align: left; border-bottom: 1px solid var(--color-border); }
+thead th { color: var(--color-muted); font-size: var(--font-size-label); text-transform: uppercase; letter-spacing: 0.06em; font-weight: normal; }
+td.c, th.c { text-align: center; }
+tbody th { font-weight: normal; }
+.theme { position: fixed; top: var(--space-2); right: var(--space-2); }
+</style>
+</head>
+<body>
+<button class="theme" type="button" onclick="document.documentElement.classList.toggle('dark')">Light / dark</button>
+<div class="intro">
+  <p class="label">Mockup · Data · an assessment by question</p>
+  <p>Data → Assignment view, for an assessment scored by question. What's there today stays the same (the class average, the spread of scores, missing and absent). Three sections are new, following the rubric's "By criterion": <b>By question</b>, <b>By content area</b> and <b>By level of thinking</b> (the last two only when the blueprint has them). The bar is the share of the points the class earned. "Most missed first" puts the questions to reteach at the top. <b>Every student</b> gets a column per question, as in Grades.</p>
+</div>
+<div class="page">
+  <h1>Clay quiz</h1>
+  <p class="muted small">3A · due Tue, Dec 1 · Pots · 4 of 9 in Quarter 2 · Class overview</p>
+  <p style="margin-top: var(--space-2)">Class average <strong class="num">74%</strong> · 24 of 26 scored · 2 absent</p>
+
+  <section class="data-section">
+    <span class="label">By question</span>
+    <div class="sort small"><span class="muted">Order:</span><button type="button" aria-pressed="true" data-sort="n">As written</button><button type="button" aria-pressed="false" data-sort="low">Most missed first</button></div>
+    <ul class="plain bars" id="byq"></ul>
+  </section>
+
+  <section class="data-section">
+    <span class="label">By content area</span>
+    <ul class="plain bars">
+      <li><span class="l"><b>Clay stages</b> <span class="muted small">questions 2, 3</span></span><span class="track"><span class="fill" style="width:58%"></span></span><span class="num small">58% · 2 questions</span></li>
+      <li><span class="l"><b>Joining and forming</b> <span class="muted small">questions 4, 5, 7</span></span><span class="track"><span class="fill" style="width:81%"></span></span><span class="num small">81% · 3 questions</span></li>
+      <li><span class="l"><b>Firing</b> <span class="muted small">questions 1, 6</span></span><span class="track"><span class="fill" style="width:72%"></span></span><span class="num small">72% · 2 questions</span></li>
+    </ul>
+  </section>
+
+  <section class="data-section">
+    <span class="label">By level of thinking</span>
+    <ul class="plain bars">
+      <li><span class="l"><b>Remember / understand</b></span><span class="track"><span class="fill" style="width:83%"></span></span><span class="num small">83% · 4 questions</span></li>
+      <li><span class="l"><b>Apply</b></span><span class="track"><span class="fill" style="width:70%"></span></span><span class="num small">70% · 2 questions</span></li>
+      <li><span class="l"><b>Analyze / evaluate</b></span><span class="track"><span class="fill" style="width:61%"></span></span><span class="num small">61% · 1 question</span></li>
+    </ul>
+  </section>
+
+  <section class="data-section">
+    <span class="label">Every student</span>
+    <table>
+      <thead><tr><th>Student</th><th class="c">Score</th><th class="c">1</th><th class="c">2</th><th class="c">3</th><th class="c">4</th><th class="c">5</th><th class="c">6</th><th class="c">7</th><th>Flags</th></tr></thead>
+      <tbody>
+        <tr><th>Ava Brooks</th><td class="c num">95%</td><td class="c num">1</td><td class="c num">1</td><td class="c num">1</td><td class="c num">3</td><td class="c num">4</td><td class="c num">8</td><td class="c num">1</td><td></td></tr>
+        <tr><th>Milo Chen</th><td class="c num">71%</td><td class="c num">0</td><td class="c num">1</td><td class="c num">0</td><td class="c num">3</td><td class="c num">3</td><td class="c num">7</td><td class="c num">1</td><td></td></tr>
+        <tr><th>Lena Ortiz</th><td class="c num">67%</td><td class="c num">1</td><td class="c num">0</td><td class="c num">0</td><td class="c num">1</td><td class="c num">4</td><td class="c num">6</td><td class="c num">0</td><td></td></tr>
+      </tbody>
+    </table>
+  </section>
+</div>
+<script>
+const Q = [
+  ["Which cone is mid-fire?", 1, 0.81],
+  ["Bone dry clay can be reclaimed.", 1, 0.73],
+  ["Clay at its most fragile is ___.", 1, 0.42],
+  ["Match each word to its meaning.", 3, 0.86],
+  ["Label the parts of the pot.", 4, 0.9],
+  ["Describe how you made your pot.", 10, 0.68],
+  ["Name one way to join two pieces of clay.", 1, 0.65],
+];
+function draw(sort) {
+  const rows = Q.map((q, i) => ({ n: i + 1, text: q[0], pts: q[1], share: q[2] }));
+  if (sort === "low") rows.sort((a, b) => a.share - b.share);
+  document.getElementById("byq").innerHTML = rows.map((r) => `<li><span class="l"><b>${r.n}.</b> ${r.text}</span><span class="track"><span class="fill" style="width:${Math.round(r.share * 100)}%"></span></span><span class="num small">${Math.round(r.share * 100)}% · avg ${Math.round(r.share * r.pts * 10) / 10} / ${r.pts}</span></li>`).join("");
+  document.querySelectorAll("[data-sort]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sort === sort)));
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-sort]"); if (b) draw(b.dataset.sort); });
+draw("n");
+</script>
+</body>
+</html>
