@@ -10,7 +10,10 @@
 //                by category, by standard, flags and notes, missing and absent.
 //              Assignment: one piece of classwork: the spread of scores,
 //                the average on each rubric criterion, missing and absent,
-//                and each student's score. ←/→ flip classwork.
+//                and each student's score. ←/→ flip classwork. An
+//                assessment scored by question shows the share of points
+//                the class earned on each question (as written, or most
+//                missed first), by content area and by level of thinking.
 //              Progress: a folder's class checks over time as a graph
 //                (data/progress.js, ui/progress-chart.js), with what the
 //                class did well and where it's growing. Class-wide, so it
@@ -61,6 +64,8 @@ import { progressFolders, folderProgress, levelLines, gradedByTarget, wellAndGro
 import { progressChart } from "../ui/progress-chart.js";
 import { taskKey as keyOf } from "../data/scores.js";
 import { isStudentView } from "../ui/student-view.js";
+import { questionLine } from "../data/questions.js";
+import { THINKING, blueprintAreas } from "../data/blueprint.js";
 
 let view = null;
 
@@ -116,6 +121,15 @@ function saveView(v) {
   }
 }
 
+// The order of "By question": "written" or "missed" (most missed first).
+function savedQuestionOrder() {
+  try {
+    return localStorage.getItem("dataQuestionOrder") === "missed" ? "missed" : "written";
+  } catch {
+    return "written";
+  }
+}
+
 // A student to open on, from "Scores over time on the Data tab" on a
 // student's full page (Students tab). Used once.
 function takeOpenStudent() {
@@ -139,6 +153,7 @@ function createView(showDetail) {
   let studentId = takeOpenStudent(); // the last picked student
   let taskKey = null; // the classwork the Assignment view shows
   let hardestShows = "classwork"; // what "Hardest for the class" lists
+  let questionOrder = savedQuestionOrder(); // "By question": as written or most missed first
 
   // Worked out from the data for the current class and period.
   let students = [];
@@ -1126,15 +1141,15 @@ function createView(showDetail) {
   const overviewLink = () => h("span", { class: "data-overview-link" }, " · ", h("button", { type: "button", class: "link-button", onclick: () => select(null) }, "Class overview"));
 
   // Rows of labeled bars: [{ label, detail, percent (bar length), text }].
-  const bars = (rows, name) =>
+  const bars = (rows, name, extraClass = "") =>
     h(
       "ul",
-      { class: "plain-list standard-bars", "aria-label": name },
+      { class: `plain-list standard-bars ${extraClass}`.trim(), "aria-label": name },
       rows.map(({ label, detail, percent, text }) =>
         h(
           "li",
           { class: "standard-bar" },
-          h("span", { class: "standard-bar-label" }, h("strong", {}, label), detail ? h("span", { class: "muted small" }, ` ${detail}`) : null),
+          h("span", { class: "standard-bar-label", title: detail ? `${label} ${detail}` : null }, h("strong", {}, label), detail ? h("span", { class: "muted small" }, ` ${detail}`) : null),
           h("span", { class: "bar-track", "aria-hidden": "true" }, h("span", { class: "bar-fill", style: `width: ${Math.max(0, Math.min(100, percent ?? 0))}%` })),
           h("span", { class: "num small" }, text),
         ),
@@ -1309,6 +1324,126 @@ function createView(showDetail) {
     });
   }
 
+  // An assessment scored by question: the share of the points the class
+  // earned, for each question and for groups of questions (a content area,
+  // a level of thinking). Only students with a score on a question count
+  // toward it (missing and absent don't).
+  function earned(questions, results) {
+    let got = 0;
+    let of = 0;
+    const counted = results.filter((r) => !r.status);
+    for (const c of questions) {
+      for (const r of counted) {
+        const v = r.sub?.scores?.[c.id];
+        if (typeof v !== "number") continue;
+        got += v;
+        of += c.max;
+      }
+    }
+    return of ? (got / of) * 100 : null;
+  }
+  const round1 = (n) => Math.round(n * 10) / 10;
+
+  function questionRows(scoring, results) {
+    const rows = scoring.criteria.map((c, i) => {
+      const got = results.filter((r) => !r.status).map((r) => r.sub?.scores?.[c.id]).filter((v) => typeof v === "number");
+      const avg = got.length ? got.reduce((a, b) => a + b, 0) / got.length : null;
+      const share = avg !== null && c.max ? (avg / c.max) * 100 : null;
+      return {
+        n: i + 1,
+        share,
+        label: `${i + 1}.`,
+        detail: questionLine(c.question) || "(no question text)",
+        percent: share ?? 0,
+        text: avg === null ? "not scored yet" : `${pct(share)} · avg ${round1(avg)}/${round1(c.max)}`,
+      };
+    });
+    // Most missed first; questions nobody has a score on go last.
+    if (questionOrder === "missed") rows.sort((a, b) => (a.share ?? Infinity) - (b.share ?? Infinity) || a.n - b.n);
+    return rows;
+  }
+
+  // Groups of questions as bars: [{ label, questions }] → rows, empty groups left out.
+  function groupRows(groups, scoring, results) {
+    const numberOf = new Map(scoring.criteria.map((c, i) => [c.id, i + 1]));
+    return groups
+      .filter((g) => g.questions.length)
+      .map((g) => {
+        const share = earned(g.questions, results);
+        const n = g.questions.length;
+        return {
+          label: g.label,
+          detail: g.showNumbers ? `${n === 1 ? "question" : "questions"} ${g.questions.map((c) => numberOf.get(c.id)).join(", ")}` : "",
+          percent: share ?? 0,
+          text: `${share === null ? "not scored yet" : pct(share)} · ${n} ${n === 1 ? "question" : "questions"}`,
+        };
+      });
+  }
+
+  // By content area and by level of thinking: only when some question has one.
+  function questionSections(task, scoring, results) {
+    const qs = scoring.criteria;
+    const areas = blueprintAreas(task.item);
+    const inArea = (c) => areas.some((a) => a.id === c.question.areaId);
+    const byArea = qs.some(inArea)
+      ? groupRows(
+          [
+            ...areas.map((a) => ({ label: a.name || "Untitled content area", questions: qs.filter((c) => c.question.areaId === a.id), showNumbers: true })),
+            { label: "No content area", questions: qs.filter((c) => !inArea(c)), showNumbers: true },
+          ],
+          scoring,
+          results,
+        )
+      : null;
+    const hasLevel = (c) => THINKING.some((t) => t.id === c.question.level);
+    const byLevel = qs.some(hasLevel)
+      ? groupRows(
+          [
+            ...THINKING.map((t) => ({ label: t.label, questions: qs.filter((c) => c.question.level === t.id), showNumbers: false })),
+            { label: "No level", questions: qs.filter((c) => !hasLevel(c)), showNumbers: false },
+          ],
+          scoring,
+          results,
+        )
+      : null;
+    const orderButton = (id, label) =>
+      h("button", { type: "button", "aria-pressed": String(questionOrder === id), onclick: () => setQuestionOrder(id) }, label);
+    return [
+      section(
+        "By question",
+        qs.length
+          ? [
+              h("div", { class: "data-order small", role: "group", "aria-label": "Order" }, h("span", { class: "muted" }, "Order:"), orderButton("written", "As written"), orderButton("missed", "Most missed first"), keyed(" {key:data-question-order}")),
+              bars(questionRows(scoring, results), "Questions", "is-wide-text"),
+            ]
+          : h("p", { class: "muted small" }, "No questions written yet."),
+      ),
+      byArea ? section("By content area", bars(byArea, "Content areas", "is-wide-text")) : null,
+      byLevel ? section("By level of thinking", bars(byLevel, "Levels of thinking", "is-wide-text")) : null,
+    ];
+  }
+
+  function setQuestionOrder(next) {
+    questionOrder = next;
+    try {
+      localStorage.setItem("dataQuestionOrder", next);
+    } catch {
+      // not remembered
+    }
+    renderMain();
+  }
+
+  // {key:data-question-order}: As written ⇄ Most missed first.
+  function toggleQuestionOrder() {
+    const task = mode === "assignment" ? currentTask() : null;
+    if (!task || itemScoring(task.item, data.targets).kind !== "questions") {
+      cantDo("Question order is for an assessment scored by question, in the Assignment view. {key:data-view} switches views; {key:data-prev-task} {key:data-next-task} flip classwork.");
+      return;
+    }
+    setQuestionOrder(questionOrder === "missed" ? "written" : "missed");
+    announce(questionOrder === "missed" ? "Most missed first" : "As written");
+  }
+
   function renderAssignment(klass) {
     const task = currentTask();
     if (!students.length || !task) {
@@ -1321,6 +1456,7 @@ function createView(showDetail) {
     }
     const scoring = itemScoring(task.item, data.targets);
     const rubric = scoring.kind === "rubric";
+    const byQuestion = scoring.kind === "questions";
     const results = students.map((s) => grid.get(s.id).get(task.key));
     const scored = results.filter((r) => r.percent !== null);
     const missing = results.filter((r) => r.status === "missing");
@@ -1361,6 +1497,7 @@ function createView(showDetail) {
       ),
       section("Spread of scores", scored.length ? bars(spreadRows(scoring, scored), "Spread of scores") : h("p", { class: "muted small" }, "No one is fully scored yet.")),
       rubric ? section("By criterion", bars(criterionRows(scoring, results), "Criteria")) : null,
+      byQuestion ? questionSections(task, scoring, results) : null,
       isStudentView()
         ? null
         : section(
@@ -1389,6 +1526,11 @@ function createView(showDetail) {
                   h("th", { scope: "col" }, "Student"),
                   h("th", { scope: "col", class: "num" }, "Score"),
                   rubric ? scoring.criteria.map((c) => h("th", { scope: "col", class: "num" }, c.name || "Criterion")) : null,
+                  byQuestion
+                    ? scoring.criteria.map((c) =>
+                        h("th", { scope: "col", class: "num", title: `${questionLine(c.question)} · ${round1(c.max)} ${c.max === 1 ? "point" : "points"}` }, h("span", { class: "visually-hidden" }, "Question "), c.short),
+                      )
+                    : null,
                   h("th", { scope: "col" }, "Flags"),
                 ),
               ),
@@ -1401,7 +1543,7 @@ function createView(showDetail) {
                     { class: [r.status ? `is-${r.status}` : "", r.studentId === studentId ? "is-current" : ""].join(" ").trim() || null },
                     h("th", { scope: "row" }, studentLink(nameOf(r))),
                     h("td", { class: "num data-score", title: adjustNote(r) }, scoreText(r)),
-                    rubric
+                    rubric || byQuestion
                       ? scoring.criteria.map((c) => {
                           const v = r.status ? null : r.sub?.scores?.[c.id];
                           return h("td", { class: "num" }, typeof v === "number" ? String(v) : "·");
@@ -1467,7 +1609,7 @@ function createView(showDetail) {
     if (!data?.classes?.length) return cantDo("No classes yet. Add them on the Students tab.");
     const copy = main.cloneNode(true);
     for (const select of copy.querySelectorAll("select")) select.replaceWith(h("span", {}, select.selectedOptions[0]?.textContent ?? ""));
-    for (const el of copy.querySelectorAll(".data-overview-link")) el.remove();
+    for (const el of copy.querySelectorAll(".data-overview-link, .data-order")) el.remove();
     // Buttons become plain text, keeping what's inside (a classwork name and its date).
     for (const button of copy.querySelectorAll("button")) {
       const span = h("span", { class: button.classList.contains("data-task-link") ? "data-task-link" : null });
@@ -1692,7 +1834,7 @@ function createView(showDetail) {
 
   // Esc: in the Progress view it first lets go of a highlighted line.
   const overview = () => (mode === "progress" && pinnedKey() ? pin(pinnedKey()) : select(null));
-  return { left, main, load, step, stepClass, stepTask, cycleView, printView, overview, openExport, openCurve, toggleProgressMode, toggleGraded, deletePicked };
+  return { left, main, load, step, stepClass, stepTask, cycleView, printView, overview, openExport, openCurve, toggleProgressMode, toggleGraded, deletePicked, toggleQuestionOrder };
 }
 
 export const dataPage = {
@@ -1708,6 +1850,10 @@ export const dataPage = {
         { ids: ["data-print"], text: "Print this view" },
         { ids: ["data-curve"], text: "Curve this classwork (Assignment view)" },
       ],
+    },
+    {
+      title: "Assignment view",
+      rows: [{ ids: ["data-question-order"], text: "By question: as written / most missed first (an assessment scored by question)" }],
     },
     {
       title: "Moving around",
@@ -1733,6 +1879,7 @@ export const dataPage = {
     { id: "data-print", key: "Shift+P", label: "Print…", description: "Print the view on screen", run: () => view?.printView() },
     { id: "data-curve", key: "Shift+C", label: "Curve…", description: "Curve this classwork for this class", run: () => view?.openCurve(), private: true },
     { id: "data-view", key: "v", label: "Class / Student / Assignment / Progress", description: "Switch between the class overview, a student, one assignment, and progress", run: () => view?.cycleView() },
+    { id: "data-question-order", key: "o", description: "By question: as written or most missed first", run: () => view?.toggleQuestionOrder(), toolbar: false },
     { id: "data-progress-mode", key: "l", description: "Progress: lines by target or by level", run: () => view?.toggleProgressMode(), toolbar: false },
     { id: "data-progress-graded", key: "i", description: "Progress: include graded work", run: () => view?.toggleGraded(), toolbar: false },
     { id: "data-progress-delete", key: "Backspace", description: "Progress: delete the hand counts on the line you clicked", run: () => view?.deletePicked(), toolbar: false },

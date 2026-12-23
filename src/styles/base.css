@@ -3464,6 +3464,26 @@ select.flag-filter {
   padding: var(--space-1) 0;
   border-bottom: var(--border-width) solid var(--color-border);
 }
+.standard-bars.is-wide-text li {
+  grid-template-columns: minmax(0, 1fr) 10rem 9rem;
+}
+/* "Order: As written | Most missed first" above By question. */
+.data-order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+.data-order button {
+  border-color: transparent;
+  color: var(--color-muted);
+}
+.data-order button[aria-pressed="true"] {
+  background: var(--color-hover);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
 .standard-bar-label {
   overflow: hidden;
   text-overflow: ellipsis;

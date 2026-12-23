@@ -162,3 +162,65 @@ test("by question counts toward each content area's learning target", async ({ p
   });
   expect(result).toEqual({ glaze: 25, own: 50 });
 });
+
+test("Data: an assessment by question, by content area and by level of thinking; O puts most missed first", async ({ page }) => {
+  await page.goto("/#/data");
+  const { classId, studentIds } = await seedClass(page);
+  await page.evaluate(async ({ classId, studentIds, questions }) => {
+    const w = await import("/src/data/classwork.js");
+    const s = await import("/src/data/scheduling.js");
+    const sc = await import("/src/data/scores.js");
+    const quiz = await w.createItem({ type: "quiz", grade: "3" });
+    const blueprint = { areas: [{ id: "a1", name: "Firing", targetIds: [], counts: {} }, { id: "a2", name: "Joining", targetIds: [], counts: {} }] };
+    const qs = [
+      { ...questions[0], areaId: "a1", level: "remember" },
+      { ...questions[1], areaId: "a2", level: "apply" },
+      { ...questions[2], areaId: "a2", level: null },
+    ];
+    await w.saveItem({ ...quiz, title: "Clay quiz", questions: qs, blueprint, scoring: { kind: "questions", before: null } });
+    await s.scheduleItem(quiz.id, [{ classId, date: "2026-12-01" }]);
+    const saved = (await w.listAllItems()).find((i) => i.id === quiz.id);
+    const scoring = sc.itemScoring(saved, []);
+    const save = (i, scores, status = null) => sc.saveSubmission({ itemId: quiz.id, classId, studentId: studentIds[i], status, scores }, { item: saved, scoring });
+    await save(0, { q1: 1, q2: 3, q3: 5 });
+    await save(1, { q1: 1, q2: 1, q3: 10 });
+    await save(2, {}, "missing");
+  }, { classId, studentIds, questions: QUESTIONS });
+  await page.reload();
+  await expect(heading(page)).toHaveText("3A");
+  await page.keyboard.press("ArrowRight"); // the Assignment view
+  await expect(heading(page)).toHaveText("Clay quiz");
+
+  // Each question: the share of its points the class earned (missing doesn't count).
+  const rows = page.getByRole("list", { name: "Questions" }).locator("li");
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toContainText("1. Which cone is mid-fire?");
+  await expect(rows.nth(0)).toContainText("100% · avg 1/1");
+  await expect(rows.nth(1)).toContainText("67% · avg 2/3");
+  await expect(rows.nth(2)).toContainText("75% · avg 7.5/10");
+
+  // O: most missed first, and back.
+  await page.keyboard.press("o");
+  await expect(page.getByRole("button", { name: "Most missed first" })).toHaveAttribute("aria-pressed", "true");
+  await expect(rows.nth(0)).toContainText("2. Match each word");
+  await expect(rows.nth(2)).toContainText("1. Which cone");
+  await page.getByRole("button", { name: "As written" }).click();
+  await expect(rows.nth(0)).toContainText("1. Which cone");
+
+  // By content area: (3 + 5 + 1 + 10) of 26 points = 73%.
+  const areas = page.getByRole("list", { name: "Content areas" }).locator("li");
+  await expect(areas).toHaveCount(2);
+  await expect(areas.nth(0)).toContainText("Firing question 1");
+  await expect(areas.nth(0)).toContainText("100% · 1 question");
+  await expect(areas.nth(1)).toContainText("Joining questions 2, 3");
+  await expect(areas.nth(1)).toContainText("73% · 2 questions");
+
+  // By level of thinking: Analyze has no questions, so it's left out.
+  const levels = page.getByRole("list", { name: "Levels of thinking" }).locator("li");
+  await expect(levels).toHaveText([/Remember \/ understand.*100% · 1 question/, /Apply.*67% · 1 question/, /No level.*75% · 1 question/]);
+
+  // Every student: a column per question.
+  const table = page.getByRole("table", { name: "Each student's score" });
+  await expect(table.locator("thead th")).toHaveText(["Student", "Score", "Question 1", "Question 2", "Question 3", "Flags"]);
+  await expect(table.locator("tbody tr").nth(1).locator("td")).toHaveText(["12/14 · 86%", "1", "1", "10", ""]);
+});
