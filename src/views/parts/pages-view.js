@@ -91,7 +91,11 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
   // width), a one-line version shows under the film strip instead.
   const keysBrief = pageKeysOn() ? pageKeysLine() : null;
   const keyHints = pageKeysOn() ? pageKeyHints(() => keysBrief?.remove()) : null;
-  const stage = h("div", { class: "loupe", tabindex: "-1" }, canvas, stageNote, keyHints);
+  // The question marker ("▸ 6"): in the margin beside the question being
+  // graded, when Grades knows where it was printed (setMarker). Dragging it
+  // fixes the spot (Grades keeps the fix for every student).
+  const marker = h("span", { class: "page-marker num", "aria-hidden": "true", hidden: true, title: "Where this question was printed. Drag it if it’s off: the fix is kept for every student." });
+  const stage = h("div", { class: "loupe", tabindex: "-1" }, canvas, stageNote, keyHints, marker);
   const strip = h("ul", { class: "film-strip", "aria-label": "Pages" });
   // The page line ("Page 2 of 7 · Ana", the student box). The page that
   // uses this view may move pageInfo and nameArea elsewhere (Grades puts
@@ -221,6 +225,7 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
     try {
       await drawPage(canvas, { blob, kind: file.kind, index: page.index, rotation: page.rotation }, box);
       fitHints();
+      placeMarker();
     } catch (error) {
       if (token !== drawToken) return;
       console.warn("A page couldn’t be drawn:", error); // for troubleshooting
@@ -228,6 +233,52 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
       fill(stageNote, h("p", {}, `This page couldn’t be shown (${pageLabel(scan, page)}).`));
     }
   }
+
+  // ── The question marker ──
+  // spec: { pageId, y (0 top of the paper, 1 bottom), label, onMove(y), scroll }
+  let markerSpec = null;
+  function setMarker(spec) {
+    markerSpec = spec;
+    placeMarker();
+  }
+  function placeMarker() {
+    const page = current();
+    const spec = markerSpec;
+    // Only on the right page, drawn upright (a turned page has its margin elsewhere).
+    const upright = !(((page?.rotation ?? 0) % 360 + 360) % 360);
+    marker.hidden = !spec || !page || canvas.hidden || page.id !== spec.pageId || !upright;
+    if (marker.hidden) return;
+    marker.textContent = spec.label;
+    const left = Math.max(2, canvas.offsetLeft - marker.offsetWidth - 4);
+    marker.style.left = `${left}px`;
+    marker.style.top = `${canvas.offsetTop + spec.y * canvas.offsetHeight}px`;
+    if (spec.scroll && zoom === "width") {
+      spec.scroll = false;
+      marker.scrollIntoView({ block: "center" });
+    }
+  }
+  marker.addEventListener("pointerdown", (event) => {
+    if (!markerSpec) return;
+    event.preventDefault();
+    marker.setPointerCapture(event.pointerId);
+    marker.classList.add("is-dragging");
+    const startY = event.clientY;
+    const startTop = marker.offsetTop;
+    const toY = (top) => Math.max(0, Math.min(1, (top - canvas.offsetTop) / canvas.offsetHeight));
+    const move = (e) => {
+      marker.style.top = `${canvas.offsetTop + toY(startTop + e.clientY - startY) * canvas.offsetHeight}px`;
+    };
+    const up = (e) => {
+      marker.removeEventListener("pointermove", move);
+      marker.removeEventListener("pointerup", up);
+      marker.removeEventListener("pointercancel", up);
+      marker.classList.remove("is-dragging");
+      if (Math.abs(e.clientY - startY) > 2) markerSpec?.onMove(toY(startTop + e.clientY - startY));
+    };
+    marker.addEventListener("pointermove", move);
+    marker.addEventListener("pointerup", up);
+    marker.addEventListener("pointercancel", up);
+  });
 
   // The key hints only show when the gray space beside the page is wide
   // enough for them, so they never cover student work.
@@ -511,6 +562,9 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
     toggleZoom,
     goToStudent,
     nextStudentPage,
+    setMarker,
+    showPageId: (id) => sel.only(id),
+    pagesOf: (studentId) => pagesByStudent().get(studentId) ?? [],
     clearSelection: () => sel.only(sel.focus),
     refilter,
     refreshStrip: () => renderStrip(),

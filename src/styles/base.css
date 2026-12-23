@@ -2519,10 +2519,77 @@ body.is-typing .toolbar-empty {
   text-align: left;
 }
 
+/* The chosen score: filled with the accent color, so it stands out from
+   the outlined buttons beside it (Jesse, 2026-12-22). Background-colored
+   text on the accent: 7.6:1 light, 8.6:1 dark. */
 .level-button[aria-pressed="true"] {
-  border-color: var(--color-text);
-  background: var(--color-text);
+  border-color: var(--color-accent);
+  background: var(--color-accent);
   color: var(--color-bg);
+}
+
+/* By question: one line per question; the current one opens up. */
+.question-rows {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+}
+
+.question-rows li {
+  border-top: 1px solid var(--color-border);
+  padding: 2px 0;
+}
+
+.question-rows li.is-active {
+  background: var(--color-hover);
+}
+
+.question-row {
+  display: grid;
+  grid-template-columns: 1.8rem 1fr auto;
+  gap: var(--space-1);
+  width: 100%;
+  border: none;
+  background: none;
+  padding: 1px var(--space-1);
+  text-align: left;
+  font-size: var(--font-size-small);
+}
+
+.question-row-n {
+  color: var(--color-muted);
+  position: relative;
+}
+
+.is-active .question-row-n::before {
+  content: "▸";
+  position: absolute;
+  margin-left: -0.9em;
+}
+
+.question-row-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.question-row-got {
+  white-space: nowrap;
+}
+
+.grade-q-key {
+  margin: 0 var(--space-1) 0 calc(1.8rem + var(--space-2));
+}
+
+.grade-q-points {
+  margin: var(--space-1) var(--space-1) var(--space-1) calc(1.8rem + var(--space-2));
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.grade-q-points .level-button {
+  min-width: 2rem;
+  text-align: center;
 }
 
 .descriptor {
@@ -8123,4 +8190,26 @@ dialog.questions-dialog {
   border-top: 1px solid #000;
   font-size: 9pt;
   color: #444;
+}
+
+/* Grades, by question: the marker beside the question being graded, in
+   the gray margin of the scan (views/parts/pages-view.js). Same colors as
+   the page's own text in either theme; dragged up or down to fix it. */
+.page-marker {
+  position: absolute;
+  transform: translateY(-50%);
+  padding: 0 0.3em;
+  border: var(--border-width) solid var(--color-text);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--font-size-label);
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  z-index: 1;
+}
+.page-marker.is-dragging {
+  cursor: grabbing;
 }

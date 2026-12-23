@@ -5,12 +5,18 @@
 //          preset "range" also has min and max: every whole number from
 //          min to max is a level, labeled with just the number.
 //        | { kind: "rubric", levels, criteria }
+//        | { kind: "questions", before }  (an assessment scored by its
+//          questions: each question's points add up to the total.
+//          Stored this small; scoringFor() fills in criteria from
+//          item.questions, one per question, each with its own max.
+//          before: the scoring it had, to bring back when switching back.)
 //   levels:   [{ value: 4, label: "Exceeds" }, ...]  highest first. Words
 //             always map to a number, so scores can be added up.
 //   criteria: [{ id, name, targetIds, weight, descriptors: { "4": "...", ... } }]
 //             weight multiplies a criterion's score (1 = normal).
 
 import { newId } from "./db.js";
+import { questionsOf } from "./questions.js";
 
 export const DEFAULT_LEVELS = [
   { value: 4, label: "Exceeds" },
@@ -96,7 +102,46 @@ export function defaultScoring(type, targets = []) {
 
 // The scoring to show for an item: its own, or its type's default.
 export function scoringFor(item, targets = []) {
+  if (item.scoring?.kind === "questions") return questionScoring(item);
   return item.scoring ?? defaultScoring(item.type, targets);
+}
+
+// "By question": one criterion per question, numbered, worth its points.
+export function questionScoring(item) {
+  return {
+    kind: "questions",
+    before: item.scoring?.before ?? null,
+    levels: [],
+    criteria: questionsOf(item).map((q, i) => ({ id: q.id, name: `Question ${i + 1}`, short: String(i + 1), weight: 1, max: Number(q.points) || 0, question: q })),
+  };
+}
+
+// The menu value for a scoring: "none", "rubric", "questions" or "quick:range".
+export const scoringMode = (sc) => (sc.kind === "quick" ? `quick:${sc.preset}` : sc.kind);
+
+// The scoring to save when the Scoring menu changes to `mode`. Switching to
+// By question keeps the old scoring (before), and switching back to the
+// same kind brings it back, so a rubric isn't lost.
+export function chooseScoring(item, mode, covered = []) {
+  const now = item.scoring;
+  if (mode === "questions") return { kind: "questions", before: now?.kind === "questions" ? now.before : now ?? null };
+  const before = now?.kind === "questions" ? now.before : null;
+  if (before && scoringMode(before) === mode) return before;
+  if (mode === "none") return { kind: "none" };
+  if (mode === "rubric") return rubricScoring(covered);
+  return quickScoring(mode.split(":")[1]);
+}
+
+// The levels one criterion can get, highest first. By question: every whole
+// number from the question's points down to 0 (and the points themselves
+// when they aren't whole, e.g. 2.5).
+export function slotLevels(scoring, slot) {
+  if (scoring?.kind !== "questions") return sortLevels(scoring?.levels ?? []);
+  const max = slot?.max ?? 0;
+  const out = [];
+  if (max !== Math.floor(max)) out.push({ value: max, label: String(max) });
+  for (let v = Math.floor(max); v >= 0; v--) out.push({ value: v, label: String(v) });
+  return out;
 }
 
 export function sortLevels(levels) {
@@ -106,6 +151,7 @@ export function sortLevels(levels) {
 // Highest possible score: one quick-scale level, or the sum over criteria
 // of (top level × weight).
 export function maxScore(scoring) {
+  if (scoring?.kind === "questions") return Math.round(scoring.criteria.reduce((sum, c) => sum + c.max, 0) * 100) / 100;
   if (!scoring || scoring.kind === "none" || !scoring.levels?.length) return 0;
   const top = Math.max(...scoring.levels.map((l) => l.value));
   if (scoring.kind === "quick") return top;
@@ -132,6 +178,11 @@ export function checkScoring(scoring) {
 // A level whose label is just its number shows the number once.
 export function describeScoring(scoring) {
   if (!scoring || scoring.kind === "none") return "Not graded";
+  if (scoring.kind === "questions") {
+    const n = scoring.criteria.length;
+    const max = maxScore(scoring);
+    return n ? `By question · ${n} ${n === 1 ? "question" : "questions"} · up to ${max} ${max === 1 ? "point" : "points"}` : "By question · no questions written yet";
+  }
   const levels = sortLevels(scoring.levels);
   const named = (l) => (String(l.label).trim() === String(l.value) ? `${l.value}` : `${l.value} (${l.label})`);
   const range = `${named(levels[0])} to ${named(levels[levels.length - 1])}`;

@@ -112,7 +112,7 @@ import {
   resetShift,
   effectiveDate,
 } from "../data/scheduling.js";
-import { QUICK_PRESETS, OLD_QUICK_PRESETS, RANGE_LIMIT, quickScoring, rangeScoring, rubricScoring, scoringFor, describeScoring, sortLevels } from "../data/rubrics.js";
+import { scoringMode, chooseScoring, QUICK_PRESETS, OLD_QUICK_PRESETS, RANGE_LIMIT, quickScoring, rangeScoring, rubricScoring, scoringFor, describeScoring, sortLevels } from "../data/rubrics.js";
 
 let view = null; // the page on screen, for toolbar shortcuts
 let focusWhenBuilt = null; // id of a field to focus once the editor is drawn
@@ -1115,7 +1115,7 @@ function createView(showDetail, setPanels) {
     const slipsPicked = picked.some((i) => SLIP_TYPES.includes(i.type));
     show("classwork-print-slips", onCover || (level !== "shelf" && (slipsPicked || picked.some(hasBlueprint))));
     const printButton = document.querySelector('.toolbar [data-action="classwork-print-slips"]');
-    if (printButton?.firstChild?.nodeType === Node.TEXT_NODE) printButton.firstChild.textContent = onCover ? "Print learning goals…" : slipsPicked ? "Print slips…" : "Print quiz…";
+    if (printButton?.firstChild?.nodeType === Node.TEXT_NODE) printButton.firstChild.textContent = onCover ? "Print learning goals…" : slipsPicked ? "Print slips…" : "Print assessment…";
     show("classwork-edit-scoring", Boolean(item) && level !== "cover" && scoringFor(item).kind === "rubric");
   }
 
@@ -1326,10 +1326,11 @@ function createView(showDetail, setPanels) {
     // Targets this work covers (for new rubric criteria) and that criteria can link to.
     const coveredTargets = () => item.targetIds.map((id) => targets.find((t) => t.id === id)).filter(Boolean);
     const linkableTargets = () => (unit ? unit.targetIds : item.targetIds).map((id) => targets.find((t) => t.id === id)).filter(Boolean);
-    const modeOf = (sc) => (sc.kind === "quick" ? `quick:${sc.preset}` : sc.kind);
+    const modeOf = scoringMode;
     const editScoring = async () => {
       const sc = scoringFor(item, coveredTargets());
       if (sc.kind === "none") return cantDo("This classwork isn’t graded. Choose a rubric or quick scale under Scoring first.");
+      if (sc.kind === "questions") return cantDo("This assessment is scored by question: each question’s points are set in its Questions window ({key:classwork-questions}).");
       // A simple range is edited right on the page: go to its first box.
       if (sc.preset === "range") return scoringBox.querySelector("#i-range-min")?.focus();
       const result = await openRubricEditor({
@@ -1355,6 +1356,8 @@ function createView(showDetail, setPanels) {
           // An older scale shows only on classwork that still uses it.
           ...OLD_QUICK_PRESETS.filter((p) => modeOf(sc) === `quick:${p.id}`).map((p) => [`quick:${p.id}`, p.label]),
           ["rubric", "Rubric"],
+          // An assessment can be scored by its questions' points.
+          ...(hasBlueprint(item) || sc.kind === "questions" ? [["questions", "By question"]] : []),
         ].map(([value, label]) => h("option", { value, selected: value === modeOf(sc) }, label)),
       );
       // Simple range: "From [0] to [10]", whole numbers in between.
@@ -1372,7 +1375,7 @@ function createView(showDetail, setPanels) {
       };
       select.addEventListener("change", () => {
         const v = select.value;
-        item.scoring = v === "none" ? { kind: "none" } : v === "rubric" ? rubricScoring(coveredTargets()) : quickScoring(v.split(":")[1]);
+        item.scoring = chooseScoring(item, v, coveredTargets());
         autosave.save();
         renderScoring();
         if (unit) refreshTimeline();
@@ -1390,7 +1393,7 @@ function createView(showDetail, setPanels) {
         sc.kind === "rubric" && full
           ? h("ul", { class: "small criteria-line" }, sc.criteria.map((c) => h("li", {}, c.name, Number(c.weight) !== 1 ? h("span", { class: "muted" }, ` ×${c.weight}`) : null)))
           : null,
-        sc.kind !== "none" && sc.preset !== "range"
+        sc.kind !== "none" && sc.kind !== "questions" && sc.preset !== "range"
           ? h("button", { type: "button", class: "small-button", onclick: editScoring }, sc.kind === "rubric" ? "Edit rubric… " : "Edit scale… ", keyCaps(keyFor("classwork-edit-scoring")))
           : null,
         sc.kind !== "none" ? categoryField() : null,
@@ -1449,7 +1452,10 @@ function createView(showDetail, setPanels) {
     }
     async function editQuestions() {
       await openQuestions({ item: record, name: itemName(record), autosave, saveStep: (label) => saveItem({ ...record }, { label }), print: () => openQuizPrint(record) });
-      if (item === record) renderQuestions();
+      if (item === record) {
+        renderQuestions();
+        renderScoring(); // By question: the points may have changed
+      }
     }
     renderQuestions();
 
@@ -1576,7 +1582,7 @@ function createView(showDetail, setPanels) {
         foot,
         h("button", { type: "button", onclick: () => duplicateSelected() }, "Duplicate"),
         SLIP_TYPES.includes(item.type) ? h("button", { type: "button", onclick: () => view.printSlips() }, "Print slips… ", keyCaps(keyFor("classwork-print-slips"))) : null,
-        hasBlueprint(item) ? h("button", { type: "button", onclick: () => view.printSlips() }, "Print quiz… ", keyCaps(keyFor("classwork-print-slips"))) : null,
+        hasBlueprint(item) ? h("button", { type: "button", onclick: () => view.printSlips() }, "Print assessment… ", keyCaps(keyFor("classwork-print-slips"))) : null,
         h("button", { type: "button", onclick: () => removeItems([item.id]) }, "Delete… ", keyCaps(keyFor("classwork-delete-item"))),
       );
     }
@@ -2985,14 +2991,14 @@ function createView(showDetail, setPanels) {
     editScoring: () => (itemEditor ? itemEditor.editScoring() : cantDo("Open a classwork item first (click it on the timeline or in the list).")),
     // B: the quiz's blueprint, in its own window.
     blueprint: () => {
-      if (!item) return cantDo("Open a quiz or test first, then plan its blueprint.");
-      if (!hasBlueprint(item)) return cantDo("Blueprints are for quizzes and tests. Change this classwork’s type to Quiz / test first.");
+      if (!item) return cantDo("Open an assessment first, then plan its blueprint.");
+      if (!hasBlueprint(item)) return cantDo("Blueprints are for assessments. Change this classwork’s type to Assessment first.");
       return itemEditor?.editBlueprint();
     },
     // Q: the quiz's questions, in their own window.
     questions: () => {
-      if (!item) return cantDo("Open a quiz or test first, then write its questions.");
-      if (!hasBlueprint(item)) return cantDo("Questions are for quizzes and tests. Change this classwork’s type to Quiz / test first.");
+      if (!item) return cantDo("Open an assessment first, then write its questions.");
+      if (!hasBlueprint(item)) return cantDo("Questions are for assessments. Change this classwork’s type to Assessment first.");
       return itemEditor?.editQuestions();
     },
     schedule: () => (unit ? scheduleUnitFlow() : item ? scheduleStandaloneFlow() : cantDo("Go to a folder’s cover or open classwork first.")),
@@ -3014,7 +3020,7 @@ function createView(showDetail, setPanels) {
       const quiz = picked.find(hasBlueprint);
       if (!slips.length && quiz) return openQuizPrint(quiz);
       if (!slips.length)
-        return cantDo(picked.length ? "Printing is for do-nows, exit tickets, Feedback and quizzes. Select one on the timeline first." : "Select a do-now, exit ticket, Feedback or quiz first (click it on the timeline or in the list).");
+        return cantDo(picked.length ? "Printing is for do-nows, exit tickets, Feedback and assessments. Select one on the timeline first." : "Select a do-now, exit ticket, Feedback or assessment first (click it on the timeline or in the list).");
       const tr = await askPrintLanguage("Print slips", slips.flatMap((i) => itemRows(i, targets)));
       if (tr) printSlips(slips.map((i) => slipFor(i, targets)), tr);
     },
@@ -3066,10 +3072,10 @@ export const classworkPage = {
         { ids: ["classwork-open-page"], text: "Open the selected classwork full page (or double-click it)" },
         { ids: ["classwork-edit-large"], text: "Edit everything at once, in the guide’s big window" },
         { ids: ["classwork-edit-scoring"], text: "Edit its rubric or scale" },
-        { ids: ["classwork-blueprint"], text: "A quiz or test’s blueprint: content areas and questions at each level of thinking" },
-        { ids: ["classwork-questions"], text: "A quiz or test’s questions: multiple choice, true / false, matching, fill in the blank, short answer, extended response" },
+        { ids: ["classwork-blueprint"], text: "An assessment’s blueprint: content areas and questions at each level of thinking" },
+        { ids: ["classwork-questions"], text: "An assessment’s questions: multiple choice, true / false, matching, fill in the blank, short answer, extended response" },
         { ids: ["classwork-schedule"], text: "Schedule it for classes" },
-        { ids: ["classwork-print-slips"], text: "Print a do-now, exit ticket or Feedback as slips (two half pages on a sheet); a quiz or test, with its answer key; on a folder’s cover, its learning goals on one sideways page" },
+        { ids: ["classwork-print-slips"], text: "Print a do-now, exit ticket or Feedback as slips (two half pages on a sheet); an assessment, with its answer key; on a folder’s cover, its learning goals on one sideways page" },
         { ids: ["classwork-translate"], text: "Translations: the classwork’s title, question and targets, or on a folder’s cover its title and learning goals (choose languages in Setup → Languages)" },
         { ids: ["classwork-label"], text: "Color label: L, then the label’s number (several selected: all of them)" },
         { ids: ["classwork-delete-item"], text: "In an open folder: take it off the timeline (it stays in the folder with no day); with no day, delete it. Elsewhere: delete the highlighted classwork, or with none highlighted, the selected shelf or the whole folder" },
@@ -3104,13 +3110,13 @@ export const classworkPage = {
     { id: "classwork-add-to-folder", key: "f", label: "Shelves…", description: "Put the selected (or open) folder or classwork on shelves", run: () => view?.addToFolder() },
     { id: "classwork-schedule", key: "Shift+S", label: "Schedule…", description: "Schedule the folder (or classwork) for classes", run: () => view?.schedule() },
     { id: "classwork-zoom-out", key: "Escape", label: "Back", description: "Step back out (the folder’s cover, then the shelf)", run: () => view?.zoomOut() },
-    { id: "classwork-print-slips", key: "Shift+P", label: "Print slips…", description: "Print the selected do-now, exit ticket or Feedback as half-page slips, or a quiz with its answer key (on a folder’s cover: its learning goals)", run: () => view?.printSlips() },
+    { id: "classwork-print-slips", key: "Shift+P", label: "Print slips…", description: "Print the selected do-now, exit ticket or Feedback as half-page slips, or an assessment with its answer key (on a folder’s cover: its learning goals)", run: () => view?.printSlips() },
     { id: "classwork-translate", key: "Shift+L", label: "Translations…", description: "Translate the open classwork or folder", run: () => view?.translate(), toolbar: false },
     { id: "classwork-label", key: "l", label: "Color label", description: "Color label: L, then the label’s number", run: () => view?.armLabel(), toolbar: false },
     { id: "classwork-edit-large", key: "Shift+E", label: "Edit all…", description: "Edit the open classwork (or folder) with every field at once", run: () => view?.editLarge(), toolbar: false },
     { id: "classwork-edit-scoring", key: "e", label: "Edit rubric", description: "Edit the selected classwork’s rubric or scale", run: () => view?.editScoring() },
-    { id: "classwork-blueprint", key: "b", label: "Blueprint", description: "Plan the selected quiz or test’s blueprint", run: () => view?.blueprint(), toolbar: false },
-    { id: "classwork-questions", key: "q", label: "Questions", description: "Write the selected quiz or test’s questions", run: () => view?.questions(), toolbar: false },
+    { id: "classwork-blueprint", key: "b", label: "Blueprint", description: "Plan the selected assessment’s blueprint", run: () => view?.blueprint(), toolbar: false },
+    { id: "classwork-questions", key: "q", label: "Questions", description: "Write the selected assessment’s questions", run: () => view?.questions(), toolbar: false },
     { id: "classwork-next-item", key: "ArrowDown", description: "Next item on the timeline", run: () => view?.stepItem(1), toolbar: false },
     { id: "classwork-prev-item", key: "ArrowUp", description: "Previous item on the timeline", run: () => view?.stepItem(-1), toolbar: false },
     { id: "classwork-row-up", key: "Alt+ArrowUp", description: "Move the item up among classwork starting the same day", run: () => view?.moveRow(-1), toolbar: false },

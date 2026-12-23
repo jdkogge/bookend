@@ -3,7 +3,8 @@
 // submission: { id, itemId, classId, studentId, status, scores, note, flags, gradedAt }
 //   status:  null (normal), "missing", or "absent"
 //   scores:  { [criterionId]: level number } for a rubric,
-//            { quick: level number } for a quick scale
+//            { quick: level number } for a quick scale,
+//            { [questionId]: points } by question
 //   note:    a private note about this student's work
 //   flags:   [flagId] the teacher's flags on this work (see flags.js)
 //
@@ -72,7 +73,7 @@ export async function saveSubmissions(records, { item, scoring, label }) {
 // The criteria a student is scored on: the rubric's, or one "quick" score.
 export function scoreSlots(scoring) {
   if (scoring.kind === "quick") return [{ id: "quick", name: "Score", weight: 1 }];
-  if (scoring.kind === "rubric") return scoring.criteria;
+  if (scoring.kind === "rubric" || scoring.kind === "questions") return scoring.criteria;
   return [];
 }
 

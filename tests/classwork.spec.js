@@ -198,7 +198,7 @@ test("standards and targets on the cover; classwork picks from the folder's", as
   await expect(targetBoxes(goals(page))).toHaveCount(1);
   await newTargetBox(goals(page)).blur();
 
-  await addItem(page, "Fraction quiz", { type: "Quiz / test" });
+  await addItem(page, "Fraction quiz", { type: "Assessment" });
   await expect(details(page)).toContainText("Covers (from Fractions)");
   await details(page).getByLabel(/T:1\.3/).check();
   await details(page).getByLabel("I can compare fractions.").check();
@@ -552,7 +552,7 @@ test("Shift+P prints the selected do-now or exit ticket as two slips on a sheet"
   // Print slips and Edit rubric show on the toolbar only when they apply.
   await expect(page.locator('[data-action="classwork-print-slips"]')).toBeHidden();
   await page.keyboard.press("Shift+P"); // a lesson: says why not
-  await expect(page.locator(".toolbar-status")).toContainText("Printing is for do-nows, exit tickets, Feedback and quizzes");
+  await expect(page.locator(".toolbar-status")).toContainText("Printing is for do-nows, exit tickets, Feedback and assessments");
   await details(page).locator("#i-scoring").selectOption("rubric");
   await expect(page.locator('[data-action="classwork-edit-scoring"]')).toBeVisible();
   await details(page).locator("#i-scoring").selectOption("none");

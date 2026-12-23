@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: grading by question</title>
+<!--
+  Step 7 of the translation and assessments plan (DECISIONS.md): a sketch
+  for review, not app code. Open this file in a browser. Colors and type are
+  copied from src/styles/theme.css (as in the other mockups). Everything in
+  it is made up, and nothing is saved.
+-->
+<style>
+:root {
+  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-size-small: 0.875rem;
+  --font-size-label: 0.75rem;
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 1rem; --space-4: 1.5rem;
+  --color-bg: #f7f5f0;
+  --color-text: #1a1a1a;
+  --color-muted: #595752;
+  --color-border: #b3b0a8;
+  --color-border-strong: #6b6964;
+  --color-accent: #1f4e8c;
+  --color-hover: #e4e1da;
+  --color-surround: #808080;
+}
+.dark {
+  --color-bg: #141414;
+  --color-text: #ecebe6;
+  --color-muted: #a8a6a0;
+  --color-border: #4a4a48;
+  --color-border-strong: #8a8884;
+  --color-accent: #8fb3e8;
+  --color-hover: #262626;
+}
+* { box-sizing: border-box; }
+html { background: var(--color-bg); }
+body { margin: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); line-height: 1.5; }
+h1, h2, h3, h4, p, ul, ol { margin: 0; }
+ul.plain, ol.plain { list-style: none; padding: 0; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--color-muted); }
+.small { font-size: var(--font-size-small); }
+.label { font-size: var(--font-size-label); text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-muted); font-weight: normal; }
+kbd { display: inline-block; min-width: 1.6em; padding: 0 0.35em; font-family: var(--font-body); font-size: var(--font-size-label); line-height: 1.4; text-align: center; border: 1px solid var(--color-border-strong); }
+button, select, input { font: inherit; font-size: var(--font-size-small); color: var(--color-text); background: transparent; border: 1px solid var(--color-border-strong); padding: 2px var(--space-2); }
+button { cursor: pointer; }
+button:hover { background: var(--color-hover); }
+button[aria-pressed="true"] { border-color: var(--color-text); font-weight: bold; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+.intro { max-width: 52rem; margin: var(--space-3) auto; padding: 0 var(--space-3); font-size: var(--font-size-small); }
+.intro p + p { margin-top: var(--space-1); }
+.part { max-width: 64rem; margin: var(--space-4) auto; padding: 0 var(--space-3); }
+.part > .label { display: block; margin-bottom: var(--space-2); }
+.box { border: 1px solid var(--color-border-strong); padding: var(--space-3); }
+
+/* A: the Scoring box on the classwork */
+.scoring { max-width: 24rem; display: grid; gap: var(--space-1); }
+
+/* B: the grader, Pages */
+.grader { display: grid; grid-template-columns: 1fr 22rem; border: 1px solid var(--color-border-strong); height: 30rem; }
+.surround { background: var(--color-surround); display: grid; place-items: center; padding: var(--space-3); }
+.page { background: #fbfaf6; color: #1a1a1a; width: 19rem; height: 26rem; padding: var(--space-3); font-size: 0.7rem; }
+.page .hand { font-family: "Bradley Hand", "Segoe Print", cursive; color: #2a3f7a; }
+.page p { margin-bottom: 0.6rem; }
+.page { position: relative; }
+/* The marker: in the left margin, at the question's printed height */
+.marker { position: absolute; left: -2.1rem; width: 1.8rem; text-align: center; font-family: var(--font-body); font-size: var(--font-size-label); line-height: 1.4; background: var(--color-bg); color: var(--color-text); border: 1px solid var(--color-text); cursor: grab; transition: top 0.12s; }
+.side { border-left: 1px solid var(--color-border-strong); padding: var(--space-2) var(--space-3); overflow: auto; }
+.side h3 { font-weight: normal; font-size: 1.1rem; }
+.total { font-size: 1.2rem; margin: var(--space-1) 0; }
+.button-row { display: flex; gap: var(--space-1); margin-bottom: var(--space-2); }
+.qrows li { border-top: 1px solid var(--color-border); padding: var(--space-1) 0; cursor: pointer; }
+.qrows li.is-active { background: var(--color-hover); margin: 0 calc(-1 * var(--space-2)); padding-left: var(--space-2); padding-right: var(--space-2); }
+.qhead { display: grid; grid-template-columns: 1.6rem 1fr auto; gap: var(--space-1); align-items: baseline; }
+.qhead .n { color: var(--color-muted); position: relative; }
+.is-active .qhead .n::before { content: "▸"; position: absolute; margin-left: -0.9em; }
+.qhead .t { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.qhead .got { white-space: nowrap; }
+.key { margin-left: 1.7rem; }
+.pts { margin: var(--space-1) 0 0 1.7rem; display: flex; gap: 2px; flex-wrap: wrap; }
+.pts button { min-width: 1.8rem; padding: 0 var(--space-1); }
+/* The chosen score: filled with the accent color (bg-colored text: 7.6:1 light, 8.6:1 dark) */
+.pts button[aria-pressed="true"] { background: var(--color-accent); border-color: var(--color-accent); color: var(--color-bg); }
+.hint { margin-top: var(--space-2); }
+
+/* C: the roster */
+table { border-collapse: collapse; font-size: var(--font-size-small); }
+th, td { padding: 2px var(--space-2); text-align: left; border-bottom: 1px solid var(--color-border); }
+th { font-weight: normal; }
+thead th { color: var(--color-muted); font-size: var(--font-size-label); text-transform: uppercase; letter-spacing: 0.06em; }
+td.c, th.c { text-align: center; width: 1.8rem; padding: 2px; }
+tr.is-current th { font-weight: bold; }
+
+.theme { position: fixed; top: var(--space-2); right: var(--space-2); }
+</style>
+</head>
+<body>
+<button class="theme" type="button" onclick="document.documentElement.classList.toggle('dark')">Light / dark</button>
+
+<div class="intro">
+  <p class="label">Mockup · step 7 · grading by question</p>
+  <p>Three parts: (A) choosing "By question" in an assessment's Scoring, (B) grading one student's scanned pages, and (C) the roster. In part B, click a question or use the keys: <kbd>↑</kbd> <kbd>↓</kbd> question, <kbd>0</kbd>–<kbd>9</kbd> points earned (then on to the next question), <kbd>K</kbd> full points, <kbd>Backspace</kbd> clear. Nothing here is saved.</p>
+  <p>On the scan, a small marker in the margin points at the question being graded. Bookended knows where each question was printed (which page and how far down), so the marker sits beside it on every student's pages. If scans come out shifted, drag the marker on one page and it moves for everyone. Graded on a different paper? The marker just stays hidden.</p>
+  <p class="muted">The type "Quiz / test" would be called "Assessment" everywhere, and its print button "Print assessment…".</p>
+</div>
+
+<section class="part">
+  <span class="label">A · On the classwork: Scoring</span>
+  <div class="box scoring">
+    <label class="label" for="sc">Scoring</label>
+    <select id="sc"><option>Not graded</option><option>Simple range</option><option>Complete / partial / missing</option><option>Rubric</option><option selected>By question</option></select>
+    <p class="muted small">8 questions · 14 points. Each question's points come from the Questions window.</p>
+    <p><button type="button">Questions… <kbd>Q</kbd></button></p>
+    <p class="muted small">Switching to Rubric keeps the questions (for printing), and switching back keeps the rubric. Grades already given are kept for the scoring they were given in.</p>
+  </div>
+</section>
+
+<section class="part">
+  <span class="label">B · Grades · Pages</span>
+  <div class="grader">
+    <div class="surround">
+      <div class="page" aria-label="A made-up scanned page">
+        <p><b>Clay quiz</b> &nbsp; Name: <span class="hand">Rosa Delgado</span></p>
+        <p data-q="0">1. Which cone is mid-fire? &nbsp;○ A &nbsp;<span class="hand">●</span> B &nbsp;○ C</p>
+        <p data-q="1">2. Bone dry clay can be reclaimed. &nbsp;<span class="hand">True</span></p>
+        <p data-q="2">3. Clay at its most fragile is <span class="hand">greenware</span>.</p>
+        <p data-q="3">4. Match: slip __<span class="hand">C</span>__ &nbsp;score __<span class="hand">A</span>__ &nbsp;wedge __<span class="hand">D</span>__</p>
+        <p data-q="4">5. Label the pot: 1 <span class="hand">rim</span> 2 <span class="hand">neck</span> 3 <span class="hand">belly</span> 4 <span class="hand">base</span></p>
+        <p data-q="5">6. Why do we wedge clay?<br><span class="hand">to get air bubbles out so it wont blow up in the kiln</span></p>
+        <p data-q="6" data-q2="7">7–8. …</p>
+        <span class="marker num" id="marker" aria-hidden="true" title="Where this question is printed. Drag it if it is off; the fix is kept for every student."></span>
+      </div>
+    </div>
+    <div class="side" id="side"></div>
+  </div>
+</section>
+
+<section class="part">
+  <span class="label">C · Grades · Roster</span>
+  <div class="box" style="overflow:auto">
+    <table id="roster"></table>
+    <p class="muted small hint">Each column is a question; hover a number to see the question. <kbd>←</kbd> <kbd>→</kbd> moves between questions, as between criteria now.</p>
+  </div>
+</section>
+
+<script>
+const Q = [
+  { kind: "Multiple choice", text: "Which cone is mid-fire?", key: "B. Cone 6", pts: 1 },
+  { kind: "True / false", text: "Bone dry clay can be reclaimed.", key: "True", pts: 1 },
+  { kind: "Fill in the blank", text: "Clay at its most fragile is ___.", key: "greenware", pts: 1 },
+  { kind: "Matching", text: "Match each word to its meaning.", key: "slip C · score A · wedge B", pts: 3 },
+  { kind: "Label the image", text: "Label the parts of the pot.", key: "1 rim · 2 neck · 3 shoulder · 4 foot", pts: 4 },
+  { kind: "Short answer", text: "Why do we wedge clay?", key: "To push out air bubbles and make the clay even, so it doesn't crack or burst in the kiln.", pts: 2 },
+  { kind: "Multiple choice", text: "Which tools are for trimming? (all that apply)", key: "A. Loop tool · C. Needle tool", pts: 1 },
+  { kind: "Short answer", text: "Name one way to join two pieces of clay.", key: "Score and slip.", pts: 1 },
+];
+const students = ["Ava Brooks", "Rosa Delgado", "Milo Chen", "Jonah Price", "Lena Ortiz"];
+const scores = [
+  [1, 1, 1, 3, 4, 2, 1, 1],
+  [1, 1, 1, 2, 2, null, null, null],
+  [0, 1, 1, 3, 3, 1, 0, 1],
+  [null, null, null, null, null, null, null, null],
+  [1, 0, 1, 1, 4, 2, 1, 0],
+];
+const me = 1;
+let active = 5;
+const total = (row) => row.reduce((s, v) => s + (v ?? 0), 0);
+const max = Q.reduce((s, q) => s + q.pts, 0);
+
+function draw() {
+  const row = scores[me];
+  const scored = row.filter((v) => v != null).length;
+  document.getElementById("side").innerHTML = `
+    <h3>${students[me]}</h3>
+    <p class="muted small">Student ${me + 1} of ${students.length} · 2 pages</p>
+    <p class="total num">${total(row)} / ${max} <span class="muted small">${scored} of ${Q.length} questions</span></p>
+    <div class="button-row"><button type="button">Missing <kbd>M</kbd></button><button type="button">Absent <kbd>A</kbd></button></div>
+    <ol class="plain qrows">${Q.map((q, i) => `
+      <li class="${i === active ? "is-active" : ""}" data-i="${i}">
+        <div class="qhead small"><span class="n">${i + 1}</span><span class="t" title="${q.text}">${q.text}</span>
+          <span class="got num">${row[i] ?? "<span class='muted'>·</span>"} <span class="muted">/ ${q.pts}</span></span></div>
+        ${i === active ? `
+          <p class="small muted key">Key: ${q.key}</p>
+          <div class="pts">${Array.from({ length: q.pts + 1 }, (_, v) => `<button type="button" class="num" aria-pressed="${row[i] === v}" data-v="${v}">${v}${q.pts === 1 ? (v ? " ✓" : " ✗") : ""}</button>`).join("")}</div>` : ""}
+      </li>`).join("")}</ol>
+    <p class="muted small hint"><kbd>↑</kbd> <kbd>↓</kbd> question · <kbd>0</kbd>–<kbd>9</kbd> points · <kbd>K</kbd> full points · <kbd>Backspace</kbd> clear</p>`;
+  placeMarker();
+  document.getElementById("roster").innerHTML = `
+    <thead><tr><th>Student</th>${Q.map((q, i) => `<th class="c" title="${i + 1}. ${q.text} (${q.pts} ${q.pts === 1 ? "point" : "points"})">${i + 1}</th>`).join("")}<th>Total</th><th>%</th><th>Status</th></tr></thead>
+    <tbody>${students.map((s, r) => {
+      const done = scores[r].every((v) => v != null);
+      return `<tr class="${r === me ? "is-current" : ""}"><th>${r === me ? "▸ " : ""}${s}</th>${scores[r].map((v) => `<td class="c num">${v ?? "<span class='muted'>·</span>"}</td>`).join("")}
+      <td class="num">${scores[r].some((v) => v != null) ? `${total(scores[r])}/${max}` : ""}</td><td class="num">${done ? Math.round((total(scores[r]) / max) * 100) + "%" : ""}</td><td>${done ? "✓" : ""}</td></tr>`;
+    }).join("")}</tbody>`;
+}
+function placeMarker() {
+  const lines = [...document.querySelectorAll(".page [data-q]")];
+  const line = lines.find((l) => Number(l.dataset.q) === Math.min(active, 6));
+  const m = document.getElementById("marker");
+  m.textContent = "▸ " + (active + 1);
+  m.style.top = line.offsetTop + "px";
+}
+function set(v) {
+  if (v > Q[active].pts) return;
+  scores[me][active] = v;
+  if (active < Q.length - 1) active++;
+  draw();
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-v]");
+  if (b) { scores[me][active] = Number(b.dataset.v); draw(); return; }
+  const li = e.target.closest("[data-i]");
+  if (li) { active = Number(li.dataset.i); draw(); }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("input, select")) return;
+  if (/^[0-9]$/.test(e.key)) set(Number(e.key));
+  else if (e.key === "k" || e.key === "K") set(Q[active].pts);
+  else if (e.key === "Backspace") { scores[me][active] = null; draw(); }
+  else if (e.key === "ArrowDown") { active = Math.min(Q.length - 1, active + 1); draw(); }
+  else if (e.key === "ArrowUp") { active = Math.max(0, active - 1); draw(); }
+  else return;
+  e.preventDefault();
+});
+draw();
+</script>
+</body>
+</html>

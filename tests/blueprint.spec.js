@@ -87,7 +87,7 @@ test("only quizzes have one; changing the type hides it and keeps it", async ({ 
   await expect(summary(page)).toBeHidden();
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.press("b");
-  await expect(status(page)).toContainText("Blueprints are for quizzes and tests.");
+  await expect(status(page)).toContainText("Blueprints are for assessments.");
   await page.locator("#i-type").selectOption("quiz");
   await expect(summary(page)).toContainText("2 content areas");
 });

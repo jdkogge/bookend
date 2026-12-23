@@ -13,8 +13,8 @@
 // stays last).
 
 import { h } from "../../ui/dom.js";
-import { getSetting, setSetting } from "../../data/db.js";
-import { questionsOf, pointsOf } from "../../data/questions.js";
+import { getSetting, setSetting, write } from "../../data/db.js";
+import { questionsOf, pointsOf, mixedUp } from "../../data/questions.js";
 import { itemName } from "../../data/classwork.js";
 import { itemRows, questionRows } from "../../data/translations.js";
 import { cantDo } from "../../ui/toolbar.js";
@@ -22,29 +22,6 @@ import { languageField, rememberPrintLanguage, loadPrintLanguage, below, beside 
 
 const letter = (n) => String.fromCharCode(65 + n);
 const pts = (n) => `${n} ${n === 1 ? "pt" : "pts"}`;
-
-// ── A mixed-up order that is always the same for the same question ──
-function seeded(text) {
-  let s = 2166136261;
-  for (const ch of text) s = Math.imul(s ^ ch.charCodeAt(0), 16777619);
-  return () => {
-    s = (s + 0x6d2b79f5) | 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-// The list mixed up; never left in its written order when it has two or more.
-export function mixedUp(list, seed) {
-  const random = seeded(seed);
-  const out = [...list];
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  if (out.length > 1 && out.every((x, i) => x === list[i])) out.push(out.shift());
-  return out;
-}
 
 // ── One question, printed ──
 function printQuestion(q, n, { key, boxes, tr, image }) {
@@ -136,7 +113,7 @@ function printQuestion(q, n, { key, boxes, tr, image }) {
   const points = Number(q.points) || 0;
   return h(
     "div",
-    { class: "quiz-q" },
+    { class: "quiz-q", "data-question": q.id },
     h("span", { class: "quiz-q-num num" }, `${n}.`),
     h("div", { class: "quiz-q-body" }, kids),
     h("span", { class: "quiz-q-points num" }, boxes && !key ? scoreBox(points) : pts(points)),
@@ -174,9 +151,77 @@ function quizCopy(item, questions, { key, boxes, tr, urls }) {
   );
 }
 
+// ── Where each question lands on paper ──
+// Grades shows a marker beside the question being graded, on the scanned
+// pages. The browser decides the page breaks when it prints, so this lays
+// the student copy out the same way off screen (7.3in wide: letter paper
+// less the 0.6in margins) and works out the breaks itself: a question that
+// doesn't fit moves to the next page whole, as when printing. Returns
+// { ids, spots: { [questionId]: { page, y } } }: page counts from 0, y is
+// how far down the paper the question's number is (0 top, 1 bottom).
+const INCH = 96; // CSS pixels in an inch
+const MARGIN = 0.6 * INCH;
+const PAPER = 11 * INCH;
+async function measureLayout(item, { boxes, tr }) {
+  const urls = [];
+  const box = h(
+    "div",
+    { class: `quiz-print${tr.code ? " is-bilingual" : ""}`, "aria-hidden": "true", style: `position: absolute; left: -10000px; top: 0; width: ${8.5 * INCH - 2 * MARGIN}px; visibility: hidden; color: #000; background: #fff; font-family: var(--font-body);` },
+    quizCopy(item, questionsOf(item), { key: false, boxes, tr, urls }),
+  );
+  document.body.append(box);
+  try {
+    await Promise.all([...box.querySelectorAll("img")].map((img) => img.decode().catch(() => {})));
+    const top = box.getBoundingClientRect().top;
+    const room = PAPER - 2 * MARGIN;
+    let pageStart = 0;
+    let page = 0;
+    let push = 0; // how far page breaks have pushed what follows
+    const spots = {};
+    for (const el of box.querySelectorAll(".quiz-q")) {
+      const r = el.getBoundingClientRect();
+      let start = r.top - top + push;
+      const end = r.bottom - top + push;
+      if (end > pageStart + room && start > pageStart) {
+        // Doesn't fit: the whole question starts the next page.
+        push += pageStart + room - start;
+        pageStart += room;
+        page += 1;
+        start = pageStart;
+      }
+      const num = el.querySelector(".quiz-q-num").getBoundingClientRect();
+      const numMiddle = start + (num.top - r.top) + num.height / 2;
+      spots[el.dataset.question] = { page, y: Math.round(((MARGIN + numMiddle - pageStart) / PAPER) * 10000) / 10000 };
+    }
+    return { ids: questionsOf(item).map((q) => q.id), spots, printedAt: new Date().toISOString() };
+  } finally {
+    box.remove();
+    for (const url of urls) URL.revokeObjectURL(url);
+  }
+}
+
+// Keep the layout on the assessment (item.printLayout), not as an Undo
+// step: printing isn't an edit. The item object passed in (perhaps an open
+// editor's) gets it too, so a later save doesn't drop it.
+async function keepLayout(item, layout) {
+  item.printLayout = layout;
+  await write(["assignments"], async (tx) => {
+    const store = tx.objectStore("assignments");
+    const saved = await store.get(item.id);
+    if (saved) await store.put({ ...saved, printLayout: layout });
+  }, { undoable: false });
+}
+
 // Print now. what: "student", "key" or "both" (the key last).
 export async function printQuiz(item, { what = "student", boxes = true, tr }) {
   const questions = questionsOf(item);
+  if (what !== "key") {
+    try {
+      await keepLayout(item, await measureLayout(item, { boxes, tr }));
+    } catch (error) {
+      console.warn("Couldn’t work out where the questions print:", error); // the marker in Grades just won't show
+    }
+  }
   const urls = [];
   const copies = [];
   if (what !== "key") copies.push(quizCopy(item, questions, { key: false, boxes, tr, urls }));
@@ -206,7 +251,7 @@ export async function printQuiz(item, { what = "student", boxes = true, tr }) {
 // The print window, then printing. Choices are remembered (setting "quizPrint").
 export async function openQuizPrint(item) {
   const questions = questionsOf(item);
-  if (!questions.length) return cantDo("This quiz has no questions yet. Press {key:classwork-questions} to write them.");
+  if (!questions.length) return cantDo("This assessment has no questions yet. Press {key:classwork-questions} to write them.");
   const saved = { what: "student", boxes: true, ...(await getSetting("quizPrint", {})) };
   const rows = [...itemRows(item, []).filter((r) => r.field === "title"), ...questionRows(item)];
   const language = await languageField(rows, "quiz-print-language");

@@ -80,7 +80,7 @@ export function openBlueprint({ item, name: quizName, autosave, saveStep, linkab
     if (!list.length) {
       fill(
         body,
-        h("p", { class: "muted" }, "What will this quiz cover?"),
+        h("p", { class: "muted" }, "What will this assessment cover?"),
         h(
           "div",
           { class: "button-row" },

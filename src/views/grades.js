@@ -20,11 +20,12 @@ import { h, fill, keyCaps, keyed, keyText, whileConnected } from "../ui/dom.js";
 import { keyFor } from "../ui/keyboard.js";
 import { announce, cantDo } from "../ui/toolbar.js";
 import { createAutosave } from "../ui/autosave.js";
-import { getAll, getSetting, setSetting, newId } from "../data/db.js";
+import { getAll, getSetting, setSetting, newId, write } from "../data/db.js";
 import { beforeUndo } from "../data/undo.js";
 import { classLabel } from "../data/classes.js";
 import { itemName, unitName, typeLabel } from "../data/classwork.js";
-import { sortLevels, describeScoring, levelWord } from "../data/rubrics.js";
+import { sortLevels, slotLevels, describeScoring, levelWord } from "../data/rubrics.js";
+import { questionLine, answerLine } from "../data/questions.js";
 import { formatWithWeekday, todayIso } from "../data/dates.js";
 import { listTasks, listAllSubmissions, itemScoring, scoreSlots, summarize, saveSubmission, saveSubmissions } from "../data/scores.js";
 import { addScanFiles, removeScan, saveScan, formatSize, canRememberFiles } from "../data/scans.js";
@@ -290,7 +291,9 @@ function createView(showDetail) {
 
   // ── Main view: the grid ──────────────────
 
-  const levels = () => sortLevels(scoring?.levels ?? []);
+  // The levels a criterion can get (by question: 0 up to its points).
+  const levels = (i = col) => slotLevels(scoring, slots[i]);
+  const byQuestion = () => scoring?.kind === "questions";
   // "3 Meets", or just "7" in a simple range.
   const levelText = (value) => [String(value), levelWord(levels().find((l) => l.value === value))].filter(Boolean).join(" ");
 
@@ -409,7 +412,7 @@ function createView(showDetail) {
           "tr",
           {},
           h("th", { scope: "col" }, "Student"),
-          slots.map((c, i) => h("th", { scope: "col", class: "num score-col", title: c.name, "data-col": i }, quick ? "Score" : shortName(c.name, i))),
+          slots.map((c, i) => h("th", { scope: "col", class: "num score-col", title: c.question ? `${c.short}. ${questionLine(c.question)} (${c.max} ${c.max === 1 ? "point" : "points"})` : c.name, "data-col": i }, quick ? "Score" : c.short ?? shortName(c.name, i))),
           h("th", { scope: "col", class: "num" }, "Total"),
           h("th", { scope: "col", class: "num" }, "%"),
           h("th", { scope: "col" }, "Status"),
@@ -468,7 +471,7 @@ function createView(showDetail) {
         "p",
         {},
         keyCaps("ArrowUp"), keyCaps("ArrowDown"), " student",
-        quick ? null : [" · ", keyCaps("ArrowLeft"), keyCaps("ArrowRight"), " criterion"],
+        quick ? null : [" · ", keyCaps("ArrowLeft"), keyCaps("ArrowRight"), byQuestion() ? " question" : " criterion"],
         " · ", levelHint(),
       ),
       h(
@@ -495,7 +498,8 @@ function createView(showDetail) {
   }
 
   const levelHint = () => [
-    h("kbd", {}, levels().length ? `${levels()[levels().length - 1].value}–${levels()[0].value}` : "0–9"), " level",
+    h("kbd", {}, levels().length ? `${levels()[levels().length - 1].value}–${levels()[0].value}` : "0–9"), byQuestion() ? " points" : " level",
+    " · ", keyCaps(keyFor("grades-full")), byQuestion() ? " full points" : " top level",
     " · ", keyCaps(keyFor("grades-clear")), " clear",
     flags.length ? [" · ", keyCaps(keyFor("grades-flag")), " flag"] : null,
   ];
@@ -580,6 +584,7 @@ function createView(showDetail) {
   document.addEventListener("webkitfullscreenchange", onFullscreenChange);
 
   function renderDetail() {
+    syncMarker();
     renderFocusBar();
     const st = students[row];
     if (task && pagesMode() && !st) {
@@ -639,19 +644,19 @@ function createView(showDetail) {
             ),
           )
         : null,
-      slots.map((c, i) => {
+      byQuestion() ? questionList(sub) : slots.map((c, i) => {
         const v = sub?.scores?.[c.id];
-        const chosen = levels().find((l) => l.value === v);
+        const chosen = levels(i).find((l) => l.value === v);
         return h(
           "section",
           { class: ["criterion-block", i === col ? "is-active" : ""].join(" ").trim(), "aria-label": quick ? "Score" : c.name },
           quick ? null : h("h4", { class: "criterion-name" }, c.name, Number(c.weight) !== 1 ? h("span", { class: "muted small" }, ` × ${c.weight}`) : null),
-          levels().length > 11
+          levels(i).length > 11
             ? scoreBox(v)
             : h(
             "div",
             { class: "level-buttons" },
-            levels().map((l) =>
+            levels(i).map((l) =>
               h(
                 "button",
                 {
@@ -672,6 +677,9 @@ function createView(showDetail) {
         );
       }),
     );
+
+    // By question on a small screen: keep the current question in sight.
+    keepInPanel(detailTop.querySelector(".question-rows .is-active"));
 
     // The note box is only rebuilt when the student changes, so typing is never lost.
     if (noteStudent !== st.id) {
@@ -825,6 +833,60 @@ function createView(showDetail) {
     }, 800);
   }
 
+  // By question: one line per question ("3  Clay at its most fragile…  1 / 1").
+  // The current one opens up with its answer key and a button per score.
+  function questionList(sub) {
+    if (!slots.length) return h("p", { class: "muted small" }, keyed("No questions yet. Write them in Plans: open the assessment, then {key:classwork-questions}."));
+    return h(
+      "ol",
+      { class: "question-rows", "aria-label": "Questions" },
+      slots.map((c, i) => {
+        const v = sub?.scores?.[c.id];
+        const active = i === col;
+        const key = active ? answerLine(c.question) : "";
+        return h(
+          "li",
+          { class: active ? "is-active" : null, "aria-current": active ? "true" : null },
+          h(
+            "button",
+            { type: "button", class: "question-row", onclick: () => moveTo(row, i), "aria-label": `${c.name}: ${typeof v === "number" ? `${v} of ${c.max}` : "not scored"}` },
+            h("span", { class: "question-row-n num" }, c.short),
+            h("span", { class: "question-row-text" }, questionLine(c.question) || h("span", { class: "muted" }, "(no text)")),
+            h("span", { class: "question-row-got num" }, typeof v === "number" ? String(v) : h("span", { class: "muted" }, "·"), h("span", { class: "muted" }, ` / ${c.max}`)),
+          ),
+          active && key ? h("p", { class: "small muted grade-q-key" }, "Key: ", key) : null,
+          active
+            ? levels(i).length > 11
+              ? scoreBox(v)
+              : h(
+                  "div",
+                  { class: "level-buttons grade-q-points" },
+                  [...levels(i)].reverse().map((l) =>
+                    h(
+                      "button",
+                      { type: "button", class: "small-button level-button num", "aria-pressed": String(v === l.value), onclick: () => setScore(l.value, { advance: false }) },
+                      String(l.value), c.max === 1 ? (l.value ? " ✓" : " ✗") : "",
+                    ),
+                  ),
+                )
+            : null,
+        );
+      }),
+    );
+  }
+
+  // Scroll the right panel (only it, never the whole page) so el shows.
+  function keepInPanel(el) {
+    if (!el) return;
+    let box = el.parentElement;
+    while (box && !(/(auto|scroll)/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight)) box = box.parentElement;
+    if (!box || box === document.scrollingElement || box === document.body) return;
+    const r = el.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    if (r.bottom > b.bottom) box.scrollTop += r.bottom - b.bottom + 8;
+    else if (r.top < b.top) box.scrollTop -= b.top - r.top + 8;
+  }
+
   // A number box for a long range (0–100), instead of a button per score.
   function scoreBox(value) {
     const top = levels()[0]?.value ?? 0;
@@ -832,7 +894,7 @@ function createView(showDetail) {
     const box = h("input", { type: "number", class: "score-input num", min: String(bottom), max: String(top), step: "1", value: typeof value === "number" ? String(value) : "", "aria-label": `Score, ${bottom} to ${top}` });
     box.addEventListener("change", () => {
       if (box.value === "") return;
-      col = 0;
+      if (!byQuestion()) col = 0;
       setScore(Number(box.value), { advance: false });
     });
     return h("p", { class: "score-input-row" }, box, h("span", { class: "muted small" }, ` out of ${top}`));
@@ -903,9 +965,12 @@ function createView(showDetail) {
 
   function setScore(value, { advance = true } = {}) {
     if (!needStudent()) return;
+    if (!slots.length) return cantDo(byQuestion() ? "This assessment has no questions yet. Write them in Plans ({key:classwork-questions})." : "Nothing to score here yet.");
     const level = levels().find((l) => l.value === value);
     if (!level) {
-      cantDo(`This ${scoring.kind === "quick" ? "scale" : "rubric"} has no level ${value}.`);
+      const slot = slots[col];
+      if (byQuestion()) cantDo(`${slot.name} is worth ${slot.max} ${slot.max === 1 ? "point" : "points"}: type 0–${slot.max}, or {key:grades-full} for full points.`);
+      else cantDo(`This ${scoring.kind === "quick" ? "scale" : "rubric"} has no level ${value}.`);
       return;
     }
     const st = students[row];
@@ -914,12 +979,21 @@ function createView(showDetail) {
     const next = { ...sub, status: null, scores: { ...sub.scores, [slot.id]: value }, gradedAt: new Date().toISOString() };
     subs.set(st.id, next);
     save(next, `Grade ${st.name}`);
-    announce(`${st.name}: ${scoring.kind === "quick" ? "" : `${slot.name}: `}${levelText(value)}`);
+    announce(byQuestion() ? `${st.name}: ${slot.name}: ${value} of ${slot.max}` : `${st.name}: ${scoring.kind === "quick" ? "" : `${slot.name}: `}${levelText(value)}`);
     if (advance) {
       if (col < slots.length - 1) col++;
       else nextStudent();
     }
     changed();
+  }
+
+  // Full points (a rubric or scale: its top level), then on to the next.
+  function fullScore() {
+    if (!needStudent()) return;
+    if (!slots.length) return setScore(0);
+    const top = levels()[0];
+    if (!top) return cantDo("This scoring has no levels yet.");
+    setScore(top.value);
   }
 
   function clearScore() {
@@ -967,6 +1041,68 @@ function createView(showDetail) {
   const studentIndexOf = (page) => (page?.studentId ? students.findIndex((s) => s.id === page.studentId) : -1);
 
   // The pages view moved to another page.
+  // ── The question marker on the scan (by question, in Pages) ──
+  // When the assessment was printed from Bookended, its layout says which
+  // page each question is on and how far down (item.printLayout, saved by
+  // views/parts/quiz-print.js). The student's pages are counted in order,
+  // hidden ones skipped. Moving to another question turns to its page. If
+  // the questions were added, removed or reordered since printing, there's
+  // no marker: the layout would be wrong.
+  let markerAt = "";
+  function markerFor() {
+    if (!pagesMode() || !byQuestion() || !slots.length) return null;
+    const st = students[row];
+    const layout = task?.item.printLayout;
+    if (!st || !layout || (layout.ids ?? []).join("|") !== slots.map((c) => c.id).join("|")) return null;
+    const slot = slots[col];
+    const spot = layout.spots?.[slot.id];
+    const page = spot && pagesView.pagesOf(st.id)[spot.page];
+    if (!page) return null;
+    return { pageId: page.id, y: spot.y, label: `▸ ${slot.short}`, onMove: (y) => moveSpot(slot.id, y - spot.y) };
+  }
+  function syncMarker() {
+    if (!scan) return;
+    const spec = markerFor();
+    const at = spec ? `${students[row]?.id}|${col}` : "";
+    const moved = at !== markerAt;
+    markerAt = at;
+    if (spec && moved) {
+      spec.scroll = true;
+      if (pagesView.current()?.id !== spec.pageId) pagesView.showPageId(spec.pageId); // draws it there
+    }
+    pagesView.setMarker(spec);
+  }
+  // A dragged marker moves its question, and the ones after it on the same
+  // page, by the same amount: a scan shifted down shifts them all.
+  function moveSpot(questionId, by) {
+    const item = task.item;
+    const layout = structuredClone(item.printLayout);
+    const ids = layout.ids;
+    const from = ids.indexOf(questionId);
+    const page = layout.spots[questionId].page;
+    for (const id of ids.slice(from)) {
+      const spot = layout.spots[id];
+      if (spot?.page === page) spot.y = Math.max(0, Math.min(1, Math.round((spot.y + by) * 10000) / 10000));
+    }
+    item.printLayout = layout;
+    inFlight++;
+    chain = chain
+      .then(() =>
+        write(["assignments"], async (tx) => {
+          const store = tx.objectStore("assignments");
+          const saved = await store.get(item.id);
+          if (saved) await store.put({ ...saved, printLayout: layout });
+        }, { label: "Move the question marker" }),
+      )
+      .catch(() => announce("Couldn’t save. Check the notice at the top of the page."))
+      .finally(() => {
+        inFlight--;
+      });
+    markerAt = ""; // place it again, without turning the page
+    pagesView.setMarker(markerFor());
+    markerAt = `${students[row]?.id}|${col}`;
+  }
+
   function pageChanged(page) {
     if (!pagesMode()) return;
     const next = studentIndexOf(page);
@@ -1380,6 +1516,7 @@ function createView(showDetail) {
     digit,
     armFlag,
     clearScore,
+    fullScore,
     toggleStatus,
     focusNote: () => {
       if (!needStudent()) return;
@@ -1405,7 +1542,8 @@ export const gradesPage = {
     {
       title: "Grading",
       rows: [
-        { keys: "0–9", text: "Set the level, then move on", covers: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `grades-level-${n}`) },
+        { keys: "0–9", text: "Set the level (by question: the points), then move on", covers: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `grades-level-${n}`) },
+        { ids: ["grades-full"], text: "Full points (a rubric or scale: the top level)" },
         { ids: ["grades-clear"], text: "Clear the score" },
         { ids: ["grades-missing"], text: "Missing (again to undo)" },
         { ids: ["grades-absent"], text: "Absent (again to undo)" },
@@ -1416,8 +1554,8 @@ export const gradesPage = {
     {
       title: "Moving around",
       rows: [
-        { ids: ["grades-up", "grades-down"], text: "Roster: previous / next student · Pages: criterion" },
-        { ids: ["grades-left", "grades-right"], text: "Roster: criterion · Pages: previous / next page" },
+        { ids: ["grades-up", "grades-down"], text: "Roster: previous / next student · Pages: criterion or question" },
+        { ids: ["grades-left", "grades-right"], text: "Roster: criterion or question · Pages: previous / next page" },
         { ids: ["grades-prev-task", "grades-next-task"], text: "Previous / next classwork in the list" },
       ],
     },
@@ -1477,6 +1615,7 @@ export const gradesPage = {
     { id: "grades-escape", key: "Escape", description: "Pages: select just the current page", run: () => view?.escape(), toolbar: false },
     { id: "grades-prev-task", key: "Shift+ArrowUp", description: "Previous classwork in the list", run: () => view?.stepTask(-1), toolbar: false },
     { id: "grades-next-task", key: "Shift+ArrowDown", description: "Next classwork in the list", run: () => view?.stepTask(1), toolbar: false },
+    { id: "grades-full", key: "k", description: "Full points (by question), or the top level, then move on", run: () => view?.fullScore(), toolbar: false },
     { id: "grades-clear", key: "Backspace", description: "Clear the score", run: () => view?.clearScore(), toolbar: false },
     ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit),
   ],

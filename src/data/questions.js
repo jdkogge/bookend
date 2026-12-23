@@ -163,3 +163,54 @@ export async function readImage(file) {
   bitmap.close?.();
   return { id: newId(), bytes: await blob.arrayBuffer(), type: blob.type || "image/png", width, height, alt: "", size: "half" };
 }
+
+// ── A mixed-up order that is always the same for the same question ──
+// (Used by printing, and by the answer key in Grades, so both agree.)
+function seeded(text) {
+  let s = 2166136261;
+  for (const ch of text) s = Math.imul(s ^ ch.charCodeAt(0), 16777619);
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+// The list mixed up; never left in its written order when it has two or more.
+export function mixedUp(list, seed) {
+  const random = seeded(seed);
+  const out = [...list];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  if (out.length > 1 && out.every((x, i) => x === list[i])) out.push(out.shift());
+  return out;
+}
+
+const letter = (n) => String.fromCharCode(65 + n);
+
+// The answer key of one question in one line, as the printed key has it:
+// "B. Cone 6", "True", "1 C · 2 A", "1 rim · 2 neck", or the sample answer.
+export function answerLine(q) {
+  switch (q.kind) {
+    case "choice": {
+      const choices = (q.choices ?? []).filter((c) => c.text?.trim());
+      return choices.map((c, i) => (c.right ? `${letter(i)}. ${c.text.trim()}` : null)).filter(Boolean).join(" · ");
+    }
+    case "true-false":
+      return q.answer === true ? "True" : q.answer === false ? "False" : "";
+    case "matching": {
+      const pairs = (q.pairs ?? []).filter((p) => p.text?.trim() || p.match?.trim());
+      const answers = [...pairs.map((p) => ({ id: p.id })), ...(q.extras ?? []).filter((x) => x.text?.trim()).map((x) => ({ id: x.id }))];
+      const shown = mixedUp(answers, q.id);
+      return pairs.map((p, i) => `${i + 1} ${letter(shown.findIndex((a) => a.id === p.id))}`).join(" · ");
+    }
+    case "blank":
+      return blankAnswers(q.text).join(" · ");
+    case "label":
+      return (q.labels ?? []).map((l, i) => `${i + 1} ${l.text?.trim() || "?"}`).join(" · ");
+    default:
+      return q.sample?.trim() ?? "";
+  }
+}

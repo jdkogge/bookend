@@ -27,7 +27,8 @@ import {
   unitName,
   unitLength,
 } from "../../data/classwork.js";
-import { QUICK_PRESETS, OLD_QUICK_PRESETS, RANGE_LIMIT, quickScoring, rangeScoring, rubricScoring, scoringFor, describeScoring } from "../../data/rubrics.js";
+import { hasBlueprint } from "../../data/blueprint.js";
+import { scoringMode, chooseScoring, QUICK_PRESETS, OLD_QUICK_PRESETS, RANGE_LIMIT, quickScoring, rangeScoring, rubricScoring, scoringFor, describeScoring } from "../../data/rubrics.js";
 import { listPlacements, scheduleUnit, scheduleItem, unitDates, defaultStart, removePlacement } from "../../data/scheduling.js";
 import { confirmAction } from "../../ui/confirm.js";
 import { renderStandardsField } from "./standards-field.js";
@@ -114,7 +115,7 @@ function scoringRow(item, targetOptions, onChange) {
   const covered = () => targetOptions.filter((t) => item.targetIds?.includes(t.id));
   function draw() {
     const sc = scoringFor(item, covered());
-    const mode = sc.kind === "quick" ? `quick:${sc.preset}` : sc.kind;
+    const mode = scoringMode(sc);
     const select = h(
       "select",
       { "aria-label": `How ${itemName(item)} is scored` },
@@ -123,6 +124,7 @@ function scoringRow(item, targetOptions, onChange) {
         ...QUICK_PRESETS.map((p) => [`quick:${p.id}`, p.label]),
         ...OLD_QUICK_PRESETS.filter((p) => mode === `quick:${p.id}`).map((p) => [`quick:${p.id}`, p.label]),
         ["rubric", "Rubric"],
+        ...(hasBlueprint(item) || sc.kind === "questions" ? [["questions", "By question"]] : []),
       ].map(([v, l]) => h("option", { value: v, selected: v === mode }, l)),
     );
     // Simple range: "From [0] to [4]".
@@ -137,7 +139,7 @@ function scoringRow(item, targetOptions, onChange) {
     };
     select.addEventListener("change", async () => {
       const v = select.value;
-      item.scoring = v === "none" ? { kind: "none" } : v === "rubric" ? rubricScoring(covered()) : quickScoring(v.split(":")[1]);
+      item.scoring = chooseScoring(item, v, covered());
       await onChange();
       draw();
     });
@@ -146,7 +148,7 @@ function scoringRow(item, targetOptions, onChange) {
       h("p", {}, h("strong", {}, itemName(item)), " ", select),
       h("p", { class: "muted small" }, describeScoring(sc)),
       sc.preset === "range" ? h("p", { class: "range-row" }, "From ", end("min", "Lowest score"), " to ", end("max", "Highest score")) : null,
-      sc.kind !== "none" && sc.preset !== "range"
+      sc.kind !== "none" && sc.kind !== "questions" && sc.preset !== "range"
         ? h(
             "button",
             {
