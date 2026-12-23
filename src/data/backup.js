@@ -261,14 +261,14 @@ export async function eraseWorkspace() {
 
 // ── Reminder ───────────────────────────────
 
-export const DEFAULT_REMINDER_DAYS = 7;
+export const DEFAULT_REMINDER_DAYS = 1;
 const DAY = 24 * 60 * 60 * 1000;
 
 // Should the "back up" reminder show? Yes, when changes have gone
-// unbacked-up for at least `reminderDays`, unless snoozed.
-export function reminderDue({ changesSinceBackupAt, snoozedUntil, reminderDays }, now = new Date()) {
+// unbacked-up for at least `reminderDays`. It can't be put off: it stays
+// until there's a backup (browsers can clear saved data without asking).
+export function reminderDue({ changesSinceBackupAt, reminderDays }, now = new Date()) {
   if (!changesSinceBackupAt) return false;
-  if (snoozedUntil && new Date(snoozedUntil) > now) return false;
   return now - new Date(changesSinceBackupAt) >= reminderDays * DAY;
 }
 
@@ -276,11 +276,7 @@ export async function backupStatus() {
   return {
     lastBackupAt: await getSetting("lastBackupAt"),
     changesSinceBackupAt: await getSetting("changesSinceBackupAt"),
-    snoozedUntil: await getSetting("backupSnoozedUntil"),
     reminderDays: await getSetting("backupReminderDays", DEFAULT_REMINDER_DAYS),
   };
 }
 
-export async function snoozeReminder(days = 1) {
-  await setSetting("backupSnoozedUntil", new Date(Date.now() + days * DAY).toISOString());
-}

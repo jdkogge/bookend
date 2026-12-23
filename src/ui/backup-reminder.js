@@ -1,10 +1,10 @@
 // The backup reminder: a one-line notice under the toolbar that appears
-// when changes haven't been backed up for a while (7 days by default,
-// adjustable in Settings). "Remind me tomorrow" hides it for a day.
+// when changes haven't been backed up for a while (1 day by default,
+// adjustable in Setup). It can't be dismissed: only a backup clears it.
 
 import { h, keyCaps, fill } from "./dom.js";
 import { keyFor } from "./keyboard.js";
-import { backupStatus, reminderDue, exportWorkspace, snoozeReminder } from "../data/backup.js";
+import { backupStatus, reminderDue, exportWorkspace } from "../data/backup.js";
 import { formatDate, daysAgo } from "./format.js";
 
 export function createBackupReminder() {
@@ -34,7 +34,6 @@ export function createBackupReminder() {
         ),
         h("div", { class: "notice-actions" },
           h("button", { type: "button", onclick: exportWorkspace }, "Back up now ", keyCaps(keyFor("backup"))),
-          h("button", { type: "button", onclick: () => snoozeReminder(1) }, "Remind me tomorrow"),
         ),
       ),
     );

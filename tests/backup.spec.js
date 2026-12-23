@@ -108,7 +108,7 @@ test("a file that can't be read says what it looks like", async ({ page }) => {
   await expect(page.getByRole("alert").filter({ hasText: "empty.json" })).toContainText("empty");
 });
 
-test("reminder appears after 7 days of unsaved changes and can be snoozed", async ({ page }) => {
+test("reminder appears after a day of unsaved changes and stays until a backup", async ({ page }) => {
   const start = new Date("2026-12-01T09:00:00");
   await page.clock.install({ time: start });
   await page.goto("/");
@@ -117,16 +117,15 @@ test("reminder appears after 7 days of unsaved changes and can be snoozed", asyn
   await expect(reminder).toBeHidden();
 
   const recheck = () => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-  await page.clock.setSystemTime(new Date("2026-12-08T10:00:00"));
+  await page.clock.setSystemTime(new Date("2026-12-02T10:00:00"));
   await recheck();
   await expect(reminder).toBeVisible();
+  await expect(page.getByRole("button", { name: /Remind me/ })).toHaveCount(0); // it can't be put off
 
-  await page.getByRole("button", { name: "Remind me tomorrow" }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Back up now/ }).click();
+  await download;
   await expect(reminder).toBeHidden();
-
-  await page.clock.setSystemTime(new Date("2026-12-09T11:00:00"));
-  await recheck();
-  await expect(reminder).toBeVisible();
 });
 
 // Classwork in a folder has no materials list of its own: an older
