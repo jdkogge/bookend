@@ -837,7 +837,7 @@ function createView(showDetail, setPanels) {
     const selected = listSel.size > 1 ? listSel.list() : [];
     const values = await openFormDialog({
       title: "New shelf",
-      intro: selected.length ? `The ${selected.length} selected will be put on it.` : keyed("Put folders on it by dragging them onto the shelf, or with {key:classwork-add-to-folder}."),
+      intro: selected.length ? `The ${selected.length} selected will be put on it.` : "Put folders on it by dragging them onto the shelf, or with {key:classwork-add-to-folder}.",
       fields: [{ name: "name", label: "Name", required: true }],
       submitLabel: "Make shelf",
     });

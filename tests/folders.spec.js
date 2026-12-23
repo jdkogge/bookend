@@ -127,6 +127,9 @@ test("shelves: a folder can be on several; taking it off a shelf doesn't delete 
   await someClasswork(page);
   await tree(page).getByRole("button", { name: "+ New shelf" }).click();
   let dialog = page.getByRole("dialog", { name: "New shelf" });
+  // The hint is one sentence with the key inside it, not a list of pieces.
+  await expect(dialog.locator("p.muted").first()).toContainText("onto the shelf, or with");
+  await expect(dialog.locator("li")).toHaveCount(0);
   await dialog.getByLabel("Name").fill("Clay");
   await dialog.getByRole("button", { name: "Make shelf" }).click();
   // An empty new shelf isn't chosen: the folders stay in view to drag onto it.

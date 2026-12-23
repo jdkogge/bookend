@@ -17,7 +17,7 @@
 // focusSubmit: start on the submit button (for a box with no fields that
 // offers a choice, e.g. "Make new" or "Add existing").
 
-import { h, nameBox } from "./dom.js";
+import { h, keyed, nameBox } from "./dom.js";
 
 let dialogCount = 0;
 
@@ -73,10 +73,11 @@ export function openFormDialog({ title, fields, submitLabel = "Save", extraButto
         {},
         h("h2", { id: `form-title-${n}` }, title),
         // intro: a sentence, or a list of lines (shown as a short list).
+        // Either may name shortcuts as {key:id}; they show as key caps.
         Array.isArray(intro)
-          ? h("ul", { class: "muted small form-intro-list" }, intro.map((line) => h("li", {}, line)))
+          ? h("ul", { class: "muted small form-intro-list" }, intro.map((line) => h("li", {}, keyed(line))))
           : intro
-            ? h("p", { class: "muted small" }, intro)
+            ? h("p", { class: "muted small" }, keyed(intro))
             : null,
         fields.map((field, i) => fieldRow(field, `form-${n}-${i}`)),
         error,
