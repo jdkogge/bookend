@@ -36,14 +36,46 @@ export async function scanUsage() {
   return { total: byScan.reduce((n, x) => n + x.bytes, trashed), trashed, byScan };
 }
 
-// Everything else (classes, plans, grades...), roughly: its size as text.
+// Pictures on a piece of classwork's questions (data/questions.js keeps
+// each one's bytes on the question itself).
+const imageBytes = (item) => (item.questions ?? []).reduce((n, q) => n + (q.image?.bytes?.byteLength ?? 0), 0);
+
+// Everything else (classes, plans, grades...), roughly: its size as text,
+// plus question pictures (which don't count as text). Scans in Recently
+// deleted are counted with the scans instead.
 export async function otherDataBytes() {
   let bytes = 0;
   for (const store of RECORD_STORES) {
     if (store === "scanFiles") continue;
-    bytes += JSON.stringify(await getAll(store)).length;
+    const records = await getAll(store);
+    bytes += JSON.stringify(records).length;
+    if (store === "assignments") bytes += records.reduce((n, item) => n + imageBytes(item), 0);
+    if (store === "trash") bytes += records.reduce((n, e) => n + e.records.filter((x) => x.store === "assignments").reduce((m, x) => m + imageBytes(x.record), 0), 0);
   }
   return bytes;
+}
+
+// Question pictures, largest first: [{ item, question, number, bytes }]
+// (number: the question's place in its quiz, from 1).
+export async function questionImages() {
+  return (await getAll("assignments"))
+    .flatMap((item) => (item.questions ?? []).map((question, i) => ({ item, question, number: i + 1, bytes: question.image?.bytes?.byteLength ?? 0 })))
+    .filter((x) => x.question.image)
+    .sort((a, b) => b.bytes - a.bytes);
+}
+
+// Recently deleted, largest first, each with about how much it takes:
+// [{ entry, bytes }]
+export async function trashSizes() {
+  const kept = (scan) => scan.files.filter((f) => f.where === "app").reduce((n, f) => n + (f.size || 0), 0);
+  return (await getAll("trash"))
+    .map((entry) => ({
+      entry,
+      bytes:
+        JSON.stringify(entry.records).length +
+        entry.records.reduce((n, { store, record }) => n + (store === "scans" ? kept(record) : store === "assignments" ? imageBytes(record) : 0), 0),
+    }))
+    .sort((a, b) => b.bytes - a.bytes);
 }
 
 // What the browser says: { usage, quota } in bytes, or null if it can't say.

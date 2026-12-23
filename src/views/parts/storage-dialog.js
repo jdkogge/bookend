@@ -11,7 +11,10 @@ import { keyFor, keyName } from "../../ui/keyboard.js";
 import { undoNow, redoNow } from "../../ui/undo-buttons.js";
 import { confirmAction } from "../../ui/confirm.js";
 import { getAll, setSetting } from "../../data/db.js";
-import { scanUsage, scanLimitBytes, otherDataBytes, browserEstimate } from "../../data/storage-use.js";
+import { scanUsage, scanLimitBytes, otherDataBytes, browserEstimate, questionImages, trashSizes } from "../../data/storage-use.js";
+import { removeQuestionImage, kindLabel } from "../../data/questions.js";
+import { restoreFromTrash, deleteForGood, daysLeft, TRASH_DAYS } from "../../data/trash.js";
+import { announce } from "../../ui/toolbar.js";
 import { removeScan, removeScans, formatSize } from "../../data/scans.js";
 import { taskKey } from "../../data/scores.js";
 import { itemName } from "../../data/classwork.js";
@@ -59,6 +62,8 @@ export function openManageStorage() {
   const ticked = new Set(); // scan ids
   const totals = h("div", {});
   const scansPart = h("div", {});
+  const imagesPart = h("section", { "aria-labelledby": "storage-images-heading" });
+  const trashPart = h("section", { "aria-labelledby": "storage-trash-heading" });
   const done = h("button", { type: "button", class: "button-strong", onclick: () => dialog.close() }, "Done");
   const dialog = h(
     "dialog",
@@ -71,20 +76,26 @@ export function openManageStorage() {
     ),
     totals,
     h("section", { "aria-labelledby": "storage-scans-heading" }, h("h3", { class: "label", id: "storage-scans-heading" }, "Scans kept in the app"), scansPart),
+    imagesPart,
+    trashPart,
     h("div", { class: "dialog-actions" }, done),
   );
   openNow = dialog;
 
   async function refresh() {
-    const [usage, limit, other, estimate, items, classes] = await Promise.all([
+    const [usage, limit, other, estimate, items, classes, images, trash] = await Promise.all([
       scanUsage(),
       scanLimitBytes(),
       otherDataBytes(),
       browserEstimate(),
       getAll("assignments"),
       getAll("classes"),
+      questionImages(),
+      trashSizes(),
     ]);
     if (!dialog.isConnected) return;
+    drawImages(images);
+    drawTrash(trash);
     const nameOf = (scan) => {
       const item = items.find((i) => i.id === scan.itemId);
       const klass = classes.find((k) => k.id === scan.classId);
@@ -222,6 +233,119 @@ export function openManageStorage() {
       h("div", { class: "button-row" }, removeTicked),
     );
     showTicked();
+  }
+
+  // Pictures on quiz questions, largest first.
+  function drawImages(images) {
+    imagesPart.hidden = !images.length;
+    if (!images.length) return fill(imagesPart);
+    const nameOf = ({ item, number }) => `${itemName(item)} · question ${number}`;
+    fill(
+      imagesPart,
+      h("h3", { class: "label", id: "storage-images-heading" }, "Question images"),
+      h(
+        "table",
+        { class: "data-table storage-table", "aria-label": "Question images, largest first" },
+        h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Classwork · question"), h("th", { scope: "col", class: "num" }, "Size"), h("th", { scope: "col" }, h("span", { class: "visually-hidden" }, "Actions")))),
+        h(
+          "tbody",
+          {},
+          images.map((x) =>
+            h(
+              "tr",
+              {},
+              h("td", {}, nameOf(x), h("span", { class: "muted small" }, ` · ${kindLabel(x.question.kind)}`)),
+              h("td", { class: "num" }, formatSize(x.bytes)),
+              h(
+                "td",
+                { class: "storage-actions" },
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    class: "small-button",
+                    "aria-label": `Remove the image from ${nameOf(x)}`,
+                    onclick: async () => {
+                      const ok = await confirmAction({
+                        title: "Remove this image?",
+                        message: [
+                          `${nameOf(x)} (${formatSize(x.bytes)}) no longer prints with its picture.`,
+                          x.question.kind === "label" ? "It’s a Label the image question: its labels stay, but it can’t print until it has a picture again." : null,
+                          "Undo brings it back.",
+                        ].filter(Boolean),
+                        confirmLabel: "Remove image",
+                      });
+                      if (ok) await removeQuestionImage(x.item.id, x.question.id);
+                    },
+                  },
+                  "Remove…",
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Recently deleted (Plans): it goes by itself after 30 days, or now.
+  function drawTrash(trash) {
+    trashPart.hidden = !trash.length;
+    if (!trash.length) return fill(trashPart);
+    const total = trash.reduce((n, x) => n + x.bytes, 0);
+    const forGood = async (entries) => {
+      const what = entries.length === 1 ? entries[0].title : `all ${entries.length}`;
+      const ok = await confirmAction({
+        title: `Delete ${what} for good?`,
+        message: ["Grades and scans that went with it can’t be restored after this, except with Undo right away or from a backup."],
+        confirmLabel: "Delete for good",
+      });
+      if (!ok) return;
+      await deleteForGood(entries.map((e) => e.id));
+      announce(`Deleted ${what} for good.`);
+    };
+    fill(
+      trashPart,
+      h("h3", { class: "label", id: "storage-trash-heading" }, "Recently deleted"),
+      h("p", { class: "muted small" }, `Folders and classwork deleted in Plans, with their grades and scans. Each goes for good after ${TRASH_DAYS} days.`),
+      h(
+        "table",
+        { class: "data-table storage-table", "aria-label": "Recently deleted, largest first" },
+        h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Deleted"), h("th", { scope: "col", class: "num" }, "Size"), h("th", { scope: "col" }, h("span", { class: "visually-hidden" }, "Actions")))),
+        h(
+          "tbody",
+          {},
+          trash.map(({ entry, bytes }) => {
+            const left = daysLeft(entry);
+            return h(
+              "tr",
+              {},
+              h("td", {}, entry.title || "Untitled", h("span", { class: "muted small" }, ` · ${entry.kind === "unit" ? "folder" : "classwork"} · ${left} ${left === 1 ? "day" : "days"} left`)),
+              h("td", { class: "num" }, formatSize(bytes)),
+              h(
+                "td",
+                { class: "storage-actions" },
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    class: "small-button",
+                    "aria-label": `Restore ${entry.title}`,
+                    onclick: async () => {
+                      const back = await restoreFromTrash(entry.id);
+                      if (back) announce(`Restored ${entry.title}.${back.folderGone ? " Its folder is gone, so it’s under Not in a folder." : ""}`);
+                    },
+                  },
+                  "Restore",
+                ),
+                h("button", { type: "button", class: "small-button", "aria-label": `Delete ${entry.title} for good`, onclick: () => forGood([entry]) }, "Delete…"),
+              ),
+            );
+          }),
+        ),
+      ),
+      h("div", { class: "button-row" }, h("button", { type: "button", class: "small-button", onclick: () => forGood(trash.map((x) => x.entry)) }, `Empty Recently deleted (${formatSize(total)})…`)),
+    );
   }
 
   whileConnected(dialog, "datachange", refresh);

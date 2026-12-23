@@ -8254,3 +8254,6 @@ dialog.questions-dialog {
 .storage-dialog .tick-cell {
   width: 1.5rem;
 }
+.storage-dialog section + section {
+  margin-top: var(--space-4);
+}

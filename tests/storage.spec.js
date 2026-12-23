@@ -104,3 +104,37 @@ test("the limit can be changed", async ({ page }) => {
   await page.reload();
   await expect(storage(page).getByLabel("Limit")).toHaveValue("400");
 });
+
+test("Manage storage lists question images and Recently deleted, and clears them", async ({ page }) => {
+  await setup(page);
+  await page.evaluate(async () => {
+    const w = await import("/src/data/classwork.js");
+    const quiz = await w.createItem({ type: "exit-ticket", grade: "3" });
+    const image = { id: "img-1", bytes: new ArrayBuffer(2e6), type: "image/png", width: 10, height: 10, alt: "", size: "half" };
+    await w.saveItem({ ...quiz, title: "Glaze quiz", questions: [{ id: "q1", kind: "label", text: "", points: 0, labels: [], image }] });
+    const old = await w.createItem({ type: "exit-ticket", grade: "3" });
+    await w.saveItem({ ...old, title: "Old sketch" });
+    await w.deleteItem(old.id);
+  });
+  await page.keyboard.press("Shift+U");
+  const box = page.getByRole("dialog", { name: "Manage storage" });
+  const images = box.getByRole("table", { name: "Question images, largest first" }).locator("tbody tr");
+  await expect(images).toHaveCount(1);
+  await expect(images.first()).toContainText("Glaze quiz · question 1");
+  await expect(images.first()).toContainText("2 MB");
+  await expect(box).toContainText(/Everything else .*: 2(\.\d)? MB/); // pictures count, though they aren't text
+  await images.first().getByRole("button", { name: /^Remove the image/ }).click();
+  const ask = page.getByRole("dialog", { name: "Remove this image?" });
+  await expect(ask).toContainText("Label the image question");
+  await ask.getByRole("button", { name: "Remove image" }).click();
+  await expect(box.getByRole("table", { name: "Question images, largest first" })).toHaveCount(0);
+  await page.keyboard.press(undoKey);
+  await expect(images).toHaveCount(1);
+
+  const trash = box.getByRole("table", { name: "Recently deleted, largest first" }).locator("tbody tr");
+  await expect(trash).toHaveCount(1);
+  await expect(trash.first()).toContainText("Old sketch · classwork · 30 days left");
+  await box.getByRole("button", { name: /^Empty Recently deleted/ }).click();
+  await page.getByRole("dialog", { name: "Delete Old sketch for good?" }).getByRole("button", { name: "Delete for good" }).click();
+  await expect(box.getByRole("table", { name: "Recently deleted, largest first" })).toHaveCount(0);
+});
