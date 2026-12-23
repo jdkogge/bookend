@@ -1,4 +1,4 @@
-// The fixed words on slips, learning goals and slides ("Name", "Exit
+// The fixed words on slips, learning goals, slides and quizzes ("Name", "Exit
 // ticket"), in the teacher's languages. Spanish comes ready-made; the
 // teacher can change any of it, and fill in other languages, in Setup →
 // Languages.
@@ -17,6 +17,7 @@ export const PRINT_WORDS = [
   "Learning target", "Learning targets", "Success criterion", "Success criteria",
   "Tick each box when you can do it.",
   "Agenda", "The week ahead",
+  "points", "Choose all that apply.", "True", "False", "Word bank",
 ];
 
 const READY = {
@@ -30,6 +31,8 @@ const READY = {
     "Success criterion": "Criterio de éxito", "Success criteria": "Criterios de éxito",
     "Tick each box when you can do it.": "Marca cada casilla cuando puedas hacerlo.",
     "Agenda": "Plan del día", "The week ahead": "La próxima semana",
+    "points": "puntos", "Choose all that apply.": "Elige todas las que correspondan.",
+    "True": "Verdadero", "False": "Falso", "Word bank": "Banco de palabras",
   },
 };
 

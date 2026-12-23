@@ -136,3 +136,64 @@ test("label the image: click to place spots, type answers, 1 point each, word ba
   const [a, b] = q.labels;
   expect([a.x, a.y, b.x, b.y].map((n) => Math.round(n * 100))).toEqual([14, 75, 50, 10]);
 });
+
+test("print a quiz: student copy with score boxes, the answer key, Spanish under the English", async ({ page }) => {
+  const id = await openQuiz(page);
+  await page.evaluate(async (id) => {
+    const w = await import("/src/data/classwork.js");
+    await (await import("/src/data/languages.js")).addLanguage({ code: "es" });
+    const quiz = await w.getItem(id);
+    const es = (text) => ({ es: { text: { text, from: "x" } } });
+    await w.saveItem({
+      ...quiz,
+      questions: [
+        { id: "q1", kind: "choice", text: "Driest clay?", points: 1, translations: es("¿Barro más seco?"), choices: [{ id: "c1", text: "Slip", right: false }, { id: "c2", text: "Bone dry", right: true }] },
+        { id: "q2", kind: "true-false", text: "Clay shrinks.", points: 1, answer: true },
+        { id: "q3", kind: "matching", text: "Match them.", points: 2, pairs: [{ id: "p1", text: "Kiln", match: "An oven" }, { id: "p2", text: "Glaze", match: "A glassy coat" }], extras: [{ id: "x1", text: "A tool" }] },
+        { id: "q4", kind: "blank", text: "Clay must be [wedged].", points: 1 },
+        { id: "q5", kind: "short", text: "Why score?", points: 2, lines: 3, sample: "So it sticks." },
+      ],
+    });
+  }, id);
+  await page.reload();
+  await expect(summary(page)).toContainText("5 questions · 7 points");
+  await page.evaluate(() => {
+    window.printed = [];
+    window.print = () => window.printed.push(document.querySelector(".print-area.quiz-print").outerHTML);
+  });
+  await page.keyboard.press("Shift+P");
+  const ask = page.getByRole("dialog", { name: /^Print · Clay quiz/ });
+  await ask.getByLabel("Print", { exact: true }).selectOption("both");
+  await ask.getByLabel("Language").selectOption("es");
+  await ask.getByRole("button", { name: "Print…" }).click();
+  await expect.poll(() => page.evaluate(() => window.printed.length)).toBe(1);
+  const html = await page.evaluate(() => window.printed[0]);
+  const [student, key] = html.split("Answer key · don’t hand out");
+  // Student copy: blanks, score boxes, no answers; Spanish under the English.
+  expect(student).toContain("Nombre");
+  expect(student).toContain("¿Barro más seco?");
+  expect(student).toContain("quiz-score-box");
+  expect(student).not.toContain("is-filled");
+  expect(student).not.toContain("So it sticks.");
+  // The key: answers filled in, the sample answer instead of lines.
+  expect(key).toContain("So it sticks.");
+  expect(key).toMatch(/is-filled">wedged/);
+  expect(key).toMatch(/●<\/span><span class="is-filled">B\./);
+  // Matching: the letters on the key agree with the mixed-up answers.
+  const letters = await page.evaluate((html) => {
+    const box = document.createElement("div");
+    box.innerHTML = html;
+    const copy = box.querySelectorAll(".quiz-copy")[1];
+    const right = [...copy.querySelectorAll(".quiz-match-right li")].map((li) => li.textContent);
+    return [...copy.querySelectorAll(".quiz-match-left li")].map((li) => right.find((r) => r.startsWith(li.querySelector(".is-filled").textContent + ".")));
+  }, html);
+  expect(letters.map((t) => t.slice(2))).toEqual(["An oven", "A glassy coat"]);
+  // Remembered for next time.
+  expect(await page.evaluate(async () => (await import("/src/data/db.js")).getSetting("quizPrint"))).toEqual({ what: "both", boxes: true });
+});
+
+test("print a quiz with no questions says what to do", async ({ page }) => {
+  await openQuiz(page);
+  await page.keyboard.press("Shift+P");
+  await expect(page.locator(".toolbar-status")).toContainText("no questions yet");
+});

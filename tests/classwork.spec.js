@@ -552,7 +552,7 @@ test("Shift+P prints the selected do-now or exit ticket as two slips on a sheet"
   // Print slips and Edit rubric show on the toolbar only when they apply.
   await expect(page.locator('[data-action="classwork-print-slips"]')).toBeHidden();
   await page.keyboard.press("Shift+P"); // a lesson: says why not
-  await expect(page.locator(".toolbar-status")).toContainText("Slips are for do-nows, exit tickets and Feedback");
+  await expect(page.locator(".toolbar-status")).toContainText("Printing is for do-nows, exit tickets, Feedback and quizzes");
   await details(page).locator("#i-scoring").selectOption("rubric");
   await expect(page.locator('[data-action="classwork-edit-scoring"]')).toBeVisible();
   await details(page).locator("#i-scoring").selectOption("none");

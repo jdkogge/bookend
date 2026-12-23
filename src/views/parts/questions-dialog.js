@@ -4,8 +4,9 @@
 // (mockups/quiz-questions.html, Jesse, 2026-12-22). Kept plain like the
 // Blueprint window: boxes only show their outline when used.
 //
-//   await openQuestions({ item, name, autosave, saveStep });
+//   await openQuestions({ item, name, autosave, saveStep, print });
 //     saveStep(label): saves the item now, as its own Undo step
+//     print(): opens the print window (views/parts/quiz-print.js)
 //
 // Typing saves as you go (quick edits are one Undo step). Adding, deleting
 // and moving a question are each their own step. Done or Esc closes it.
@@ -30,7 +31,7 @@ function typed(text, { max, whole = false }) {
   return whole ? Math.floor(kept) : Math.round(kept * 100) / 100;
 }
 
-export function openQuestions({ item, name: quizName, autosave, saveStep }) {
+export function openQuestions({ item, name: quizName, autosave, saveStep, print }) {
   item.questions = questionsOf(item);
   const list = () => item.questions;
   let current = 0;
@@ -600,6 +601,7 @@ export function openQuestions({ item, name: quizName, autosave, saveStep }) {
         "div",
         { class: "dialog-actions" },
         h("span", { class: "muted small questions-keys" }, "In the list: ", keyCaps("ArrowUp"), " ", keyCaps("ArrowDown"), " next · ", keyCaps("Alt+ArrowUp"), " ", keyCaps("Alt+ArrowDown"), " move it"),
+        print ? h("button", { type: "button", onclick: async () => (await autosave.flush(), print()) }, "Print…") : null,
         h("button", { type: "button", class: "button-strong", onclick: () => dialog.close() }, "Done"),
       ),
     );

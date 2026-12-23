@@ -73,6 +73,7 @@ import { renderChecklist } from "./parts/checklist.js";
 import { openRubricEditor } from "./parts/rubric-editor.js";
 import { openBlueprint } from "./parts/blueprint-dialog.js";
 import { openQuestions } from "./parts/questions-dialog.js";
+import { openQuizPrint } from "./parts/quiz-print.js";
 import { describeQuestions } from "../data/questions.js";
 import { hasBlueprint, describeBlueprint } from "../data/blueprint.js";
 import { openScheduleDialog } from "./parts/schedule-dialog.js";
@@ -1111,9 +1112,10 @@ function createView(showDetail, setPanels) {
     show("classwork-zoom-out", level !== "shelf");
     // On a folder's cover the same key prints its learning goals instead.
     const onCover = Boolean(unit) && (level === "cover" || level === "goals");
-    show("classwork-print-slips", onCover || (level !== "shelf" && picked.some((i) => SLIP_TYPES.includes(i.type))));
+    const slipsPicked = picked.some((i) => SLIP_TYPES.includes(i.type));
+    show("classwork-print-slips", onCover || (level !== "shelf" && (slipsPicked || picked.some(hasBlueprint))));
     const printButton = document.querySelector('.toolbar [data-action="classwork-print-slips"]');
-    if (printButton?.firstChild?.nodeType === Node.TEXT_NODE) printButton.firstChild.textContent = onCover ? "Print learning goals…" : "Print slips…";
+    if (printButton?.firstChild?.nodeType === Node.TEXT_NODE) printButton.firstChild.textContent = onCover ? "Print learning goals…" : slipsPicked ? "Print slips…" : "Print quiz…";
     show("classwork-edit-scoring", Boolean(item) && level !== "cover" && scoringFor(item).kind === "rubric");
   }
 
@@ -1446,7 +1448,7 @@ function createView(showDetail, setPanels) {
       );
     }
     async function editQuestions() {
-      await openQuestions({ item: record, name: itemName(record), autosave, saveStep: (label) => saveItem({ ...record }, { label }) });
+      await openQuestions({ item: record, name: itemName(record), autosave, saveStep: (label) => saveItem({ ...record }, { label }), print: () => openQuizPrint(record) });
       if (item === record) renderQuestions();
     }
     renderQuestions();
@@ -1574,6 +1576,7 @@ function createView(showDetail, setPanels) {
         foot,
         h("button", { type: "button", onclick: () => duplicateSelected() }, "Duplicate"),
         SLIP_TYPES.includes(item.type) ? h("button", { type: "button", onclick: () => view.printSlips() }, "Print slips… ", keyCaps(keyFor("classwork-print-slips"))) : null,
+        hasBlueprint(item) ? h("button", { type: "button", onclick: () => view.printSlips() }, "Print quiz… ", keyCaps(keyFor("classwork-print-slips"))) : null,
         h("button", { type: "button", onclick: () => removeItems([item.id]) }, "Delete… ", keyCaps(keyFor("classwork-delete-item"))),
       );
     }
@@ -3007,8 +3010,11 @@ function createView(showDetail, setPanels) {
       const latest = (id) => (item?.id === id ? item : unitItems.find((i) => i.id === id));
       const picked = unit && itemSel.size ? itemSel.list().map(latest).filter(Boolean) : item ? [item] : [];
       const slips = picked.filter((i) => SLIP_TYPES.includes(i.type));
+      // A quiz or test: its student copy and answer key.
+      const quiz = picked.find(hasBlueprint);
+      if (!slips.length && quiz) return openQuizPrint(quiz);
       if (!slips.length)
-        return cantDo(picked.length ? "Slips are for do-nows, exit tickets and Feedback. Select one on the timeline first." : "Select a do-now, exit ticket or Feedback first (click it on the timeline or in the list).");
+        return cantDo(picked.length ? "Printing is for do-nows, exit tickets, Feedback and quizzes. Select one on the timeline first." : "Select a do-now, exit ticket, Feedback or quiz first (click it on the timeline or in the list).");
       const tr = await askPrintLanguage("Print slips", slips.flatMap((i) => itemRows(i, targets)));
       if (tr) printSlips(slips.map((i) => slipFor(i, targets)), tr);
     },
@@ -3063,7 +3069,7 @@ export const classworkPage = {
         { ids: ["classwork-blueprint"], text: "A quiz or test’s blueprint: content areas and questions at each level of thinking" },
         { ids: ["classwork-questions"], text: "A quiz or test’s questions: multiple choice, true / false, matching, fill in the blank, short answer, extended response" },
         { ids: ["classwork-schedule"], text: "Schedule it for classes" },
-        { ids: ["classwork-print-slips"], text: "Print a do-now, exit ticket or Feedback as slips (two half pages on a sheet); on a folder’s cover, its learning goals on one sideways page" },
+        { ids: ["classwork-print-slips"], text: "Print a do-now, exit ticket or Feedback as slips (two half pages on a sheet); a quiz or test, with its answer key; on a folder’s cover, its learning goals on one sideways page" },
         { ids: ["classwork-translate"], text: "Translations: the classwork’s title, question and targets, or on a folder’s cover its title and learning goals (choose languages in Setup → Languages)" },
         { ids: ["classwork-label"], text: "Color label: L, then the label’s number (several selected: all of them)" },
         { ids: ["classwork-delete-item"], text: "In an open folder: take it off the timeline (it stays in the folder with no day); with no day, delete it. Elsewhere: delete the highlighted classwork, or with none highlighted, the selected shelf or the whole folder" },
@@ -3098,7 +3104,7 @@ export const classworkPage = {
     { id: "classwork-add-to-folder", key: "f", label: "Shelves…", description: "Put the selected (or open) folder or classwork on shelves", run: () => view?.addToFolder() },
     { id: "classwork-schedule", key: "Shift+S", label: "Schedule…", description: "Schedule the folder (or classwork) for classes", run: () => view?.schedule() },
     { id: "classwork-zoom-out", key: "Escape", label: "Back", description: "Step back out (the folder’s cover, then the shelf)", run: () => view?.zoomOut() },
-    { id: "classwork-print-slips", key: "Shift+P", label: "Print slips…", description: "Print the selected do-now, exit ticket or Feedback as half-page slips (on a folder’s cover: its learning goals)", run: () => view?.printSlips() },
+    { id: "classwork-print-slips", key: "Shift+P", label: "Print slips…", description: "Print the selected do-now, exit ticket or Feedback as half-page slips, or a quiz with its answer key (on a folder’s cover: its learning goals)", run: () => view?.printSlips() },
     { id: "classwork-translate", key: "Shift+L", label: "Translations…", description: "Translate the open classwork or folder", run: () => view?.translate(), toolbar: false },
     { id: "classwork-label", key: "l", label: "Color label", description: "Color label: L, then the label’s number", run: () => view?.armLabel(), toolbar: false },
     { id: "classwork-edit-large", key: "Shift+E", label: "Edit all…", description: "Edit the open classwork (or folder) with every field at once", run: () => view?.editLarge(), toolbar: false },
