@@ -3033,7 +3033,7 @@ export const classworkPage = {
         { ids: ["classwork-open-page"], text: "Open the selected classwork full page (or double-click it)" },
         { ids: ["classwork-edit-large"], text: "Edit everything at once, in the guide’s big window" },
         { ids: ["classwork-edit-scoring"], text: "Edit its rubric or scale" },
-        { ids: ["classwork-blueprint"], text: "A quiz or test’s blueprint: content areas, weights, and questions at each level of thinking" },
+        { ids: ["classwork-blueprint"], text: "A quiz or test’s blueprint: content areas and questions at each level of thinking" },
         { ids: ["classwork-schedule"], text: "Schedule it for classes" },
         { ids: ["classwork-print-slips"], text: "Print a do-now, exit ticket or Feedback as slips (two half pages on a sheet); on a folder’s cover, its learning goals on one sideways page" },
         { ids: ["classwork-translate"], text: "Translations: the classwork’s title, question and targets, or on a folder’s cover its title and learning goals (choose languages in Setup → Languages)" },

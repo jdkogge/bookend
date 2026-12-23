@@ -26,7 +26,7 @@ const status = (page) => page.locator(".toolbar-status");
 const savedAreas = (page, id) => page.evaluate(async (id) => (await (await import("/src/data/classwork.js")).getItem(id)).blueprint?.areas ?? [], id);
 const box = (page, label) => dialog(page).getByLabel(label, { exact: true });
 
-test("plan a blueprint: start from targets, type counts and weights, totals follow, it's remembered", async ({ page }) => {
+test("plan a blueprint: start from targets, type counts, totals follow, it's remembered", async ({ page }) => {
   const ids = await openQuiz(page);
   await page.keyboard.press("b");
   await dialog(page).getByRole("button", { name: "Start from its 2 learning targets" }).click();
@@ -40,12 +40,7 @@ test("plan a blueprint: start from targets, type counts and weights, totals foll
   await box(page, "I can score and slip.: Remember / understand questions").fill("4");
   await box(page, "I can choose a glaze.: Apply questions").fill("3");
   await box(page, "Studio safety: Analyze / evaluate questions").fill("1");
-  await box(page, "I can score and slip.: weight, percent").fill("50");
-  await box(page, "I can choose a glaze.: weight, percent").fill("40");
-  await expect(dialog(page).locator("tfoot td")).toContainText(["Add content area", "", "4", "3", "1", "8", "90%"]);
-  await expect(dialog(page).getByRole("status")).toHaveText("10% of the weight left to give");
-  await box(page, "Studio safety: weight, percent").fill("10");
-  await expect(dialog(page).getByRole("status")).toHaveText("");
+  await expect(dialog(page).locator("tfoot td")).toContainText(["Add content area", "", "4", "3", "1", "8"]);
 
   // Link the typed area to a target.
   await dialog(page).getByRole("button", { name: /^Studio safety: no learning target linked/ }).click();
@@ -57,10 +52,10 @@ test("plan a blueprint: start from targets, type counts and weights, totals foll
   await page.keyboard.press("Escape");
   await expect(summary(page)).toContainText("3 content areas · 8 questions");
   const areas = await savedAreas(page, ids.quiz);
-  expect(areas.map((a) => [a.name, a.weight, a.targetIds])).toEqual([
-    ["I can score and slip.", 50, [ids.slip]],
-    ["I can choose a glaze.", 40, [ids.glaze]],
-    ["Studio safety", 10, [ids.glaze]],
+  expect(areas.map((a) => [a.name, a.targetIds])).toEqual([
+    ["I can score and slip.", [ids.slip]],
+    ["I can choose a glaze.", [ids.glaze]],
+    ["Studio safety", [ids.glaze]],
   ]);
   await page.reload();
   await expect(summary(page)).toContainText("3 content areas · 8 questions");

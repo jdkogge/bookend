@@ -7599,9 +7599,3 @@ dialog.blueprint-dialog {
 .blueprint-table tr:is(:hover, :focus-within) .note-delete {
   opacity: 1;
 }
-.blueprint-left {
-  min-height: 1.5em;
-  max-width: none;
-  margin: var(--space-2) 0 0;
-  text-align: right;
-}

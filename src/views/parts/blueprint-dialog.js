@@ -1,6 +1,6 @@
 // The Blueprint window of a quiz or test (data: data/blueprint.js): one
-// row per content area, how many questions at each level of thinking, and
-// its weight. Totals follow as you type. Kept plain on purpose (Jesse,
+// row per content area and how many questions at each level of thinking.
+// Totals follow as you type. Kept plain on purpose (Jesse,
 // 2026-12-19): the boxes only show their outline when used, and a linked
 // learning target is a ● that opens the choice.
 //
@@ -14,7 +14,7 @@
 import { h, fill, autoGrow } from "../../ui/dom.js";
 import { openFormDialog } from "../../ui/form-dialog.js";
 import { words } from "../../data/target-words.js";
-import { THINKING, newArea, typedNumber, areaQuestions, blueprintAreas, blueprintTotals, isFullWeight } from "../../data/blueprint.js";
+import { THINKING, newArea, typedNumber, areaQuestions, blueprintAreas, blueprintTotals } from "../../data/blueprint.js";
 
 export function openBlueprint({ item, name: quizName, autosave, saveStep, linkable, covered }) {
   const body = h("div", {});
@@ -95,22 +95,15 @@ export function openBlueprint({ item, name: quizName, autosave, saveStep, linkab
     const rowTotals = list.map(() => h("td", { class: "num blueprint-sum" }));
     const levelTotals = THINKING.map(() => h("td", { class: "num" }));
     const allTotal = h("td", { class: "num blueprint-sum" });
-    const weightTotal = h("td", { class: "num" });
-    const left = h("p", { class: "muted small blueprint-left", role: "status" });
     function refreshTotals() {
       const t = blueprintTotals(list);
       list.forEach((a, i) => (rowTotals[i].textContent = String(areaQuestions(a))));
       THINKING.forEach((level, i) => (levelTotals[i].textContent = String(t.counts[level.id])));
       allTotal.textContent = String(t.questions);
-      weightTotal.textContent = `${t.weight}%`;
-      // Only said when there's something to fix.
-      const off = Math.round((100 - t.weight) * 100) / 100;
-      const text = !t.weight || isFullWeight(t.weight) ? "" : off > 0 ? `${off}% of the weight left to give` : `Weights are ${-off}% over 100%`;
-      if (left.textContent !== text) left.textContent = text;
     }
 
     const numberBox = (row, column, value, limits, save) => {
-      const box = h("input", { type: "number", class: "blueprint-number num", placeholder: "–", min: "0", max: String(limits.max), step: limits.whole ? "1" : "any", "data-row": row, "data-column": column });
+      const box = h("input", { type: "number", class: "blueprint-number num", placeholder: "–", min: "0", max: String(limits.max), step: "1", "data-row": row, "data-column": column });
       box.value = value || "";
       box.addEventListener("input", () => {
         save(typedNumber(box.value, limits));
@@ -137,20 +130,18 @@ export function openBlueprint({ item, name: quizName, autosave, saveStep, linkab
         autosave.flush();
         labelRow();
       });
-      const counts = THINKING.map((level) => numberBox(i, level.id, area.counts[level.id], { max: 500, whole: true }, (n) => (area.counts = { ...area.counts, [level.id]: n ?? 0 })));
-      const weight = numberBox(i, "weight", area.weight, { max: 100 }, (n) => (area.weight = n));
+      const counts = THINKING.map((level) => numberBox(i, level.id, area.counts[level.id], { max: 500 }, (n) => (area.counts = { ...area.counts, [level.id]: n ?? 0 })));
       const linked = area.targetIds[0];
       const link = h("button", { type: "button", class: "blueprint-link", "data-row": i, "data-column": "target", title: linked ? targetName(linked) : `Link a ${words().one}`, onclick: () => linkTarget(area, i) }, h("span", { "aria-hidden": "true" }, linked ? "●" : "○"));
       const remove = h("button", { type: "button", class: "note-delete", title: "Delete", onclick: () => removeArea(area) }, h("span", { "aria-hidden": "true" }, "×"));
       // What screen readers hear follows the area's name.
       function labelRow() {
         counts.forEach((box, n) => box.setAttribute("aria-label", `${called()}: ${THINKING[n].label} questions`));
-        weight.setAttribute("aria-label", `${called()}: weight, percent`);
         link.setAttribute("aria-label", `${called()}: ${linked ? `linked to ${targetName(linked)}` : `no ${words().one} linked`}. Change`);
         remove.setAttribute("aria-label", `Delete ${called()}`);
       }
       labelRow();
-      return h("tr", {}, h("td", {}, name), canLink ? h("td", {}, link) : null, counts.map((box) => h("td", {}, box)), rowTotals[i], h("td", {}, weight), h("td", {}, remove));
+      return h("tr", {}, h("td", {}, name), canLink ? h("td", {}, link) : null, counts.map((box) => h("td", {}, box)), rowTotals[i], h("td", {}, remove));
     });
 
     const head = (text, title = null) => h("th", { scope: "col", title }, text);
@@ -159,11 +150,10 @@ export function openBlueprint({ item, name: quizName, autosave, saveStep, linkab
       h(
         "table",
         { class: "blueprint-table", "aria-labelledby": "blueprint-title" },
-        h("thead", {}, h("tr", {}, head("Content area"), canLink ? head(words().Short) : null, THINKING.map((t) => head(t.short, t.label)), head("Questions"), head("Weight %"), h("td", {}))),
+        h("thead", {}, h("tr", {}, head("Content area"), canLink ? head(words().Short) : null, THINKING.map((t) => head(t.short, t.label)), head("Questions"), h("td", {}))),
         h("tbody", {}, rows),
-        h("tfoot", {}, h("tr", {}, h("td", {}, h("button", { type: "button", class: "blueprint-add", onclick: addArea }, "+ Add content area")), canLink ? h("td", {}) : null, levelTotals, allTotal, weightTotal, h("td", {}))),
+        h("tfoot", {}, h("tr", {}, h("td", {}, h("button", { type: "button", class: "blueprint-add", onclick: addArea }, "+ Add content area")), canLink ? h("td", {}) : null, levelTotals, allTotal, h("td", {}))),
       ),
-      left,
     );
     refreshTotals();
   }
