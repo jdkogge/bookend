@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: printing a quiz or test, with an answer key</title>
+<!--
+  Step 6 of the translation and assessments plan (DECISIONS.md): a sketch
+  for review, not app code. Open this file in a browser. Colors and type are
+  copied from src/styles/theme.css (as in the other mockups). The test is
+  made up, and nothing is saved. Printing this page (Cmd+P) prints just the
+  paper, as the app would.
+-->
+<style>
+:root {
+  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-size-small: 0.875rem;
+  --font-size-label: 0.75rem;
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 1rem; --space-4: 1.5rem;
+  --color-bg: #f7f5f0;
+  --color-text: #1a1a1a;
+  --color-muted: #595752;
+  --color-border: #b3b0a8;
+  --color-border-strong: #6b6964;
+  --color-accent: #1f4e8c;
+  --color-hover: #e4e1da;
+  --color-surround: #808080;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); line-height: 1.5; }
+h1, h2, h3, p, ol, ul { margin: 0; }
+.num { font-variant-numeric: tabular-nums; }
+.muted { color: var(--color-muted); }
+.small { font-size: var(--font-size-small); }
+.label { font-size: var(--font-size-label); text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-muted); font-weight: normal; }
+kbd { display: inline-block; min-width: 1.6em; padding: 0 0.35em; font-family: var(--font-body); font-size: var(--font-size-label); line-height: 1.4; text-align: center; border: 1px solid var(--color-border-strong); }
+button, select { font: inherit; font-size: var(--font-size-small); color: var(--color-text); background: transparent; border: 1px solid var(--color-border-strong); padding: 2px var(--space-2); }
+button { cursor: pointer; }
+button:hover { background: var(--color-hover); }
+.strong { border-color: var(--color-text); font-weight: bold; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+.intro { max-width: 46rem; margin: var(--space-3) auto; padding: 0 var(--space-3); font-size: var(--font-size-small); }
+.intro p + p { margin-top: var(--space-2); }
+
+/* ── The print window (a dialog in the app) ── */
+.dialog { max-width: 30rem; margin: var(--space-4) auto; border: 1px solid var(--color-border-strong); padding: var(--space-3) var(--space-4); }
+.dialog h2 { font-size: 1.1rem; margin-bottom: var(--space-2); }
+.form-row { display: grid; grid-template-columns: 7rem 1fr; gap: var(--space-2); align-items: baseline; margin-top: var(--space-2); font-size: var(--font-size-small); }
+.form-row .choices { display: flex; flex-direction: column; gap: 2px; }
+.form-row .note { grid-column: 2; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-3); }
+
+/* ── The paper, on the gray surround ── */
+.surround { background: var(--color-surround); padding: var(--space-4) 0; margin-top: var(--space-4); }
+.surround > .label { color: #fff; display: block; text-align: center; margin-bottom: var(--space-2); }
+
+.sheet {
+  /* Letter paper, 0.6in margins. Always light, like all printing. */
+  --ink: #111; --rule: #777; --faint: #555;
+  width: 8.5in; min-height: 11in; margin: 0 auto var(--space-4); padding: 0.6in;
+  background: #fff; color: var(--ink); font-size: 11pt; line-height: 1.4;
+}
+.quiz-head { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; border-bottom: 1px solid var(--ink); padding-bottom: 6pt; margin-bottom: 10pt; }
+.quiz-title { font-size: 15pt; }
+.quiz-kind { font-size: 8pt; text-transform: uppercase; letter-spacing: 0.08em; color: var(--faint); }
+.quiz-total { text-align: right; align-self: end; }
+.blanks { grid-column: 1 / -1; display: flex; gap: 1rem; margin-top: 8pt; }
+.blank { display: flex; align-items: baseline; gap: 4pt; }
+.blank .line { border-bottom: 1px solid var(--ink); flex: 1; height: 1.1em; }
+.blank.is-name { flex: 3; } .blank.is-date, .blank.is-class { flex: 1.3; }
+.key-banner { grid-column: 1 / -1; margin-top: 6pt; font-size: 9pt; letter-spacing: 0.12em; text-transform: uppercase; border: 1px solid var(--ink); padding: 2pt 6pt; justify-self: start; }
+
+.tr-below { display: block; font-size: 0.85em; color: var(--faint); font-style: italic; }
+.tr-beside { font-style: italic; }
+
+.q { display: grid; grid-template-columns: 1.6em 1fr auto; gap: 0 6pt; padding: 7pt 0; break-inside: avoid; }
+.q + .q { border-top: 1px solid #ccc; }
+.q-num { font-weight: bold; }
+.q-points { font-size: 9pt; color: var(--faint); white-space: nowrap; text-align: right; }
+.score-box { display: inline-flex; align-items: baseline; gap: 3pt; font-size: 10pt; color: var(--ink); }
+.score-box .line { display: inline-block; width: 2.2em; border-bottom: 1px solid var(--ink); }
+.q-body { min-width: 0; }
+.q-hint { font-size: 9pt; color: var(--faint); margin-top: 2pt; }
+
+.choices-print { list-style: none; padding: 0; margin-top: 4pt; display: grid; gap: 2pt; }
+.choices-print.is-row { grid-auto-flow: column; justify-content: start; gap: 2rem; }
+.choices-print li { display: grid; grid-template-columns: 1.1em 1.4em 1fr; }
+.choices-print.is-row li { grid-template-columns: 1.1em auto; }
+.mark { font-size: 1em; }
+
+.match { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 4pt; }
+.match ol { list-style: none; padding: 0; display: grid; gap: 4pt; }
+.match .left li { display: grid; grid-template-columns: 2.4em 1.6em 1fr; gap: 0 4pt; align-items: baseline; }
+.match .right li { display: grid; grid-template-columns: 1.4em 1fr; }
+.answer-line { border-bottom: 1px solid var(--ink); min-height: 1.2em; text-align: center; }
+.filled { font-weight: bold; }
+
+.fill-text { line-height: 2; }
+.fill-blank { display: inline-block; min-width: 7em; border-bottom: 1px solid var(--ink); text-align: center; line-height: 1.2; }
+
+.write-lines { margin-top: 6pt; }
+.write-lines .wl { border-bottom: 1px solid var(--rule); height: 0.34in; position: relative; }
+.write-lines .sample { position: absolute; left: 0; right: 0; bottom: 2pt; }
+.write-lines.is-key .wl { height: auto; min-height: 0.34in; }
+.write-lines.is-key .sample { position: static; display: block; padding-top: 6pt; }
+
+.q-image { margin-top: 6pt; position: relative; }
+.q-image.size-small { width: 30%; } .q-image.size-half { width: 50%; } .q-image.size-full { width: 100%; }
+.q-image svg { display: block; width: 100%; height: auto; border: 1px solid #ccc; }
+.spot { position: absolute; transform: translate(-50%, -50%); width: 1.5em; height: 1.5em; border-radius: 50%; background: #fff; border: 1.5px solid var(--ink); font-size: 9pt; font-weight: bold; display: grid; place-items: center; }
+.label-answers { display: grid; grid-template-columns: 1fr 1fr; gap: 6pt 1.5rem; margin-top: 6pt; }
+.label-answers li { display: grid; grid-template-columns: 1.6em 1fr; align-items: baseline; }
+.label-answers { list-style: none; padding: 0; }
+.word-bank { margin-top: 6pt; border: 1px solid var(--ink); padding: 3pt 8pt; display: flex; gap: 1.2rem; flex-wrap: wrap; align-items: baseline; }
+.word-bank .wb-title { font-size: 8pt; text-transform: uppercase; letter-spacing: 0.08em; color: var(--faint); }
+.label-image-row { display: grid; grid-template-columns: 50% 1fr; gap: 1.2rem; align-items: start; }
+.label-image-row .q-image { width: 100%; }
+.label-image-row .label-answers { grid-template-columns: 1fr; }
+
+.quiz-foot { margin-top: 10pt; padding-top: 4pt; border-top: 1px solid var(--ink); display: flex; justify-content: space-between; font-size: 9pt; color: var(--faint); }
+
+@media print {
+  @page { size: letter portrait; margin: 0; }
+  body > :not(.surround), .surround > .label { display: none; }
+  .surround { background: none; padding: 0; margin: 0; }
+  .sheet { margin: 0; min-height: 0; break-after: page; }
+}
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <p class="label">Mockup · step 6 · printing a quiz or test</p>
+  <p>The window below opens with <kbd>Shift</kbd><kbd>P</kbd> on a Quiz / test (or Print… in its Questions window). Change its choices to see the paper change underneath. The test and its Spanish are made up. In the app, the paper flows onto as many pages as it needs, and a question never splits across two.</p>
+</div>
+
+<div class="dialog" role="dialog" aria-labelledby="dlg-title">
+  <h2 id="dlg-title">Print · Clay basics test</h2>
+  <div class="form-row">
+    <span>Print</span>
+    <span class="choices">
+      <label><input type="radio" name="what" value="student" checked> Student copy</label>
+      <label><input type="radio" name="what" value="key"> Answer key</label>
+      <label><input type="radio" name="what" value="both"> Both (the key last)</label>
+    </span>
+  </div>
+  <div class="form-row">
+    <label for="lang">Language</label>
+    <select id="lang"><option value="">English only</option><option value="es">English and Spanish</option></select>
+    <p class="note muted small" id="lang-note" role="status"></p>
+  </div>
+  <div class="form-row">
+    <span></span>
+    <label><input type="checkbox" id="boxes" checked> Score box beside each question</label>
+  </div>
+  <div class="dialog-actions">
+    <button type="button">Cancel</button>
+    <button type="button" class="strong" onclick="window.print()">Print…</button>
+  </div>
+</div>
+
+<div class="surround">
+  <span class="label" aria-hidden="true">─ what prints ─</span>
+  <div id="paper"></div>
+</div>
+
+<script>
+// ── The made-up test (as it would be stored: item.questions) ──
+const quiz = { title: "Clay basics test", es: "Prueba de lo básico del barro", className: "Ceramics · Period 3" };
+const questions = [
+  { kind: "choice", points: 1, text: "Which stage of clay is the driest before it is fired?", es: "¿Qué etapa del barro es la más seca antes de hornearlo?",
+    choices: [["Slip", "Barbotina"], ["Leather hard", "Dureza de cuero"], ["Bone dry", "Seco total", true], ["Plastic", "Plástico"]] },
+  { kind: "choice", points: 2, text: "Which are good ways to join two pieces of clay?", es: "¿Cuáles son buenas maneras de unir dos piezas de barro?",
+    choices: [["Score and slip", "Rayar y poner barbotina", true], ["Press them with water only", "Presionarlas solo con agua"], ["Blend a thin coil into the seam", "Mezclar un rollito delgado en la unión", true], ["Tape them together", "Pegarlas con cinta"]] },
+  { kind: "true-false", points: 1, text: "Clay shrinks as it dries and again when it is fired.", es: "El barro se encoge al secarse y otra vez al hornearse.", answer: true },
+  { kind: "matching", points: 4, text: "Match each word to what it means.", es: "Une cada palabra con lo que significa.",
+    pairs: [["Kiln", "Horno", "An oven that fires clay", "Un horno que cuece el barro"], ["Glaze", "Esmalte", "A glassy coating", "Una capa como vidrio"], ["Wedging", "Amasar", "Kneading out air bubbles", "Sacar las burbujas de aire"], ["Greenware", "Pieza cruda", "Clay that hasn't been fired", "Barro que no se ha horneado"]],
+    extras: [["A tool for cutting clay", "Una herramienta para cortar barro"]],
+    order: [2, 4, 0, 3, 1] }, // mixed up from the question itself, so the key and every reprint agree
+  { kind: "blank", points: 2, text: "Clay must be [wedged] to remove [air bubbles] before you build.", es: "El barro debe ser [amasado] para quitar las [burbujas de aire] antes de construir." },
+  { kind: "label", points: 4, text: "Label the parts of the pot.", es: "Nombra las partes de la vasija.", size: "half", wordBank: true,
+    labels: [["Rim", "Borde", 0.5, 0.11], ["Neck", "Cuello", 0.5, 0.26], ["Body", "Cuerpo", 0.5, 0.58], ["Foot", "Pie", 0.5, 0.9]],
+    bankOrder: [3, 0, 2, 1] },
+  { kind: "short", points: 2, lines: 3, text: "Why do we score and slip before joining clay?", es: "¿Por qué rayamos y ponemos barbotina antes de unir el barro?",
+    sample: "So the two pieces grip and stick, and don't crack apart as they dry." },
+  { kind: "extended", points: 4, lines: 8, text: "Plan a pot you would make. Tell which hand-building method you would use, and why, and how you would keep it from cracking.", es: "Planea una vasija que harías. Di qué método de construcción a mano usarías, por qué, y cómo evitarías que se agriete.",
+    sample: "Names a method (pinch, coil or slab) and a reason that fits it; mentions even thickness, slow drying, or scoring and slipping joins." },
+];
+// Fixed words (Setup → Languages → Words on printed pages; the new ones would come ready in Spanish)
+const words = { "Name": "Nombre", "Date": "Fecha", "Class": "Clase", "Choose all that apply.": "Elige todas las que correspondan.", "True": "Verdadero", "False": "Falso", "Word bank": "Banco de palabras", "Test": "Prueba", "points": "puntos" };
+
+// ── Tiny helpers ──
+const h = (tag, attrs = {}, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) if (v != null && v !== false) el.setAttribute(k, v === true ? "" : v);
+  for (const kid of kids.flat(Infinity)) if (kid != null && kid !== false) el.append(kid);
+  return el;
+};
+const letter = (i) => String.fromCharCode(65 + i);
+let es = false, key = false, boxes = true;
+const below = (text) => (es && text ? h("span", { class: "tr-below", lang: "es" }, text) : null);
+const beside = (word) => (es ? [word, " / ", h("span", { class: "tr-beside", lang: "es" }, words[word])] : word);
+const pts = (n) => `${n} ${n === 1 ? "pt" : "pts"}`;
+
+// "Clay must be [wedged] …" → text with blank lines (filled in on the key)
+function withBlanks(text, cls) {
+  return h("span", { class: cls }, text.split(/(\[[^\]]*\])/).map((part) =>
+    part.startsWith("[") ? h("span", { class: "fill-blank" }, key ? h("span", { class: "filled" }, part.slice(1, -1)) : " ") : part));
+}
+
+function potImage() {
+  // A stand-in for the teacher's picture: a simple pot, drawn.
+  const svg = `<svg viewBox="0 0 200 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="A drawing of a clay pot">
+    <rect width="200" height="240" fill="#fff"/>
+    <path d="M70 22 H130 M74 22 C74 40 82 52 82 64 C40 90 34 170 64 205 L70 216 H130 L136 205 C166 170 160 90 118 64 C118 52 126 40 126 22"
+      fill="#e9e4dc" stroke="#222" stroke-width="2.5"/>
+    <path d="M66 18 H134 V26 H66 Z" fill="#d8d0c4" stroke="#222" stroke-width="2"/>
+    <path d="M64 205 H136" stroke="#222" stroke-width="2"/>
+  </svg>`;
+  const wrap = h("div", { class: "q-image" });
+  wrap.innerHTML = svg;
+  return wrap;
+}
+
+function body(q) {
+  const text = q.kind === "blank" ? null : h("p", {}, q.text, below(q.es));
+  switch (q.kind) {
+    case "choice": {
+      const many = q.choices.filter((c) => c[2]).length > 1;
+      return [text, many ? h("p", { class: "q-hint" }, beside("Choose all that apply.")) : null,
+        h("ol", { class: "choices-print" }, q.choices.map((c, i) =>
+          h("li", {}, h("span", { class: "mark", "aria-hidden": "true" }, key && c[2] ? "●" : "○"), h("span", { class: key && c[2] ? "filled" : "" }, `${letter(i)}.`), h("span", { class: key && c[2] ? "filled" : "" }, c[0], below(c[1])))))];
+    }
+    case "true-false":
+      return [text, h("ol", { class: "choices-print is-row" }, [["True", true], ["False", false]].map(([w, v]) =>
+        h("li", {}, h("span", { class: "mark", "aria-hidden": "true" }, key && q.answer === v ? "●" : "○"), h("span", { class: key && q.answer === v ? "filled" : "" }, beside(w)))))];
+    case "matching": {
+      const right = [...q.pairs.map((p, i) => ({ text: p[2], es: p[3], pair: i })), ...q.extras.map((x) => ({ text: x[0], es: x[1], pair: -1 }))];
+      const shown = q.order.map((i) => right[i]);
+      return [text, h("div", { class: "match" },
+        h("ol", { class: "left" }, q.pairs.map((p, i) => h("li", {},
+          h("span", { class: "answer-line" }, key ? h("span", { class: "filled" }, letter(shown.findIndex((r) => r.pair === i))) : ""),
+          h("span", {}, `${i + 1}.`), h("span", {}, p[0], below(p[1]))))),
+        h("ol", { class: "right" }, shown.map((r, i) => h("li", {}, h("span", {}, `${letter(i)}.`), h("span", {}, r.text, below(r.es))))))];
+    }
+    case "blank":
+      return [withBlanks(q.text, "fill-text"), es ? h("span", { class: "tr-below", lang: "es" }, q.es.replace(/\[[^\]]*\]/g, "____")) : null];
+    case "label": {
+      const img = potImage();
+      img.append(...q.labels.map((l, i) => h("span", { class: "spot", style: `left:${l[2] * 100}%;top:${l[3] * 100}%`, "aria-hidden": "true" }, String(i + 1))));
+      const answers = h("ol", { class: "label-answers" }, q.labels.map((l, i) => h("li", {}, h("span", {}, `${i + 1}.`),
+        h("span", { class: "answer-line", style: "text-align:left" }, key ? h("span", { class: "filled" }, l[0]) : ""))));
+      const bank = q.wordBank && !key ? h("div", { class: "word-bank" }, h("span", { class: "wb-title" }, beside("Word bank")),
+        q.bankOrder.map((i) => h("span", {}, q.labels[i][0], es ? h("span", { class: "tr-beside", lang: "es" }, ` (${q.labels[i][1]})`) : null))) : null;
+      // Half width or smaller: the answer lines sit beside the picture; full width: under it.
+      return [text, h("div", { class: "label-image-row" }, img, h("div", {}, answers, bank))];
+    }
+    case "short": case "extended":
+      return [text, h("div", { class: `write-lines${key ? " is-key" : ""}` }, key
+        ? h("div", { class: "wl" }, h("span", { class: "sample" }, h("span", { class: "quiz-kind" }, "Sample answer: "), q.sample))
+        : Array.from({ length: q.lines }, () => h("div", { class: "wl" })))];
+  }
+}
+
+function sheet() {
+  const total = questions.reduce((s, q) => s + q.points, 0);
+  return h("div", { class: "sheet" },
+    h("div", { class: "quiz-head" },
+      h("div", {}, h("p", { class: "quiz-kind" }, beside("Test")), h("h1", { class: "quiz-title" }, quiz.title, below(quiz.es))),
+      h("p", { class: "quiz-total num" }, boxes && !key ? h("span", { class: "score-box" }, h("span", { class: "line" }), ` / ${total}`) : `${total} `, " ", beside("points")),
+      key ? h("p", { class: "key-banner" }, "Answer key · don’t hand out") : h("div", { class: "blanks" },
+        [["Name", "is-name"], ["Date", "is-date"], ["Class", "is-class"]].map(([w, cls]) => h("span", { class: `blank ${cls}` }, h("span", {}, beside(w)), h("span", { class: "line" }))))),
+    questions.map((q, i) => h("div", { class: "q" },
+      h("span", { class: "q-num num" }, `${i + 1}.`),
+      h("div", { class: "q-body" }, body(q)),
+      h("span", { class: "q-points num" }, boxes && !key ? h("span", { class: "score-box" }, h("span", { class: "line" }), ` / ${q.points}`) : pts(q.points)))),
+    h("div", { class: "quiz-foot" }, h("span", {}, `${quiz.title}${key ? " · Answer key" : ""}`), h("span", { class: "num" }, `${questions.length} questions · ${total} points`)));
+}
+
+function draw() {
+  const what = document.querySelector("input[name=what]:checked").value;
+  es = document.getElementById("lang").value === "es";
+  boxes = document.getElementById("boxes").checked;
+  document.getElementById("lang-note").textContent = es ? "Everything has Spanish. (Sample answers on the key stay in English.)" : "";
+  const paper = document.getElementById("paper");
+  paper.replaceChildren(); // (the app uses fill())
+  if (what !== "key") { key = false; paper.append(sheet()); }
+  if (what !== "student") { key = true; paper.append(sheet()); }
+}
+document.querySelectorAll("input, select").forEach((el) => el.addEventListener("change", draw));
+draw();
+</script>
+</body>
+</html>
