@@ -8,6 +8,7 @@ import { announce } from "../ui/toolbar.js";
 import { formatRange, formatTime, formatWithWeekday, formatShort } from "../data/dates.js";
 import { listClasses, classLabel } from "../data/classes.js";
 import { editSubDay } from "./parts/sub-days.js";
+import { openNewYearGuide } from "./parts/new-year-guide.js";
 import {
   loadSchedule,
   savePeriod,
@@ -141,7 +142,12 @@ function renderYear(body, { settings }) {
       h("dd", {}, kindLabel),
       settings.kind === "cycle" ? [h("dt", {}, "Cycle"), h("dd", {}, `${settings.cycleDays.join(", ")}, starting ${formatShort(settings.cycleStart) || "(not set)"}`)] : null,
     ),
-    h("button", { type: "button", onclick: edit }, "Edit school year and schedule"),
+    h("p", {},
+      h("button", { type: "button", onclick: edit }, "Edit school year and schedule"),
+      " ",
+      h("button", { type: "button", onclick: openNewYearGuide }, "Start a new school year…"),
+    ),
+    h("p", { class: "muted small" }, "At the end of the year: save a final backup, clear grades, scans and rosters, keep your plans."),
   );
 }
 

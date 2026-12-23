@@ -10,6 +10,9 @@
 // (only for Next/Finish). Work is saved by the steps as they go, so
 // "Skip the guide" and Esc keep everything entered so far.
 //
+// offerTurnOff: false hides "Don’t show guides" (for a guide that isn't
+// optional help, like starting a new school year).
+//
 // Keys: ⌘Enter (Ctrl+Enter) = Next / Finish. Esc closes.
 
 import { h, fill, keyCaps } from "./dom.js";
@@ -17,7 +20,7 @@ import { isMac } from "./selection.js";
 
 let count = 0;
 
-export function openWizard({ title, steps, finishLabel = "Finish" }) {
+export function openWizard({ title, steps, finishLabel = "Finish", offerTurnOff = true }) {
   return new Promise((resolve) => {
     const n = ++count;
     let at = 0;
@@ -97,7 +100,7 @@ export function openWizard({ title, steps, finishLabel = "Finish" }) {
     const dialog = h(
       "dialog",
       { class: "wizard", "aria-labelledby": `wiz-title-${n}` },
-      h("div", { class: "wizard-head" }, h("h2", { id: `wiz-title-${n}` }, title), turnOff),
+      h("div", { class: "wizard-head" }, h("h2", { id: `wiz-title-${n}` }, title), offerTurnOff ? turnOff : null),
       progress,
       h("section", { "aria-labelledby": `wiz-step-${n}` }, heading, hint, box),
       error,

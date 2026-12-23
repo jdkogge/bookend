@@ -96,9 +96,11 @@ function downloadFile(name, text) {
 }
 
 // Download a backup and note that everything is now backed up.
-export async function exportWorkspace() {
+// name: the file's name (the end-of-year guide names the year's final one).
+export async function exportWorkspace(name = backupFileName()) {
+  if (typeof name !== "string") name = backupFileName(); // (when used as a click handler)
   const backup = await buildBackup();
-  downloadFile(backupFileName(), JSON.stringify(backup));
+  downloadFile(name, JSON.stringify(backup));
   await setSetting("lastBackupAt", backup.exportedAt);
   await deleteSetting("changesSinceBackupAt");
 }
