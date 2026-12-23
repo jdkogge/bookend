@@ -1049,6 +1049,7 @@ function createView(showDetail) {
   // the questions were added, removed or reordered since printing, there's
   // no marker: the layout would be wrong.
   let markerAt = "";
+  let spotTimer = null;
   function markerFor() {
     if (!pagesMode() || !byQuestion() || !slots.length) return null;
     const st = students[row];
@@ -1085,22 +1086,38 @@ function createView(showDetail) {
       if (spot?.page === page) spot.y = Math.max(0, Math.min(1, Math.round((spot.y + by) * 10000) / 10000));
     }
     item.printLayout = layout;
-    inFlight++;
-    chain = chain
-      .then(() =>
-        write(["assignments"], async (tx) => {
-          const store = tx.objectStore("assignments");
-          const saved = await store.get(item.id);
-          if (saved) await store.put({ ...saved, printLayout: layout });
-        }, { label: "Move the question marker" }),
-      )
-      .catch(() => announce("Couldn’t save. Check the notice at the top of the page."))
-      .finally(() => {
-        inFlight--;
-      });
+    // Saved a moment after the last move, so a run of key presses is one Undo step.
+    clearTimeout(spotTimer);
+    if (!spotTimer) inFlight++;
+    spotTimer = setTimeout(() => {
+      spotTimer = null;
+      chain = chain
+        .then(() =>
+          write(["assignments"], async (tx) => {
+            const store = tx.objectStore("assignments");
+            const saved = await store.get(item.id);
+            if (saved) await store.put({ ...saved, printLayout: item.printLayout });
+          }, { label: "Move the question marker" }),
+        )
+        .catch(() => announce("Couldn’t save. Check the notice at the top of the page."))
+        .finally(() => {
+          inFlight--;
+        });
+    }, 600);
     markerAt = ""; // place it again, without turning the page
     pagesView.setMarker(markerFor());
     markerAt = `${students[row]?.id}|${col}`;
+  }
+
+  // Alt+↑ / Alt+↓: move the marker up or down a little (Shift: more).
+  function nudgeMarker(by) {
+    const spec = markerFor();
+    if (!spec) {
+      if (!byQuestion()) return cantDo("The question marker is for assessments scored by question.");
+      if (!pagesMode()) return cantDo("The question marker shows on the scans: switch to Pages ({key:grades-view}).");
+      return cantDo("No marker here: it shows when the assessment was printed from Bookended, on the page where the question was printed.");
+    }
+    spec.onMove(Math.max(0, Math.min(1, spec.y + by)));
   }
 
   function pageChanged(page) {
@@ -1517,6 +1534,7 @@ function createView(showDetail) {
     armFlag,
     clearScore,
     fullScore,
+    nudgeMarker,
     toggleStatus,
     focusNote: () => {
       if (!needStudent()) return;
@@ -1545,6 +1563,8 @@ export const gradesPage = {
         { keys: "0–9", text: "Set the level (by question: the points), then move on", covers: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `grades-level-${n}`) },
         { ids: ["grades-full"], text: "Full points (a rubric or scale: the top level)" },
         { ids: ["grades-clear"], text: "Clear the score" },
+        { ids: ["grades-marker-up", "grades-marker-down"], text: "By question: move the marker on the scan (it’s kept for every student)" },
+        { ids: ["grades-marker-up-more", "grades-marker-down-more"], text: "Move the marker more" },
         { ids: ["grades-missing"], text: "Missing (again to undo)" },
         { ids: ["grades-absent"], text: "Absent (again to undo)" },
         { ids: ["grades-note"], text: "Write a note" },
@@ -1616,6 +1636,10 @@ export const gradesPage = {
     { id: "grades-prev-task", key: "Shift+ArrowUp", description: "Previous classwork in the list", run: () => view?.stepTask(-1), toolbar: false },
     { id: "grades-next-task", key: "Shift+ArrowDown", description: "Next classwork in the list", run: () => view?.stepTask(1), toolbar: false },
     { id: "grades-full", key: "k", description: "Full points (by question), or the top level, then move on", run: () => view?.fullScore(), toolbar: false },
+    { id: "grades-marker-up", key: "Alt+ArrowUp", description: "Pages, by question: move the question marker up", run: () => view?.nudgeMarker(-0.005), toolbar: false },
+    { id: "grades-marker-down", key: "Alt+ArrowDown", description: "Pages, by question: move the question marker down", run: () => view?.nudgeMarker(0.005), toolbar: false },
+    { id: "grades-marker-up-more", key: "Alt+Shift+ArrowUp", description: "Pages, by question: move the question marker up more", run: () => view?.nudgeMarker(-0.03), toolbar: false },
+    { id: "grades-marker-down-more", key: "Alt+Shift+ArrowDown", description: "Pages, by question: move the question marker down more", run: () => view?.nudgeMarker(0.03), toolbar: false },
     { id: "grades-clear", key: "Backspace", description: "Clear the score", run: () => view?.clearScore(), toolbar: false },
     ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit),
   ],

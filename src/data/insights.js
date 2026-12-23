@@ -25,6 +25,7 @@ import { loadSchedule } from "./schedule.js";
 import { addDays, todayIso, formatRange } from "./dates.js";
 import { listClassChecks } from "./class-checks.js";
 import { listUnits } from "./classwork.js";
+import { blueprintAreas } from "./blueprint.js";
 import { loadCategories } from "./categories.js";
 import { loadGrading, adjustPercent, curveFor, missingCredit, DEFAULT_GRADING } from "./grading.js";
 
@@ -182,7 +183,10 @@ export const countStatus = (results, status) => results.filter((r) => r.status =
 //   rubric: each criterion's level ÷ the top level counts toward the
 //           criterion's learning targets and those targets' standards (a
 //           criterion with no targets counts toward the classwork's own);
-//   quick scale: the score counts toward the classwork's standards and targets.
+//   quick scale: the score counts toward the classwork's standards and targets;
+//   by question: points earned ÷ points possible, added up for each content
+//           area's linked target (questions without one count toward the
+//           classwork's own).
 // Missing and absent work isn't evidence either way, so it's left out.
 //   { standards: [{ standard, percent, pieces }], targets: [{ target, percent, pieces }] }
 export function standardScores(data, results) {
@@ -212,7 +216,27 @@ export function standardScores(data, results) {
     const item = r.task.item;
     const scoring = itemScoring(item, data.targets);
     const top = Math.max(0, ...(scoring.levels ?? []).map((l) => l.value));
-    if (scoring.kind === "rubric" && top) {
+    if (scoring.kind === "questions") {
+      // By question: questions count toward their content area's learning
+      // target (from the blueprint); the rest toward the classwork's own.
+      // Questions are added up by target first, so a 10-point question
+      // counts more than a 1-point one.
+      const areaTargets = new Map(blueprintAreas(item).map((a) => [a.id, a.targetIds ?? []]));
+      const groups = new Map(); // "t1" or "" (the classwork's own) -> { got, max }
+      for (const c of scoring.criteria) {
+        const got = r.sub.scores?.[c.id];
+        if (typeof got !== "number" || !c.max) continue;
+        const key = (areaTargets.get(c.question.areaId) ?? []).join("|");
+        const g = groups.get(key) ?? { got: 0, max: 0 };
+        g.got += got;
+        g.max += c.max;
+        groups.set(key, g);
+      }
+      for (const [key, g] of groups) {
+        if (key) credit(key.split("|"), [], g.got / g.max, r.task.key);
+        else credit(item.targetIds ?? [], item.standardIds ?? [], g.got / g.max, r.task.key);
+      }
+    } else if (scoring.kind === "rubric" && top) {
       for (const c of scoring.criteria) {
         const level = r.sub.scores?.[c.id];
         if (typeof level !== "number") continue;
