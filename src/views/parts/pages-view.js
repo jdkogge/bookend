@@ -92,10 +92,13 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
   const keysBrief = pageKeysOn() ? pageKeysLine() : null;
   const keyHints = pageKeysOn() ? pageKeyHints(() => keysBrief?.remove()) : null;
   // The question marker ("▸ 6"): in the margin beside the question being
-  // graded, when Grades knows where it was printed (setMarker). Dragging it
-  // fixes the spot (Grades keeps the fix for every student).
-  const marker = h("span", { class: "page-marker num", "aria-hidden": "true", hidden: true, title: "Where this question was printed. Drag it if it’s off: the fix is kept for every student." });
-  const stage = h("div", { class: "loupe", tabindex: "-1" }, canvas, stageNote, keyHints, marker);
+  // graded, when Grades knows where it is (setMarker): printed from
+  // Bookended, or placed by hand (setPlacing). Dragging it fixes the spot
+  // (Grades keeps the fix for every student).
+  const marker = h("span", { class: "page-marker num", "aria-hidden": "true", hidden: true, title: "Where this question is. Drag it if it’s off: the fix is kept for every student." });
+  // While placing markers: what to do, at the top of the gray space.
+  const placeNote = h("p", { class: "place-note small", hidden: true, role: "status" });
+  const stage = h("div", { class: "loupe", tabindex: "-1" }, canvas, stageNote, keyHints, marker, placeNote);
   const strip = h("ul", { class: "film-strip", "aria-label": "Pages" });
   // The page line ("Page 2 of 7 · Ana", the student box). The page that
   // uses this view may move pageInfo and nameArea elsewhere (Grades puts
@@ -257,6 +260,21 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
       marker.scrollIntoView({ block: "center" });
     }
   }
+  // Placing a marker by hand (a test not printed from Bookended): a click
+  // on the page calls onPlace(page, y). spec: { note, onPlace } or null.
+  let placing = null;
+  function setPlacing(spec) {
+    placing = spec;
+    stage.classList.toggle("is-placing", Boolean(spec));
+    placeNote.hidden = !spec;
+    fill(placeNote, spec?.note ?? null);
+  }
+  canvas.addEventListener("click", (event) => {
+    const page = current();
+    if (!placing || !page) return;
+    const rect = canvas.getBoundingClientRect();
+    placing.onPlace(page, Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height)));
+  });
   marker.addEventListener("pointerdown", (event) => {
     if (!markerSpec) return;
     event.preventDefault();
@@ -563,6 +581,7 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
     goToStudent,
     nextStudentPage,
     setMarker,
+    setPlacing,
     showPageId: (id) => sel.only(id),
     pagesOf: (studentId) => pagesByStudent().get(studentId) ?? [],
     clearSelection: () => sel.only(sel.focus),

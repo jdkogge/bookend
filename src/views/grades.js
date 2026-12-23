@@ -1047,15 +1047,20 @@ function createView(showDetail) {
   // views/parts/quiz-print.js). The student's pages are counted in order,
   // hidden ones skipped. Moving to another question turns to its page. If
   // the questions were added, removed or reordered since printing, there's
-  // no marker: the layout would be wrong.
+  // no marker: the layout would be wrong. For a test made elsewhere, the
+  // teacher places the markers by hand ({key:grades-place-marker}, then a
+  // click on the page), saved the same way, so they work the same.
   let markerAt = "";
   let spotTimer = null;
+  let placing = false; // placing markers by hand (below)
   function markerFor() {
     if (!pagesMode() || !byQuestion() || !slots.length) return null;
     const st = students[row];
-    const layout = task?.item.printLayout;
-    if (!st || !layout || (layout.ids ?? []).join("|") !== slots.map((c) => c.id).join("|")) return null;
-    const slot = slots[col];
+    const layout = currentLayout();
+    if (!st || !layout) return null;
+    // While placing, the one just placed stays in view until the next click.
+    const justPlaced = placing && !layout.spots?.[slots[col].id] && col > 0;
+    const slot = slots[justPlaced ? col - 1 : col];
     const spot = layout.spots?.[slot.id];
     const page = spot && pagesView.pagesOf(st.id)[spot.page];
     if (!page) return null;
@@ -1072,7 +1077,72 @@ function createView(showDetail) {
       if (pagesView.current()?.id !== spec.pageId) pagesView.showPageId(spec.pageId); // draws it there
     }
     pagesView.setMarker(spec);
+    syncPlacing();
   }
+  // The layout, if it still fits the questions (or null).
+  function currentLayout() {
+    const layout = task?.item.printLayout;
+    return layout && (layout.ids ?? []).join("|") === slots.map((c) => c.id).join("|") ? layout : null;
+  }
+
+  // Placing markers by hand: Q, then a click where the question is. Then it
+  // moves to the next question and waits for the next click, so a whole
+  // test can be set up on the first student's pages; Esc stops.
+  function syncPlacing() {
+    if (placing && !(task && pagesMode() && byQuestion() && slots[col])) placing = false;
+    pagesView?.setPlacing(
+      placing ? { note: keyed(`Click where question ${slots[col].short} is on the page · {key:grades-escape} stops`), onPlace: placeSpot } : null,
+    );
+  }
+  function togglePlacing() {
+    if (placing) return stopPlacing();
+    if (!task) return cantDo("Pick an assessment on the left first.");
+    if (!byQuestion()) return cantDo("Question markers are for assessments scored by question (the Scoring menu in Plans).");
+    if (!pagesMode()) return cantDo("Question markers go on the scans: switch to Pages ({key:grades-view}).");
+    if (!slots.length) return cantDo("This assessment has no questions yet. Write them in Plans ({key:classwork-questions}).");
+    placing = true;
+    syncPlacing();
+    announce(`Click where question ${slots[col].short} is on the page.`);
+  }
+  function stopPlacing() {
+    placing = false;
+    syncPlacing();
+    announce("Done placing markers.");
+  }
+  function placeSpot(page, y) {
+    const slot = slots[col];
+    if (!slot) return;
+    if (!page.studentId) return cantDo("Name this page first ({key:grades-enter}): the marker is kept by page, counted from each student’s first page.");
+    const index = pagesView.pagesOf(page.studentId).findIndex((p) => p.id === page.id);
+    if (index < 0) return cantDo("This page is hidden. Show it ({key:grades-hide}) to place a marker on it.");
+    const item = task.item;
+    const layout = structuredClone(currentLayout() ?? { ids: slots.map((c) => c.id), spots: {} });
+    layout.spots[slot.id] = { page: index, y: Math.round(y * 10000) / 10000 };
+    item.printLayout = layout;
+    inFlight++;
+    chain = chain
+      .then(() =>
+        write(["assignments"], async (tx) => {
+          const store = tx.objectStore("assignments");
+          const saved = await store.get(item.id);
+          if (saved) await store.put({ ...saved, printLayout: layout });
+        }, { label: `Place the marker for question ${slot.short}` }),
+      )
+      .catch(() => announce("Couldn’t save. Check the notice at the top of the page."))
+      .finally(() => {
+        inFlight--;
+      });
+    if (col < slots.length - 1) {
+      col++;
+      announce(`Question ${slot.short} placed. Click where question ${slots[col].short} is.`);
+    } else {
+      placing = false;
+      announce("Every question has a marker.");
+    }
+    markerAt = `${students[row]?.id}|${col}`; // stay on this page
+    renderDetail();
+  }
+
   // A dragged marker moves its question, and the ones after it on the same
   // page, by the same amount: a scan shifted down shifts them all.
   function moveSpot(questionId, by) {
@@ -1115,7 +1185,7 @@ function createView(showDetail) {
     if (!spec) {
       if (!byQuestion()) return cantDo("The question marker is for assessments scored by question.");
       if (!pagesMode()) return cantDo("The question marker shows on the scans: switch to Pages ({key:grades-view}).");
-      return cantDo("No marker here: it shows when the assessment was printed from Bookended, on the page where the question was printed.");
+      return cantDo("No marker for this question yet. Press {key:grades-place-marker}, then click where it is on the page.");
     }
     spec.onMove(Math.max(0, Math.min(1, spec.y + by)));
   }
@@ -1527,7 +1597,8 @@ function createView(showDetail) {
     toggleHidden: pagesOnly(() => pagesView.toggleHidden()),
     toggleShowHidden: pagesOnly(() => pagesView.toggleShowHidden()),
     zoom: pagesOnly(() => pagesView.toggleZoom()),
-    escape: () => (focus ? setFocus(false) : pagesMode() && pagesView.clearSelection()),
+    escape: () => (placing ? stopPlacing() : focus ? setFocus(false) : pagesMode() && pagesView.clearSelection()),
+    togglePlacing,
     toggleFocus,
     setScore,
     digit,
@@ -1565,6 +1636,7 @@ export const gradesPage = {
         { ids: ["grades-clear"], text: "Clear the score" },
         { ids: ["grades-marker-up", "grades-marker-down"], text: "By question: move the marker on the scan (it’s kept for every student)" },
         { ids: ["grades-marker-up-more", "grades-marker-down-more"], text: "Move the marker more" },
+        { ids: ["grades-place-marker"], text: "Place question markers by hand (a test made elsewhere): then click where each question is" },
         { ids: ["grades-missing"], text: "Missing (again to undo)" },
         { ids: ["grades-absent"], text: "Absent (again to undo)" },
         { ids: ["grades-note"], text: "Write a note" },
@@ -1636,6 +1708,7 @@ export const gradesPage = {
     { id: "grades-prev-task", key: "Shift+ArrowUp", description: "Previous classwork in the list", run: () => view?.stepTask(-1), toolbar: false },
     { id: "grades-next-task", key: "Shift+ArrowDown", description: "Next classwork in the list", run: () => view?.stepTask(1), toolbar: false },
     { id: "grades-full", key: "k", description: "Full points (by question), or the top level, then move on", run: () => view?.fullScore(), toolbar: false },
+    { id: "grades-place-marker", key: "q", description: "Pages, by question: place the question markers by hand", run: () => view?.togglePlacing(), toolbar: false },
     { id: "grades-marker-up", key: "Alt+ArrowUp", description: "Pages, by question: move the question marker up", run: () => view?.nudgeMarker(-0.005), toolbar: false },
     { id: "grades-marker-down", key: "Alt+ArrowDown", description: "Pages, by question: move the question marker down", run: () => view?.nudgeMarker(0.005), toolbar: false },
     { id: "grades-marker-up-more", key: "Alt+Shift+ArrowUp", description: "Pages, by question: move the question marker up more", run: () => view?.nudgeMarker(-0.03), toolbar: false },

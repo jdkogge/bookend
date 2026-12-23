@@ -8230,6 +8230,19 @@ dialog.questions-dialog {
   user-select: none;
   z-index: 1;
 }
+.loupe.is-placing .page-canvas {
+  cursor: crosshair;
+}
+.place-note {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  margin: 0;
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-text);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
 .page-marker.is-dragging {
   cursor: grabbing;
 }

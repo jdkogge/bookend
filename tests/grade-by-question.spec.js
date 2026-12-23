@@ -139,6 +139,64 @@ test("the marker on the scan: where the question was printed; it turns the page 
   await expect.poll(y).toBeCloseTo(spots.q3.y, 4);
 });
 
+test("a test made elsewhere: Q, then a click places each question's marker, kept for every student", async ({ page }) => {
+  const { itemId, classId, studentIds } = await assessmentToGrade(page);
+  await page.keyboard.press("u");
+  const dialog = page.getByRole("dialog", { name: /Add scans/ });
+  await dialog.locator('input[type="file"]').setInputFiles([{ name: "stack.pdf", mimeType: "application/pdf", buffer: makePdf(["Ana 1", "Ana 2", "Ben 1", "Ben 2"]) }]);
+  await expect(dialog).toBeHidden();
+  await page.evaluate(async ({ itemId, classId, studentIds }) => {
+    const s = await import("/src/data/scans.js");
+    const scan = await s.getScan(itemId, classId);
+    const who = [studentIds[0], studentIds[0], studentIds[1], studentIds[1]];
+    await s.saveScan({ ...scan, pages: scan.pages.map((p, i) => ({ ...p, studentId: who[i] })) });
+  }, { itemId, classId, studentIds });
+  await page.reload();
+  await page.getByRole("button", { name: /Clay quiz/ }).click();
+  const marker = page.locator(".page-marker");
+  const info = page.locator(".page-info");
+  const canvas = page.locator(".page-canvas");
+  // Measured and clicked at once (the page may still be settling its size).
+  const clickAt = (share) =>
+    canvas.evaluate((el, share) => {
+      const r = el.getBoundingClientRect();
+      el.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height * share }));
+    }, share);
+  const spots = () => page.evaluate(async (itemId) => (await (await import("/src/data/classwork.js")).getItem(itemId)).printLayout?.spots ?? null, itemId);
+  await page.getByRole("list", { name: "Pages" }).getByRole("button").first().click();
+  // No marker until placed.
+  await page.keyboard.press("Alt+ArrowDown");
+  await expect(status(page)).toContainText("No marker for this question yet");
+  await page.keyboard.press("q");
+  await expect(page.locator(".place-note")).toContainText("Click where question 1 is");
+  await clickAt(0.2);
+  await expect(marker).toHaveText("▸ 1");
+  await expect(page.locator(".place-note")).toContainText("Click where question 2 is");
+  await clickAt(0.6);
+  await expect(marker).toHaveText("▸ 2");
+  // Question 3 is on the second page.
+  await page.keyboard.press("ArrowRight");
+  await expect(info).toContainText("Page 2 of 4");
+  await clickAt(0.3);
+  await expect(page.locator(".place-note")).toBeHidden(); // the last question: done
+  await expect.poll(async () => {
+    const s = await spots();
+    return s && [s.q1.page, Math.round(s.q1.y * 10), s.q2.page, Math.round(s.q2.y * 10), s.q3.page, Math.round(s.q3.y * 10)];
+  }).toEqual([0, 2, 0, 6, 1, 3]);
+  // Ben's pages get the same spots.
+  await page.getByRole("list", { name: "Pages" }).getByRole("button").nth(2).click();
+  await page.keyboard.press("ArrowDown");
+  await expect(marker).toHaveText("▸ 2");
+  // One Undo step per marker.
+  await page.keyboard.press(undoKey);
+  await expect.poll(async () => (await spots())?.q3 ?? null).toBeNull();
+  // Esc stops placing.
+  await page.keyboard.press("q");
+  await expect(page.locator(".place-note")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".place-note")).toBeHidden();
+});
+
 test("by question counts toward each content area's learning target", async ({ page }) => {
   await openPage(page, "data");
   const result = await page.evaluate(async () => {
