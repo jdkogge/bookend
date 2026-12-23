@@ -141,7 +141,7 @@ test("Plans filter and the Schedule show color labels", async ({ page }) => {
   await expect(left.getByRole("button", { name: /Glaze quiz/ })).toContainText("●");
 
   await page.goto("/#/calendar");
-  await expect(page.getByRole("button", { name: /^Glaze quiz, Quiz \/ test, .*High rigor$/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Glaze quiz, Assessment, .*High rigor$/ })).toBeVisible();
 });
 
 test("Setup → Color labels: nine labels get nine different colors (shapes may repeat)", async ({ page }) => {

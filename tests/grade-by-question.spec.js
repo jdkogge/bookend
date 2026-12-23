@@ -282,3 +282,25 @@ test("Data: an assessment by question, by content area and by level of thinking;
   await expect(table.locator("thead th")).toHaveText(["Student", "Score", "Question 1", "Question 2", "Question 3", "Flags"]);
   await expect(table.locator("tbody tr").nth(1).locator("td")).toHaveText(["12/14 · 86%", "1", "1", "10", ""]);
 });
+
+test("Q says why it can't place markers: not by question, not on the scans, no questions", async ({ page }) => {
+  const { classId } = await assessmentToGrade(page);
+  await page.keyboard.press("q");
+  await expect(status(page)).toContainText("Question markers go on the scans");
+  await page.evaluate(async (classId) => {
+    const w = await import("/src/data/classwork.js");
+    const s = await import("/src/data/scheduling.js");
+    const project = await w.createItem({ type: "project-work", grade: "3" });
+    await w.saveItem({ ...project, title: "Coil pot" });
+    const empty = await w.createItem({ type: "quiz", grade: "3" });
+    await w.saveItem({ ...empty, title: "Glaze quiz", questions: [], scoring: { kind: "questions", before: null } });
+    for (const id of [project.id, empty.id]) await s.scheduleItem(id, [{ classId, date: "2026-12-02" }]);
+  }, classId);
+  await page.reload();
+  await page.getByRole("button", { name: /Coil pot/ }).click();
+  await page.keyboard.press("q");
+  await expect(status(page)).toContainText("Question markers are for assessments scored by question");
+  await page.getByRole("button", { name: /Glaze quiz/ }).click();
+  await page.keyboard.press("q");
+  await expect(status(page)).toContainText("no questions yet");
+});

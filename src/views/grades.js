@@ -1098,8 +1098,8 @@ function createView(showDetail) {
     if (placing) return stopPlacing();
     if (!task) return cantDo("Pick an assessment on the left first.");
     if (!byQuestion()) return cantDo("Question markers are for assessments scored by question (the Scoring menu in Plans).");
-    if (!pagesMode()) return cantDo("Question markers go on the scans: switch to Pages ({key:grades-view}).");
     if (!slots.length) return cantDo("This assessment has no questions yet. Write them in Plans ({key:classwork-questions}).");
+    if (!pagesMode()) return cantDo("Question markers go on the scans: switch to Pages ({key:grades-view}).");
     placing = true;
     syncPlacing();
     announce(`Click where question ${slots[col].short} is on the page.`);
