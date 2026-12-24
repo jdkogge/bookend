@@ -1550,9 +1550,6 @@ textarea {
   color: var(--color-text);
 }
 
-.go-to-dialog {
-  width: min(44rem, calc(100vw - 2 * var(--space-3)));
-}
 .go-to-top,
 .go-to-runs {
   display: flex;
@@ -1565,6 +1562,61 @@ textarea {
 }
 .go-to-dialog .dialog-actions {
   margin-top: var(--space-2);
+}
+.go-to-dialog {
+  width: min(58rem, calc(100vw - 2 * var(--space-3)));
+}
+.go-to-top .label {
+  margin: 0;
+}
+/* Classes meeting now: accent color, plus ● so it isn't color only.
+   The chosen class is filled in. */
+.go-to-class {
+  color: var(--color-muted);
+}
+.go-to-class.active,
+.go-to-active-key {
+  color: var(--color-accent);
+}
+.go-to-class.active {
+  border-color: var(--color-accent);
+}
+.go-to-class[aria-pressed="true"] {
+  border-color: var(--color-text);
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+.go-to-class.active[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+.go-to-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+.go-to-past {
+  flex: 1 1 12rem;
+  min-width: 12rem;
+}
+.go-to-past-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 18rem;
+  overflow-y: auto;
+}
+.go-to-past-item {
+  border: 0;
+  padding: 2px 0;
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+  font-size: var(--font-size-label);
+}
+.go-to-past-item:hover {
+  text-decoration: underline;
 }
 
 .schedule-dialog {
@@ -4467,6 +4519,22 @@ select.flag-filter {
 }
 .t-sub {
   margin: 0;
+}
+/* The date line is the way to other days: reads as text, outlined on
+   hover and focus like the title above it. */
+.t-when {
+  font: inherit;
+  border: var(--border-width) solid var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+  padding: 0 var(--space-1);
+  margin-left: calc(-1 * var(--space-1));
+  cursor: pointer;
+  text-align: left;
+}
+.t-when:hover,
+.t-when:focus {
+  border-color: var(--color-border-strong);
 }
 .tl-panel {
   display: flex;

@@ -1,7 +1,10 @@
-// "Go to…" on Teach: choose any class and any day it meets, past or
-// future, on a small two-month calendar. The class's stretches of
-// meetings (one per rotation, for example) are buttons that turn the
-// calendar to them. Clicking a day goes there.
+// "Other days and past scripts" on Teach (opened by clicking the date):
+// choose any class and any day it meets, past or future, on a small
+// two-month calendar. Classes are buttons; the ones in their stretch of
+// meetings now (this rotation, for example) are marked ● in the accent
+// color, the rest ○. The class's stretches of meetings are buttons that
+// turn the calendar to them, and its past scripts are listed newest
+// first beside the calendar. Clicking a day or a script goes there.
 //
 //   const spot = await openGoToDay({ classes, schedule, classId, date, scriptsFor });
 //     scriptsFor(classId, dates) -> Map(date -> [script title]), for the dots
@@ -9,7 +12,7 @@
 
 import { h, fill } from "../../ui/dom.js";
 import { classLabel } from "../../data/classes.js";
-import { addDays, formatRange, todayIso } from "../../data/dates.js";
+import { addDays, formatRange, formatShort, todayIso } from "../../data/dates.js";
 import { meetingRuns } from "../../data/availability.js";
 import { meetsOn } from "../../data/scheduling.js";
 import { classCalendar, monthOf, addMonths, monthDays } from "./class-calendar.js";
@@ -21,14 +24,36 @@ export function openGoToDay({ classes, schedule, classId, date, scriptsFor }) {
     let runs = [];
     let result = null;
 
-    const pick = h("select", { id: "go-to-class" }, classes.map((c) => h("option", { value: c.id, selected: c.id === id }, classLabel(c))));
+    const today = todayIso();
+    const from = schedule.settings.yearStart || addDays(today, -200);
+    // In its stretch of meetings now (weekends inside a rotation count).
+    const active = new Set(classes.filter((c) => meetingRuns(c.id, schedule, from).some((r) => r.start <= today && today <= r.end)).map((c) => c.id));
+    const classButtons = classes.map((c) =>
+      h(
+        "button",
+        {
+          type: "button",
+          class: `small-button go-to-class${active.has(c.id) ? " active" : ""}`,
+          "aria-pressed": String(c.id === id),
+          title: active.has(c.id) ? "Meeting now (this stretch of meetings)" : "Not meeting now",
+          onclick: () => {
+            id = c.id;
+            for (const b of classButtons) b.setAttribute("aria-pressed", String(b === classButtons[classes.indexOf(c)]));
+            showClass();
+          },
+        },
+        h("span", { "aria-hidden": "true" }, active.has(c.id) ? "● " : "○ "),
+        classLabel(c),
+        active.has(c.id) ? h("span", { class: "visually-hidden" }, ", meeting now") : null,
+      ),
+    );
+    const pastBox = h("div", { class: "go-to-past" });
     const runsBox = h("div", { class: "go-to-runs" });
     const calendarBox = h("div", {});
 
     // Starts the calendar at the class's stretch of meetings nearest the day on screen.
     function showClass() {
-      const today = todayIso();
-      runs = meetingRuns(id, schedule, schedule.settings.yearStart || addDays(today, -200));
+      runs = meetingRuns(id, schedule, from);
       const daysAway = (r) => (date < r.start ? Date.parse(r.start) - Date.parse(date) : date > r.end ? Date.parse(date) - Date.parse(r.end) : 0);
       const nearest = [...runs].sort((a, b) => daysAway(a) - daysAway(b))[0];
       month = monthOf(!nearest || daysAway(nearest) === 0 ? date : date < nearest.start ? nearest.start : nearest.end);
@@ -37,6 +62,38 @@ export function openGoToDay({ classes, schedule, classId, date, scriptsFor }) {
         runs.length
           ? runs.map((r) => h("button", { type: "button", class: "small-button num", onclick: () => showMonth(monthOf(r.start)) }, formatRange(r.start, r.end)))
           : h("p", { class: "muted small" }, "No meetings found this school year. Class schedules are in Setup."),
+      );
+      // Past scripts, newest first (today counts as past).
+      const past = runs.flatMap((r) => r.days).filter((d) => d <= today);
+      const ready = [...scriptsFor(id, past)].sort(([a], [b]) => b.localeCompare(a));
+      fill(
+        pastBox,
+        h("h3", { class: "label", id: "go-to-past-title" }, "Past scripts"),
+        ready.length
+          ? h(
+              "ul",
+              { class: "go-to-past-list", "aria-labelledby": "go-to-past-title" },
+              ready.map(([d, [title]]) =>
+                h(
+                  "li",
+                  {},
+                  h(
+                    "button",
+                    {
+                      type: "button",
+                      class: "go-to-past-item",
+                      onclick: () => {
+                        result = { classId: id, date: d };
+                        dialog.close();
+                      },
+                    },
+                    h("span", { class: "num" }, formatShort(d)),
+                    ` · ${title}`,
+                  ),
+                ),
+              ),
+            )
+          : h("p", { class: "muted small" }, "None yet for this class."),
       );
       draw();
     }
@@ -66,18 +123,20 @@ export function openGoToDay({ classes, schedule, classId, date, scriptsFor }) {
       );
       if (focused) calendarBox.querySelector(`[aria-label="${focused}"]`)?.focus();
     }
-    pick.addEventListener("change", () => {
-      id = pick.value;
-      showClass();
-    });
-
     const cancel = h("button", { type: "button", onclick: () => dialog.close() }, "Cancel");
     const dialog = h(
       "dialog",
       { class: "go-to-dialog", "aria-labelledby": "go-to-title" },
-      h("h2", { id: "go-to-title" }, "Go to a class’s day"),
-      h("div", { class: "go-to-top" }, h("label", { for: "go-to-class" }, "Class"), pick, runsBox),
-      calendarBox,
+      h("h2", { id: "go-to-title" }, "Other days and past scripts"),
+      h(
+        "div",
+        { class: "go-to-top", role: "group", "aria-labelledby": "go-to-class-label" },
+        h("span", { id: "go-to-class-label", class: "label" }, "Class"),
+        classButtons,
+        active.size ? h("span", { class: "muted small" }, h("span", { class: "go-to-active-key", "aria-hidden": "true" }, "●"), " meeting now") : null,
+      ),
+      h("div", { class: "go-to-top" }, runsBox),
+      h("div", { class: "go-to-body" }, calendarBox, pastBox),
       h("div", { class: "dialog-actions" }, cancel),
     );
     dialog.addEventListener("close", () => {
@@ -87,6 +146,6 @@ export function openGoToDay({ classes, schedule, classId, date, scriptsFor }) {
     showClass();
     document.body.append(dialog);
     dialog.showModal();
-    pick.focus();
+    classButtons[Math.max(0, classes.findIndex((c) => c.id === id))].focus();
   });
 }

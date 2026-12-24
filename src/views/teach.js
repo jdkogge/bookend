@@ -25,7 +25,8 @@
 // Student view: only the agenda, big.
 //
 // Keys: ←/→ previous/next class today · Shift+←/→ this class's other
-//       meetings · Shift+G go to any class and day · N now · ↑/↓ step, Shift+↑/↓ section · Enter change it
+//       meetings (shortcuts; the date itself is the main way: click it,
+//       or Shift+G, for any class and day and past scripts) · N now · ↑/↓ step, Shift+↑/↓ section · Enter change it
 //       (Esc done) · A new step, Shift+A new section · = longer, - shorter
 //       (later blocks move), + longer, cutting into the next block ·
 //       Alt+↑/↓ move · Backspace delete · ⌘C / ⌘V (Ctrl on Windows) copy
@@ -954,7 +955,15 @@ function createView(showDetail, setPanels) {
       h(
         "p",
         { class: "t-sub small" },
-        h("span", { class: "num" }, when.join(" · ")),
+        // The date is how to move around: click it for any class and day,
+        // or past scripts. The arrow keys are shortcuts for the same.
+        h(
+          "button",
+          { type: "button", class: "t-when num", title: "Other days and past scripts", onclick: () => goToDay() },
+          when.join(" · "),
+          h("span", { "aria-hidden": "true" }, " ▾ "),
+          keyed("{key:teach-go-to}"),
+        ),
         c
           ? h(
               "span",
@@ -962,8 +971,6 @@ function createView(showDetail, setPanels) {
               ` · ${u ? `${unitName(u.unit)}, day ${u.day} of ${u.total}` : "this date only"}`,
             )
           : null,
-        " ",
-        h("button", { type: "button", class: "small-button", title: "Any class, any day", onclick: () => goToDay() }, "Go to… ", keyed("{key:teach-go-to}")),
       ),
     );
   }
@@ -973,7 +980,7 @@ function createView(showDetail, setPanels) {
     if (!ctx.classes.length) return h("p", {}, "Add classes and a schedule in Setup to see them here.");
     if (!classOf(classId)) return h("p", { class: "muted" }, `No classes meet ${dayWords(date)}.`);
     if (closed) return h("p", { class: "muted" }, `No school: ${closed}`);
-    if (!c) return h("p", { class: "muted" }, keyed(`${className(classId)} doesn’t meet ${dayWords(date)}. {key:teach-next-meeting} goes to its next meeting; {key:teach-go-to} to any class and day.`));
+    if (!c) return h("p", { class: "muted" }, keyed(`${className(classId)} doesn’t meet ${dayWords(date)}. {key:teach-next-meeting} goes to its next meeting; click the date ({key:teach-go-to}) for any class and day.`));
     if (!L.length) return emptyDay(c);
     const start = c.period ? toMinutes(c.period.start) : null;
     const at = (min) => (start == null ? `${min}′` : clockText(start + min));
@@ -1548,7 +1555,7 @@ export const teachPage = {
       rows: [
         { ids: ["teach-prev-class", "teach-next-class"], text: "Previous / next class today" },
         { ids: ["teach-prev-meeting", "teach-next-meeting"], text: "This class’s previous / next meeting" },
-        { ids: ["teach-go-to"], text: "Go to any class and day (past rotations, or far ahead)" },
+        { ids: ["teach-go-to"], text: "Other days and past scripts (or click the date): any class, any day" },
         { ids: ["teach-now"], text: "The class going on now" },
         { ids: ["teach-prev-step", "teach-next-step"], text: "Previous / next step" },
         { ids: ["teach-prev-section", "teach-next-section"], text: "Previous / next section" },
@@ -1573,11 +1580,11 @@ export const teachPage = {
     },
   ],
   actions: [
-    { id: "teach-prev-class", key: "ArrowLeft", label: "‹ Class", description: "Previous class today", run: () => view?.stepClass(-1) },
-    { id: "teach-next-class", key: "ArrowRight", label: "Class ›", description: "Next class today", run: () => view?.stepClass(1) },
-    { id: "teach-prev-meeting", key: "Shift+ArrowLeft", label: "‹ Meeting", description: "This class’s previous meeting", run: () => view?.stepMeeting(-1) },
-    { id: "teach-next-meeting", key: "Shift+ArrowRight", label: "Meeting ›", description: "This class’s next meeting", run: () => view?.stepMeeting(1) },
-    { id: "teach-go-to", key: "Shift+G", label: "Go to…", description: "Go to any class and day", run: () => view?.goToDay(), toolbar: false },
+    { id: "teach-prev-class", key: "ArrowLeft", label: "‹ Class", description: "Previous class today", run: () => view?.stepClass(-1), toolbar: false },
+    { id: "teach-next-class", key: "ArrowRight", label: "Class ›", description: "Next class today", run: () => view?.stepClass(1), toolbar: false },
+    { id: "teach-prev-meeting", key: "Shift+ArrowLeft", label: "‹ Meeting", description: "This class’s previous meeting", run: () => view?.stepMeeting(-1), toolbar: false },
+    { id: "teach-next-meeting", key: "Shift+ArrowRight", label: "Meeting ›", description: "This class’s next meeting", run: () => view?.stepMeeting(1), toolbar: false },
+    { id: "teach-go-to", key: "Shift+G", label: "Other days…", description: "Other days and past scripts", run: () => view?.goToDay(), toolbar: false },
     { id: "teach-now", key: "n", label: "Now", description: "The class going on now", run: () => view?.goNow() },
     { id: "teach-add-step", key: "a", label: "+ Step", description: "New step after the selected one", run: () => view?.addStep(), private: true },
     { id: "teach-add-section", key: "Shift+A", label: "+ Section", description: "New section", run: () => view?.addSection(), private: true },

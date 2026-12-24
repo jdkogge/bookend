@@ -515,8 +515,8 @@ test("Adding lines at the bottom of the script keeps the line being typed on scr
 
 // Saturday Dec 19, 2026, between rotations: 3A met Nov 30 – Dec 18, 4B
 // meets Jan 5 – 22, and 3A again Apr 5 – 23.
-async function rotations(page, { later = true } = {}) {
-  await page.clock.install({ time: new Date("2026-12-19T09:00:00") });
+async function rotations(page, { later = true, now = "2026-12-19T09:00:00" } = {}) {
+  await page.clock.install({ time: new Date(now) });
   await page.goto("/#/calendar");
   await page.evaluate(async (later) => {
     const c = await import("/src/data/classes.js");
@@ -538,22 +538,28 @@ async function rotations(page, { later = true } = {}) {
   await openPage(page, "teach");
 }
 
-test("Go to… reaches last rotation's classes and days far ahead when no class meets today", async ({ page }) => {
+test("The date opens other days: last rotation's classes, past scripts, and days far ahead", async ({ page }) => {
   await rotations(page);
   await expect(page.locator(".t-sub")).toContainText("4B");
   await expect(page.locator(".t-sub")).toContainText("Jan 5");
 
   // Back: last rotation's class, with its script.
   await page.keyboard.press("Shift+G");
-  const dialog = page.getByRole("dialog", { name: "Go to a class’s day" });
-  await dialog.getByLabel("Class").selectOption("3A");
+  const dialog = page.getByRole("dialog", { name: "Other days and past scripts" });
+  // Between rotations no class is meeting now.
+  await expect(dialog.locator(".go-to-class.active")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "3A" }).click();
+  await expect(dialog.getByRole("button", { name: "3A" })).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: /Dec 17, Glaze day/ }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator(".t-sub")).toContainText("3A");
   await expect(page.getByRole("heading", { name: "Glazing" })).toBeVisible();
 
+  // Past scripts are listed too; clicking the date opens the box.
+  await page.locator(".t-when").click();
+  await expect(dialog.getByRole("list", { name: "Past scripts" }).getByRole("button")).toHaveText(["Dec 17 · Glaze day"]);
+
   // Far ahead: April, where a script can be started.
-  await page.getByRole("button", { name: /^Go to…/ }).click();
   await dialog.getByRole("button", { name: /^Apr 5/ }).click();
   await dialog.getByRole("button", { name: /Apr 6, No script yet/ }).click();
   await expect(page.locator(".t-sub")).toContainText("Apr 6");
@@ -567,6 +573,14 @@ test("Go to… reaches last rotation's classes and days far ahead when no class 
   await expect(dialog.getByRole("button", { name: /Apr 6, Untitled day, chosen/ })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator(".t-sub")).toContainText("Apr 6");
+});
+
+test("In a rotation, the classes meeting now are marked in the other-days box", async ({ page }) => {
+  await rotations(page, { now: "2026-12-12T09:00:00" }); // a Saturday inside 3A's rotation
+  await page.locator(".t-when").click();
+  const dialog = page.getByRole("dialog", { name: "Other days and past scripts" });
+  await expect(dialog.locator(".go-to-class.active")).toHaveText(["● 3A, meeting now"]);
+  await expect(dialog.getByRole("button", { name: "4B" })).toContainText("○");
 });
 
 test("With no class ahead, Teach opens on the last day one met", async ({ page }) => {
