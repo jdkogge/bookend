@@ -29,6 +29,9 @@ export function cantDo(message) {
 // actions: [{ id, label }] — ids match registered shortcuts.
 // Each action's click runs the same thing as its shortcut.
 // Actions marked `toolbar: false` (like arrow keys) only appear in the ? cheat sheet.
+// Actions side by side with the same `group` (a word, like "Class") share
+// one box to save space: "Class ← →", each key its own button. When both
+// keys start the same way (Shift+←, Shift+→), the shared part shows once.
 export function renderToolbar(allActions, runAction) {
   status.textContent = "";
   const actions = allActions.filter((action) => action.toolbar !== false);
@@ -41,7 +44,36 @@ export function renderToolbar(allActions, runAction) {
   // the app's name, in the same place on every page, so the way out is
   // easy to find.
   const isEscape = (action) => keyFor(action.id) === "Escape";
-  const main = actions.filter((action) => !isEscape(action)).map(button);
+  const groupBox = (list) => {
+    const keys = list.map((a) => keyFor(a.id) ?? "");
+    const parts = keys.map((k) => k.split("+"));
+    const shared = parts.every((p) => p.length > 1 && p[0] === parts[0][0]) ? parts[0][0] : null;
+    return h(
+      "span",
+      { class: `toolbar-group${list.some((a) => a.private) ? " private" : ""}`, role: "group", "aria-label": list[0].group },
+      h("span", { "aria-hidden": "true" }, list[0].group, " "),
+      shared ? h("span", { "aria-hidden": "true" }, keyCaps(shared)) : null,
+      list.map((a, i) =>
+        h(
+          "button",
+          { type: "button", "data-action": a.id, "aria-label": a.description, title: a.description, onclick: () => runAction(a.id) },
+          keys[i] ? keyCaps(shared ? parts[i].slice(1).join("+") : keys[i]) : a.label,
+        ),
+      ),
+    );
+  };
+  const main = [];
+  const rest = actions.filter((action) => !isEscape(action));
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i];
+    if (!a.group) {
+      main.push(button(a));
+      continue;
+    }
+    const list = [a];
+    while (rest[i + 1]?.group === a.group) list.push(rest[++i]);
+    main.push(groupBox(list));
+  }
   const escape = actions.filter(isEscape).map(button);
   // A page with no actions gets no toolbar row, but keeps the status
   // area so messages can still be announced.

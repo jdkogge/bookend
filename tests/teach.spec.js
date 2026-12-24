@@ -560,7 +560,9 @@ test("Choose date… opens other days: last rotation's classes, past scripts, an
   await expect(dialog.getByRole("list", { name: "Past scripts" }).getByRole("button")).toHaveText(["Dec 17 · Glaze day"]);
 
   // Far ahead: April, where a script can be started.
-  await dialog.getByRole("button", { name: /^Apr 5/ }).click();
+  // Shift+→ turns to the class's next stretch of meetings (April's rotation).
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(dialog.locator(".go-to-run[aria-pressed=true]")).toHaveText(/^Apr 5/);
   await dialog.getByRole("button", { name: /Apr 6, No script yet/ }).click();
   await expect(page.locator(".t-sub").first()).toContainText("Apr 6");
   await page.keyboard.press("Shift+A");
@@ -581,6 +583,16 @@ test("In a rotation, the classes meeting now are marked in the other-days box", 
   const dialog = page.getByRole("dialog", { name: "Other days and past scripts" });
   await expect(dialog.locator(".go-to-class.active")).toHaveText(["● 3A, meeting now"]);
   await expect(dialog.getByRole("button", { name: "4B" })).toContainText("○");
+  // → picks the next class, as on Teach.
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.getByRole("button", { name: "4B" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
+
+  // The toolbar's Class and Meeting boxes: one label, a button per key.
+  const meeting = page.getByRole("group", { name: "Meeting" });
+  await expect(meeting).toContainText("Meeting");
+  await meeting.getByRole("button", { name: "This class’s next meeting" }).click();
+  await expect(page.locator(".t-sub").first()).toContainText("Dec 15");
 });
 
 test("With no class ahead, Teach opens on the last day one met", async ({ page }) => {

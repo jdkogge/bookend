@@ -25,7 +25,7 @@
 // Student view: only the agenda, big.
 //
 // Keys: ←/→ previous/next class today · Shift+←/→ this class's other
-//       meetings · Shift+G (Choose date… before the date) any class and
+//       meetings · Shift+G (Choose date… on the toolbar) any class and
 //       day, or a past script · N now · ↑/↓ step, Shift+↑/↓ section · Enter change it
 //       (Esc done) · A new step, Shift+A new section · = longer, - shorter
 //       (later blocks move), + longer, cutting into the next block ·
@@ -953,9 +953,6 @@ function createView(showDetail, setPanels) {
       h(
         "p",
         { class: "t-sub small" },
-        // Any class, any day, or a past script (the toolbar's arrows step one at a time).
-        h("button", { type: "button", class: "small-button t-choose-date", title: "Other days and past scripts", onclick: () => goToDay() }, "Choose date… ", keyed("{key:teach-go-to}")),
-        " ",
         h("span", { class: "num" }, who),
       ),
       c
@@ -1579,11 +1576,11 @@ export const teachPage = {
     },
   ],
   actions: [
-    { id: "teach-prev-class", key: "ArrowLeft", label: "‹ Class", description: "Previous class today", run: () => view?.stepClass(-1) },
-    { id: "teach-next-class", key: "ArrowRight", label: "Class ›", description: "Next class today", run: () => view?.stepClass(1) },
-    { id: "teach-prev-meeting", key: "Shift+ArrowLeft", label: "‹ Meeting", description: "This class’s previous meeting", run: () => view?.stepMeeting(-1) },
-    { id: "teach-next-meeting", key: "Shift+ArrowRight", label: "Meeting ›", description: "This class’s next meeting", run: () => view?.stepMeeting(1) },
-    { id: "teach-go-to", key: "Shift+G", label: "Choose date…", description: "Other days and past scripts", run: () => view?.goToDay(), toolbar: false },
+    { id: "teach-prev-class", key: "ArrowLeft", label: "‹ Class", group: "Class", description: "Previous class today", run: () => view?.stepClass(-1) },
+    { id: "teach-next-class", key: "ArrowRight", label: "Class ›", group: "Class", description: "Next class today", run: () => view?.stepClass(1) },
+    { id: "teach-prev-meeting", key: "Shift+ArrowLeft", label: "‹ Meeting", group: "Meeting", description: "This class’s previous meeting", run: () => view?.stepMeeting(-1) },
+    { id: "teach-next-meeting", key: "Shift+ArrowRight", label: "Meeting ›", group: "Meeting", description: "This class’s next meeting", run: () => view?.stepMeeting(1) },
+    { id: "teach-go-to", key: "Shift+G", label: "Choose date…", description: "Other days and past scripts", run: () => view?.goToDay() },
     { id: "teach-now", key: "n", label: "Now", description: "The class going on now", run: () => view?.goNow() },
     { id: "teach-add-step", key: "a", label: "+ Step", description: "New step after the selected one", run: () => view?.addStep(), private: true },
     { id: "teach-add-section", key: "Shift+A", label: "+ Section", description: "New section", run: () => view?.addSection(), private: true },

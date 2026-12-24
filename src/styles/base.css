@@ -315,6 +315,24 @@ html {
   gap: var(--space-2);
 }
 
+/* Two actions sharing one box, "Class ← →": the box looks like a
+   button, and each key inside is its own button. */
+.toolbar-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: var(--font-size-small);
+  border: var(--border-width) solid var(--color-border-strong);
+  padding: 0 0 0 var(--space-2);
+}
+.toolbar-group button {
+  border: 0;
+  padding: var(--space-1) 2px;
+}
+.toolbar-group button:last-child {
+  padding-right: var(--space-2);
+}
+
 /* Esc actions (Back) come first; with Back hidden, no empty gap */
 .toolbar-escape:not(:has(button:not([hidden]))) {
   display: none;
@@ -1589,6 +1607,11 @@ textarea {
 .go-to-class.active[aria-pressed="true"] {
   border-color: var(--color-accent);
   background: var(--color-accent);
+}
+.go-to-run[aria-pressed="true"] {
+  border-color: var(--color-text);
+  background: var(--color-text);
+  color: var(--color-bg);
 }
 .go-to-body {
   display: flex;

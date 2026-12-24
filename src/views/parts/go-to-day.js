@@ -5,12 +5,17 @@
 // color, the rest ○. The class's stretches of meetings are buttons that
 // turn the calendar to them, and its past scripts are listed newest
 // first beside the calendar. Clicking a day or a script goes there.
+// Teach's own keys work here with the same meaning: previous / next
+// class (←/→) picks another class, and this class's previous / next
+// meeting (Shift+←/→) turns the calendar to its previous / next stretch
+// of meetings (another rotation, for example).
 //
 //   const spot = await openGoToDay({ classes, schedule, classId, date, scriptsFor });
 //     scriptsFor(classId, dates) -> Map(date -> [script title]), for the dots
 //   // { classId, date }, or null if cancelled
 
-import { h, fill } from "../../ui/dom.js";
+import { h, fill, keyed } from "../../ui/dom.js";
+import { keyName, keyFor } from "../../ui/keyboard.js";
 import { classLabel } from "../../data/classes.js";
 import { addDays, formatRange, formatShort, todayIso } from "../../data/dates.js";
 import { meetingRuns } from "../../data/availability.js";
@@ -22,6 +27,7 @@ export function openGoToDay({ classes, schedule, classId, date, scriptsFor }) {
     let id = classId;
     let month = null; // the first of the two months shown
     let runs = [];
+    let runAt = -1; // which stretch of meetings the calendar shows
     let result = null;
 
     const today = todayIso();
@@ -36,17 +42,18 @@ export function openGoToDay({ classes, schedule, classId, date, scriptsFor }) {
           class: `small-button go-to-class${active.has(c.id) ? " active" : ""}`,
           "aria-pressed": String(c.id === id),
           title: active.has(c.id) ? "Meeting now (this stretch of meetings)" : "Not meeting now",
-          onclick: () => {
-            id = c.id;
-            for (const b of classButtons) b.setAttribute("aria-pressed", String(b === classButtons[classes.indexOf(c)]));
-            showClass();
-          },
+          onclick: () => chooseClass(c.id),
         },
         h("span", { "aria-hidden": "true" }, active.has(c.id) ? "● " : "○ "),
         classLabel(c),
         active.has(c.id) ? h("span", { class: "visually-hidden" }, ", meeting now") : null,
       ),
     );
+    function chooseClass(next) {
+      id = next;
+      classButtons.forEach((b, i) => b.setAttribute("aria-pressed", String(classes[i].id === id)));
+      showClass();
+    }
     const pastBox = h("div", { class: "go-to-past" });
     const runsBox = h("div", { class: "go-to-runs" });
     const calendarBox = h("div", {});
@@ -57,12 +64,8 @@ export function openGoToDay({ classes, schedule, classId, date, scriptsFor }) {
       const daysAway = (r) => (date < r.start ? Date.parse(r.start) - Date.parse(date) : date > r.end ? Date.parse(date) - Date.parse(r.end) : 0);
       const nearest = [...runs].sort((a, b) => daysAway(a) - daysAway(b))[0];
       month = monthOf(!nearest || daysAway(nearest) === 0 ? date : date < nearest.start ? nearest.start : nearest.end);
-      fill(
-        runsBox,
-        runs.length
-          ? runs.map((r) => h("button", { type: "button", class: "small-button num", onclick: () => showMonth(monthOf(r.start)) }, formatRange(r.start, r.end)))
-          : h("p", { class: "muted small" }, "No meetings found this school year. Class schedules are in Setup."),
-      );
+      runAt = runs.indexOf(nearest);
+      drawRuns();
       // Past scripts, newest first (today counts as past).
       const past = runs.flatMap((r) => r.days).filter((d) => d <= today);
       const ready = [...scriptsFor(id, past)].sort(([a], [b]) => b.localeCompare(a));
@@ -96,6 +99,25 @@ export function openGoToDay({ classes, schedule, classId, date, scriptsFor }) {
           : h("p", { class: "muted small" }, "None yet for this class."),
       );
       draw();
+    }
+    // One button per stretch of meetings; the one shown is filled in.
+    function drawRuns() {
+      fill(
+        runsBox,
+        runs.length
+          ? [
+              ...runs.map((r, i) =>
+                h("button", { type: "button", class: "small-button num go-to-run", "aria-pressed": String(i === runAt), onclick: () => showRun(i) }, formatRange(r.start, r.end)),
+              ),
+              runs.length > 1 ? h("span", { class: "muted small" }, keyed("{key:teach-prev-meeting} {key:teach-next-meeting} previous / next")) : null,
+            ]
+          : h("p", { class: "muted small" }, "No meetings found this school year. Class schedules are in Setup."),
+      );
+    }
+    function showRun(i) {
+      runAt = i;
+      drawRuns();
+      showMonth(monthOf(runs[i].start));
     }
     function showMonth(m) {
       month = m;
@@ -134,11 +156,27 @@ export function openGoToDay({ classes, schedule, classId, date, scriptsFor }) {
         h("span", { id: "go-to-class-label", class: "label" }, "Class"),
         classButtons,
         active.size ? h("span", { class: "muted small" }, h("span", { class: "go-to-active-key", "aria-hidden": "true" }, "●"), " meeting now") : null,
+        classes.length > 1 ? h("span", { class: "muted small" }, keyed("{key:teach-prev-class} {key:teach-next-class} previous / next")) : null,
       ),
       h("div", { class: "go-to-top" }, runsBox),
       h("div", { class: "go-to-body" }, calendarBox, pastBox),
       h("div", { class: "dialog-actions" }, cancel),
     );
+    // Teach's arrow keys, as the teacher has set them.
+    dialog.addEventListener("keydown", (event) => {
+      const key = keyName(event);
+      const step = { [keyFor("teach-prev-class")]: ["class", -1], [keyFor("teach-next-class")]: ["class", 1], [keyFor("teach-prev-meeting")]: ["run", -1], [keyFor("teach-next-meeting")]: ["run", 1] }[key];
+      if (!step) return;
+      event.preventDefault();
+      const [what, by] = step;
+      if (what === "class") {
+        const i = classes.findIndex((c) => c.id === id) + by;
+        if (classes[i]) {
+          chooseClass(classes[i].id);
+          classButtons[i].focus();
+        }
+      } else if (runs[runAt + by]) showRun(runAt + by);
+    });
     dialog.addEventListener("close", () => {
       dialog.remove();
       resolve(result);
