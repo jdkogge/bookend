@@ -10,6 +10,8 @@
 //     meets: which days can be chosen (normally teachesOn: not the sub
 //            days that push work later)
 //     words: what the outline, the • and a day without one mean
+//     extra: shown after ‹ › in place of the legend (a window with its
+//            own legend elsewhere, like Teach's Choose date…)
 
 import { h } from "../../ui/dom.js";
 import { addDays, formatRange, formatWithWeekday, isWeekend, weekday } from "../../data/dates.js";
@@ -82,7 +84,7 @@ function monthGrid({ classId, schedule, busy, span, month, meets, words, onPick 
   );
 }
 
-export function classCalendar({ classId, schedule, busy, span = [], month, meets = teachesOn, words = WORDS, onPick, onMonth }) {
+export function classCalendar({ classId, schedule, busy, span = [], month, meets = teachesOn, words = WORDS, extra = null, onPick, onMonth }) {
   const spanSet = new Set(span);
   const opts = { classId, schedule, busy, span: spanSet, meets, words, onPick };
   return h(
@@ -93,6 +95,7 @@ export function classCalendar({ classId, schedule, busy, span = [], month, meets
       { class: "cc-nav" },
       h("button", { type: "button", class: "small-button", "aria-label": "Earlier months", onclick: () => onMonth(addMonths(month, -1)) }, "‹"),
       h("button", { type: "button", class: "small-button", "aria-label": "Later months", onclick: () => onMonth(addMonths(month, 1)) }, "›"),
+      extra ??
       h(
         "span",
         { class: "muted small cc-legend" },

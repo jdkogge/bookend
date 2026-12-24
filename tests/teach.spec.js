@@ -581,7 +581,7 @@ test("In a rotation, the classes meeting now are marked in the other-days box", 
   await rotations(page, { now: "2026-12-12T09:00:00" }); // a Saturday inside 3A's rotation
   await page.getByRole("button", { name: /^Choose date…/ }).click();
   const dialog = page.getByRole("dialog", { name: "Other days and past scripts" });
-  await expect(dialog.locator(".go-to-class.active")).toHaveText(["● 3A, meeting now"]);
+  await expect(dialog.locator(".go-to-class.active")).toHaveText([/●\s*3A, meeting now/]);
   await expect(dialog.getByRole("button", { name: "4B" })).toContainText("○");
   // → picks the next class, as on Teach.
   await page.keyboard.press("ArrowRight");

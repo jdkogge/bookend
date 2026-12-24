@@ -1568,78 +1568,98 @@ textarea {
   color: var(--color-text);
 }
 
-.go-to-top,
-.go-to-runs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-}
-.go-to-top {
-  margin-bottom: var(--space-2);
-}
-.go-to-dialog .dialog-actions {
-  margin-top: var(--space-2);
-}
 .go-to-dialog {
   width: min(58rem, calc(100vw - 2 * var(--space-3)));
 }
-.go-to-top .label {
-  margin: 0;
+/* Three columns on one grid: classes, the calendar, past scripts. */
+.go-to-grid {
+  display: grid;
+  grid-template-columns: 9rem minmax(0, 1fr) 12rem;
+  gap: var(--space-4);
+  align-items: start;
 }
-/* Classes meeting now: accent color, plus ● so it isn't color only.
-   The chosen class is filled in. */
-.go-to-class {
-  color: var(--color-muted);
+/* Every column's first line is the same height, so the columns line up. */
+.go-to-head,
+.go-to-dialog .cc-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  min-height: 1.75rem;
+  margin: 0 0 var(--space-2);
 }
-.go-to-class.active,
-.go-to-active-key {
-  color: var(--color-accent);
-}
-.go-to-class.active {
-  border-color: var(--color-accent);
-}
-.go-to-class[aria-pressed="true"] {
-  border-color: var(--color-text);
-  background: var(--color-text);
-  color: var(--color-bg);
-}
-.go-to-class.active[aria-pressed="true"] {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
+.go-to-runs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin-left: var(--space-2);
 }
 .go-to-run[aria-pressed="true"] {
   border-color: var(--color-text);
   background: var(--color-text);
   color: var(--color-bg);
 }
-.go-to-body {
+.go-to-classes {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: flex-start;
+  flex-direction: column;
+  max-height: 20rem;
+  overflow-y: auto;
 }
-.go-to-past {
-  flex: 1 1 12rem;
-  min-width: 12rem;
+/* A class: ● meeting now (accent), ○ not; the chosen one filled in. */
+.go-to-class {
+  display: flex;
+  gap: var(--space-2);
+  text-align: left;
+  border: var(--border-width) solid transparent;
+  padding: 2px var(--space-2);
+  color: var(--color-muted);
+}
+.go-to-class.active,
+.go-to-active-key {
+  color: var(--color-accent);
+}
+.go-to-class[aria-pressed="true"] {
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+.go-to-class.active[aria-pressed="true"] {
+  background: var(--color-accent);
 }
 .go-to-past-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  max-height: 18rem;
+  max-height: 20rem;
   overflow-y: auto;
 }
 .go-to-past-item {
+  display: block;
+  width: 100%;
   border: 0;
   padding: 2px 0;
   background: transparent;
   color: var(--color-text);
   text-align: left;
-  font-size: var(--font-size-label);
 }
 .go-to-past-item:hover {
   text-decoration: underline;
+}
+/* Legend and keys on the left, Cancel on the right, under a thin line. */
+.go-to-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--color-border);
+}
+.go-to-foot p {
+  margin: 0;
+}
+@media (max-width: 48rem) {
+  .go-to-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .schedule-dialog {
