@@ -538,10 +538,10 @@ async function rotations(page, { later = true, now = "2026-12-19T09:00:00" } = {
   await openPage(page, "teach");
 }
 
-test("The date opens other days: last rotation's classes, past scripts, and days far ahead", async ({ page }) => {
+test("Choose date… opens other days: last rotation's classes, past scripts, and days far ahead", async ({ page }) => {
   await rotations(page);
-  await expect(page.locator(".t-sub")).toContainText("4B");
-  await expect(page.locator(".t-sub")).toContainText("Jan 5");
+  await expect(page.locator(".t-sub").first()).toContainText("4B");
+  await expect(page.locator(".t-sub").first()).toContainText("Jan 5");
 
   // Back: last rotation's class, with its script.
   await page.keyboard.press("Shift+G");
@@ -552,17 +552,17 @@ test("The date opens other days: last rotation's classes, past scripts, and days
   await expect(dialog.getByRole("button", { name: "3A" })).toHaveAttribute("aria-pressed", "true");
   await dialog.getByRole("button", { name: /Dec 17, Glaze day/ }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.locator(".t-sub")).toContainText("3A");
+  await expect(page.locator(".t-sub").first()).toContainText("3A");
   await expect(page.getByRole("heading", { name: "Glazing" })).toBeVisible();
 
-  // Past scripts are listed too; clicking the date opens the box.
-  await page.locator(".t-when").click();
+  // Past scripts are listed too; Choose date… opens the box.
+  await page.getByRole("button", { name: /^Choose date…/ }).click();
   await expect(dialog.getByRole("list", { name: "Past scripts" }).getByRole("button")).toHaveText(["Dec 17 · Glaze day"]);
 
   // Far ahead: April, where a script can be started.
   await dialog.getByRole("button", { name: /^Apr 5/ }).click();
   await dialog.getByRole("button", { name: /Apr 6, No script yet/ }).click();
-  await expect(page.locator(".t-sub")).toContainText("Apr 6");
+  await expect(page.locator(".t-sub").first()).toContainText("Apr 6");
   await page.keyboard.press("Shift+A");
   await page.keyboard.type("Pinch pots");
   await page.keyboard.press("Escape");
@@ -572,12 +572,12 @@ test("The date opens other days: last rotation's classes, past scripts, and days
   await page.keyboard.press("Shift+G");
   await expect(dialog.getByRole("button", { name: /Apr 6, Untitled day, chosen/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator(".t-sub")).toContainText("Apr 6");
+  await expect(page.locator(".t-sub").first()).toContainText("Apr 6");
 });
 
 test("In a rotation, the classes meeting now are marked in the other-days box", async ({ page }) => {
   await rotations(page, { now: "2026-12-12T09:00:00" }); // a Saturday inside 3A's rotation
-  await page.locator(".t-when").click();
+  await page.getByRole("button", { name: /^Choose date…/ }).click();
   const dialog = page.getByRole("dialog", { name: "Other days and past scripts" });
   await expect(dialog.locator(".go-to-class.active")).toHaveText(["● 3A, meeting now"]);
   await expect(dialog.getByRole("button", { name: "4B" })).toContainText("○");
@@ -585,6 +585,6 @@ test("In a rotation, the classes meeting now are marked in the other-days box", 
 
 test("With no class ahead, Teach opens on the last day one met", async ({ page }) => {
   await rotations(page, { later: false });
-  await expect(page.locator(".t-sub")).toContainText("3A");
-  await expect(page.locator(".t-sub")).toContainText("Dec 18");
+  await expect(page.locator(".t-sub").first()).toContainText("3A");
+  await expect(page.locator(".t-sub").first()).toContainText("Dec 18");
 });

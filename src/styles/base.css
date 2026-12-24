@@ -4520,22 +4520,6 @@ select.flag-filter {
 .t-sub {
   margin: 0;
 }
-/* The date line is the way to other days: reads as text, outlined on
-   hover and focus like the title above it. */
-.t-when {
-  font: inherit;
-  border: var(--border-width) solid var(--color-border);
-  background: transparent;
-  color: var(--color-text);
-  padding: 0 var(--space-1);
-  margin-left: calc(-1 * var(--space-1));
-  cursor: pointer;
-  text-align: left;
-}
-.t-when:hover,
-.t-when:focus {
-  border-color: var(--color-border-strong);
-}
 .tl-panel {
   display: flex;
   flex-direction: column;
