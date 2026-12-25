@@ -6156,6 +6156,40 @@ button.plans-stack:focus-visible {
   white-space: nowrap;
 }
 
+/* An empty folder's note beside its blank sheet: easy to spot, pointing
+   at where new classwork goes. */
+.plans-stack-add {
+  position: absolute;
+  left: calc(100% + var(--space-3));
+  top: 2rem;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  width: max-content;
+  max-width: 13rem;
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid var(--color-accent);
+  background: var(--color-bg);
+  color: var(--color-accent);
+  font-size: var(--font-size-small);
+  line-height: 1.35;
+  text-align: left;
+}
+
+.plans-stack-add-arrow {
+  font-size: 1.5em;
+  line-height: 1;
+}
+
+.plans-stack:hover .plans-stack-add {
+  background: var(--color-hover);
+}
+
+.plans-stack:focus-visible .plans-stack-add {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
 .plans-stack:hover .plans-sheet-title,
 .plans-stack:focus-visible .plans-sheet-title,
 .plans-stack:hover .plans-stack-hint,

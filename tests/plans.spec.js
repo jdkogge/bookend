@@ -315,6 +315,28 @@ test("a new folder: type its first classwork and press Enter", async ({ page }) 
   await expect(page.locator(".plans-stack")).toHaveAccessibleName(/Open Untitled folder \(1 classwork\)/);
 });
 
+test("an empty folder's cover points at its blank sheet: Add new classwork to this folder", async ({ page }) => {
+  await seed(page);
+  await card(page, "Printmaking").click();
+  const note = page.locator(".plans-stack-add");
+  await expect(note).toBeVisible();
+  await expect(note).toContainText("Add new classwork to this folder");
+  await noPageOverflow(page);
+  // It sits to the right of the blank sheet, inside the window.
+  const sheet = await page.locator(".plans-sheet.is-blank").boundingBox();
+  const box = await note.boundingBox();
+  expect(box.x).toBeGreaterThan(sheet.x + sheet.width);
+  expect(box.x + box.width).toBeLessThanOrEqual(1093);
+  // Clicking it opens the folder with the keyboard in the new-classwork box.
+  await note.click();
+  await expect(page.locator(".plans-open")).toBeVisible();
+  // A folder with classwork shows its count instead.
+  await page.keyboard.press("Escape");
+  await page.locator(".plans-path .link-button").first().click();
+  await card(page, "Masks").click();
+  await expect(page.locator(".plans-stack-add")).toHaveCount(0);
+});
+
 test("the cover fits a small laptop: two columns, Back in the toolbar", async ({ page }) => {
   await seed(page);
   await card(page, "Fiber art").click();

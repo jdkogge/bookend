@@ -2037,7 +2037,7 @@ function createView(showDetail, setPanels) {
     const stack = h("button", {
       type: "button",
       class: "plans-stack",
-      "aria-label": `Open ${unitName(unit)} (${items.length ? countText(items) : "no classwork yet"})`,
+      "aria-label": items.length ? `Open ${unitName(unit)} (${countText(items)})` : `Add new classwork to ${unitName(unit)} (no classwork yet)`,
       style: `right: -${Math.max(1, n) * STEP + 4}px`,
       // A press opens right away, so it counts even while the sheets are
       // moving (fanning out, or tucking back in). Enter still clicks.
@@ -2060,7 +2060,13 @@ function createView(showDetail, setPanels) {
         ),
       );
     }
-    stack.append(h("span", { class: "plans-stack-hint num", "aria-hidden": "true" }, items.length ? countText(items) : "Open to add classwork"));
+    // An empty folder points at its blank sheet beside it, in plain view,
+    // so it's clear that's where new classwork goes.
+    stack.append(
+      items.length
+        ? h("span", { class: "plans-stack-hint num", "aria-hidden": "true" }, countText(items))
+        : h("span", { class: "plans-stack-add", "aria-hidden": "true" }, h("span", { class: "plans-stack-add-arrow" }, "◂"), h("span", {}, "Add new classwork to this folder ", keyCaps("classwork-add-item"))),
+    );
     // How far each sheet fans out on hover or keyboard focus (CSS does the
     // moving, so a click never makes them jump away from the mouse).
     [...stack.querySelectorAll(".plans-sheet")].reverse().forEach((s, i) => s.style.setProperty("--fan", `translateX(${22 + i * 12}px) rotate(${i + 1}deg)`));
