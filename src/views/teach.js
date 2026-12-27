@@ -55,12 +55,13 @@ import { classLabel } from "../data/classes.js";
 import { unitName, itemName, typeLabel, isQuick } from "../data/classwork.js";
 import { dayEntries, loadCalendarContext, listDayNotes, setDayNote } from "../data/calendar.js";
 import { loadItineraryExtras, classDay, byPeriod } from "../data/itinerary.js";
-import { listClassChecks, findCheck, folderTargetIds } from "../data/class-checks.js";
+import { listClassChecks, findCheck, folderTargetIds, checkDaysOf, mostHands } from "../data/class-checks.js";
 import { words as targetWords } from "../data/target-words.js";
 import { linesOf } from "./parts/checklist.js";
 import { seatMark } from "./parts/class-jobs.js";
 import { classNow } from "./parts/day-view.js";
 import { openClassCheck } from "./parts/class-check.js";
+import { checkMark } from "../ui/check-mark.js";
 import {
   KINDS,
   kindLabel,
@@ -968,7 +969,26 @@ function createView(showDetail, setPanels) {
             ),
           )
         : null,
+      checkLines(c),
     );
+  }
+
+  // Under the heading, when a class check is planned for this folder day or
+  // was taken: what's up, and its button. Two folders running: a line each.
+  function checkLines(c) {
+    const running = c?.units.filter((x) => !x.paused) ?? [];
+    return running.map(({ unit, day }) => {
+      const taken = findCheck(classChecks, c.classId, date, unit.id);
+      if (!taken && !checkDaysOf(unit).includes(day)) return null;
+      const hands = taken ? mostHands(taken) : 0;
+      const text = taken ? `Class check taken · ${hands} ${hands === 1 ? "hand" : "hands"}` : `Class check planned ${date === todayIso() ? "today" : "this day"}`;
+      return h(
+        "p",
+        { class: "t-check small" },
+        h("span", { class: "num" }, checkMark(taken ? "all" : "none"), ` ${text}`, running.length > 1 ? h("span", { class: "muted" }, ` · ${unitName(unit)}`) : null),
+        h("button", { type: "button", class: "small-button", onclick: () => classCheck() }, taken ? "Change class check… " : "Class check… ", keyed("{key:teach-class-check}")),
+      );
+    });
   }
 
   function body(c, script, L, m, ns) {

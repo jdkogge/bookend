@@ -3,6 +3,9 @@
 // into lanes. Do-nows and exit tickets get their own rows below (do-nows,
 // then exit tickets), each check filling its day, so a month of daily
 // checks doesn't crowd the bars.
+// Below those, Class checks: a small circle on each day one is planned or
+// was taken (empty, half or full: no, some or all classes took it).
+// Clicking an empty day there plans one.
 // Classwork with no day yet isn't on the timeline (it waits in the folder).
 //
 // A bar is a button: click selects (Shift/⌘ for several), double-click or
@@ -17,7 +20,9 @@
 //   renderFolderTimeline(box, { items, isSelected, onClick(id, event),
 //     onOpen(id), onMove(id, { startDay, days }), onCopy(id, startDay),
 //     onUnplace(id), offZone: () => element lit while a drop would take
-//     classwork off, labels })
+//     classwork off, labels, checks })
+//     checks: { marks (timelineChecks), selected: day or null, label(mark),
+//       onClick(day), onPlan(day), onMove(from, to), onRemove(day) }
 //   timelineTarget(box): for drags that start elsewhere (the folder's
 //     sheets): { dayAt(x, y), show(day, span, quick, text), hide() }.
 //   ghostDrag(el, pointerdown event, { text, onOver(ev), onDrop(ev), onEnd() })
@@ -25,19 +30,21 @@
 import { h, fill } from "../../ui/dom.js";
 import { typeLabel, isQuick, itemName, unitLength, timelineOrder, onTimeline } from "../../data/classwork.js";
 import { labelsOf } from "../../data/labels.js";
+import { checkState } from "../../data/class-checks.js";
+import { checkMark } from "../../ui/check-mark.js";
 import { labelMarks } from "../../ui/label-mark.js";
 
 const WEEK = 5; // class days in a week, for the week lines
 const quickLetter = (type) => (type === "exit-ticket" ? "E" : "D");
 const quickPrefix = (type) => (type === "exit-ticket" ? "Exit ticket" : "Do-now");
 
-export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, onMove, onCopy, onUnplace, offZone = () => null, labels = [] }) {
+export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, onMove, onCopy, onUnplace, offZone = () => null, labels = [], checks }) {
   if (!items.length) {
     fill(box);
     return;
   }
   const placed = items.filter(onTimeline);
-  const length = Math.max(unitLength(placed), WEEK);
+  const length = Math.max(unitLength(placed), WEEK, ...checks.marks.map((m) => m.day));
   const days = length + 1; // one extra column to drag past the last day
   const cols = `5.5rem repeat(${days}, minmax(1.25rem, 1fr))`;
   const newWeek = (day) => day > 1 && (day - 1) % WEEK === 0;
@@ -133,6 +140,44 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
     );
   };
 
+  // Class checks: always one row, a mark or a faint + (on hover) per day.
+  // The + isn't a Tab stop on every day; the page's shortcut plans one too.
+  const checkRow = () => {
+    const markOn = new Map(checks.marks.map((m) => [m.day, m]));
+    const cell = (day) => {
+      const mark = markOn.get(day);
+      const at = `grid-column: ${day + 1}; grid-row: 1`;
+      if (!mark) {
+        const text = `Plan a class check on day ${day}`;
+        return h("button", { type: "button", class: "ftl-mark is-empty", tabindex: "-1", "aria-label": text, title: text, style: at, onclick: () => checks.onPlan(day) }, "+");
+      }
+      const selected = checks.selected === day;
+      const el = h(
+        "button",
+        {
+          type: "button",
+          class: `ftl-mark${selected ? " is-selected" : ""}`,
+          "data-id": `check-${day}`,
+          "aria-pressed": String(selected),
+          "aria-label": checks.label(mark),
+          title: checks.label(mark),
+          style: at,
+          onclick: () => el.dataset.dragged || checks.onClick(day),
+        },
+        checkMark(checkState(mark)),
+      );
+      dragMark(el, day);
+      return el;
+    };
+    return h(
+      "div",
+      { class: "ftl-quick", "data-type": "class-check", style: `grid-template-columns: ${cols}` },
+      h("span", { class: "ftl-name" }, "Class checks"),
+      Array.from({ length: days }, (_, d) => h("span", { class: `ftl-quick-day${newWeek(d + 1) ? " is-week" : ""}`, style: `grid-column: ${d + 2}; grid-row: 1`, "aria-hidden": "true" })),
+      Array.from({ length }, (_, d) => cell(d + 1)),
+    );
+  };
+
   const weeks = Math.ceil(length / WEEK);
   const grid = h(
     "div",
@@ -154,6 +199,7 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
     track,
     quickRow("do-now", "Do-nows"),
     quickRow("exit-ticket", "Exit tickets"),
+    checkRow(),
   );
   fill(box, grid);
 
@@ -199,6 +245,37 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
         onEnd: () => {
           target.hide();
           offZone()?.classList.remove("is-drop-zone", "is-drop-off");
+        },
+      });
+    });
+  }
+
+  // A class check's mark: onto another day, or off the timeline.
+  function dragMark(el, from) {
+    el.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      const target = timelineTarget(box);
+      let drop = null; // a day, or "off"
+      const lit = (on) => {
+        offZone()?.classList.add("is-drop-zone", "is-drop-check");
+        offZone()?.classList.toggle("is-drop-off", on);
+      };
+      ghostDrag(el, event, {
+        text: "Class check",
+        onOver: (ev) => {
+          const day = target.dayAt(ev.clientX, ev.clientY);
+          drop = day === null ? "off" : Math.min(length, day);
+          lit(day === null);
+          if (day === null) target.hide();
+          else target.show(drop, 1, "class-check", `Day ${drop}`);
+        },
+        onDrop: () => {
+          if (drop === "off") checks.onRemove(from);
+          else if (drop && drop !== from) checks.onMove(from, drop);
+        },
+        onEnd: () => {
+          target.hide();
+          offZone()?.classList.remove("is-drop-zone", "is-drop-off", "is-drop-check");
         },
       });
     });

@@ -104,7 +104,7 @@ import { listBands, gradeText, bandRangeText } from "../data/grade-bands.js";
 import { labelMark, labelMarks, labelKeys, waitForDigit } from "../ui/label-mark.js";
 import { loadSchedule } from "../data/schedule.js";
 import { formatRange, formatWithWeekday, formatShort } from "../data/dates.js";
-import { listClassChecks, checksForFolder, latestOnTarget } from "../data/class-checks.js";
+import { listClassChecks, checksForFolder, latestOnTarget, timelineChecks, checkDaysOf, folderTargetIds } from "../data/class-checks.js";
 import {
   listPlacements,
   savePlacement,
@@ -241,6 +241,7 @@ function createView(showDetail, setPanels) {
   // Multi-select on the timeline and in the left list. One selected
   // timeline item opens its editor; several show a group panel.
   const itemSel = createSelection({ order: () => unitItems.map((i) => i.id), onChange: onTimelineSelection });
+  let checkSel = null; // the class day of the selected class check on the timeline (never with classwork selected)
   let selectAfterLoad = null; // an item just added or copied, to open once it's loaded
   let leftOrder = []; // ids shown in the left list, in order
   const kindOf = new Map(); // id -> "unit" | "item" (for the left list)
@@ -1186,6 +1187,33 @@ function createView(showDetail, setPanels) {
       );
       return;
     }
+    if (unit && level === "open" && checkSel) {
+      const mark = checkOn(checkSel);
+      const list = (label, ids) => (ids.length ? [h("dt", {}, label), h("dd", {}, classNames(ids))] : null);
+      showDetail(
+        h(
+          "div",
+          {},
+          h("h3", { class: "summary-title" }, `Class check · day ${checkSel}`),
+          h("dl", { class: "summary" }, list("Taken in", mark.taken), mark.planned ? list("Not yet in", mark.waiting) : null),
+          h("p", { class: "muted small" }, mark.planned ? "Teach shows it that day, with its button." : "Not planned; taken in Teach."),
+          mark.planned
+            ? h(
+                "div",
+                { class: "button-row group-actions" },
+                mark.taken.length
+                  ? null
+                  : [
+                      h("button", { type: "button", onclick: () => nudge({ start: -1 }) }, "Earlier ", keyCaps(keyFor("classwork-earlier"))),
+                      h("button", { type: "button", onclick: () => nudge({ start: 1 }) }, "Later ", keyCaps(keyFor("classwork-later"))),
+                    ],
+                h("button", { type: "button", onclick: () => removeCheck(checkSel) }, "Take off ", keyCaps(keyFor("classwork-delete-item"))),
+              )
+            : null,
+        ),
+      );
+      return;
+    }
     // The full page has the classwork itself (the right panel is off).
     if (unit && level === "page") {
       showDetail(h("p", { class: "muted" }, "The classwork is open full page."));
@@ -1776,6 +1804,10 @@ function createView(showDetail, setPanels) {
   function zoomOut() {
     if (level === "page" && unit) return goTo({ unitId: unit.id, itemId: item?.id ?? null, level: "open" });
     if (level === "open" && unit && itemSel.size) return itemSel.clear();
+    if (level === "open" && unit && checkSel) {
+      checkSel = null;
+      return onTimelineSelection();
+    }
     if (level === "open" && unit) return goCover(unit.id);
     if (level !== "shelf") return goShelf();
     if (listSel.size) return listSel.clear();
@@ -2287,6 +2319,8 @@ function createView(showDetail, setPanels) {
     const hadFocus = timelineBox.contains(document.activeElement) || sheetsBox?.contains(document.activeElement);
     const focusedId = hadFocus ? document.activeElement.dataset.id : null;
     const items = itemsNow();
+    const marks = checkMarks();
+    if (!marks.some((m) => m.day === checkSel)) checkSel = null;
     renderFolderTimeline(timelineBox, {
       items,
       isSelected: (id) => itemSel.has(id),
@@ -2297,10 +2331,93 @@ function createView(showDetail, setPanels) {
       onUnplace: (id) => unplaceItem(id),
       offZone: () => sheetsBox,
       labels,
+      checks: { marks, selected: checkSel, label: checkWords, onClick: selectCheck, onPlan: planCheck, onMove: moveCheck, onRemove: removeCheck },
     });
     renderSheets(items);
     if (headInfo) headInfo.textContent = `${unit.grade ? gradeText(unit, bands) : "No grade yet"} · ${days(unitLength(items))} · ${items.length ? countText(items) : "no classwork yet"}`;
     if (focusedId) (timelineBox.querySelector(`[data-id="${CSS.escape(focusedId)}"]`) ?? sheetsBox?.querySelector(`[data-id="${CSS.escape(focusedId)}"]`))?.focus({ preventScroll: true });
+  }
+
+  // ── Class checks on the timeline ───────
+  // Planned on class days (unit.checkDays); the marks fill in from the
+  // checks taken in Teach.
+  const checkMarks = () =>
+    timelineChecks(
+      unit,
+      checksForFolder(classChecks, unit, allItems),
+      unitPlacements().map((p) => ({ classId: p.classId, days: unitDates(p, itemsNow(), schedule).days })),
+    );
+  const checkOn = (day) => checkMarks().find((m) => m.day === day);
+  const classNames = (ids) => ids.map((id) => classes.find((c) => c.id === id)?.name).filter(Boolean).join(", ");
+  function checkWords(m) {
+    const state = m.taken.length ? `taken in ${classNames(m.taken)}${m.planned && m.waiting.length ? `; not yet in ${classNames(m.waiting)}` : ""}` : "not taken yet";
+    return `Class check, day ${m.day}: ${m.planned ? "planned" : "not planned"}, ${state}`;
+  }
+
+  function selectCheck(day) {
+    itemSel.only(null, { silent: true });
+    checkSel = day;
+    onTimelineSelection();
+    timelineBox?.querySelector(`[data-id="check-${day}"]`)?.focus({ preventScroll: true });
+  }
+
+  // One Undo step each (after anything still being typed).
+  async function saveCheckDays(checkDays, label) {
+    const [record, autosave] = [unit, unitSave];
+    record.checkDays = [...checkDays].sort((a, b) => a - b);
+    await autosave?.flush();
+    await saveUnit({ ...record }, { label });
+  }
+  // Only on the folder's class days: Teach has no such day past the last one.
+  function canPlanOn(day) {
+    const last = unitLength(itemsNow());
+    if (checkOn(day)) cantDo(`Day ${day} already has a class check.`);
+    else if (day > last) cantDo(`This folder’s classwork ends on day ${last}, so there is no day ${day} to check on yet.`);
+    else return true;
+    return false;
+  }
+
+  function planCheck(day) {
+    if (!canPlanOn(day)) return;
+    saveCheckDays([...checkDaysOf(unit), day], "Plan class check");
+    selectCheck(day);
+    announce(`Class check planned on day ${day}.${folderTargetIds(unit).length ? "" : ` It counts hands on the folder’s ${words().many}: add some under Learning goals ({key:classwork-goals-page}).`}`);
+  }
+
+  // K: on the selected classwork's first day, else the first day without one.
+  function planCheckByKey() {
+    if (!needOpen()) return;
+    const picked = itemSel.list().map(currentOf).find((i) => i && onTimeline(i));
+    if (picked && checkOn(picked.startDay)) {
+      selectCheck(picked.startDay);
+      return announce(`Day ${picked.startDay} already has a class check. {key:classwork-earlier} and {key:classwork-later} move it.`);
+    }
+    if (picked) return planCheck(picked.startDay);
+    if (!itemsNow().some(onTimeline)) return cantDo("Put classwork on the timeline first; class checks go on its days.");
+    const marks = checkMarks();
+    const last = unitLength(itemsNow());
+    for (let day = 1; day <= last; day++) if (!marks.some((m) => m.day === day)) return planCheck(day);
+    return cantDo("Every day of this folder already has a class check.");
+  }
+
+  function moveCheck(from, to) {
+    if (to < 1) return cantDo("Already on day 1.");
+    if (checkOn(from)?.taken.length) return cantDo("Hands were already counted that day, so this check stays where it was taken.");
+    if (!canPlanOn(to)) return;
+    saveCheckDays(checkDaysOf(unit).map((d) => (d === from ? to : d)), "Move class check");
+    selectCheck(to);
+    announce(`Moved the class check to day ${to}.`);
+  }
+
+  // Off the plan. Counts already taken are kept (and keep their mark).
+  function removeCheck(day) {
+    const mark = checkOn(day);
+    if (!mark) return;
+    if (!mark.planned) return cantDo("This check wasn’t planned; its mark shows that hands were counted. Counts can be deleted in Data.");
+    saveCheckDays(checkDaysOf(unit).filter((d) => d !== day), "Take off class check");
+    checkSel = null;
+    onTimelineSelection();
+    announce(mark.taken.length ? "Took the class check off the plan. The counts already taken are kept." : `Took the class check off day ${day}.`);
   }
 
   function renderSheets(items) {
@@ -2633,6 +2750,7 @@ function createView(showDetail, setPanels) {
     builtItemId = unit && level !== "page" ? null : item?.id ?? null;
     builtLevel = level;
     timelineBox = null;
+    checkSel = null;
     sheetsBox = null;
     materialsBox = null;
     headInfo = null;
@@ -2707,6 +2825,7 @@ function createView(showDetail, setPanels) {
   }
 
   function onTimelineSelection() {
+    if (itemSel.size) checkSel = null;
     const ids = itemSel.list();
     const id = ids.length === 1 ? ids[0] : null;
     if (id !== (item?.id ?? null)) openItemEditor(id);
@@ -2952,6 +3071,7 @@ function createView(showDetail, setPanels) {
   function nudge({ start = 0, length = 0 }) {
     const ids = itemSel.list();
     if (!needOpen()) return;
+    if (checkSel) return length ? cantDo("A class check is always on one day.") : moveCheck(checkSel, checkSel + start);
     if (!ids.length) return cantDo("Select classwork on the timeline first (↑ ↓).");
     const records = ids.map((id) => (item?.id === id ? item : unitItems.find((i) => i.id === id))).filter(Boolean);
     if (records.some((r) => !onTimeline(r))) {
@@ -3121,6 +3241,7 @@ function createView(showDetail, setPanels) {
       const toOpen = openId ? unitItems.find((i) => i.id === openId) : null;
       if (toOpen) {
         selectAfterLoad = null;
+        checkSel = null;
         itemSel.only(toOpen.id, { silent: true });
         openItemEditor(toOpen.id);
       } else if (item && !unitItems.some((i) => i.id === item.id)) {
@@ -3193,6 +3314,7 @@ function createView(showDetail, setPanels) {
     nudge,
     moveRow,
     repeatSelected,
+    planCheck: planCheckByKey,
     // ⌫ outside the lists (which handle it themselves): the highlighted
     // classwork on the timeline, wherever the focus is (after a guide
     // closes, the new classwork is highlighted but the focus isn't on it);
@@ -3201,6 +3323,7 @@ function createView(showDetail, setPanels) {
     removeSelected: () => {
       const inRightPanel = Boolean(document.activeElement?.closest("#right-panel-body"));
       if (level === "shelf" && listSel.size && !isUserFolder(currentSource())) return removeListThings(listSel.list());
+      if (unit && level === "open" && checkSel) return removeCheck(checkSel);
       // In an open folder: classwork on the timeline comes off it (it stays
       // in the folder); classwork with no day is deleted, after asking.
       if (unit && itemSel.size) {
@@ -3341,6 +3464,7 @@ export const classworkPage = {
         { ids: ["classwork-earlier", "classwork-later"], text: "Move a day earlier / later (later, on classwork with no day: put it on the first open day)" },
         { ids: ["classwork-row-up", "classwork-row-down"], text: "Move up / down among classwork starting the same day. In a folder’s learning goals: move the objective or target you’re in (or drag it by its ⠿)" },
         { ids: ["classwork-shorter", "classwork-longer"], text: "A day shorter / longer" },
+        { ids: ["classwork-class-check"], text: "Plan a class check on the selected classwork’s first day, or with none selected the first day without one (or click a day in the Class checks row). Selected, it moves and comes off like classwork" },
         { ids: ["classwork-repeat"], text: "Repeat it on the first open day: a separate copy (or drag its sheet onto a day, or Option/Alt-drag its bar)" },
       ],
     },
@@ -3379,6 +3503,7 @@ export const classworkPage = {
     { id: "classwork-longer", key: "Shift+ArrowRight", description: "Make the item a day longer", run: () => view?.nudge({ length: 1 }), toolbar: false },
     { id: "classwork-shorter", key: "Shift+ArrowLeft", description: "Make the item a day shorter", run: () => view?.nudge({ length: -1 }), toolbar: false },
     { id: "classwork-repeat", key: "r", description: "Repeat the selected classwork on the first open day (a separate copy)", run: () => view?.repeatSelected(), toolbar: false },
+    { id: "classwork-class-check", key: "k", label: "Plan class check", description: "Plan a class check on the selected classwork’s first day (none selected: the first day without one)", run: () => view?.planCheck(), toolbar: false },
     { id: "classwork-extend-down", key: "Shift+ArrowDown", description: "Add the next item to the selection", run: () => view?.stepItem(1, true), toolbar: false },
     { id: "classwork-extend-up", key: "Shift+ArrowUp", description: "Add the previous item to the selection", run: () => view?.stepItem(-1, true), toolbar: false },
     { id: "classwork-delete-item", key: "Backspace", description: "Take the selected classwork off the timeline (with no day: delete it), or delete the selected shelf or the folder", run: () => view?.removeSelected(), toolbar: false },

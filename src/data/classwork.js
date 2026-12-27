@@ -18,6 +18,7 @@
 //     Older folders had a one-line `idea` (big idea); withGrasps moves it
 //     into the goal.
 //   vocabulary: the folder's words and what they mean (see vocabulary.js)
+//   checkDays: the class days a class check is planned on (see class-checks.js)
 //   basedOn: for a copy made for another grade, the master unit's id
 //     (see "Masters and copies")
 //

@@ -145,6 +145,40 @@ export function checksForFolder(checks, unit, items) {
   return checks.filter((c) => c.unitId === unit.id || (!c.unitId && inFolder.has(c.itemId)));
 }
 
+// ── Planned checks (the folder's timeline, 2026-12-27) ───────────
+// unit.checkDays: the class days (1 = the folder's first) a class check is
+// planned on. Days, not dates, so a plan moves with the folder's schedule,
+// and each class gets it on its own date. Checks can be taken unplanned too.
+
+export const checkDaysOf = (unit) => unit.checkDays ?? [];
+
+// The Class checks row, a mark per day: [{ day, planned, taken, waiting }],
+// earliest first. taken / waiting: the classes (ids) whose hands were / weren't
+// counted that day. runs: [{ classId, days: [date per class day] }], one per
+// time the folder is scheduled (see unitDates). checks: the folder's.
+export function timelineChecks(unit, checks, runs) {
+  const classIds = [...new Set(runs.map((r) => r.classId))];
+  const takenOn = new Map(); // day → Set(classId)
+  for (const c of checks) {
+    for (const run of runs) {
+      const at = run.classId === c.classId ? run.days.indexOf(c.date) : -1;
+      if (at >= 0) takenOn.set(at + 1, (takenOn.get(at + 1) ?? new Set()).add(c.classId));
+    }
+  }
+  return [...new Set([...checkDaysOf(unit), ...takenOn.keys()])]
+    .sort((a, b) => a - b)
+    .map((day) => {
+      const taken = classIds.filter((id) => takenOn.get(day)?.has(id));
+      return { day, planned: checkDaysOf(unit).includes(day), taken, waiting: classIds.filter((id) => !taken.includes(id)) };
+    });
+}
+
+// Empty, half or full: see ui/check-mark.js.
+export const checkState = (mark) => (!mark.taken.length ? "none" : mark.waiting.length ? "some" : "all");
+
+// The most hands counted for any one target.
+export const mostHands = (check) => Math.max(0, ...check.rows.map(handsIn));
+
 // A folder's hand counts, one column per check date (oldest first):
 //   { dates: ["2026-12-01", …], hands: [27, …],
 //     rows: [{ key, targetId, text, counts: [{ got, almost, notYet } or null, …] }] }

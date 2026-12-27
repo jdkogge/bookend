@@ -4675,6 +4675,17 @@ select.flag-filter {
 .t-sub {
   margin: 0;
 }
+
+/* A planned (or taken) class check, under the heading. */
+.t-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--color-border);
+}
 .tl-panel {
   display: flex;
   flex-direction: column;
@@ -7035,6 +7046,60 @@ button.ftl-check {
   container-type: inline-size;
 }
 
+/* Class checks: just a circle in its day, no box. An empty day shows a
+   faint + when pointed at. */
+button.ftl-mark {
+  z-index: 1;
+  min-width: 0;
+  margin: 0 2px;
+  padding: 0;
+  font-size: var(--font-size-small);
+  line-height: 1;
+  color: var(--color-text);
+  background: none;
+  border: var(--border-width) solid transparent;
+  cursor: grab;
+  touch-action: none;
+}
+
+button.ftl-mark.is-empty {
+  color: var(--color-muted);
+  opacity: 0;
+  cursor: pointer;
+}
+
+button.ftl-mark.is-empty:hover,
+button.ftl-mark.is-empty:focus-visible {
+  opacity: 1;
+}
+
+button.ftl-mark.is-selected {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.ftl-mark.is-dragging {
+  opacity: 0.4;
+}
+
+.check-dot {
+  display: inline-block;
+  width: 0.65rem;
+  height: 0.65rem;
+  border: var(--border-width) solid currentColor;
+  border-radius: 50%;
+  vertical-align: -0.05rem;
+}
+
+.check-dot.is-all {
+  background: currentColor;
+}
+
+/* Half filled: a hard edge down the middle, not a fade. */
+.check-dot.is-some {
+  background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+}
+
 .ftl-kind {
   color: var(--color-muted);
 }
@@ -7115,6 +7180,10 @@ body.is-ghost-dragging {
   background: var(--color-drop);
   border: 2px dashed var(--color-accent);
   pointer-events: none;
+}
+
+.plans-sheets.is-drop-check::after {
+  content: "Drop here to take the class check off the timeline";
 }
 
 .plans-sheets.is-drop-off::after {
