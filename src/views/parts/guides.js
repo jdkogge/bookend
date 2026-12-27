@@ -110,7 +110,8 @@ const row = (id, label, control, hint) =>
 
 
 // A scoring chooser + "Edit rubric…" for one item, used by several steps.
-function scoringRow(item, targetOptions, onChange) {
+// folder: { unit, standards, targets }, shown above the rubric.
+function scoringRow(item, targetOptions, folder, onChange) {
   const box = h("div", { class: "guide-scoring" });
   const covered = () => targetOptions.filter((t) => item.targetIds?.includes(t.id));
   function draw() {
@@ -155,7 +156,7 @@ function scoringRow(item, targetOptions, onChange) {
               type: "button",
               class: "small-button",
               onclick: async () => {
-                const result = await openRubricEditor({ title: `${sc.kind === "rubric" ? "Rubric" : "Scale"}: ${itemName(item)}`, scoring: sc, targetOptions });
+                const result = await openRubricEditor({ title: `${sc.kind === "rubric" ? "Rubric" : "Scale"}: ${itemName(item)}`, scoring: sc, targetOptions, folder });
                 if (!result) return;
                 item.scoring = result;
                 await onChange();
@@ -334,7 +335,7 @@ export async function openUnitEditor(unitId) {
           return;
         }
         box.append(
-          ...(graded.length ? graded : rows.filter((r) => r.id)).map((r) => scoringRow(r, unitTargets, () => saveItem({ ...r }))),
+          ...(graded.length ? graded : rows.filter((r) => r.id)).map((r) => scoringRow(r, unitTargets, { unit, standards, targets }, () => saveItem({ ...r }))),
           h("p", { class: "muted small" }, "Lessons aren’t graded by default; change any item in the Plans tab later."),
         );
       },
@@ -499,7 +500,7 @@ export async function openItemGuide(itemId, { allAtOnce = false } = {}) {
       hint: "Not graded, a quick scale, or a rubric.",
       render(box) {
         const options = unit ? unitTargets : item.targetIds.map((id) => targets.find((t) => t.id === id)).filter(Boolean);
-        box.append(scoringRow(item, options, save));
+        box.append(scoringRow(item, options, { unit, standards, targets }, save));
       },
     },
     ...(unit

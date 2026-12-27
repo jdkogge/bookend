@@ -1365,6 +1365,7 @@ function createView(showDetail, setPanels) {
         title: `${sc.kind === "rubric" ? "Rubric" : "Scale"}: ${itemName(item)}`,
         scoring: sc,
         targetOptions: linkableTargets(),
+        folder: { unit, standards, targets },
       });
       if (!result) return;
       item.scoring = result;

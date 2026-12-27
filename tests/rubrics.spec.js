@@ -155,3 +155,105 @@ test("Shift+E on a folder's cover: every field of the folder at once", async ({ 
   await expect(folder).toBeHidden();
   await expect(page.locator(".plans-path-line")).toHaveText("All folders ▸ Coil vessels");
 });
+
+// Change the seeded folder (or take the classwork out of it), then reload.
+async function changeFolder(page, { grasps = {}, objective = false, targets = true, loose = false }) {
+  await page.evaluate(async (o) => {
+    const c = await import("/src/data/classwork.js");
+    const db = await import("/src/data/db.js");
+    const st = await import("/src/data/standards.js");
+    const [u] = await c.listUnits();
+    const [item] = await c.listAllItems();
+    const targetIds = o.targets ? u.targetIds : [];
+    let standardIds = [];
+    if (o.objective) {
+      await st.saveStandard({ id: "s1", code: "ART.1", text: "Make art.", grades: ["5"] });
+      standardIds = ["s1"];
+    }
+    const objectives = o.objective ? [{ id: "o1", text: "Build a coil pot that stands.", standardIds, targetIds: targetIds.slice(0, 1) }] : [];
+    await c.saveUnit({ ...u, grasps: o.grasps, targetIds, standardIds, objectives });
+    await c.saveItem({ ...item, targetIds: o.targets ? item.targetIds : [], ...(o.loose ? { unitId: null } : {}) });
+    if (o.loose) await db.setSetting("classworkSelection", { unitId: null, itemId: item.id, level: "open" });
+  }, { grasps, objective, targets, loose });
+  await page.reload();
+  // (Classwork not in a folder opens as a full page, without the details panel.)
+  await expect(page.locator("#i-title")).toHaveValue("Build the pot");
+}
+
+test("the rubric window shows the folder's product; its button unfolds GRASPS and goals", async ({ page }) => {
+  await page.setViewportSize({ width: 1093, height: 520 }); // a small laptop at 125%
+  await folderWithItem(page, "project-work");
+  await changeFolder(page, { grasps: { product: "A coil pot with a lid.", goal: "Tell a story." }, objective: true });
+  await details(page).getByRole("button", { name: /Edit rubric/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Rubric: Build the pot" });
+  const product = dialog.getByRole("group", { name: "Product" });
+  await expect(product).toHaveText("A coil pot with a lid.");
+
+  const more = dialog.getByRole("region", { name: "GRASPS and learning goals" });
+  const button = dialog.getByRole("button", { name: /All GRASPS and goals/ });
+  await expect(more).toBeHidden();
+  await button.click();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  for (const text of ["Tell a story.", "ART.1", "Build a coil pot that stands.", "✓ I can roll even coils."]) await expect(more).toContainText(text);
+  await expect(more).toContainText(/not under an objective\s*✓ I can join coils with score and slip\./);
+
+  // It stays in view while the rubric scrolls to its last box.
+  await dialog.getByLabel("I can join coils with score and slip.: Not yet").focus();
+  expect(await dialog.locator(".folder-window-body").evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await expect(product).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole("button", { name: "Done" })).toBeInViewport({ ratio: 1 });
+
+  await button.click();
+  await expect(more).toBeHidden();
+  await page.keyboard.press("Escape"); // nothing to discard: it's only for reading
+  await expect(dialog).toBeHidden();
+});
+
+test("the product strip: not written yet, and left out when there's nothing to show", async ({ page }) => {
+  await folderWithItem(page, "project-work"); // targets, but no GRASPS
+  const dialog = page.getByRole("dialog");
+  const strip = dialog.locator(".product-strip");
+  const edit = page.getByRole("button", { name: /Edit (rubric|scale)…/ }); // not the toolbar’s
+  await edit.click();
+  await expect(dialog.getByRole("group", { name: "Product" })).toHaveText("Not written yet");
+  await page.keyboard.press("Escape");
+
+  // A quick scale
+  await details(page).locator("#i-scoring").selectOption({ label: "Complete / partial / missing" });
+  await edit.click();
+  await expect(dialog).toBeVisible();
+  await expect(strip).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await details(page).locator("#i-scoring").selectOption({ label: "Rubric" });
+  await expect(details(page).getByRole("button", { name: /Edit rubric/ })).toBeVisible();
+
+  // A folder with no GRASPS and no goals, then classwork not in a folder
+  for (const change of [{ targets: false }, { grasps: { product: "A pot." }, loose: true }]) {
+    await changeFolder(page, change);
+    await edit.click();
+    await expect(dialog).toBeVisible();
+    await expect(strip).toHaveCount(0);
+    await page.keyboard.press("Escape");
+  }
+});
+
+test("the product shows in a rubric opened from the big edit windows too", async ({ page }) => {
+  await folderWithItem(page, "project-work");
+  await changeFolder(page, { grasps: { product: "A coil pot with a lid." } });
+  const product = page.getByRole("dialog", { name: "Rubric: Build the pot" }).getByRole("group", { name: "Product" });
+  const openFrom = async (name) => {
+    await page.keyboard.press("Shift+E");
+    const big = page.getByRole("dialog", { name });
+    await big.getByRole("button", { name: /Edit rubric/ }).click();
+    await expect(product).toHaveText("A coil pot with a lid.");
+    await page.keyboard.press("Escape");
+    await expect(product).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(big).toBeHidden();
+  };
+  await openFrom("Edit: Build the pot");
+  await page.keyboard.press("Escape"); // let go of the classwork
+  await page.keyboard.press("Escape"); // open folder → cover
+  await expect(page.locator(".plans-cover")).toBeVisible();
+  await openFrom("Edit: Coil pots");
+});

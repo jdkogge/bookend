@@ -1447,13 +1447,125 @@ textarea {
 }
 
 /* ── Rubric editor ──────────────────────── */
-.rubric-dialog {
+/* Built like the folder's windows (.folder-window): only the middle scrolls,
+   and it starts near the top, so unfolding the strip doesn't move its button. */
+dialog.rubric-dialog.folder-window {
   width: min(78rem, calc(100vw - 2 * var(--space-3)));
+  --window-top: var(--space-4);
+}
+
+.rubric-dialog .folder-window-head,
+.rubric-dialog .folder-window-foot {
+  flex-wrap: wrap;
+  padding-block: var(--space-2);
+}
+
+.rubric-dialog .folder-window-body {
+  padding-block: var(--space-2);
+}
+
+.rubric-dialog .folder-window-body > p {
+  max-width: none;
+  margin-bottom: var(--space-2);
+}
+
+.rubric-dialog .form-message {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.rubric-add,
+.rubric-done {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .rubric-wrap {
   overflow-x: auto;
   margin-bottom: var(--space-3);
+}
+
+/* What students are making, above the rubric (views/parts/product-strip.js) */
+.product-strip {
+  flex: none;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: var(--border-width) solid var(--color-border);
+  font-size: var(--font-size-small);
+}
+
+.product-strip p,
+.product-strip dl,
+.product-strip dd,
+.product-strip .label {
+  margin: 0;
+  max-width: none;
+}
+
+.product-strip .label::before {
+  content: none;
+}
+
+.product-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.product-line .small-button {
+  flex: none;
+}
+
+/* A long product scrolls in its own box, about three lines tall */
+.product-text {
+  flex: 1;
+  min-width: 0;
+  max-height: 4.7em;
+  overflow: auto;
+}
+
+.product-text,
+.product-more dd {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+/* The rest unfolds, but never so tall that it hides the rubric */
+.product-more {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+  gap: var(--space-4);
+  max-height: min(14rem, 24vh);
+  overflow: auto;
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.product-strip dd + dt.label,
+.product-strip .product-goal + .product-goal,
+.product-strip ul + p {
+  margin-top: var(--space-2);
+}
+
+.product-strip ul {
+  margin: 0;
+}
+
+.product-strip li {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* A small laptop: leave the rubric more of the window */
+@media (max-height: 40rem) {
+  .product-text {
+    max-height: 3.1em;
+  }
+  .product-more {
+    max-height: 20vh;
+  }
 }
 
 .rubric-grid {

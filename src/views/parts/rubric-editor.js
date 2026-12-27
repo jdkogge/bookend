@@ -5,18 +5,23 @@
 // linked to learning targets and given a weight.
 // Quick scale: just the levels (number and label).
 //
-//   const result = await openRubricEditor({ title, scoring, targetOptions });
+//   const result = await openRubricEditor({ title, scoring, targetOptions, folder });
 //   // result is the edited scoring, or null if cancelled.
+//
+// folder: { unit, standards, targets }, for the strip that shows a rubric's
+// writer the folder's product (product-strip.js). Only the middle scrolls:
+// the title, the strip and the buttons stay in view.
 
 import { h, fill } from "../../ui/dom.js";
 import { words } from "../../data/target-words.js";
 import { confirmAction } from "../../ui/confirm.js";
 import { openPickDialog } from "../../ui/pick-dialog.js";
+import { productStrip } from "./product-strip.js";
 import { newCriterion, sortLevels, maxScore, checkScoring } from "../../data/rubrics.js";
 
 let count = 0;
 
-export function openRubricEditor({ title, scoring: original, targetOptions = [] }) {
+export function openRubricEditor({ title, scoring: original, targetOptions = [], folder = null }) {
   return new Promise((resolve) => {
     const n = ++count;
     const scoring = structuredClone(original);
@@ -245,25 +250,34 @@ export function openRubricEditor({ title, scoring: original, targetOptions = [] 
     const ok = h("button", { type: "button", class: "button-strong" }, "Done");
     const dialog = h(
       "dialog",
-      { class: "rubric-dialog", "aria-labelledby": `rubric-title-${n}` },
-      h("h2", { id: `rubric-title-${n}` }, title),
-      h(
-        "p",
-        { class: "muted small" },
-        isRubric
-          ? "Levels go across the top, highest first; each has a word and the number it counts as. Each criterion is a row: describe what each level looks like."
-          : "Each level has a word and the number it counts as.",
-      ),
-      grid,
+      { class: "folder-window rubric-dialog", "aria-labelledby": `rubric-title-${n}` },
+      h("div", { class: "folder-window-head" }, h("h2", { id: `rubric-title-${n}` }, title)),
+      isRubric && folder ? productStrip(folder) : null,
       h(
         "div",
-        { class: "button-row" },
-        isRubric ? h("button", { type: "button", onclick: addCriterion }, "+ Add criterion") : null,
-        h("button", { type: "button", onclick: addLevel }, "+ Add level"),
+        { class: "folder-window-body" },
+        h(
+          "p",
+          { class: "muted small" },
+          isRubric
+            ? "Levels go across the top, highest first; each has a word and the number it counts as. Each criterion is a row: describe what each level looks like."
+            : "Each level has a word and the number it counts as.",
+        ),
+        grid,
+        total,
       ),
-      total,
-      error,
-      h("div", { class: "dialog-actions" }, cancel, ok),
+      h(
+        "div",
+        { class: "folder-window-foot" },
+        error,
+        h(
+          "div",
+          { class: "rubric-add" },
+          isRubric ? h("button", { type: "button", onclick: addCriterion }, "+ Add criterion") : null,
+          h("button", { type: "button", onclick: addLevel }, "+ Add level"),
+        ),
+        h("div", { class: "rubric-done" }, cancel, ok),
+      ),
     );
 
     async function askToClose() {
