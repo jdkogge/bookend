@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Class checks on the timeline</title>
+<!--
+  A clickable sketch for review, not app code. Open this file in a browser.
+  Colors, type and the timeline are copied from the app. All names and
+  lessons are made up. Nothing here is saved.
+-->
+<style>
+:root {
+  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --small: 0.875rem; --tiny: 0.75rem;
+  --bg: #f7f5f0; --text: #1a1a1a; --muted: #595752; --border: #b3b0a8; --strong: #6b6964; --accent: #1f4e8c; --hover: #e4e1da;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #141414; --text: #ecebe6; --muted: #a8a6a0; --border: #4a4a48; --strong: #8a8884; --accent: #8fb3e8; --hover: #2a2a29;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 1rem 1.5rem; background: var(--bg); color: var(--text); font-family: var(--font-body); line-height: 1.5; font-variant-numeric: tabular-nums; }
+h1, h2, p { margin: 0; font-weight: normal; }
+h1 { font-size: 1.1rem; } h2 { font-size: 1.4rem; line-height: 1.2; }
+.muted { color: var(--muted); } .small { font-size: var(--small); }
+.label { font-size: var(--tiny); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+kbd { display: inline-block; min-width: 1.6em; padding: 0 0.3em; font: var(--tiny)/1.3 var(--font-body); text-align: center; border: 1px solid var(--strong); }
+button { font: inherit; font-size: var(--small); color: var(--text); background: transparent; border: 1px solid var(--strong); padding: 2px 0.5rem; cursor: pointer; white-space: nowrap; }
+button:hover { background: var(--hover); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px dashed var(--border); }
+section { margin-bottom: 1.5rem; }
+section > .label { margin-bottom: 0.25rem; }
+
+/* The timeline, as in the app */
+.ftl { border: 1px solid var(--border); margin-top: 0.5rem; user-select: none; -webkit-user-select: none; }
+.row { display: grid; grid-template-columns: 5.5rem repeat(11, minmax(1.25rem, 1fr)); grid-auto-rows: 1.4rem; font-size: var(--tiny); line-height: calc(1.4rem - 2px); }
+.row + .row { border-top: 1px solid var(--border); }
+.row.pad { padding: 3px 0; row-gap: 3px; }
+.name { align-self: center; padding: 0 0.25rem; color: var(--muted); white-space: nowrap; }
+.cell { border-left: 1px solid var(--border); text-align: center; color: var(--muted); min-width: 0; grid-row: 1; }
+.cell.wk { border-left-color: var(--strong); }
+.item { grid-row: 1; margin: 0 2px; padding: 0 3px; border: 1px solid var(--strong); background: var(--bg); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; z-index: 1; }
+
+/* Class checks: just a mark in its day, no box. */
+.cc { width: 100%; height: 100%; padding: 0; border: 1px solid transparent; font-size: 0.95rem; line-height: 1; text-align: center; }
+.dot { display: inline-block; width: 0.65rem; height: 0.65rem; border: 1px solid currentColor; border-radius: 50%; vertical-align: -0.05rem; }
+.dot.full { background: currentColor; }
+.dot.half { background: linear-gradient(90deg, currentColor 50%, transparent 50%); }
+.cc.empty { color: var(--muted); opacity: 0; }
+.cc.empty:hover, .cc.empty:focus-visible { opacity: 1; }
+.cc.planned { cursor: grab; }
+.cc.sel { color: var(--accent); border-color: var(--accent); }
+#status { min-height: 1.5rem; margin-top: 0.25rem; }
+
+/* Teach */
+.teach { border: 1px solid var(--border); padding: 0.75rem 1rem; margin-top: 0.5rem; }
+.checkline { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
+.days button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+.days { display: flex; gap: 0.25rem; align-items: center; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<div class="bar small">
+  <span class="label">Mockup</span>
+  <span class="muted">Click an empty day in the Class checks row to plan a check. Click a mark to select it, then</span>
+  <kbd>←</kbd> <kbd>→</kbd> <kbd>⌫</kbd><span class="muted">or drag it.</span>
+  <button id="theme">Light / dark</button>
+</div>
+
+<section>
+  <p class="label">Plans: the open folder</p>
+  <h1>Getting around the city</h1>
+  <div class="ftl" id="ftl"></div>
+  <p class="small muted" id="status" role="status"></p>
+</section>
+
+<section>
+  <p class="label">Teach: the same folder, one class on one day</p>
+  <div class="days small" id="days"></div>
+  <div class="teach">
+    <h2 id="t-title"></h2>
+    <p class="muted small" id="t-sub"></p>
+    <div class="checkline small" id="t-check"></div>
+  </div>
+</section>
+
+<script>
+const DAYS = 10, CLASSES = ["6A", "6B"];
+// day -> planned?, and the classes whose hands were counted that day
+let checks = { 3: { planned: true, taken: ["6A", "6B"] }, 5: { planned: false, taken: ["6A"] }, 6: { planned: true, taken: ["6A"] }, 9: { planned: true, taken: [] } };
+let sel = null, day = 6, cls = "6B", dragFrom = null;
+const $ = (id) => document.getElementById(id);
+const dot = (how) => `<span class="dot ${how}" aria-hidden="true"></span>`; // drawn, so all three are one size
+const mark = (c) => dot(!c.taken.length ? "" : c.taken.length < CLASSES.length ? "half" : "full");
+const words = (d) => {
+  const c = checks[d], left = CLASSES.filter((k) => !c.taken.includes(k));
+  const what = c.planned ? "Class check" : "Class check (not planned)";
+  if (!c.taken.length) return `${what}, day ${d}: planned, not taken yet`;
+  return `${what}, day ${d}: taken in ${c.taken.join(" and ")}${left.length && c.planned ? `, not yet in ${left.join(" and ")}` : ""}`;
+};
+function move(from, to) {
+  if (to < 1 || to > DAYS || from === to) return;
+  if (checks[from].taken.length) return say("Hands were already counted that day, so this check stays where it was taken.");
+  if (checks[to]) return say(`Day ${to} already has a class check.`);
+  checks[to] = checks[from]; delete checks[from]; sel = to; draw(`Moved to day ${to}.`);
+}
+const say = (t) => ($("status").textContent = t);
+const cells = (fn) => Array.from({ length: DAYS + 1 }, (_, i) => `<span class="cell${i === 5 ? " wk" : ""}" data-day="${i + 1}" style="grid-column:${i + 2}">${fn(i + 1)}</span>`).join("");
+const item = (d, n, t) => `<span class="item" style="grid-column:${d + 1} / span ${n}">${t}</span>`;
+function draw(msg) {
+  $("ftl").innerHTML =
+    `<div class="row"><span class="name">Day</span>${cells((d) => (d > DAYS ? "+" : d))}</div>` +
+    `<div class="row pad"><span class="name">Classwork</span>${item(1, 2, "Reading a map")}${item(3, 4, "Neighborhood survey")}${item(7, 4, "Route proposal")}</div>` +
+    `<div class="row pad"><span class="name">Do-nows</span>${cells(() => "")}${item(1, 1, "Warm-up")}${item(4, 1, "Map symbols")}${item(8, 1, "Scale")}</div>` +
+    `<div class="row pad"><span class="name">Exit tickets</span>${cells(() => "")}${item(2, 1, "Directions")}${item(7, 1, "Survey")}</div>` +
+    `<div class="row pad" id="cc"><span class="name">Class checks</span>${cells((d) =>
+      d > DAYS ? "" : checks[d]
+        ? `<button class="cc planned${sel === d ? " sel" : ""}" draggable="true" data-d="${d}" aria-pressed="${sel === d}" aria-label="${words(d)}" title="${words(d)}">${mark(checks[d])}</button>`
+        : `<button class="cc empty" data-d="${d}" aria-label="Plan a class check on day ${d}" title="Plan a class check on day ${d}">+</button>`)}</div>`;
+  $("cc").querySelectorAll(".cc").forEach((b) => {
+    const d = Number(b.dataset.d);
+    b.onclick = () => {
+      if (!checks[d]) { checks[d] = { planned: true, taken: [] }; sel = d; return draw(`Class check planned on day ${d}.`); }
+      sel = d; draw(words(d));
+    };
+    b.ondragstart = (e) => { dragFrom = d; e.dataTransfer.setData("text/plain", String(d)); };
+  });
+  $("cc").querySelectorAll(".cell").forEach((c) => {
+    c.ondragover = c.ondragenter = (e) => e.preventDefault();
+    c.ondrop = (e) => { e.preventDefault(); if (dragFrom) move(dragFrom, Number(c.dataset.day)); dragFrom = null; };
+  });
+  if (sel) $("cc").querySelector(`[data-d="${sel}"]`)?.focus();
+  if (msg !== undefined) say(msg);
+
+  $("days").innerHTML = CLASSES.map((k) => `<button data-k="${k}" aria-pressed="${k === cls}">${k}</button>`).join("") + `<span class="muted">&nbsp;day</span>` +
+    Array.from({ length: DAYS }, (_, i) => `<button data-t="${i + 1}" aria-pressed="${i + 1 === day}">${i + 1}</button>`).join("");
+  $("days").querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { day = Number(b.dataset.t); sel = null; draw(); }));
+  $("days").querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => { cls = b.dataset.k; sel = null; draw(); }));
+  $("t-title").textContent = day <= 2 ? "Reading a map" : day <= 6 ? "Neighborhood survey" : "Route proposal";
+  $("t-sub").textContent = `${cls} · Period 3 · 10:15–11:01 · Getting around the city, day ${day}`;
+  const c = checks[day], done = c?.taken.includes(cls), line = $("t-check");
+  line.hidden = !c || (!c.planned && !done);
+  line.style.display = line.hidden ? "none" : "";
+  line.innerHTML = done
+    ? `<span>${dot("full")} Class check taken · 28 hands</span><button>Change class check…</button>`
+    : `<span>${dot("")} Class check planned today</span><button>Class check… <kbd>K</kbd></button>`;
+  line.querySelector("button").onclick = () => {
+    if (done) return say("(Opens the class check window, as now.)");
+    c.taken.push(cls); sel = null; draw(`${cls} counted hands on day ${day} (the class check window would open here).`);
+  };
+}
+document.addEventListener("keydown", (e) => {
+  if (!sel || !checks[sel]) return;
+  if (e.key === "ArrowRight") move(sel, sel + 1);
+  else if (e.key === "ArrowLeft") move(sel, sel - 1);
+  else if (e.key === "Backspace" || e.key === "Delete") {
+    const c = checks[sel], d = sel;
+    if (!c.planned) return say("This check wasn’t planned. Its counts are deleted in Data, not here.");
+    if (c.taken.length) c.planned = false; else delete checks[d];
+    sel = null; draw(c.taken.length ? "Taken off the plan. The counts already taken are kept." : `Class check taken off day ${d}.`);
+  } else return;
+  e.preventDefault();
+});
+$("theme").onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === "dark" ? "" : "dark"; };
+draw("");
+</script>
+</body>
+</html>
