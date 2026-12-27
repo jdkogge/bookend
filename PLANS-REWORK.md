@@ -26,7 +26,7 @@ it here, commit. (Earlier reworks are finished; see DECISIONS.md.)
   window, like GRASPS and Learning goals; the cover shows just the words.
   Uses: a word wall page to print, a slide, and translations through the
   existing translation boxes.
-- [ ] **V3. Using the vocabulary.** (a) Do-nows and exit tickets: Room to
+- [x] **V3. Using the vocabulary.** (a) Do-nows and exit tickets: Room to
   answer gains Vocabulary: pick 3-5 of the folder's words, and the slip
   prints each with room to answer. One quick score or not graded, as now.
   (b) Assessments: "Add from vocabulary..." builds a matching question from
