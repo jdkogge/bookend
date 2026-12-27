@@ -5742,45 +5742,39 @@ dialog.tour-box {
   height: 0.33in;
   border-bottom: 1px solid #999;
 }
-/* Vocabulary on a slip: a ruled table, each word boxed with its own lines.
-   The word column is as wide as the longest word needs. Plain type, so
-   the words don't look like the question. */
+/* Vocabulary on a slip: a box for each word, which starts its first line.
+   Plain type, so the words don't look like the question. */
 .slips-print .slip-words {
   flex: 1 0 auto;
   display: grid;
-  grid-template-columns: fit-content(2in) minmax(0, 1fr);
   grid-auto-rows: minmax(0.5in, 1fr);
   margin-top: 0.12in;
   border: 1px solid #000;
 }
-.slips-print .slip-word-row {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
+.slips-print .slip-word-box {
+  display: flex;
+  flex-direction: column;
 }
-.slips-print .slip-word-row + .slip-word-row {
+.slips-print .slip-word-box + .slip-word-box {
   border-top: 1px solid #000;
 }
 .slips-print .slip-word {
-  align-self: center;
+  flex: 1 0 0;
+  min-height: min-content;
+  display: flex;
+  align-items: flex-end;
+  white-space: pre-wrap;
   margin: 0;
-  padding: 0.03in 0.12in;
+  padding: 0 0.1in 0.03in;
   font-size: calc(12pt * var(--slip-scale, 1));
   line-height: 1.2;
-  overflow-wrap: break-word;
 }
-.slips-print .slip-word .tr-below {
+.slips-print .slip-word .tr-beside {
   font-style: italic;
 }
-.slips-print .slip-word-lines {
-  display: flex;
-  flex-direction: column;
-  border-left: 1px solid #000;
-}
-.slips-print .slip-word-lines > div {
-  flex: 1;
-}
-.slips-print .slip-word-lines > div + div {
+.slips-print .slip-word-line {
+  flex: 1 1 0;
+  min-height: 0.22in;
   border-top: 1px solid #aaa;
 }
 /* Feedback worksheet: partners, then Glow, Grow and Change sharing the

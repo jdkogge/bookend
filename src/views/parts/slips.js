@@ -164,22 +164,19 @@ const writingLines = () => h("div", { class: "slip-lines", "aria-hidden": "true"
 // Empty paper to sketch, diagram or brainstorm on: the same room, no lines.
 const blankSpace = () => h("div", { class: "slip-lines is-blank", "aria-hidden": "true" });
 
-// Vocabulary: a ruled table, each word in a box with its own lines right
-// beside it. How many lines each gets depends on how many words share the room.
+// Vocabulary: a box for each word. The word starts the first line and
+// students write right after it, so a long word only uses the room it needs;
+// the lines under it run the whole width. How many lines each gets depends
+// on how many words share the room.
 const LINES_EACH = [9, 5, 3, 2, 2]; // for 1, 2, 3, 4 or 5 words
-const wordLines = (list, tr) =>
-  h(
-    "div",
-    { class: "slip-words" },
-    list.map((w) =>
-      h(
-        "div",
-        { class: "slip-word-row" },
-        h("p", { class: "slip-word" }, w.word.trim(), below(tr, tr.of(w, "word"))),
-        h("div", { class: "slip-word-lines", "aria-hidden": "true" }, Array.from({ length: LINES_EACH[list.length - 1] ?? 2 }, () => h("div", {}))),
-      ),
-    ),
-  );
+function wordLines(list, tr) {
+  const more = (LINES_EACH[list.length - 1] ?? 2) - 1;
+  const word = (w) => {
+    const other = tr.of(w, "word");
+    return h("p", { class: "slip-word" }, w.word.trim(), other ? [" / ", h("span", { class: "tr-beside", lang: tr.code?.startsWith("x-") ? null : tr.code, dir: "auto" }, other)] : null);
+  };
+  return h("div", { class: "slip-words" }, list.map((w) => h("div", { class: "slip-word-box" }, word(w), Array.from({ length: more }, () => h("div", { class: "slip-word-line", "aria-hidden": "true" })))));
+}
 
 // A Feedback worksheet: partners, then Glow, Grow and Change to write in.
 function feedbackSlip(s, tr) {
