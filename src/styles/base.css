@@ -6409,11 +6409,39 @@ dialog.u-grasps-window {
   align-items: center;
 }
 
-.vocab-row .note-delete {
+/* Two different ×: at the end of the row, it deletes the word */
+.vocab-delete .note-delete {
   position: static;
 }
 
-.vocab-row:is(:hover, :focus-within) .note-delete,
+.vocab-row:is(:hover, :focus-within) .vocab-delete .note-delete {
+  opacity: 1;
+}
+
+/* On the picture's corner, in a small box, it deletes only the picture.
+   It shows when you point at the picture, not anywhere on the row. */
+.vocab-picture {
+  position: relative;
+  justify-self: start;
+}
+
+.vocab-picture .note-delete {
+  top: -0.35rem;
+  right: -0.35rem;
+  min-height: 0;
+  padding: 1px 5px 2px;
+  border: var(--border-width) solid var(--color-border-strong);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: var(--font-size-small);
+}
+
+.vocab-picture .note-delete:hover {
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+
+.vocab-picture:is(:hover, :focus-within) .note-delete,
 .vocab-row .note-delete:focus-visible {
   opacity: 1;
 }
