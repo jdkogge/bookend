@@ -80,11 +80,11 @@ test("renumbering a level keeps its descriptions; duplicate numbers are refused"
   await expect(dialog.getByRole("alert")).toHaveText("Two levels have the same number. Each level needs its own.");
 });
 
-test("quick scales: switch to complete/partial/missing and rename a level", async ({ page }) => {
+test("quick scales: switch to complete/partial/not yet and rename a level", async ({ page }) => {
   await folderWithItem(page, "do-now");
   const scoring = details(page).locator("#i-scoring");
-  await scoring.selectOption({ label: "Complete / partial / missing" });
-  await expect(details(page)).toContainText("2 Complete · 1 Partial · 0 Missing");
+  await scoring.selectOption({ label: "Complete / partial / not yet" });
+  await expect(details(page)).toContainText("2 Complete · 1 Partial · 0 Not yet");
   await details(page).getByRole("button", { name: /Edit scale/ }).click();
   const dialog = page.getByRole("dialog", { name: "Scale: Build the pot" });
   await dialog.getByLabel("Level 3 label").fill("Not turned in");
@@ -219,7 +219,7 @@ test("the product strip: not written yet, and left out when there's nothing to s
   await page.keyboard.press("Escape");
 
   // A quick scale
-  await details(page).locator("#i-scoring").selectOption({ label: "Complete / partial / missing" });
+  await details(page).locator("#i-scoring").selectOption({ label: "Complete / partial / not yet" });
   await edit.click();
   await expect(dialog).toBeVisible();
   await expect(strip).toHaveCount(0);

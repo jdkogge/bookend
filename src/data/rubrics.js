@@ -30,11 +30,12 @@ export const QUICK_PRESETS = [
   { id: "range", label: "Simple range" },
   {
     id: "cpm",
-    label: "Complete / partial / missing",
+    label: "Complete / partial / not yet",
     levels: [
       { value: 2, label: "Complete" },
       { value: 1, label: "Partial" },
-      { value: 0, label: "Missing" },
+      // Not "Missing": that is the student mark for work never turned in.
+      { value: 0, label: "Not yet" },
     ],
   },
 ];
