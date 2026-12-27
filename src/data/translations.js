@@ -45,6 +45,17 @@ export function unitRows(unit, targets) {
   ]);
 }
 
+// A folder's vocabulary. Kept apart from unitRows, so its words don't count
+// as missing when printing learning goals or making slides of the day.
+export function vocabularyRows(unit) {
+  return written(
+    (unit.vocabulary ?? []).flatMap((w) => {
+      const at = [["vocabulary", w.id]];
+      return [row("Word", "units", unit, "word", at, w), row("What it means", "units", unit, "meaning", at, w)];
+    }),
+  );
+}
+
 // From a piece of classwork: its title, question and the targets it covers.
 export function itemRows(item, targets) {
   return written([

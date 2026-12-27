@@ -11,13 +11,14 @@ import { keyFor, keyName } from "../../ui/keyboard.js";
 import { undoNow, redoNow } from "../../ui/undo-buttons.js";
 import { confirmAction } from "../../ui/confirm.js";
 import { getAll, setSetting } from "../../data/db.js";
-import { scanUsage, scanLimitBytes, otherDataBytes, browserEstimate, questionImages, trashSizes } from "../../data/storage-use.js";
+import { scanUsage, scanLimitBytes, otherDataBytes, browserEstimate, questionImages, wordImages, trashSizes } from "../../data/storage-use.js";
 import { removeQuestionImage, kindLabel } from "../../data/questions.js";
 import { restoreFromTrash, deleteForGood, daysLeft, TRASH_DAYS } from "../../data/trash.js";
 import { announce } from "../../ui/toolbar.js";
 import { removeScan, removeScans, formatSize } from "../../data/scans.js";
 import { taskKey } from "../../data/scores.js";
-import { itemName } from "../../data/classwork.js";
+import { itemName, unitName } from "../../data/classwork.js";
+import { removeWordImage } from "../../data/vocabulary.js";
 import { classLabel } from "../../data/classes.js";
 import { goTo } from "../../ui/navigate.js";
 
@@ -63,6 +64,7 @@ export function openManageStorage() {
   const totals = h("div", {});
   const scansPart = h("div", {});
   const imagesPart = h("section", { "aria-labelledby": "storage-images-heading" });
+  const wordsPart = h("section", { "aria-labelledby": "storage-words-heading" });
   const trashPart = h("section", { "aria-labelledby": "storage-trash-heading" });
   const done = h("button", { type: "button", class: "button-strong", onclick: () => dialog.close() }, "Done");
   const dialog = h(
@@ -77,13 +79,14 @@ export function openManageStorage() {
     totals,
     h("section", { "aria-labelledby": "storage-scans-heading" }, h("h3", { class: "label", id: "storage-scans-heading" }, "Scans kept in the app"), scansPart),
     imagesPart,
+    wordsPart,
     trashPart,
     h("div", { class: "dialog-actions" }, done),
   );
   openNow = dialog;
 
   async function refresh() {
-    const [usage, limit, other, estimate, items, classes, images, trash] = await Promise.all([
+    const [usage, limit, other, estimate, items, classes, images, wordPictures, trash] = await Promise.all([
       scanUsage(),
       scanLimitBytes(),
       otherDataBytes(),
@@ -91,10 +94,12 @@ export function openManageStorage() {
       getAll("assignments"),
       getAll("classes"),
       questionImages(),
+      wordImages(),
       trashSizes(),
     ]);
     if (!dialog.isConnected) return;
     drawImages(images);
+    drawWords(wordPictures);
     drawTrash(trash);
     const nameOf = (scan) => {
       const item = items.find((i) => i.id === scan.itemId);
@@ -281,6 +286,43 @@ export function openManageStorage() {
                   "Remove…",
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Pictures on folders' vocabulary, largest first.
+  function drawWords(images) {
+    wordsPart.hidden = !images.length;
+    if (!images.length) return fill(wordsPart);
+    const nameOf = ({ unit, word }) => `${unitName(unit)} · ${word.word.trim() || "no word yet"}`;
+    const remove = async (x) => {
+      const ok = await confirmAction({
+        title: "Remove this image?",
+        message: [`${nameOf(x)} (${formatSize(x.bytes)}) no longer shows on its word wall or slides.`, "Undo brings it back."],
+        confirmLabel: "Remove image",
+      });
+      if (ok) await removeWordImage(x.unit.id, x.word.id);
+    };
+    fill(
+      wordsPart,
+      h("h3", { class: "label", id: "storage-words-heading" }, "Vocabulary images"),
+      h(
+        "table",
+        { class: "data-table storage-table", "aria-label": "Vocabulary images, largest first" },
+        h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "Folder · word"), h("th", { scope: "col", class: "num" }, "Size"), h("th", { scope: "col" }, h("span", { class: "visually-hidden" }, "Actions")))),
+        h(
+          "tbody",
+          {},
+          images.map((x) =>
+            h(
+              "tr",
+              {},
+              h("td", {}, nameOf(x)),
+              h("td", { class: "num" }, formatSize(x.bytes)),
+              h("td", { class: "storage-actions" }, h("button", { type: "button", class: "small-button", "aria-label": `Remove the image from ${nameOf(x)}`, onclick: () => remove(x) }, "Remove…")),
             ),
           ),
         ),

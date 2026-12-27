@@ -18,6 +18,7 @@ export const PRINT_WORDS = [
   "Tick each box when you can do it.",
   "Agenda", "The week ahead",
   "points", "Choose all that apply.", "True", "False", "Word bank",
+  "Vocabulary",
 ];
 
 const READY = {
@@ -33,6 +34,7 @@ const READY = {
     "Agenda": "Plan del día", "The week ahead": "La próxima semana",
     "points": "puntos", "Choose all that apply.": "Elige todas las que correspondan.",
     "True": "Verdadero", "False": "Falso", "Word bank": "Banco de palabras",
+    "Vocabulary": "Vocabulario",
   },
 };
 

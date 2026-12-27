@@ -40,8 +40,12 @@ export async function scanUsage() {
 // each one's bytes on the question itself).
 const imageBytes = (item) => (item.questions ?? []).reduce((n, q) => n + (q.image?.bytes?.byteLength ?? 0), 0);
 
+// Pictures on a folder's vocabulary (kept on each word).
+const wordImageBytes = (unit) => (unit.vocabulary ?? []).reduce((n, w) => n + (w.image?.bytes?.byteLength ?? 0), 0);
+const picturesIn = (store, record) => (store === "assignments" ? imageBytes(record) : store === "units" ? wordImageBytes(record) : 0);
+
 // Everything else (classes, plans, grades...), roughly: its size as text,
-// plus question pictures (which don't count as text). Scans in Recently
+// plus question and vocabulary pictures (which don't count as text). Scans in Recently
 // deleted are counted with the scans instead.
 export async function otherDataBytes() {
   let bytes = 0;
@@ -49,8 +53,8 @@ export async function otherDataBytes() {
     if (store === "scanFiles") continue;
     const records = await getAll(store);
     bytes += JSON.stringify(records).length;
-    if (store === "assignments") bytes += records.reduce((n, item) => n + imageBytes(item), 0);
-    if (store === "trash") bytes += records.reduce((n, e) => n + e.records.filter((x) => x.store === "assignments").reduce((m, x) => m + imageBytes(x.record), 0), 0);
+    bytes += records.reduce((n, record) => n + picturesIn(store, record), 0);
+    if (store === "trash") bytes += records.reduce((n, e) => n + e.records.reduce((m, x) => m + picturesIn(x.store, x.record), 0), 0);
   }
   return bytes;
 }
@@ -64,6 +68,13 @@ export async function questionImages() {
     .sort((a, b) => b.bytes - a.bytes);
 }
 
+// Vocabulary pictures, largest first: [{ unit, word, bytes }]
+export async function wordImages() {
+  return (await getAll("units"))
+    .flatMap((unit) => (unit.vocabulary ?? []).filter((word) => word.image).map((word) => ({ unit, word, bytes: word.image.bytes?.byteLength ?? 0 })))
+    .sort((a, b) => b.bytes - a.bytes);
+}
+
 // Recently deleted, largest first, each with about how much it takes:
 // [{ entry, bytes }]
 export async function trashSizes() {
@@ -73,7 +84,7 @@ export async function trashSizes() {
       entry,
       bytes:
         JSON.stringify(entry.records).length +
-        entry.records.reduce((n, { store, record }) => n + (store === "scans" ? kept(record) : store === "assignments" ? imageBytes(record) : 0), 0),
+        entry.records.reduce((n, { store, record }) => n + (store === "scans" ? kept(record) : picturesIn(store, record)), 0),
     }))
     .sort((a, b) => b.bytes - a.bytes);
 }

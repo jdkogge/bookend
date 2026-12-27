@@ -17,6 +17,7 @@
 //     optional GRASPS plan opened from the folder's cover (2026-12-13).
 //     Older folders had a one-line `idea` (big idea); withGrasps moves it
 //     into the goal.
+//   vocabulary: the folder's words and what they mean (see vocabulary.js)
 //   basedOn: for a copy made for another grade, the master unit's id
 //     (see "Masters and copies")
 //

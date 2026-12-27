@@ -6120,7 +6120,7 @@ button.cover-text:hover {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
   gap: var(--space-5);
-  min-height: 19rem; /* a blank folder still looks like a folder */
+  min-height: 14rem; /* a blank folder still looks like a folder */
   align-content: start;
   margin: var(--space-3) 0;
   padding: var(--space-3) 0;
@@ -6230,6 +6230,11 @@ dialog.u-grasps-window {
   border-top: var(--border-width) solid var(--color-border);
 }
 
+.folder-window-foot button {
+  flex: none;
+  white-space: nowrap;
+}
+
 .folder-window-body {
   overflow: auto;
   padding: var(--space-3) var(--space-4) var(--space-4);
@@ -6321,6 +6326,259 @@ dialog.u-grasps-window {
   height: 100% !important;
   field-sizing: fixed;
   opacity: 0;
+}
+
+/* ── Vocabulary (views/parts/vocabulary-window.js, vocabulary-print.js) ── */
+/* On the cover: a strip under GRASPS and Learning goals, just the words */
+.cover-words {
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: var(--border-width) solid var(--color-border);
+  font-size: var(--font-size-small);
+}
+
+.vocab-head,
+.vocab-row {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr) 5.5rem 1.5rem;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-1) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.vocab-head {
+  margin: 0;
+}
+
+.vocab-head::before {
+  content: none;
+}
+
+.vocab-head span:not(:last-child) {
+  padding-left: var(--space-2);
+}
+
+.vocab-row:last-child {
+  border-bottom: 0;
+}
+
+/* Reads as text until you click in it */
+.vocab-row textarea {
+  width: 100%;
+  padding: 2px var(--space-2);
+  border-color: transparent;
+  background: none;
+}
+
+.vocab-row textarea:is(:hover, :focus) {
+  border-color: var(--color-border-strong);
+}
+
+.vocab-row .vocab-word {
+  font-weight: 600;
+}
+
+.vocab-row .vocab-word::placeholder {
+  font-weight: normal;
+}
+
+.vocab-row.drop-target {
+  outline: 2px dashed var(--color-accent);
+}
+
+.vocab-add-image,
+.vocab-thumb {
+  border-color: transparent;
+  background: none;
+}
+
+.vocab-add-image {
+  padding: 2px 0;
+  white-space: nowrap;
+}
+
+.vocab-row.is-blank .vocab-add-image:not(:focus-visible),
+.vocab-row.is-blank .vocab-delete {
+  opacity: 0;
+}
+
+.vocab-picture,
+.vocab-delete {
+  display: flex;
+  align-items: center;
+}
+
+.vocab-row .note-delete {
+  position: static;
+}
+
+.vocab-row:is(:hover, :focus-within) .note-delete,
+.vocab-row .note-delete:focus-visible {
+  opacity: 1;
+}
+
+.vocab-thumb {
+  padding: 0;
+  min-height: 0;
+}
+
+.vocab-thumb img {
+  display: block;
+  width: 4rem;
+  height: 2.75rem;
+  object-fit: contain;
+}
+
+/* Print or slide: choices on the left, what comes out on the right */
+dialog.vocab-print-window {
+  width: min(66rem, calc(100vw - 2 * var(--space-3)));
+  --window-top: var(--space-3);
+}
+
+.vocab-print-window .folder-window-body {
+  display: grid;
+  grid-template-columns: 14rem minmax(0, 1fr);
+  padding: 0;
+  overflow: hidden;
+  height: 40rem;
+  min-height: 0;
+}
+
+.vocab-choices {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  overflow: auto;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  font-size: var(--font-size-small);
+}
+
+.vocab-choices .form-row {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+
+.vocab-choices .form-row[hidden] {
+  display: none;
+}
+
+.vocab-choices .form-row p:empty {
+  display: none;
+}
+
+.vocab-choices select {
+  width: 100%;
+}
+
+.vocab-choices fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.vocab-choices fieldset label {
+  display: block;
+}
+
+.vocab-preview {
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+  justify-items: center;
+  overflow: auto;
+  padding: var(--space-3);
+  background: var(--color-surround);
+}
+
+.vocab-preview.is-slides {
+  background: none;
+  border-left: var(--border-width) solid var(--color-border);
+}
+
+.vocab-preview .slide-card {
+  width: min(100%, 40rem);
+}
+
+/* A letter page, sideways, shown at a little over half its size */
+.vocab-paper {
+  --scale: 0.58;
+  width: calc(11in * var(--scale));
+  height: calc(8.5in * var(--scale));
+  overflow: hidden;
+  background: #fff;
+  color: #000;
+}
+
+.vocab-paper-inside {
+  width: 11in;
+  height: 8.5in;
+  box-sizing: border-box;
+  padding: 0.4in;
+  transform: scale(var(--scale));
+  transform-origin: 0 0;
+}
+
+/* The word wall itself. The type size is set on the page (as large as
+   fits); the word is 1em. A little shorter than the 7.7in left after
+   margins, so it never spills onto a blank page. */
+.wall-page {
+  width: 10.1in;
+  height: 7.4in;
+  display: grid;
+  box-sizing: border-box;
+  border: 1px dashed #777;
+  line-height: 1.15;
+}
+
+.wall-2 { grid-template-rows: 1fr 1fr; }
+.wall-4 { grid-template: 1fr 1fr / 1fr 1fr; }
+.wall-2 .wall-card:nth-child(2),
+.wall-4 .wall-card:nth-child(n + 3) { border-top: 1px dashed #777; }
+.wall-4 .wall-card:nth-child(even) { border-left: 1px dashed #777; }
+
+.wall-card {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  box-sizing: border-box;
+  display: grid;
+  align-content: center;
+  border: 0 solid transparent;
+  overflow: hidden;
+}
+
+.wall-inside {
+  min-width: 0;
+  padding: 0.2in 0.3in;
+  text-align: center;
+}
+
+.wall-inside img {
+  display: block;
+  width: 100%;
+  height: 1.6in;
+  margin-bottom: 0.1in;
+  object-fit: contain;
+}
+
+.wall-1 .wall-inside img { height: 3.6in; }
+
+.wall-inside p { margin: 0; }
+.wall-word { font-weight: bold; }
+.wall-word .tr-below { font-weight: normal; font-size: 0.6em; }
+.wall-meaning { margin-top: 0.3em !important; font-size: 0.52em; line-height: 1.2; }
+.wall-meaning .tr-below { font-size: 0.85em; }
+
+@media print {
+  .wall-print .wall-page {
+    break-after: page;
+    break-inside: avoid;
+  }
+  .wall-print .wall-page:last-child {
+    break-after: auto;
+  }
 }
 
 .cover-list {

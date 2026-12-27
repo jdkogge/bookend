@@ -1,4 +1,5 @@
-// The two windows opened from a folder's cover: GRASPS and Learning goals
+// The windows opened from a folder's cover: GRASPS and Learning goals (and
+// Vocabulary, in vocabulary-window.js, which is built with openWindow here)
 // (Jesse, 2026-12-26; mockups/folder-cover.html). The cover is a summary to
 // read; the writing happens here. Both look the same: the name on top, the
 // boxes, then a message line and Done. Everything saves as it's typed.
@@ -23,10 +24,11 @@ import { cantDo } from "../../ui/toolbar.js";
 import { GRASPS } from "../../data/classwork.js";
 
 // keyId: the shortcut that opens (and closes) it. onKey(name): other keys,
-// when not typing. afterOpen(): puts the keyboard somewhere.
-function openWindow({ id, title, name, buttons = null, body, keyId, onKey = null, afterOpen, beforeClose, control, reload }) {
+// when not typing. afterOpen(): puts the keyboard somewhere. hint: the
+// bottom line until there's a message.
+export function openWindow({ id, title, name, hint = "Saves as you type", buttons = null, body, keyId, onKey = null, afterOpen, beforeClose, control, reload }) {
   return new Promise((resolve) => {
-    const message = h("span", { class: "muted small", role: "status" }, "Saves as you type");
+    const message = h("span", { class: "muted small", role: "status" }, hint);
     // Messages ("Already the first…") usually show in the toolbar, which is
     // behind the window: show them here too.
     const onAnnounce = (e) => fill(message, keyed(e.detail));

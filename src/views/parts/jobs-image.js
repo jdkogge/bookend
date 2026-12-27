@@ -190,6 +190,7 @@ const inOrder = (c) => inShowOrder(c.jobs);
 // A blank slide with the heading: the title big on the left, the class
 // and the day on the right, and a rule. Returns { canvas, ctx, top }, top
 // being where the slide's content starts.
+// c and date: null for a slide that isn't about one class's day.
 // sub: the title in another language, small under it (or null).
 export function startSlide(title, c, date, sub = null) {
   const canvas = document.createElement("canvas");
@@ -216,13 +217,13 @@ export function startSlide(title, c, date, sub = null) {
   }
   const titleEnd = PAD + titleWidth + 60;
   ctx.textAlign = "right";
-  const name = c.klass ? classLabel(c.klass) : "";
+  const name = c?.klass ? classLabel(c.klass) : "";
   const side = fit(ctx, { max: 60, min: 28, weight: "bold", width: W - PAD - titleEnd, height: 70, lines: () => [name] });
   ctx.font = `bold ${side.size}px ${family}`;
   ctx.fillText(side.lines[0] ?? "", W - PAD, PAD + 44);
   ctx.fillStyle = MUTED;
   ctx.font = `40px ${family}`;
-  ctx.fillText(formatWithWeekday(date), W - PAD, PAD + 100);
+  if (date) ctx.fillText(formatWithWeekday(date), W - PAD, PAD + 100);
   ctx.textAlign = "left";
   ctx.fillStyle = INK;
   ctx.fillRect(PAD, PAD + 136, W - PAD * 2, 4);

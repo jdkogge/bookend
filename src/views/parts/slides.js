@@ -49,7 +49,7 @@ const textLines = (ctx, text, width) => (Array.isArray(text) ? text.flatMap((t) 
 
 // A translation's lines. Chinese, Japanese, Thai and Burmese are written
 // without spaces, so the browser finds the words to break between.
-function trLines(ctx, text, width, code) {
+export function trLines(ctx, text, width, code) {
   if (Array.isArray(text)) return text.flatMap((t) => trLines(ctx, t, width, code));
   if (!/^(zh|ja|th|my)/.test(code) || !Intl.Segmenter) return wrap(ctx, text, width);
   const lines = [""];
@@ -61,8 +61,8 @@ function trLines(ctx, text, width, code) {
   }
   return lines;
 }
-const isRtl = (code) => /^(ar|fa|ur|ps)/.test(code ?? "");
-const SMALLER = 0.75; // a translation's size next to the English above it
+export const isRtl = (code) => /^(ar|fa|ur|ps)/.test(code ?? "");
+export const SMALLER = 0.75; // a translation's size next to the English above it
 
 // Lay out rows of { lead, text, tr } at a size: the leads (bold) in a column
 // on the left, the text beside them, its translation (tr) under it. null if they don't fit the height.
@@ -216,6 +216,60 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// One slide in a list: its preview with Copy and Save. s: { title, canvas,
+// alt } (its blob is added). status: where messages go.
+export function slideCard(s, { fileName, status }) {
+  s.blob = toBlob(s.canvas);
+  const canCopy = typeof ClipboardItem !== "undefined" && navigator.clipboard?.write;
+  const copy = canCopy
+    ? h(
+        "button",
+        {
+          type: "button",
+          class: "small-button",
+          onclick: async () => {
+            try {
+              // Safari wants the write to start right away, with the picture still coming.
+              await navigator.clipboard.write([new ClipboardItem({ "image/png": s.blob })]);
+              status.textContent = `Copied the ${s.title.toLowerCase()} slide. Paste it into your deck.`;
+            } catch {
+              status.textContent = "This browser didn’t allow copying the picture. Use Save instead.";
+            }
+          },
+        },
+        "Copy",
+      )
+    : null;
+  const save = h(
+    "button",
+    {
+      type: "button",
+      class: "small-button",
+      onclick: async () => {
+        download(await s.blob, fileName);
+        status.textContent = `Saved ${fileName} to your downloads.`;
+      },
+    },
+    "Save",
+  );
+  return h(
+    "section",
+    { class: "slide-card", "aria-label": s.title },
+    h("h3", { class: "label" }, s.title),
+    h("img", { src: s.canvas.toDataURL("image/png"), alt: s.alt, width: 640, height: 360 }),
+    h("div", { class: "slide-actions" }, copy, save),
+  );
+}
+
+// Save several slides from a list of cards. nameOf(slide): its file name.
+export async function saveSlides(slides, nameOf, status) {
+  for (const s of slides) {
+    download(await s.blob, nameOf(s));
+    await new Promise((r) => setTimeout(r, 300)); // browsers drop downloads that come too close together
+  }
+  status.textContent = `Saved ${slides.length} ${slides.length === 1 ? "slide" : "slides"} to your downloads.`;
+}
+
 // The dialog: pick a class, see its slides, copy or save each (or Save all).
 // classDays: the day's classes (at least one). kinds: slide ids, in order.
 // weekFor(c): the class's week ahead, [{ date, day }].
@@ -226,7 +280,6 @@ export async function openSlides(date, classDays, kinds, { extras, weekFor, agen
   let slides = [];
   const list = h("div", { class: "slides-list" });
   const status = h("p", { class: "muted small", role: "status" });
-  const canCopy = typeof ClipboardItem !== "undefined" && navigator.clipboard?.write;
   const ordered = SLIDES.map((s) => s.id).filter((id) => kinds.includes(id));
 
   function draw() {
@@ -237,45 +290,7 @@ export async function openSlides(date, classDays, kinds, { extras, weekFor, agen
       list,
       slides.map((s) => {
         if (s.empty) return h("section", { class: "slide-card", "aria-label": s.title }, h("h3", { class: "label" }, s.title), h("p", { class: "muted small" }, s.empty));
-        s.blob = toBlob(s.canvas);
-        const copy = canCopy
-          ? h(
-              "button",
-              {
-                type: "button",
-                class: "small-button",
-                onclick: async () => {
-                  try {
-                    // Safari wants the write to start right away, with the picture still coming.
-                    await navigator.clipboard.write([new ClipboardItem({ "image/png": s.blob })]);
-                    status.textContent = `Copied the ${s.title.toLowerCase()} slide. Paste it into your deck.`;
-                  } catch {
-                    status.textContent = "This browser didn’t allow copying the picture. Use Save instead.";
-                  }
-                },
-              },
-              "Copy",
-            )
-          : null;
-        const save = h(
-          "button",
-          {
-            type: "button",
-            class: "small-button",
-            onclick: async () => {
-              download(await s.blob, fileName(s.title, current, date));
-              status.textContent = `Saved ${fileName(s.title, current, date)} to your downloads.`;
-            },
-          },
-          "Save",
-        );
-        return h(
-          "section",
-          { class: "slide-card", "aria-label": s.title },
-          h("h3", { class: "label" }, s.title),
-          h("img", { src: s.canvas.toDataURL("image/png"), alt: s.alt, width: 640, height: 360 }),
-          h("div", { class: "slide-actions" }, copy, save),
-        );
+        return slideCard(s, { fileName: fileName(s.title, current, date), status });
       }),
     );
   }
@@ -336,11 +351,7 @@ export async function openSlides(date, classDays, kinds, { extras, weekFor, agen
       status.textContent = "This class has nothing to put on these slides.";
       return;
     }
-    for (const s of made) {
-      download(await s.blob, fileName(s.title, current, date));
-      await new Promise((r) => setTimeout(r, 300)); // browsers drop downloads that come too close together
-    }
-    status.textContent = `Saved ${made.length} ${made.length === 1 ? "slide" : "slides"} to your downloads.`;
+    await saveSlides(made, (s) => fileName(s.title, current, date), status);
   });
   dialog.addEventListener("close", () => {
     setSlideFont("");
