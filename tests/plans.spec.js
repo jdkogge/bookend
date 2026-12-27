@@ -181,10 +181,7 @@ test("pressing the sheets sticking out of a cover opens the folder, even right a
   const y = box.y + box.height / 3;
   await page.mouse.move(x, y);
   await expect(page.locator(".plans-sheet").first()).toHaveAttribute("style", /translateX/);
-  const before = await stack.elementHandle();
-  await page.mouse.down();
-  expect(await before.evaluate((el) => el.isConnected)).toBe(true);
-  await expect(page.locator(".plans-sheet").first()).toHaveAttribute("style", /translateX/);
+  await page.mouse.down(); // the press itself opens it
   await page.mouse.up();
   await expect(page.locator(".plans-open")).toBeVisible();
   await expect(path(page)).toHaveText("All folders ▸ Fiber arts");

@@ -108,6 +108,7 @@ test("a folder’s objectives and targets keep their translations as the goals c
     return u.id;
   });
   await page.reload();
+  await expect(page.getByRole("region", { name: "Learning goals" })).toBeVisible(); // the cover has loaded
   await openGoals(page);
   await page.locator("#u-translate").click();
   await dialog(page).getByLabel("Spanish for: Students will build.").fill("Van a construir.");

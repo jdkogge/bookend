@@ -134,6 +134,8 @@ export async function openGrasps(page) {
 export async function closeWindow(page) {
   await page.getByRole("dialog").getByRole("button", { name: /^Done/ }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  // Closed but not yet gone, it still has the keyboard: the next key would be ignored.
+  await expect(page.locator(".folder-window")).toHaveCount(0);
 }
 
 // On a folder's cover the grade is text; clicking it shows its menus
