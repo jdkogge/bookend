@@ -424,6 +424,7 @@ export function createPagesView({ onSave, onCurrentChange, flagsFor = () => [], 
       else cantDo(`No student matches “${nameInput.value.trim()}”.`);
     } else if (event.key === "Escape") {
       if (matches.length) {
+        event.preventDefault();
         event.stopPropagation();
         nameInput.value = "";
         suggest();

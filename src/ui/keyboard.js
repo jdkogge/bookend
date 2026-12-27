@@ -11,6 +11,8 @@
 // A shortcut's scope is "global" (works everywhere) or a page path like
 // "calendar" (works only on that page). Page shortcuts win over global ones.
 
+import { isMac } from "./selection.js";
+
 const shortcuts = new Map(); // id -> { id, key, description, group, scope, action }
 let overrides = {}; // id -> key, filled from saved settings later
 let activeScope = "global";
@@ -107,6 +109,20 @@ export function isTyping(target) {
   return false;
 }
 
+// What Esc does in a dialog: ask it to close (it can say no, or ask first).
+export function escapeDialog(dialog) {
+  if (dialog.requestClose) dialog.requestClose();
+  else if (dialog.dispatchEvent(new Event("cancel", { cancelable: true }))) dialog.close();
+}
+
+// The dialog an Esc belongs to: the one it was pressed in, else the one on
+// top. None if that one has just closed by itself.
+function dialogForEscape(event) {
+  const own = event.target instanceof Element ? event.target.closest("dialog") : null;
+  if (own) return own.open ? own : null;
+  return [...document.querySelectorAll("dialog[open]:not(.tour-box)")].pop() ?? null;
+}
+
 export function initKeyboard() {
   // A menu picked with the mouse lets go of the keyboard afterwards, so
   // one-letter shortcuts work again (instead of jumping in the menu).
@@ -135,20 +151,32 @@ export function initKeyboard() {
   document.addEventListener("focusout", () => setTimeout(updateTyping));
 
   document.addEventListener("keydown", (event) => {
+    const handled = event.defaultPrevented;
+    // On a Mac, an Esc the page doesn't claim also takes the browser out of
+    // full screen (Safari). So every Esc is claimed here, and dialogs, which
+    // the browser would have closed, are closed by us. Not while the page
+    // itself went full screen (Grades, class check): there Esc leaves that.
+    const claimed = event.key === "Escape" && isMac && !event.isComposing && !document.fullscreenElement && !document.webkitFullscreenElement;
+    if (claimed) event.preventDefault();
+    const closeDialog = () => {
+      const dialog = claimed && !handled && !event.repeat ? dialogForEscape(event) : null;
+      if (dialog) escapeDialog(dialog);
+    };
     // Don't steal keys while the user is typing in a field, except Esc,
     // which leaves the field so shortcuts work again.
     // Also leave keys alone while a dialog is open (it handles its own, like Esc).
     if (isTyping(event.target)) {
       if (event.key === "Escape" && !event.target.closest("dialog")) event.target.blur();
+      else closeDialog();
       return;
     }
     // The tour's popup (dialog.tour-box) doesn't count: it sits beside the
     // page, so the shortcuts it mentions work while it's open. Its own keys
     // (→ ← Esc, and Enter or Space on its buttons) stay with it.
-    if (document.querySelector("dialog[open]:not(.tour-box)")) return;
+    if (document.querySelector("dialog[open]:not(.tour-box)")) return closeDialog();
     // A key pressed inside a dialog belongs to it, even if the dialog just closed.
     if (event.target instanceof Element && event.target.closest("dialog:not(.tour-box)")) return;
-    if (event.defaultPrevented) return;
+    if (handled) return;
     if (event.target instanceof Element && event.target.closest(".tour-box") && ["Enter", " "].includes(event.key)) return;
     if (event.repeat) return;
 

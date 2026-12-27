@@ -300,7 +300,7 @@ test("a folder's cover in Plans picks the job groups and jobs it needs", async (
     await db.setSetting("classworkSelection", { unitId, itemId: null, level: "cover" });
   }, ids.unit);
   await page.goto("/#/classwork");
-  const jobs = page.locator(".cover-written dd").filter({ has: page.getByRole("button", { name: /Choose jobs/ }) });
+  const jobs = page.locator(".cover-facts dd").filter({ has: page.getByRole("button", { name: /Choose jobs/ }) });
   await expect(jobs).toContainText("None");
   await jobs.getByRole("button", { name: /Choose jobs/ }).click();
   const dialog = page.getByRole("dialog", { name: "Jobs needed" });

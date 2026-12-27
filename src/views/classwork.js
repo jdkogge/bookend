@@ -68,6 +68,7 @@ import {
 import { renderStandardsField } from "./parts/standards-field.js";
 import { renderTargetsField } from "./parts/targets-field.js";
 import { goalsTree } from "./parts/goals-tree.js";
+import { openGraspsWindow, openGoalsWindow } from "./parts/folder-windows.js";
 import { renderFolderTimeline, timelineTarget, ghostDrag } from "./parts/folder-timeline.js";
 import { renderChecklist } from "./parts/checklist.js";
 import { openRubricEditor } from "./parts/rubric-editor.js";
@@ -116,7 +117,6 @@ import { scoringMode, chooseScoring, QUICK_PRESETS, OLD_QUICK_PRESETS, RANGE_LIM
 
 let view = null; // the page on screen, for toolbar shortcuts
 let focusWhenBuilt = null; // id of a field to focus once the editor is drawn
-let graspsOpen = false; // the cover's GRASPS boxes are showing (kept from folder to folder)
 
 // Whether the last thing the teacher did was a key press (not a click), so a
 // cover opened with the mouse can keep its sheets tucked in (see openCover).
@@ -223,7 +223,8 @@ function createView(showDetail, setPanels) {
   let builtUnitId; // which unit/standalone item the main view was built for
   let builtItemId;
   let unitSave = null;
-  let goalsTreeNow = null; // the learning goals tree on screen (cover or Learning goals page)
+  let folderWindow = null; // the GRASPS or Learning goals window, while open (see inFolderWindow)
+  let goalsTreeNow = null; // the learning goals tree on screen (in the Learning goals window)
   let itemSave = null;
   let timelineBox = null;
   let itemEditor = null; // { element, syncPosition() }
@@ -241,7 +242,7 @@ function createView(showDetail, setPanels) {
   const kindOf = new Map(); // id -> "unit" | "item" (for the left list)
   const listSel = createSelection({ order: () => leftOrder, onChange: onListSelection });
 
-  const flushAll = () => Promise.all([unitSave?.flush(), itemSave?.flush(), goalsTreeNow?.flush()]);
+  const flushAll = () => Promise.all([unitSave?.flush(), itemSave?.flush(), folderWindow?.autosave.flush(), goalsTreeNow?.flush()]);
   const remember = () => setSetting(SELECTION, { unitId: unit?.id ?? null, itemId: item?.id ?? null, level });
 
   // ── Left panel: search and filters, Folders, then the lists ──
@@ -1138,7 +1139,7 @@ function createView(showDetail, setPanels) {
     show("classwork-schedule", level === "cover" || (!unit && Boolean(item)));
     show("classwork-zoom-out", level !== "shelf");
     // On a folder's cover the same key prints its learning goals instead.
-    const onCover = Boolean(unit) && (level === "cover" || level === "goals");
+    const onCover = Boolean(unit) && level === "cover";
     const slipsPicked = picked.some((i) => SLIP_TYPES.includes(i.type));
     show("classwork-print-slips", onCover || (level !== "shelf" && (slipsPicked || picked.some(hasBlueprint))));
     const printButton = document.querySelector('.toolbar [data-action="classwork-print-slips"]');
@@ -1649,7 +1650,7 @@ function createView(showDetail, setPanels) {
 
   // ── Shelf, cover, path line ────────────
   // How far in each level is, for the zoom in/out motion.
-  const DEPTH = { shelf: 0, cover: 1, goals: 2, open: 2, page: 3 };
+  const DEPTH = { shelf: 0, cover: 1, open: 2, page: 3 };
   const folderLabel = (u) => (masterOf(u, units) ? `${unitName(u)} · ${gradeText(u, bands)}` : unitName(u));
   const mainWork = (items) => {
     const sorted = [...items].sort(timelineOrder);
@@ -1670,7 +1671,6 @@ function createView(showDetail, setPanels) {
   }
   const goCover = (id) => goTo({ unitId: id, level: "cover" });
   const goOpen = (id) => goTo({ unitId: id, level: "open" });
-  const goGoals = (id) => goTo({ unitId: id, level: "goals" });
   // One classwork in the open folder, full page (double-click, Enter, ⤢).
   const openPage = (id) => goTo({ unitId: unit.id, itemId: id, level: "page" });
   function goShelf() {
@@ -1681,7 +1681,6 @@ function createView(showDetail, setPanels) {
   // Esc: one step out (the selected classwork, then the cover, then the shelf).
   function zoomOut() {
     if (level === "page" && unit) return goTo({ unitId: unit.id, itemId: item?.id ?? null, level: "open" });
-    if (level === "goals" && unit) return goCover(unit.id);
     if (level === "open" && unit && itemSel.size) return itemSel.clear();
     if (level === "open" && unit) return goCover(unit.id);
     if (level !== "shelf") return goShelf();
@@ -1729,7 +1728,6 @@ function createView(showDetail, setPanels) {
       steps.push(link(shelfName, goShelf), sep());
       if (unit) {
         steps.push(level === "cover" ? h("span", { "aria-current": "location" }, folderLabel(unit)) : link(folderLabel(unit), () => goCover(unit.id)));
-        if (level === "goals") steps.push(sep(), h("span", { "aria-current": "location" }, "Learning goals"));
         if (level === "open" && item) steps.push(sep(), link(itemName(item), () => openPage(item.id)));
         if (level === "page" && item) steps.push(sep(), h("span", { "aria-current": "location" }, itemName(item)));
       } else if (item) steps.push(h("span", { "aria-current": "location" }, itemName(item)));
@@ -1887,8 +1885,10 @@ function createView(showDetail, setPanels) {
   }
 
   // ── The cover: the folder's info written on it ──
-  // Title, grade, big idea, objectives, standards and learning targets are
-  // all changed right on the cover. Its classwork sticks out to the right.
+  // A summary to read: click anything written on it to change it. The title
+  // and grade change in place; GRASPS and the learning goals open in their
+  // own windows (views/parts/folder-windows.js). Its classwork sticks out to
+  // the right.
   let cover = null; // { refresh() }
   function buildCover() {
     const record = unit; // save this unit specifically
@@ -1902,52 +1902,34 @@ function createView(showDetail, setPanels) {
         renderPath();
       }
     };
-    const tree = makeGoalsTree(autosave);
     const title = bindText(h("input", { type: "text", id: "u-title", class: "plans-cover-title", autocomplete: "off", "aria-label": "Title", placeholder: "Untitled folder" }), unit, "title", { onEdit, autosave });
-    const grade = gradeRangeControl("u-grade", unit, () => {
+    const gradeField = gradeOnCover(() => {
       autosave.save();
       renderLeft();
       refresh();
     });
-    // GRASPS: optional, folded away under one row until opened.
-    const graspsCount = h("span", { class: "muted" });
-    const countGrasps = () => {
-      const n = GRASPS.filter((g) => unit.grasps[g.key]?.trim()).length;
-      graspsCount.textContent = n ? `${n} of ${GRASPS.length} filled` : "Optional";
-    };
-    const graspsBoxes = h(
-      "div",
-      { id: "u-grasps", class: "cover-grasps", hidden: !graspsOpen },
-      GRASPS.map((g) =>
-        h(
-          "div",
-          { class: "cover-grasps-field" },
-          h("label", { class: "label", for: `u-grasps-${g.key}` }, g.label),
-          bindText(autoGrow(h("textarea", { id: `u-grasps-${g.key}`, rows: 1, placeholder: g.question })), unit.grasps, g.key, { onEdit: countGrasps, autosave }),
-        ),
-      ),
-    );
-    const graspsToggle = h("button", { type: "button", class: "plain-button cover-grasps-toggle", "aria-expanded": String(graspsOpen), "aria-controls": "u-grasps" });
-    function showGrasps(open, { focus = false } = {}) {
-      graspsOpen = open;
-      graspsBoxes.hidden = !open;
-      graspsToggle.setAttribute("aria-expanded", String(open));
-      fill(graspsToggle, open ? "▾" : "▸", " GRASPS");
-      if (open && focus) graspsBoxes.querySelector("textarea")?.focus();
-    }
-    graspsToggle.addEventListener("click", () => showGrasps(!graspsOpen));
-    showGrasps(graspsOpen);
-    countGrasps();
-    const lengthDd = h("dd", { class: "num" });
+    const lengthText = h("span", { class: "num" });
+    const graspsBox = h("div", {});
+    const goalsBox = h("div", {});
     const scheduledDd = h("dd", {});
     const shelvesDd = h("dd", {});
     const stackBox = h("div", { class: "plans-stack-box" });
     const wrap = h("div", { class: "plans-cover-wrap" });
-    const dt = (text, forId) => h("dt", { class: "label" }, forId ? h("label", { for: forId }, text) : text);
+    const fact = (text, value) => h("div", {}, h("dt", { class: "label" }, text), value);
+    const half = (id, text, box, open, key) =>
+      h(
+        "section",
+        { class: "cover-half", "aria-labelledby": id },
+        h("div", { class: "cover-half-head" }, h("h2", { class: "label", id }, text), h("button", { type: "button", class: "small-button", onclick: open }, "Open", h("span", { class: "visually-hidden" }, ` ${text}`), "… ", keyCaps(keyFor(key)))),
+        box,
+      );
 
     function refreshCover() {
       const items = itemsNow();
-      fill(lengthDd, `${days(unitLength(items))} · ${items.length ? countText(items) : "no classwork yet"}`);
+      fill(lengthText, `${days(unitLength(items))} · ${items.length ? countText(items) : "no classwork yet"}`);
+      gradeField.refresh();
+      drawKept(graspsBox, graspsSummary());
+      drawKept(goalsBox, goalsSummary());
       const rows = unitPlacements()
         .map((p) => ({ p, d: unitDates(p, items, schedule) }))
         .sort((a, b) => (a.d.start ?? "").localeCompare(b.d.start ?? ""));
@@ -1970,7 +1952,8 @@ function createView(showDetail, setPanels) {
         fill(stackBox, coverStack(items));
         if (stackHadFocus) stackBox.querySelector(".plans-stack")?.focus({ preventScroll: true });
       }
-      wrap.style.setProperty("--stack-room", `${Math.min(8, Math.max(1, mainWork(items).length)) * 20 + 60}px`);
+      // An empty folder needs room for its "Add new classwork" note.
+      wrap.style.setProperty("--stack-room", !items.length ? "17rem" : `${Math.min(8, Math.max(1, mainWork(items).length)) * 20 + 60}px`);
     }
 
     fill(
@@ -1984,28 +1967,15 @@ function createView(showDetail, setPanels) {
           "div",
           { class: "plans-folder-body" },
           title,
-          copyNote(unit) ?? h("p", { class: "muted small unit-copy-note" }, "Click anything written on the cover to change it."),
+          h("div", { class: "cover-line small" }, gradeField.element, h("span", { "aria-hidden": "true" }, "·"), lengthText),
+          copyNote(unit),
           h(
             "div",
-            { class: "cover-written" },
-            h(
-              "dl",
-              {},
-              dt("Grade", "u-grade"), h("dd", {}, grade),
-              dt("Length"), lengthDd,
-              h("dt", { class: "label" }, graspsToggle, " ", graspsCount, " ", keyCaps(keyFor("classwork-grasps"))),
-              h("dd", { class: "cover-grasps-dd" }, graspsBoxes),
-              dt("Scheduled"), scheduledDd,
-              dt("Jobs"), h("dd", {}, workJobsField(unit.id, "folder", { bare: true })),
-              dt("Shelves"), shelvesDd,
-            ),
-            h(
-              "dl",
-              { class: "goals-dl" },
-              h("dt", { class: "label goals-dt" }, "Learning goals ", h("span", { class: "goals-dt-buttons" }, h("button", { type: "button", class: "small-button", onclick: () => goGoals(unit.id) }, "⤢ Full page ", keyCaps(keyFor("classwork-goals-page"))), translateButton("u-translate"), tree.chooseButton)),
-              h("dd", { id: "u-goals" }, tree.element),
-            ),
+            { class: "cover-halves" },
+            half("cover-grasps-label", "GRASPS", graspsBox, () => openGrasps(), "classwork-grasps"),
+            half("cover-goals-label", "Learning goals", goalsBox, () => openGoals(), "classwork-goals-page"),
           ),
+          h("dl", { class: "cover-facts small" }, fact("Scheduled", scheduledDd), fact("Jobs", h("dd", {}, workJobsField(unit.id, "folder", { bare: true }))), fact("Shelves", shelvesDd)),
         ),
       ),
     );
@@ -2034,7 +2004,7 @@ function createView(showDetail, setPanels) {
       // not to the quiet focus a mouse-opened cover gets.
       peek.addEventListener("focus", () => peek.matches(":focus-visible:not(.is-quiet)") && stop(), { once: true });
     }
-    cover = { refresh: refreshCover, showGrasps, graspsOpen: () => graspsOpen };
+    cover = { refresh: refreshCover };
     // Enter opens the folder: the keyboard starts on its classwork.
     // Opened with the mouse, browsers can still show that focus as keyboard
     // focus (after a reload especially), which would fan the sheets out and
@@ -2052,6 +2022,95 @@ function createView(showDetail, setPanels) {
         stack.focus({ preventScroll: true });
       });
     }
+  }
+
+  // Redraw part of the cover only when what it says changed, keeping the
+  // keyboard where it was.
+  function drawKept(box, content) {
+    const next = h("div", {}, content);
+    if (box.innerHTML === next.innerHTML) return;
+    const focusId = box.contains(document.activeElement) ? document.activeElement.id : null;
+    fill(box, [...next.childNodes]);
+    if (focusId) document.getElementById(focusId)?.focus({ preventScroll: true });
+  }
+  // Written on the cover: reads as text, opens its window right there.
+  const coverText = (id, onclick, ...text) => h("button", { type: "button", class: "cover-text", id, onclick }, text);
+
+  // GRASPS on the cover: only the goal and the product.
+  function graspsSummary() {
+    if (!GRASPS.some((g) => unit.grasps[g.key]?.trim())) return h("p", { class: "muted small" }, "Optional: plan a performance task by its goal, role, audience, situation, product and standards.");
+    return h(
+      "dl",
+      {},
+      GRASPS.filter((g) => ["goal", "product"].includes(g.key)).map((g) => [
+        h("dt", { class: "label" }, g.label),
+        h("dd", {}, coverText(`cover-grasps-${g.key}`, () => openGrasps(g.key), unit.grasps[g.key]?.trim() || h("span", { class: "muted" }, "Not written yet"))),
+      ]),
+    );
+  }
+
+  // Learning goals on the cover: each standard's code and its objectives,
+  // with how many targets each has.
+  function goalsSummary() {
+    const mine = unit.standardIds.map((id) => standards.find((s) => s.id === id)).filter(Boolean);
+    const known = (ids) => ids.filter((id) => targets.some((t) => t.id === id));
+    const lines = (objectives) =>
+      h(
+        "ul",
+        { class: "plain-list" },
+        objectives.map((o) =>
+          h("li", {}, coverText(`cover-objective-${o.id}`, () => openGoals({ start: o.id }), o.text.trim() || h("span", { class: "muted" }, "Objective not written yet"), h("span", { class: "muted" }, ` · ${words().count(known(o.targetIds).length)}`))),
+        ),
+      );
+    const placed = new Set(unit.objectives.flatMap((o) => o.targetIds));
+    const loose = known(unit.targetIds.filter((id) => !placed.has(id))).length;
+    const homeless = unit.objectives.filter((o) => !o.standardIds.length);
+    if (!mine.length && !homeless.length && !loose) return h("p", { class: "muted small" }, "Start with a standard, then write objectives for it.");
+    return [
+      mine.map((s) => {
+        const theirs = unit.objectives.filter((o) => o.standardIds[0] === s.id);
+        return h("div", { class: "cover-standard" }, h("p", { class: "cover-code", title: s.text }, s.code), theirs.length ? lines(theirs) : h("p", { class: "muted small" }, "No objectives yet"));
+      }),
+      homeless.length ? h("div", { class: "cover-standard" }, h("p", { class: "label" }, "Not placed yet"), lines(homeless)) : null,
+      loose ? h("p", { class: "muted small cover-standard" }, `${words().count(loose)} not under an objective`) : null,
+    ];
+  }
+
+  // The grade as text; a click swaps in its menus until you click or tab
+  // somewhere else (or press Esc).
+  function gradeOnCover(onChange) {
+    const button = h("button", { type: "button", class: "cover-text", id: "u-grade-text", title: "Change the grade level", onclick: () => show(true) });
+    const menus = h("span", { hidden: true }, h("label", { class: "visually-hidden", for: "u-grade" }, "Grade level"), gradeRangeControl("u-grade", unit, onChange));
+    const element = h("span", { class: "cover-grade" }, button, menus);
+    const outside = (e) => {
+      if (!element.isConnected) return stop();
+      if (!element.contains(e.target)) show(false);
+    };
+    const stop = () => {
+      for (const name of ["pointerdown", "focusin"]) document.removeEventListener(name, outside, true);
+    };
+    function refreshText() {
+      button.textContent = unit.grade ? gradeText(unit, bands) : "Choose a grade level";
+      button.classList.toggle("muted", !unit.grade);
+    }
+    function show(open) {
+      menus.hidden = !open;
+      button.hidden = open;
+      refreshText();
+      stop();
+      if (!open) return;
+      for (const name of ["pointerdown", "focusin"]) document.addEventListener(name, outside, true);
+      menus.querySelector("select").focus();
+    }
+    element.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || menus.hidden) return;
+      e.preventDefault();
+      e.stopPropagation(); // not a step back to the shelf
+      show(false);
+      button.focus();
+    });
+    refreshText();
+    return { element, refresh: refreshText };
   }
 
   // The folder's main classwork sticking out to the right of the cover, a
@@ -2393,43 +2452,59 @@ function createView(showDetail, setPanels) {
   }
 
   // Opens the Translations window; only there once a language is chosen.
-  const translateButton = (id) =>
-    languages.length ? h("button", { type: "button", id, class: "small-button", onclick: () => view.translate() }, "Translations… ", keyCaps(keyFor("classwork-translate"))) : null;
+  const translateButton = (id, options) =>
+    languages.length ? h("button", { type: "button", id, class: "small-button", onclick: () => view.translate(options) }, "Translations… ", keyCaps(keyFor("classwork-translate"))) : null;
 
-  // The same tree (views/parts/goals-tree.js) is on the cover and on the
-  // folder's Learning goals page.
+  // ── The folder's windows: GRASPS and Learning goals ──
+  // They open from the cover, or by key anywhere in the folder.
   let redrawUnitFields = null; // redraws the tree after a background refresh
-  let addObjective = null; // adds an objective (O)
-  function makeGoalsTree(autosave) {
-    const tree = goalsTree({ unit, standards, packs, targets, autosave, checkFor });
-    goalsTreeNow = tree;
-    redrawUnitFields = tree.render;
-    addObjective = tree.addObjective;
-    return tree;
-  }
-
-  // The Learning goals page: the tree with the whole width.
-  function buildGoalsPage() {
+  async function inFolderWindow(open) {
+    // One just closed may still be saving: open this one right after.
+    while (folderWindow) await folderWindow.closed;
+    if (!unit || !main.isConnected) return;
     const record = unit;
-    unitSave = createAutosave(() => saveUnit({ ...record }));
-    const tree = makeGoalsTree(unitSave);
-    fill(
-      main,
-      newPathBox(),
-      h(
-        "section",
-        { class: "goals-page" },
-        h(
-          "div",
-          { class: "goals-page-head" },
-          h("h1", {}, "Learning goals ", h("span", { class: "muted goals-page-folder" }, unitName(unit))),
-          h("span", { class: "goals-dt-buttons" }, translateButton("u-translate"), tree.chooseButton, h("button", { type: "button", class: "small-button", onclick: () => goCover(unit.id), "aria-label": "Back to the cover" }, "✕ ", keyCaps(keyFor("classwork-zoom-out")))),
-        ),
-        h("p", { class: "muted small" }, keyed(`Standards first, then objectives for each, then ${words().many} for each objective. {key:Enter} in an objective moves on to its ${words().shorts}; {key:Enter} in a new ${words().short} adds it.`)),
-        tree.element,
-      ),
-    );
+    unitSave ??= createAutosave(() => saveUnit({ ...record })); // a classwork's full page has none
+    let nowClosed;
+    folderWindow = { autosave: unitSave, flush: flushAll, closed: new Promise((resolve) => (nowClosed = resolve)) };
+    const before = JSON.stringify(record);
+    const openedFrom = document.activeElement?.id;
+    try {
+      await open(folderWindow);
+    } finally {
+      folderWindow = null;
+      goalsTreeNow = null;
+      redrawUnitFields = null;
+      nowClosed();
+    }
+    if (!main.isConnected || unit !== record) return;
+    if (cover) {
+      cover.refresh();
+      // The words clicked to open it may have been drawn again.
+      if (openedFrom && document.activeElement === document.body) document.getElementById(openedFrom)?.focus({ preventScroll: true });
+    } else if (JSON.stringify(record) !== before) {
+      rebuildNext = true; // the open folder's panels list its goals
+      refresh();
+    }
   }
+  const openGrasps = (start) => inFolderWindow((control) => openGraspsWindow({ unit, name: unitName(unit), autosave: control.autosave, control, start }));
+  // After Undo, the window's folder is filled in again from the saved one,
+  // staying the same object (its boxes write to it).
+  function refillUnit(saved) {
+    const grasps = unit.grasps;
+    for (const key of Object.keys(grasps)) delete grasps[key];
+    Object.assign(grasps, saved.grasps);
+    for (const key of Object.keys(unit)) delete unit[key];
+    return Object.assign(unit, saved, { grasps });
+  }
+  const openGoals = (options = {}) =>
+    inFolderWindow((control) => {
+      const tree = goalsTree({ unit, standards, packs, targets, autosave: control.autosave, checkFor });
+      goalsTreeNow = tree;
+      redrawUnitFields = tree.render;
+      return openGoalsWindow({ name: unitName(unit), tree, buttons: translateButton("u-translate", { folder: true }), control, ...options });
+    });
+
+  const openItem = () => item;
 
   function buildMain() {
     const from = builtLevel;
@@ -2444,10 +2519,6 @@ function createView(showDetail, setPanels) {
     cover = null;
     pathBox = null;
     unitSave = null;
-    redrawUnitFields = null;
-    addObjective = null;
-    goalsTreeNow?.flush();
-    goalsTreeNow = null;
     // The old item's editor goes with the old main view (otherwise it would
     // try to redraw its dates for an item that's no longer open).
     itemEditor = null;
@@ -2455,8 +2526,6 @@ function createView(showDetail, setPanels) {
     itemSave = null;
     if (unit && level === "cover") {
       buildCover();
-    } else if (unit && level === "goals") {
-      buildGoalsPage();
     } else if (unit && level === "page" && item) {
       itemEditor = buildItemEditor("page");
       fill(main, newPathBox(), itemEditor.element);
@@ -2531,7 +2600,7 @@ function createView(showDetail, setPanels) {
   // I: the blank "+ New classwork" sheet, ready for a title. On the cover,
   // the folder opens first.
   function addItem() {
-    if (unit && (level === "cover" || level === "goals")) {
+    if (unit && level === "cover") {
       focusWhenBuilt = "new-classwork";
       return goOpen(unit.id);
     }
@@ -2555,7 +2624,7 @@ function createView(showDetail, setPanels) {
   // Shift+I: a copy of classwork you already have (not in a folder, or in
   // another folder), found by search and filters, on the first open day.
   async function addExisting() {
-    if (unit && (level === "cover" || level === "goals")) return cantDo("Open the folder first: click its classwork sticking out of the cover.");
+    if (unit && level === "cover") return cantDo("Open the folder first: click its classwork sticking out of the cover.");
     if (!needOpen()) return;
     const others = allItems.filter((i) => i.unitId !== unit.id);
     if (!others.length) return cantDo("There’s no other classwork to copy yet. Type a title on the blank sheet ({key:classwork-add-item}) to make new classwork.");
@@ -2881,7 +2950,8 @@ function createView(showDetail, setPanels) {
     unitItems = nextUnit ? await listItems(nextUnit.id) : [];
     // A classwork full page, if that classwork is still in the folder.
     const pageItem = nextUnit && wanted.level === "page" ? unitItems.find((i) => i.id === wanted.itemId) ?? null : null;
-    const nextLevel = nextUnit ? (wanted.level === "cover" || wanted.level === "goals" ? wanted.level : pageItem ? "page" : "open") : nextItem ? "open" : "shelf";
+    // ("goals" was a page of its own until 2026-12-26; it's on the cover now.)
+    const nextLevel = nextUnit ? (["cover", "goals"].includes(wanted.level) ? "cover" : pageItem ? "page" : "open") : nextItem ? "open" : "shelf";
 
     const mainChanged =
       forceRebuild ||
@@ -2891,10 +2961,13 @@ function createView(showDetail, setPanels) {
       (nextLevel === "page" && pageItem.id !== builtItemId);
     if (mainChanged) {
       level = nextLevel;
-      unit = nextUnit ? { ...nextUnit } : null;
+      const inWindow = Boolean(folderWindow) && unit?.id === nextUnit?.id;
+      if (folderWindow && !inWindow) folderWindow.close();
+      unit = inWindow ? refillUnit(nextUnit) : nextUnit ? { ...nextUnit } : null;
       item = nextItem ? { ...nextItem } : pageItem ? { ...pageItem } : null;
       itemSel.only(pageItem?.id ?? null, { silent: true }); // a new unit starts with nothing selected
       buildMain();
+      if (inWindow) folderWindow.reload();
     }
     // Keep the left list's selection on what's open (unless several are selected).
     // (On the shelf, the list keeps its own selection: goShelf set it.)
@@ -2971,8 +3044,7 @@ function createView(showDetail, setPanels) {
     addItem,
     addExisting: () => addExisting(),
     addObjective: () => {
-      if (addObjective) return addObjective();
-      if (unit) return cantDo("Objectives are written on the folder’s cover or its Learning goals page ({key:classwork-goals-page}).");
+      if (unit) return openGoals({ add: true });
       return cantDo(item ? "Objectives belong to folders; this classwork isn’t in one. Open a folder first." : "Go to a folder’s cover first (click the folder on the shelf), or press {key:classwork-new-unit} to make one.");
     },
     stepItem,
@@ -3004,17 +3076,12 @@ function createView(showDetail, setPanels) {
     zoomOut,
     goalsPage: () => {
       if (!unit) return cantDo(item ? "Learning goals belong to folders; this classwork isn’t in one." : "Go to a folder’s cover first (click the folder on the shelf).");
-      return level === "goals" ? goCover(unit.id) : goGoals(unit.id);
+      return openGoals();
     },
-    // Shift+O: open or fold away the folder's GRASPS on its cover.
+    // Shift+O: the folder's GRASPS, in its window.
     grasps: () => {
       if (!unit) return cantDo(item ? "GRASPS belong to folders; this classwork isn’t in one." : "Go to a folder’s cover first (click the folder on the shelf).");
-      if (level !== "cover") {
-        graspsOpen = true;
-        focusWhenBuilt = `u-grasps-${GRASPS[0].key}`;
-        return goCover(unit.id);
-      }
-      cover?.showGrasps(!graspsOpen, { focus: true });
+      return openGrasps();
     },
     reuseUnit: () => reuseTheUnit(),
     editLarge: () => (item ? editLarge(item.id) : unit ? editUnitLarge(unit.id) : cantDo("Open a folder or classwork first (click it on the shelf or on the timeline).")),
@@ -3041,7 +3108,7 @@ function createView(showDetail, setPanels) {
     // Feedback. On a folder's cover: its learning goals on one landscape page.
     printSlips: async () => {
       await flushAll(); // print what was just typed
-      if (unit && (level === "cover" || level === "goals")) {
+      if (unit && level === "cover") {
         const goals = goalsFor(unit, { standards, targets });
         if (!hasGoals(goals)) return cantDo(`${unitName(unit)} has no standards, objectives or ${words().many} yet. Add them on its cover first.`);
         const tr = await askPrintLanguage("Print learning goals", unitRows(unit, targets));
@@ -3061,7 +3128,8 @@ function createView(showDetail, setPanels) {
     },
     // Shift+L: the open classwork's question and targets, or on a folder's
     // cover its title and learning goals, in the teacher's languages.
-    translate: async () => {
+    translate: async ({ folder = false } = {}) => {
+      const item = folder ? null : openItem();
       if (!unit && !item) return cantDo("Open a folder or classwork first, then translate it.");
       if (!languages.length) return cantDo("Choose a language first, in Setup → Languages.");
       await flushAll(); // translate what was just typed
@@ -3095,8 +3163,8 @@ export const classworkPage = {
         { ids: ["classwork-add-item"], text: "New classwork in the open folder (type its title on the blank sheet)" },
         { ids: ["classwork-add-existing"], text: "Add a copy of classwork you already have" },
         { ids: ["classwork-add-objective"], text: "Add an objective (under the standard you’re in)" },
-        { ids: ["classwork-goals-page"], text: "The folder’s learning goals, full page (again: back to the cover)" },
-        { ids: ["classwork-grasps"], text: "Show or hide the folder’s GRASPS on its cover: goal, role, audience, situation, product, standards (all optional)" },
+        { ids: ["classwork-goals-page"], text: "The folder’s learning goals, in their own window (again: close it)" },
+        { ids: ["classwork-grasps"], text: "The folder’s GRASPS, in its own window: goal, role, audience, situation, product, standards (all optional)" },
         { ids: ["classwork-new-standalone"], text: "New classwork, not in a folder" },
         { ids: ["classwork-reuse-unit"], text: "Reuse the folder for another grade (a copy that remembers its original)" },
       ],
@@ -3138,8 +3206,8 @@ export const classworkPage = {
     { id: "classwork-add-existing", key: "Shift+I", label: "+ Add existing…", description: "Add a copy of classwork you already have", run: () => view?.addExisting() },
     { id: "classwork-open-page", key: "Shift+Enter", description: "Open the selected classwork full page", run: () => view?.openPage(), toolbar: false },
     { id: "classwork-add-objective", key: "o", label: "+ Add objective", description: "Add an objective to the open folder", run: () => view?.addObjective(), toolbar: false },
-    { id: "classwork-goals-page", key: "Shift+G", label: "Learning goals", description: "The folder’s learning goals, full page", run: () => view?.goalsPage(), toolbar: false },
-    { id: "classwork-grasps", key: "Shift+O", label: "GRASPS", description: "Show or hide the folder’s GRASPS (goal, role, audience, situation, product, standards)", run: () => view?.grasps(), toolbar: false },
+    { id: "classwork-goals-page", key: "Shift+G", label: "Learning goals", description: "Open the folder’s learning goals", run: () => view?.goalsPage(), toolbar: false },
+    { id: "classwork-grasps", key: "Shift+O", label: "GRASPS", description: "Open the folder’s GRASPS (goal, role, audience, situation, product, standards)", run: () => view?.grasps(), toolbar: false },
     { id: "classwork-new-standalone", key: "Shift+N", label: "+ Classwork not in a folder", description: "New classwork, not in a folder", run: () => view?.newStandalone() },
     { id: "classwork-reuse-unit", key: "Shift+R", label: "Reuse for another grade…", description: "Copy the folder and its classwork for another grade", run: () => view?.reuseUnit(), toolbar: false },
     { id: "classwork-add-to-folder", key: "f", label: "Shelves…", description: "Put the selected (or open) folder or classwork on shelves", run: () => view?.addToFolder() },

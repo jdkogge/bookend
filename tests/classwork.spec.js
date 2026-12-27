@@ -1,7 +1,7 @@
 // Plans: folders (a cover with learning goals: standards, objectives and targets; an open
 // folder with a timeline) and classwork, in or out of a folder.
 import { test, expect } from "@playwright/test";
-import { addFolderByHand } from "./helpers.js";
+import { addFolderByHand, openGoals, openGrasps, closeWindow, showGradeMenus, undoKey } from "./helpers.js";
 import path from "node:path";
 
 const FIXTURE = path.join(import.meta.dirname, "fixtures", "sample-standards.json");
@@ -31,14 +31,20 @@ async function newFolder(page, title) {
 // What's typed in each of these boxes, in order.
 const values = (boxes) => boxes.evaluateAll((els) => els.map((el) => el.value));
 
-// The folder's learning goals tree, on its cover.
+// The folder's learning goals tree, in its window.
 const goals = (page) => page.locator("#u-goals");
 const branch = (page, code) => goals(page).locator(".goals-standard").filter({ has: page.locator(".goals-code", { hasText: code }) });
 const objectiveBoxes = (at) => at.locator("textarea[data-objective]");
 const targetBoxes = (at) => at.locator("textarea[data-target]");
 const newTargetBox = (at) => at.getByLabel(/^New .* for this objective/);
 
-// On the cover: Choose standards… at the top of the learning goals, and tick these.
+// From the cover, by its button (the keyboard may be in a box there).
+async function openGoalsFromCover(page) {
+  await page.getByRole("button", { name: /^Open Learning goals/ }).click();
+  await expect(goals(page)).toBeVisible();
+}
+
+// In the Learning goals window: Choose standards… at its top, and tick these.
 async function chooseFolderStandards(page, codes) {
   await page.locator(".goals-choose").click();
   const picker = page.getByRole("dialog", { name: "Choose standards" });
@@ -178,7 +184,9 @@ test("do-nows and exit tickets get their own rows; Alt+↑/↓ changes the order
 test("standards and targets on the cover; classwork picks from the folder's", async ({ page }) => {
   await loadStandards(page);
   await newFolder(page, "Fractions");
+  await showGradeMenus(page);
   await page.locator("#u-grade").selectOption({ label: "3rd grade" });
+  await openGoalsFromCover(page);
   await page.locator(".goals-choose").click();
   await expect(page.getByRole("dialog", { name: "Choose standards" }).locator(".pick-item")).toHaveCount(2); // 3rd grade's
   await page.getByRole("dialog", { name: "Choose standards" }).getByRole("button", { name: "Cancel" }).click();
@@ -192,7 +200,7 @@ test("standards and targets on the cover; classwork picks from the folder's", as
   await page.keyboard.type("I can compare fractions.");
   await page.keyboard.press("Enter");
   await expect(targetBoxes(goals(page))).toHaveCount(1);
-  await newTargetBox(goals(page)).blur();
+  await closeWindow(page);
 
   await addItem(page, "Fraction quiz", { type: "Assessment" });
   await expect(details(page)).toContainText("Covers (from Fractions)");
@@ -208,13 +216,13 @@ test("standards and targets on the cover; classwork picks from the folder's", as
 test("learning goals tree: standards, objectives under each, targets under each objective", async ({ page }) => {
   await loadStandards(page);
   await newFolder(page, "Fractions");
+  await showGradeMenus(page);
   await page.locator("#u-grade").selectOption({ label: "3rd grade" });
-  await expect(goals(page)).toContainText("Start with a standard");
-  // O with no standard yet says why it can't.
-  await page.locator("#u-title").focus();
-  await page.keyboard.press("Escape"); // leave the box
+  await expect(page.locator(".plans-cover")).toContainText("Start with a standard");
+  // O with no standard yet opens the window and says there why it can't.
+  await page.keyboard.press("Escape"); // leave the grade
   await page.keyboard.press("o");
-  await expect(page.locator(".toolbar-status")).toContainText("Choose a standard first");
+  await expect(page.getByRole("dialog", { name: /^Learning goals/ }).getByRole("status")).toContainText("Choose a standard first");
   await chooseFolderStandards(page, ["T:1.3", "T:2.3"]);
 
   // O adds an objective under the first standard and puts the cursor in it;
@@ -243,7 +251,12 @@ test("learning goals tree: standards, objectives under each, targets under each 
     .poll(() => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listUnits())[0].objectives.map((o) => o.text)))
     .toEqual(["Compare fractions.", "Add fractions."]);
 
+  // The cover sums it up; clicking an objective there opens the window on it.
+  await closeWindow(page);
+  await expect(page.locator(".cover-standard")).toHaveText([/T:1\.3.*Compare fractions\. · 2 learning targets/, /T:2\.3.*Add fractions\. · 0 learning targets/]);
   await page.reload();
+  await page.getByRole("button", { name: /^Add fractions\./ }).click();
+  await expect(objectiveBoxes(branch(page, "T:2.3")).first()).toBeFocused();
   await expect.poll(() => values(objectiveBoxes(branch(page, "T:1.3")))).toEqual(["Compare fractions."]);
   await expect.poll(() => values(targetBoxes(branch(page, "T:1.3")))).toEqual(["I can name a fraction.", "I can compare two fractions."]);
   await expect.poll(() => values(objectiveBoxes(branch(page, "T:2.3")))).toEqual(["Add fractions."]);
@@ -304,8 +317,11 @@ test("learning goals tree: standards, objectives under each, targets under each 
 test("a folder can cover a range of grades; the standards picker starts on the range", async ({ page }) => {
   await loadStandards(page);
   await newFolder(page, "Lines");
+  await showGradeMenus(page);
   await page.locator("#u-grade").selectOption({ label: "Kindergarten" });
   await page.locator("#u-grade-to").selectOption({ label: "3rd grade" });
+  await openGoalsFromCover(page);
+  await expect(page.locator("#u-grade")).toBeHidden(); // leaving the grade puts its text back
   await page.locator(".goals-choose").click();
   const picker = page.getByRole("dialog", { name: "Choose standards" });
   await expect(picker.getByLabel("Grade")).toHaveValue("range");
@@ -313,12 +329,18 @@ test("a folder can cover a range of grades; the standards picker starts on the r
   await expect(picker.locator(".pick-item")).toHaveCount(3);
   await picker.getByRole("button", { name: "Cancel" }).click();
 
+  await closeWindow(page);
+  await expect(page.getByTitle("Change the grade level")).toHaveText("K–3rd grade");
+
   // A first grade after the last one clears the last one.
+  await showGradeMenus(page);
   await page.locator("#u-grade").selectOption({ label: "5th grade" });
   await expect(page.locator("#u-grade-to")).toHaveValue("");
   await page.locator("#u-grade-to").selectOption({ label: "8th grade" });
   await expect.poll(() => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listUnits())[0]?.gradeTo)).toBe("8");
   await page.reload();
+  await expect(page.getByTitle("Change the grade level")).toHaveText("5th–8th grade");
+  await showGradeMenus(page);
   await expect(page.locator("#u-grade-to")).toHaveValue("8");
   await page.locator(".plans-path .link-button").first().click(); // the shelf, in the path line
   await expect(page.locator(".plans-folder-card")).toContainText("5th–8th grade");
@@ -413,7 +435,10 @@ test("assignments from before folders are converted, nothing lost", async ({ con
   await expect(left.locator(".classwork-list")).toContainText("Warm-up");
   await left.getByRole("button", { name: /Coil pots/ }).click();
   // An objective from before has no standard: it waits under "Not placed yet".
+  await expect(page.locator(".plans-cover")).toContainText("Not placed yet");
+  await openGoals(page);
   await expect.poll(() => values(objectiveBoxes(page.locator("#u-goals .goals-unplaced")))).toEqual(["Build a pot."]);
+  await closeWindow(page);
   await expect(page.locator(".plans-stack")).toHaveAccessibleName(/\(no classwork yet\)/); // the project became the folder itself
   await page.keyboard.press("Escape"); // cover → shelf
   await left.getByRole("button", { name: /Warm-up/ }).click();
@@ -423,7 +448,7 @@ test("assignments from before folders are converted, nothing lost", async ({ con
 test("text being typed in the learning goals survives a background save", async ({ page }) => {
   await loadStandards(page);
   await newFolder(page, "Typing");
-  await page.locator("#u-grade").selectOption({ label: "3rd grade" });
+  await openGoalsFromCover(page);
   await chooseFolderStandards(page, ["T:1.3"]);
   await goals(page).getByRole("button", { name: "+ Objective for T:1.3" }).click();
   await page.keyboard.type("Keep typing.");
@@ -469,7 +494,7 @@ test("stepping in and out: shelf, cover, open folder; Close folder; where you we
   await page.keyboard.press("Escape");
   await expect(page.locator(".plans-cover")).toBeVisible();
   await expect(details(page)).toBeHidden();
-  await expect(page.locator(".cover-written")).toContainText("3 class days · 2 classwork");
+  await expect(page.locator(".plans-cover")).toContainText("3 class days · 2 classwork");
   // The classwork sticks out of the cover, and has the keyboard: Enter opens.
   await expect(page.locator(".plans-sheet-title")).toHaveText(["Coil practice", "Intro"]);
   await expect(page.locator(".plans-stack")).toBeFocused();
@@ -489,9 +514,10 @@ test("stepping in and out: shelf, cover, open folder; Close folder; where you we
   await page.reload();
   await expect(page.locator(".plans-cover")).toBeVisible();
   // Typing on the cover changes the folder.
-  await page.getByRole("button", { name: "GRASPS" }).click();
+  await openGrasps(page);
   await page.locator("#u-grasps-goal").fill("Building with coils");
-  await page.locator("#u-grasps-goal").blur();
+  await closeWindow(page);
+  await expect(page.locator(".plans-cover")).toContainText("Building with coils");
   await page.getByRole("button", { name: "All folders" }).click();
   await expect(page.locator(".plans-folder-card")).toContainText("Building with coils");
 });
@@ -573,15 +599,16 @@ test("Shift+P prints the selected do-now or exit ticket as two slips on a sheet"
 test("clicking off a typed learning target adds it, and the click still works", async ({ page }) => {
   await loadStandards(page);
   await newFolder(page, "Coil pots");
+  await openGoalsFromCover(page);
   await chooseFolderStandards(page, ["T:1.3"]);
   await goals(page).getByRole("button", { name: /^\+ Objective/ }).click();
   await page.keyboard.type("Students will plan a pot.");
   await page.keyboard.press("Enter");
   await expect(newTargetBox(goals(page))).toBeFocused();
 
-  // Clicking an empty part of the page.
+  // Clicking an empty part of the window.
   await page.keyboard.type("I can sketch an idea.");
-  await page.locator(".goals-dt").click({ position: { x: 2, y: 2 } });
+  await page.locator(".folder-window-head").click({ position: { x: 2, y: 2 } });
   await expect.poll(() => values(targetBoxes(goals(page)))).toEqual(["I can sketch an idea."]);
   await expect(newTargetBox(goals(page))).toHaveValue("");
 
@@ -593,14 +620,69 @@ test("clicking off a typed learning target adds it, and the click still works", 
   await expect(objectiveBoxes(goals(page)).nth(1)).toBeFocused();
   await expect.poll(() => values(targetBoxes(goals(page)))).toEqual(["I can sketch an idea.", "I can roll a coil."]);
 
-  // Opening the folder right after typing keeps it too.
+  // Esc right after typing keeps it too.
   await newTargetBox(goals(page)).first().click();
   await page.keyboard.type("I can join coils.");
-  await page.locator(".plans-stack-add").click();
-  await expect(page.locator(".plans-open")).toBeVisible();
-  const saved = await page.evaluate(async () => {
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".cover-standard")).toContainText("3 learning targets");
+  const saved = () => page.evaluate(async () => {
     const [u] = await (await import("/src/data/classwork.js")).listUnits();
     return [u.targetIds.length, u.objectives[0].targetIds.length];
   });
-  expect(saved).toEqual([3, 3]);
+  await expect.poll(saved).toEqual([3, 3]);
+});
+
+test("Backspace in an empty target or objective removes it; Undo works inside the window", async ({ page }) => {
+  await loadStandards(page);
+  await newFolder(page, "Coil pots");
+  await openGoalsFromCover(page);
+  await chooseFolderStandards(page, ["T:1.3"]);
+  await page.keyboard.press("Escape");
+  await openGoals(page);
+  const all = () => values(goals(page).locator("textarea:not(.goals-new)"));
+  const library = () => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listTargets()).map((t) => t.text).sort());
+  await goals(page).getByRole("button", { name: /^\+ Objective/ }).click();
+  await page.keyboard.type("Plan a pot.");
+  await page.keyboard.press("Enter");
+  for (const text of ["I can sketch.", "I can roll."]) {
+    await page.keyboard.type(text);
+    await page.keyboard.press("Enter");
+  }
+  const full = ["Plan a pot.", "I can sketch.", "I can roll."];
+  await expect.poll(all).toEqual(full);
+
+  // Emptying a box keeps it; one more Backspace removes it.
+  await targetBoxes(goals(page)).last().click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await expect.poll(all).toEqual(["Plan a pot.", "I can sketch.", ""]);
+  await page.keyboard.press("Backspace");
+  await expect.poll(all).toEqual(["Plan a pot.", "I can sketch."]);
+  await expect(targetBoxes(goals(page)).last()).toBeFocused();
+  await expect.poll(library).toEqual(["I can roll.", "I can sketch."]); // whole wording kept
+  await page.keyboard.press(undoKey);
+  await expect.poll(all).toEqual(full);
+
+  // An objective with targets asks first.
+  await objectiveBoxes(goals(page)).first().fill("");
+  await page.keyboard.press("Backspace");
+  const ask = page.getByRole("dialog", { name: "Remove this objective?" });
+  await ask.getByRole("button", { name: "Remove" }).click();
+  await expect(objectiveBoxes(goals(page))).toHaveCount(0);
+  await page.keyboard.press(undoKey);
+  await expect.poll(all).toEqual(full);
+
+  // Each target added is its own step, also with the keyboard back on it.
+  await page.keyboard.press(undoKey);
+  await expect.poll(all).toEqual(full.slice(0, 2));
+  await page.keyboard.press(undoKey);
+  await expect.poll(all).toEqual(full.slice(0, 1));
+  await expect.poll(library).toEqual([]);
+
+  // Undo stops at what was there when the window opened.
+  await closeWindow(page);
+  await openGoals(page);
+  await page.keyboard.press(undoKey);
+  await expect(page.getByRole("dialog").getByRole("status")).toContainText("Nothing more to undo here");
+  await expect.poll(all).toEqual(full.slice(0, 1));
 });

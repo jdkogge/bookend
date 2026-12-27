@@ -233,7 +233,7 @@ export function onUndoableChange(listener) {
 }
 
 // Same content, ignoring when it was saved? (Then there's nothing to undo.)
-function sameRecord(a, b) {
+export function sameRecord(a, b) {
   if (a === undefined || b === undefined) return false;
   const strip = (r) => (r && typeof r === "object" ? JSON.stringify({ ...r, updatedAt: undefined }) : JSON.stringify(r));
   return strip(a) === strip(b);
@@ -251,7 +251,7 @@ function recordingStore(store, name, changes, deletions) {
         return async (value, key) => {
           const k = outOfLine ? key : value?.id;
           const old = await target.get(k);
-          if (!sameRecord(old, value)) changes.push({ store: name, key: k, old, outOfLine });
+          if (!sameRecord(old, value)) changes.push({ store: name, key: k, old, now: value, outOfLine });
           if (tracked) await deletions.delete(`${name}:${k}`);
           return target.put(value, key);
         };

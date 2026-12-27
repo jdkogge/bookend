@@ -121,3 +121,24 @@ export async function catchPrint(page) {
   });
 }
 export const printedText = (page) => page.evaluate(() => window.printed ?? "");
+
+// A folder's two windows, by their keys, from anywhere in the folder.
+export async function openGoals(page) {
+  await page.keyboard.press("Shift+G");
+  await expect(page.getByRole("dialog", { name: /^Learning goals/ })).toBeVisible();
+}
+export async function openGrasps(page) {
+  await page.keyboard.press("Shift+O");
+  await expect(page.getByRole("dialog", { name: /^GRASPS/ })).toBeVisible();
+}
+export async function closeWindow(page) {
+  await page.getByRole("dialog").getByRole("button", { name: /^Done/ }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+// On a folder's cover the grade is text; clicking it shows its menus
+// (#u-grade and #u-grade-to) until something else is clicked.
+export async function showGradeMenus(page) {
+  await page.getByTitle("Change the grade level").click();
+  await expect(page.locator("#u-grade")).toBeVisible();
+}

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openGoals } from "./helpers.js";
 
 // Thursday Dec 3, 2026. Class 3A (period 1) meets every day, 3 students.
 // The folder "Coil pots" runs one day, today. Its Learning goals: standard
@@ -209,6 +210,8 @@ test("Plans: the folder's cover shows each target's newest Got it %", async ({ p
   await saveSomeChecks(page);
   await page.goto("/#/classwork");
   await page.locator(".units-list .list-row", { hasText: /^Coil pots/ }).click();
+  await expect(page.locator(".plans-cover")).toBeVisible();
+  await openGoals(page);
   const gots = page.locator(".goals-target .goals-got");
   await expect(gots).toHaveCount(2);
   // Tree order: join (under the objective), then roll.

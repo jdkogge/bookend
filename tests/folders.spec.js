@@ -162,7 +162,7 @@ test("shelves: a folder can be on several; taking it off a shelf doesn't delete 
   // The cover lists its shelves.
   await showAll(page);
   await unitsList(page).filter({ hasText: "Coil pots" }).click();
-  await expect(page.locator(".cover-written")).toContainText("Clay, Favorites");
+  await expect(page.locator(".plans-cover")).toContainText("Clay, Favorites");
   await page.keyboard.press("Escape"); // cover → shelf
 
   // On a shelf, Delete takes it off the shelf only.

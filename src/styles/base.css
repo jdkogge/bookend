@@ -5941,7 +5941,7 @@ button.plans-folder-card:hover {
 /* The cover, with the folder's classwork sticking out on the right */
 .plans-cover-wrap {
   position: relative;
-  max-width: 46rem;
+  max-width: 54rem;
   margin-right: var(--stack-room, 9rem);
   margin-bottom: var(--space-5);
 }
@@ -5968,101 +5968,246 @@ input.plans-cover-title:focus {
   margin: 2px 0 var(--space-3);
 }
 
-.cover-written {
+/* The cover is a summary to read (2026-12-26): grade and length on a line,
+   GRASPS and learning goals side by side, then a row of facts. */
+.cover-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1);
+  color: var(--color-muted);
+}
+
+.plans-cover dl,
+.plans-cover dd,
+.cover-half p {
+  margin: 0;
+}
+
+/* Written on the cover: reads as text, a click changes it */
+button.cover-text {
+  padding: 0;
+  min-height: 0;
+  line-height: inherit;
+  vertical-align: baseline;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+button.cover-text:hover {
+  text-decoration: underline;
+}
+
+.cover-halves {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
-  gap: var(--space-4) var(--space-5);
-}
-
-/* Each label sits above its value, so the value gets the column's whole
-   width and the rows have room to breathe (Jesse, 2026-12-11: the side-by-
-   side labels squished everything together). */
-.cover-written dl {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-  margin: 0;
+  gap: var(--space-5);
+  min-height: 19rem; /* a blank folder still looks like a folder */
   align-content: start;
+  margin: var(--space-3) 0;
+  padding: var(--space-3) 0;
+  border: solid var(--color-border);
+  border-width: var(--border-width) 0;
+  font-size: var(--font-size-small);
 }
 
-.cover-written dt {
-  margin: var(--space-3) 0 var(--space-1);
+.cover-half-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
 }
 
-.cover-written dt:first-child {
-  margin-top: 0;
+.cover-half-head h2 {
+  margin: 0;
 }
 
 /* Labels on the cover are plain small capitals (no dashes) */
-.cover-written dt.label::before {
+.plans-cover .label::before {
   content: none;
 }
 
-.cover-written .grade-range select {
-  flex: 1 1 8.5rem;
-  min-width: 0;
+.cover-half dd + dt,
+.cover-standard + .cover-standard {
+  margin-top: var(--space-2);
 }
 
-/* GRASPS (2026-12-13): one row on the cover that opens six optional boxes.
-   The row's button reads like the other labels, with ▸ / ▾. */
-.cover-written dt .cover-grasps-toggle {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: var(--color-text);
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  cursor: pointer;
+.cover-code {
+  font-weight: 600;
 }
 
-.cover-written dt .cover-grasps-toggle:hover {
-  color: var(--color-accent);
+.cover-standard li {
+  margin-top: 2px;
 }
 
-.cover-written dt .muted,
-.cover-written dt kbd {
-  text-transform: none;
-  letter-spacing: 0;
-}
-
-.cover-grasps {
+.cover-facts {
   display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+@media (max-width: 45rem) {
+  .cover-halves,
+  .cover-facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    min-height: 0;
+  }
+}
+
+/* ── GRASPS and Learning goals windows (views/parts/folder-windows.js) ──
+   Near the top rather than centered, so the window doesn't jump as the
+   text in it grows. The middle scrolls; Done stays in view. */
+dialog.folder-window {
+  width: min(48rem, calc(100vw - 2 * var(--space-3)));
+  --window-top: max(var(--space-4), 8vh);
+  margin-top: var(--window-top);
+  padding: 0;
+}
+
+dialog.folder-window[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - var(--window-top) - var(--space-3));
+}
+
+/* GRASPS sits mid-screen and is always the same size, so it doesn't move
+   from part to part: long text scrolls in its own box (below). Learning
+   goals can be long and keeps the room. */
+dialog.u-grasps-window {
+  --window-top: max(var(--space-4), calc(50vh - 18.25rem));
+  height: 36.5rem;
+}
+
+.u-grasps-window .folder-window-body {
+  flex: 1;
+}
+
+.folder-window-head,
+.folder-window-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.folder-window-head {
+  padding-top: var(--space-4);
+  border-bottom: var(--border-width) solid var(--color-border);
+}
+
+.folder-window-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.folder-window-head h2 .muted {
+  font-size: var(--font-size-small);
+  font-weight: normal;
+}
+
+.folder-window-foot {
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.folder-window-body {
+  overflow: auto;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+
+/* Where every folder's goals start, so it stands out: full size, in the
+   accent color (like "Add new classwork to this folder"). */
+.folder-window .goals-choose {
+  padding: var(--space-1) var(--space-3);
+  border: 2px solid var(--color-accent);
+  color: var(--color-accent);
+  font-size: var(--font-size-small);
+  font-weight: 600;
+}
+
+.folder-window .goals-dt-buttons {
+  align-items: center;
   gap: var(--space-2);
 }
 
-.cover-grasps[hidden] {
-  display: none;
+.folder-window .goals-tree {
+  font-size: inherit;
 }
 
-.cover-grasps-field .label {
-  display: block;
-  margin: 0 0 var(--space-1);
+/* One GRASPS part: shrunk to one line until it's the one you're on. The
+   box stays in place, unseen, so a click or Tab lands in it. */
+.grasps-row {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: baseline;
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width) solid var(--color-border);
 }
 
-.cover-grasps-field .label::before {
+.grasps-row:last-child {
+  border-bottom: 0;
+}
+
+.grasps-row .label {
+  margin: 0;
+}
+
+.grasps-row .label::before {
   content: none;
 }
 
-.cover-grasps textarea {
-  width: 100%;
+.grasps-row.is-current .label {
+  color: var(--color-text);
 }
 
-.cover-written dd {
-  margin: 0;
-  padding-bottom: var(--space-2);
-  font-size: var(--font-size-small);
-  border-bottom: var(--border-width) solid var(--color-border);
+.grasps-text {
+  position: relative;
   min-width: 0;
 }
 
-.cover-written dd p {
-  margin: 0;
+.grasps-preview {
+  display: block;
+  padding: 2px var(--space-2);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--color-muted);
 }
 
-.cover-written dd input,
-.cover-written dd select {
-  max-width: 100%;
+.grasps-preview.muted {
+  font-style: italic;
+}
+
+.grasps-text textarea {
+  display: block;
+  width: 100%;
+  padding: 2px var(--space-2);
+}
+
+/* Up to about six lines (fewer on a small screen), then it scrolls */
+.grasps-row.is-current textarea {
+  max-height: clamp(4rem, calc(100vh - 28.5rem), 9rem);
+  overflow-y: auto;
+}
+
+.grasps-row.is-current .grasps-preview {
+  display: none;
+}
+
+.grasps-row:not(.is-current) textarea {
+  position: absolute;
+  inset: 0;
+  height: 100% !important;
+  field-sizing: fixed;
+  opacity: 0;
 }
 
 .cover-list {
@@ -6256,12 +6401,6 @@ button.plans-stack:focus-visible {
 
   .plans-stack.is-peeking .plans-sheet {
     animation: none;
-  }
-}
-
-@media (max-width: 60rem) {
-  .cover-written {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -6879,25 +7018,7 @@ input.plans-page-title-input:focus {
 }
 
 /* ── Learning goals tree (2026-12-11) ──
-   Standard → objectives → targets, on the cover and on the folder's
-   Learning goals page. Thin lines on the left show what belongs to what. */
-.cover-written dl.goals-dl {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.goals-dt {
-  display: flex;
-  flex-wrap: wrap; /* the buttons go under the label before it breaks */
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-2);
-  white-space: nowrap;
-}
-
-.cover-written dd#u-goals {
-  border-bottom: 0;
-}
-
+   Standard → objectives → targets, in the folder's Learning goals window. Thin lines on the left show what belongs to what. */
 /* Grows with its text (ui/dom.js autoGrow) */
 textarea.auto-grow {
   field-sizing: content;
@@ -7122,37 +7243,12 @@ textarea.chip-edit:focus-visible {
   border-top: var(--border-width) solid var(--color-border);
 }
 
-/* Choose standards… and ⤢ Full page (or ✕) side by side, at the right */
+/* Translations… and Choose standards… side by side, at the right */
 .goals-dt-buttons {
   display: flex;
   gap: var(--space-1);
   flex-wrap: wrap;
   justify-content: flex-end;
-}
-
-/* The Learning goals page: the tree with the whole width */
-.goals-page {
-  max-width: 56rem;
-}
-
-.goals-page-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-
-.goals-page-head h1 {
-  margin: 0;
-}
-
-.goals-page-folder {
-  font-size: 0.7em;
-  font-weight: normal;
-}
-
-.goals-page .goals-tree {
-  font-size: inherit;
 }
 
 /* The library's × (pick dialog) and the "take it out" dialogs */

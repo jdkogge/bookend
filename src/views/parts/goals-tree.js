@@ -12,8 +12,8 @@
 //
 // Each objective comes from one standard, and each target goes with one
 // objective. Another standard starts another tree. Every box grows with
-// its text, so everything can be read and changed in place. The same tree
-// is on the folder's cover and on its Learning goals page.
+// its text, so everything can be read and changed in place. The tree is in
+// the folder's Learning goals window (folder-windows.js).
 //
 // Targets live in the library: changing one's wording here changes it
 // wherever it's used (Library… has a × for rewriting it only in some places).
@@ -35,7 +35,8 @@ import { cantDo, announce } from "../../ui/toolbar.js";
 import { keyFor, keyName } from "../../ui/keyboard.js";
 import { keyText, keyCaps } from "../../ui/dom.js";
 import { confirmAction } from "../../ui/confirm.js";
-import { newObjective, saveTarget } from "../../data/classwork.js";
+import { newObjective, saveTarget, saveUnit, saveUnitWithNewTarget } from "../../data/classwork.js";
+import { newId } from "../../data/db.js";
 import { words } from "../../data/target-words.js";
 import { chooseStandards } from "./standards-field.js";
 import { chooseTargets } from "./target-library.js";
@@ -59,7 +60,7 @@ function afterClick(run) {
 // unit: the folder (changed in place). standards, packs, targets: lists
 // (targets is the library, kept up to date by the page). autosave: the
 // folder's. checkFor(targetId): the newest class check on a target,
-// { text, title } or null, shown beside it. Returns { element, chooseButton, render, addObjective, flush }.
+// { text, title } or null, shown beside it. Returns { element, chooseButton, render, reload, addObjective, flush }.
 export function goalsTree({ unit, standards, packs, targets, autosave, checkFor = () => null }) {
   const element = h("div", { class: "goals-tree" });
   const pending = new Map(); // target id → wording typed but not saved yet
@@ -69,12 +70,44 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
   const newBoxes = new Map(); // objective id → its box
   let shapeKey = null;
 
-  const changed = (focusId = null) => {
+  // Adding, removing and moving are each their own Undo step (label), apart
+  // from typing (the autosave's).
+  let steps = Promise.resolve();
+  const changed = (focusId = null, label = "Learning goals") => {
     shapeKey = null; // the shape changed: draw it again
     render();
-    autosave.save();
+    steps = Promise.all([steps, autosave.flush()]).then(() => saveUnit({ ...unit }, { label }));
     if (focusId) document.getElementById(focusId)?.focus();
   };
+
+  // After Undo put the folder back: draw everything again from it.
+  function reload() {
+    for (const t of timers.values()) clearTimeout(t);
+    pending.clear();
+    newBoxes.clear();
+    shapeKey = null;
+    render();
+  }
+
+  // Backspace in an empty box takes the objective or target away. (Not while
+  // the key is held down: that's still emptying the box.) remove() gets the
+  // wording from before it was emptied, to keep, so Undo brings it all back.
+  function emptyRemoves(box, remove) {
+    let before = box.value;
+    box.addEventListener("focus", () => (before = box.value));
+    box.addEventListener("keydown", (e) => {
+      if (!["Backspace", "Delete"].includes(e.key) || box.value || e.repeat || e.isComposing) return;
+      e.preventDefault();
+      const boxes = [...element.querySelectorAll("textarea:not(.goals-new)")];
+      const at = boxes.indexOf(box);
+      const nextId = (boxes[at - 1] ?? boxes[at + 1])?.id;
+      remove(before, () => {
+        const el = document.getElementById(nextId);
+        el?.focus();
+        el?.setSelectionRange(el.value.length, el.value.length);
+      });
+    });
+  }
 
   const std = (id) => standards.find((s) => s.id === id);
   const tgt = (id) => targets.find((t) => t.id === id);
@@ -161,6 +194,15 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
       autosave.changed();
     });
     box.addEventListener("change", () => autosave.flush());
+    emptyRemoves(box, async (before, focusNext) => {
+      if (o.targetIds.length && !(await confirmRemoveObjective(o))) return;
+      if (before !== o.text) {
+        o.text = before;
+        await autosave.save();
+      }
+      dropObjective(o);
+      focusNext();
+    });
     // Enter moves on to the objective's targets (Shift+Enter: a new line).
     enterSaves(box, () => {
       autosave.flush();
@@ -189,8 +231,19 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
       timers.set(t.id, setTimeout(() => saveWording(t.id), 400));
     });
     box.addEventListener("change", () => saveWording(t.id));
+    emptyRemoves(box, async (before, focusNext) => {
+      clearTimeout(timers.get(t.id));
+      pending.delete(t.id);
+      const now = tgt(t.id);
+      if (now && before.trim() && now.text !== before) {
+        now.text = before; // the library keeps its whole wording
+        await saveTarget(now);
+      }
+      removeTarget(t);
+      focusNext();
+    });
     box.addEventListener("blur", () => {
-      if (!box.value.trim()) box.value = t.text; // never saved empty
+      if (!box.value.trim()) box.value = tgt(t.id)?.text ?? t.text; // never saved empty
     });
     enterSaves(box, () => {
       saveWording(t.id);
@@ -242,12 +295,16 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
     box.value = "";
     box.fit?.();
     adding = adding.then(async () => {
-      const saved = await saveTarget({ text, standardIds: [...o.standardIds] });
-      if (!targets.some((t) => t.id === saved.id)) targets.push(saved);
+      await Promise.all([steps, autosave.flush()]);
+      const saved = { id: newId(), text, standardIds: [...o.standardIds] };
+      targets.push(saved);
       unit.targetIds = [...unit.targetIds, saved.id];
       o.targetIds = [...o.targetIds, saved.id];
       // Ready for the next one, unless the keyboard left the box meanwhile.
-      changed(document.activeElement === box ? box.id : null);
+      const save = saveUnitWithNewTarget({ ...unit }, saved);
+      shapeKey = null;
+      render();
+      await save;
     });
     return adding;
   }
@@ -283,11 +340,12 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
   async function flush() {
     if (document.visibilityState !== "hidden") for (const o of [...unit.objectives]) addTyped(o);
     await Promise.all([adding, ...[...pending.keys()].map(saveWording)]);
+    await steps;
     await autosave.flush();
   }
 
   function addStandards() {
-    chooseStandards({ record: unit, standards, packs, onChange: () => changed() });
+    chooseStandards({ record: unit, standards, packs, onChange: () => changed(null, "Choose standards") });
   }
 
   // O, or "+ Objective for …": under the standard the keyboard is in, or
@@ -299,7 +357,7 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
     const o = newObjective();
     o.standardIds = [sid];
     unit.objectives.push(o);
-    changed(`goal-obj-${o.id}`);
+    changed(`goal-obj-${o.id}`, "Add objective");
   }
 
   async function fromLibrary(o) {
@@ -337,29 +395,31 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
     unit.standardIds = unit.standardIds.filter((id) => id !== s.id);
     unit.objectives = unit.objectives.filter((o) => !objectives.includes(o));
     unit.targetIds = unit.targetIds.filter((id) => !ids.includes(id));
-    changed();
+    changed(null, "Remove standard");
   }
 
+  const confirmRemoveObjective = (o) =>
+    confirmAction({
+      title: "Remove this objective?",
+      message: o.targetIds.length
+        ? `Its ${words().count(o.targetIds.length)} stay in the folder, under “${words().Shorts} not under an objective”. ({key:undo} brings it back.)`
+        : "({key:undo} brings it back.)",
+      confirmLabel: "Remove",
+    });
   async function removeObjective(o) {
-    if (o.text.trim() || o.targetIds.length) {
-      const ok = await confirmAction({
-        title: "Remove this objective?",
-        message: o.targetIds.length
-          ? `Its ${words().count(o.targetIds.length)} stay in the folder, under “${words().Shorts} not under an objective”. ({key:undo} brings it back.)`
-          : "({key:undo} brings it back.)",
-        confirmLabel: "Remove",
-      });
-      if (!ok) return;
-    }
-    unit.objectives = unit.objectives.filter((x) => x !== o);
-    changed();
+    if ((o.text.trim() || o.targetIds.length) && !(await confirmRemoveObjective(o))) return;
+    dropObjective(o);
+  }
+  function dropObjective(o) {
+    unit.objectives = unit.objectives.filter((x) => x.id !== o.id);
+    changed(null, "Remove objective");
   }
 
   // Off this folder only; it stays in the library (Library… has its ×).
   function removeTarget(t) {
     unit.targetIds = unit.targetIds.filter((id) => id !== t.id);
     for (const o of unit.objectives) o.targetIds = o.targetIds.filter((id) => id !== t.id);
-    changed();
+    changed(null, "Remove target");
   }
 
   // ── Moving tiles: drag by the handle, or the move up / down keys ──
@@ -458,7 +518,7 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
     for (const o of unit.objectives) o.targetIds = o.targetIds.filter((x) => x !== id);
     const o = unit.objectives.find((x) => x.id === objectiveId);
     if (o) o.targetIds = [...o.targetIds.slice(0, at), id, ...o.targetIds.slice(at)];
-    changed(focusId);
+    changed(focusId, "Move target");
   }
 
   // An objective under a standard, at place `at` among that standard's objectives.
@@ -470,7 +530,7 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
     const index = at < theirs.length ? rest.indexOf(theirs[at]) : theirs.length ? rest.indexOf(theirs.at(-1)) + 1 : rest.length;
     rest.splice(index, 0, o);
     unit.objectives = rest;
-    changed(focusId);
+    changed(focusId, "Move objective");
   }
 
   // The objectives in the order they're shown, with the loose targets'
@@ -545,5 +605,5 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
 
   render();
   const chooseButton = h("button", { type: "button", class: "small-button goals-choose", onclick: addStandards }, "Choose standards…");
-  return { element, chooseButton, render, addObjective: () => addObjective(), flush };
+  return { element, chooseButton, render, reload, addObjective: () => addObjective(), flush };
 }

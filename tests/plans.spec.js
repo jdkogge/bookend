@@ -3,7 +3,7 @@
 // folder drawings, key caps, the cover's sheets, dragging folders onto
 // and off shelves, and stepping in and out (shelf → cover → open → page).
 import { test, expect } from "@playwright/test";
-import { addFolderByHand } from "./helpers.js";
+import { addFolderByHand, openGrasps, closeWindow, showGradeMenus } from "./helpers.js";
 
 test.use({ viewport: { width: 1093, height: 520 } });
 
@@ -172,10 +172,9 @@ test("pressing the sheets sticking out of a cover opens the folder, even right a
   await card(page, "Fiber art").click();
   const stack = page.locator(".plans-stack");
   await expect(stack).toBeVisible();
-  // Edit the GRASPS goal, then reach for the sheets: the box saves as it
-  // loses focus, and the sheets must stay put under the pointer.
-  await page.getByRole("button", { name: "GRASPS" }).click();
-  await page.locator("#u-grasps-goal").fill("Weaving and sewing");
+  // Edit the title, then reach for the sheets: the box saves as it loses
+  // focus, and the sheets must stay put under the pointer.
+  await page.locator("#u-title").fill("Fiber arts");
   const cover = await page.locator(".plans-cover").boundingBox();
   const box = await stack.boundingBox();
   const x = (cover.x + cover.width + box.x + box.width) / 2; // the part sticking out
@@ -188,15 +187,15 @@ test("pressing the sheets sticking out of a cover opens the folder, even right a
   await expect(page.locator(".plans-sheet").first()).toHaveAttribute("style", /translateX/);
   await page.mouse.up();
   await expect(page.locator(".plans-open")).toBeVisible();
-  await expect(path(page)).toHaveText("All folders ▸ Fiber art");
+  await expect(path(page)).toHaveText("All folders ▸ Fiber arts");
   // The edit was kept.
   await page.keyboard.press("Escape");
-  await expect(page.locator("#u-grasps-goal")).toHaveValue("Weaving and sewing");
+  await expect(page.locator("#u-title")).toHaveValue("Fiber arts");
 });
 
-test("GRASPS on the cover: folded away until opened, an old big idea becomes the goal, the shelf card shows the goal", async ({ page }) => {
+test("GRASPS: the cover shows goal and product; the window shows one part in full and never moves", async ({ page }) => {
   await seed(page);
-  // A folder saved before GRASPS, with only a big idea.
+  // A folder saved before GRASPS, with only a big idea: it becomes the goal.
   await page.evaluate(async () => {
     const db = await import("/src/data/db.js");
     const c = await import("/src/data/classwork.js");
@@ -207,25 +206,40 @@ test("GRASPS on the cover: folded away until opened, an old big idea becomes the
   await page.reload();
   await expect(card(page, "Masks")).toContainText("Faces that tell a story");
   await card(page, "Masks").click();
-  const toggle = page.getByRole("button", { name: "GRASPS" });
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  await expect(page.locator("#u-grasps")).toBeHidden();
-  await expect(page.locator(".plans-cover")).toContainText("1 of 6 filled");
-  // Shift+O opens it and starts in the goal, which holds the old big idea.
-  await page.keyboard.press("Shift+O");
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const cover = page.locator(".plans-cover");
+  await expect(cover).toContainText("Faces that tell a story");
+  await expect(cover).toContainText("Not written yet"); // the product
+
+  // Clicking a part on the cover opens the window there.
+  await cover.getByRole("button", { name: "Not written yet" }).click();
+  await expect(page.locator("#u-grasps-product")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await openGrasps(page);
   await expect(page.locator("#u-grasps-goal")).toBeFocused();
   await expect(page.locator("#u-grasps-goal")).toHaveValue("Faces that tell a story");
-  await page.locator("#u-grasps-role").fill("Mask makers for a school play");
-  await expect(page.locator(".plans-cover")).toContainText("2 of 6 filled");
-  await page.locator("#u-grasps-role").blur();
+
+  // Only the part with the keyboard is open; long text scrolls in its box.
+  const dialog = page.getByRole("dialog");
+  const before = await dialog.boundingBox();
+  const situation = page.locator("#u-grasps-situation");
+  await situation.click();
+  await situation.fill("The museum wants new masks for its gallery. ".repeat(30));
+  await expect(page.locator(".grasps-row.is-current")).toHaveCount(1);
+  expect(await situation.evaluate((b) => b.scrollHeight > b.clientHeight)).toBe(true);
+  expect(await dialog.boundingBox()).toEqual(before);
+  await page.locator("#u-grasps-role").click();
+  await page.keyboard.type("Mask makers");
+  expect(await dialog.boundingBox()).toEqual(before);
+
+  // Undo goes back a part at a time, and what's left is saved.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(page.locator("#u-grasps-role")).toHaveValue("");
+  await page.locator("#u-grasps-product").click();
+  await page.keyboard.type("A paper mask");
+  await closeWindow(page);
+  await expect(cover).toContainText("A paper mask");
   await page.reload();
-  // After a reload it starts folded away; clicking the row opens and folds it.
-  await expect(page.locator("#u-grasps")).toBeHidden();
-  await toggle.click();
-  await expect(page.locator("#u-grasps-role")).toHaveValue("Mask makers for a school play");
-  await toggle.click();
-  await expect(page.locator("#u-grasps")).toBeHidden();
+  await expect(cover).toContainText("A paper mask");
 });
 
 test("drag a folder onto a shelf, then drag it out of the left panel onto the middle to take it off", async ({ page }) => {
@@ -310,8 +324,8 @@ test("a new folder asks for its name, grade and shelf, then shows its cover", as
   await dialog.getByRole("button", { name: "Make folder" }).click();
   await expect(path(page)).toHaveText("All folders ▸ Collage");
   await expect(page.locator(".plans-cover")).toBeVisible();
-  await expect(page.locator("#u-grade")).toHaveValue("3");
-  await expect(page.locator(".cover-written")).toContainText("Fall");
+  await expect(page.getByTitle("Change the grade level")).toHaveText("3rd grade");
+  await expect(page.locator(".cover-facts")).toContainText("Fall");
   // Name, grade and shelf are one Undo step.
   await page.keyboard.press("ControlOrMeta+z");
   await expect(cards(page)).toHaveCount(4);
@@ -366,9 +380,10 @@ test("the cover fits a small laptop: two columns, Back in the toolbar", async ({
   await expect(page.locator(".plans-stack")).toHaveClass(/is-peeking/);
   await expect(page.locator(".plans-stack")).not.toHaveClass(/is-peeking/, { timeout: 4000 });
   expect(await page.locator(".plans-sheet").first().evaluate((s) => getComputedStyle(s).transform)).toBe("none");
-  const cols = await page.locator(".cover-written > dl").evaluateAll((dls) => dls.map((d) => d.getBoundingClientRect().left));
+  const cols = await page.locator(".cover-half").evaluateAll((halves) => halves.map((d) => d.getBoundingClientRect().left));
   expect(cols[1]).toBeGreaterThan(cols[0] + 100);
   // The grade box shows its whole choice.
+  await showGradeMenus(page);
   const grade = page.locator("#u-grade");
   expect(await grade.evaluate((s) => s.scrollWidth <= s.clientWidth + 1)).toBe(true);
 });

@@ -307,6 +307,15 @@ export async function listTargets() {
 }
 
 export const saveTarget = (t) => put("targets", { ...t, text: t.text.trim(), standardIds: t.standardIds ?? [] });
+// A new target written in a folder: the target and the folder that now has
+// it, saved as one Undo step.
+export async function saveUnitWithNewTarget(u, target) {
+  const updatedAt = new Date().toISOString();
+  await write(["targets", "units"], async (tx) => {
+    await tx.objectStore("targets").put({ ...target, updatedAt });
+    await tx.objectStore("units").put({ ...tidyObjectives(withGrasps(withObjectives(u))), updatedAt });
+  }, { label: "Add target" });
+}
 export const deleteTarget = (id) => remove("targets", id);
 
 // A target taken out of the library has three ways to go (Jesse,

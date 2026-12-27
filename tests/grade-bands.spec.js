@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { addFolderByHand } from "./helpers.js";
+import { addFolderByHand, showGradeMenus } from "./helpers.js";
 
 const status = (page) => page.locator(".toolbar-status");
 
@@ -50,12 +50,14 @@ test("picking a grade band on a folder's cover fills in its grades and hides the
   await addFolderByHand(page, "Do-nows");
   const grade = page.locator("#u-grade");
   const to = page.locator("#u-grade-to");
+  await showGradeMenus(page);
   await grade.selectOption({ label: "Middle school (6th–8th grade)" });
   await expect(grade.locator("option:checked")).toHaveText("Middle school (6th–8th grade)");
   await expect(to).toBeHidden();
   // Wait for the autosave before reloading.
   await expect.poll(() => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listUnits())[0]?.gradeTo)).toBe("8");
   await page.reload();
+  await showGradeMenus(page);
   await expect(grade.locator("option:checked")).toHaveText("Middle school (6th–8th grade)");
   await expect(to).toBeHidden();
   const saved = await page.evaluate(async () => (await (await import("/src/data/classwork.js")).listUnits())[0]);

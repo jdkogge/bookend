@@ -45,3 +45,31 @@ test("Esc in a name box keeps the text; in a dialog it still closes the dialog",
   await expect(dialog).toHaveCount(0);
   expect(await page.evaluate(() => window.__form)).toBeNull();
 });
+
+test("on a Mac, Esc is always claimed, so Safari doesn't leave full screen; dialogs still close one at a time", async ({ page }) => {
+  test.skip(process.platform !== "darwin", "Only Macs use Esc to leave full screen");
+  await page.goto("/#/settings");
+  await page.evaluate(() => {
+    window.claimed = [];
+    window.addEventListener("keydown", (e) => e.key === "Escape" && window.claimed.push(e.defaultPrevented));
+  });
+  await page.keyboard.press("Escape"); // nothing open
+  await page.evaluate(() => document.body.append(Object.assign(document.createElement("textarea"), { id: "esc-test" })));
+  await page.locator("#esc-test").focus();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#esc-test")).not.toBeFocused();
+  // Two dialogs, one over the other, one with a text box: Esc closes the top one.
+  await page.evaluate(() => {
+    for (const html of ["<button>One</button>", "<textarea></textarea>"]) {
+      const d = document.createElement("dialog");
+      d.innerHTML = html;
+      document.body.append(d);
+      d.showModal();
+    }
+  });
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  expect(await page.evaluate(() => window.claimed)).toEqual([true, true, true, true]);
+});

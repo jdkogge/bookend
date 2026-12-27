@@ -6,7 +6,7 @@
 // Steps live in memory for this tab only, and are cleared when a backup
 // is imported (the data underneath changed completely).
 
-import { onUndoableChange, restore } from "./db.js";
+import { onUndoableChange, restore, sameRecord } from "./db.js";
 
 const LIMIT = 100;
 const MERGE_WINDOW = 4000; // ms
@@ -21,10 +21,33 @@ function announce() {
 const sameSingleRecord = (a, b) =>
   a.changes.length === 1 && b.changes.length === 1 && a.changes[0].store === b.changes[0].store && a.changes[0].key === b.changes[0].key;
 
+// A window with its own Undo (a folder's GRASPS and Learning goals): while
+// it's open, its steps are marked, so ⌘Z there never reaches back to changes
+// made before it, which can't be seen from it. Long typing is undone in
+// pieces (about a sentence), not all at once.
+const SCOPE_TYPING = 8000; // ms of typing in one step
+let scope = null;
+export function openUndoScope() {
+  const mine = {};
+  scope = mine;
+  const onTop = (stack) => stack[stack.length - 1]?.scope === mine;
+  return {
+    canUndo: () => onTop(undoStack),
+    canRedo: () => onTop(redoStack),
+    close: () => scope === mine && (scope = null),
+  };
+}
+
 onUndoableChange((step) => {
   const last = undoStack[undoStack.length - 1];
-  if (last && step.label === "Edit" && last.label === "Edit" && sameSingleRecord(step, last) && step.at - last.at < MERGE_WINDOW) {
+  step.scope = scope;
+  step.startedAt = step.at;
+  const together = last && step.label === "Edit" && last.label === "Edit" && sameSingleRecord(step, last) && step.at - last.at < MERGE_WINDOW;
+  if (together && last.scope === scope && (!scope || step.at - last.startedAt < SCOPE_TYPING)) {
     last.at = step.at; // keep the oldest "before", so one Undo restores it
+    last.changes[0].now = step.changes[0].now;
+    // Typed and taken back: nothing left to undo.
+    if (sameRecord(last.changes[0].old, last.changes[0].now)) undoStack.pop();
   } else {
     undoStack.push(step);
     if (undoStack.length > LIMIT) undoStack.shift();
@@ -54,7 +77,7 @@ async function move(from, to) {
     const step = from.pop();
     if (!step) return null;
     const reversed = await restore(step.changes, step.label);
-    to.push({ label: step.label, changes: reversed, at: Date.now() });
+    to.push({ label: step.label, changes: reversed, at: Date.now(), startedAt: 0, scope: step.scope });
     document.dispatchEvent(new CustomEvent("undoapplied"));
     announce();
     return step.label;

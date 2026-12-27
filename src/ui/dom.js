@@ -1,4 +1,4 @@
-import { displayKeys, keyFor } from "./keyboard.js";
+import { displayKeys, keyFor, escapeDialog } from "./keyboard.js";
 
 // Tiny helper for building page elements without a framework.
 //
@@ -49,9 +49,7 @@ export function nameBox(attributes = {}) {
     if (event.key !== "Escape") return;
     event.preventDefault();
     const dialog = box.closest("dialog[open]");
-    if (!dialog) return;
-    if (dialog.requestClose) dialog.requestClose();
-    else if (dialog.dispatchEvent(new Event("cancel", { cancelable: true }))) dialog.close();
+    if (dialog) escapeDialog(dialog);
   });
   return box;
 }

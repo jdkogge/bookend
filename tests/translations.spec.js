@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { openPage, undoKey } from "./helpers.js";
+import { openPage, undoKey, openGoals } from "./helpers.js";
 
 // A stand-in for Chrome's on-device translator (or none, like Safari).
 const fakeTranslator = (page, on) =>
@@ -108,11 +108,12 @@ test("a folder’s objectives and targets keep their translations as the goals c
     return u.id;
   });
   await page.reload();
+  await openGoals(page);
   await page.locator("#u-translate").click();
   await dialog(page).getByLabel("Spanish for: Students will build.").fill("Van a construir.");
   await dialog(page).getByLabel("Spanish for: I can coil.").fill("Puedo enrollar.");
   await dialog(page).getByRole("button", { name: "Done" }).click();
-  await expect(page.locator(".toolbar-status")).toContainText("Translations saved.");
+  await expect(page.getByRole("dialog", { name: /^Learning goals/ }).getByRole("status")).toContainText("Translations saved.");
   const box = page.locator("#u-goals textarea[data-objective]");
   await box.fill("Students will build pots.");
   await box.blur();
