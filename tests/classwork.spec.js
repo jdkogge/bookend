@@ -596,6 +596,48 @@ test("Shift+P prints the selected do-now or exit ticket as two slips on a sheet"
   expect((html.match(/class="slip"/g) ?? []).length).toBe(2);
 });
 
+test("Room to answer: a do-now or exit ticket prints writing lines or blank space; Undo", async ({ page }) => {
+  await newFolder(page, "Coil pots");
+  await addItem(page, "Ticket", { type: "Exit ticket" });
+  await details(page).getByLabel("Question").fill("Sketch a coil.");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => {
+    window.print = () => {
+      window.printed = [...document.querySelectorAll(".slips-print")].pop().outerHTML;
+    };
+  });
+  const room = details(page).getByLabel("Room to answer");
+  // How many writing lines the printed sheet has.
+  const linesPrinted = async () => {
+    await page.evaluate(() => (window.printed = ""));
+    await page.keyboard.press("Shift+P");
+    await expect.poll(() => page.evaluate(() => window.printed)).toContain("Sketch a coil.");
+    return page.evaluate(() => (window.printed.match(/class="slip-line"/g) ?? []).length);
+  };
+  const stored = () => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listAllItems())[0].space ?? "lines");
+
+  await expect(room).toHaveValue("lines");
+  expect(await linesPrinted()).toBeGreaterThan(0);
+
+  // Edits within a few seconds share an Undo step: start a new one here.
+  await page.evaluate(async () => (await import("/src/data/undo.js")).clearUndo());
+  await room.selectOption("blank");
+  await expect.poll(stored).toBe("blank");
+  await room.blur();
+  expect(await linesPrinted()).toBe(0);
+
+  await page.getByRole("button", { name: /^Undo/ }).click();
+  await expect.poll(stored).toBe("lines");
+  // Undo lets go of classwork that was only just added: select it again.
+  await expect(details(page)).toContainText("This folder");
+  await checks(page).first().click();
+  await expect(room).toHaveValue("lines");
+
+  // Only for do-nows and exit tickets.
+  await details(page).getByLabel("Type", { exact: true }).selectOption({ label: "Lesson / work day" });
+  await expect(room).toBeHidden();
+});
+
 test("clicking off a typed learning target adds it, and the click still works", async ({ page }) => {
   await loadStandards(page);
   await newFolder(page, "Coil pots");

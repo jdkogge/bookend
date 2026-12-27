@@ -17,7 +17,7 @@ it here, commit. (Earlier reworks are finished; see DECISIONS.md.)
 
 ## Steps
 
-- [ ] **V1. Room to answer** on do-nows and exit tickets: a menu with Writing
+- [x] **V1. Room to answer** on do-nows and exit tickets: a menu with Writing
   lines (as now, the default) or Blank space (to sketch, diagram or
   brainstorm), like the one on assessment questions. Shows on the printed
   half-page slip.
