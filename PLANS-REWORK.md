@@ -31,7 +31,7 @@ it here, commit. (Earlier reworks are finished; see DECISIONS.md.)
   prints each with room to answer. One quick score or not graded, as now.
   (b) Assessments: "Add from vocabulary..." builds a matching question from
   the list.
-- [ ] **V4. Class checks on the timeline** (mockup first). A "Class checks"
+- [x] **V4. Class checks on the timeline** (mockup first). A "Class checks"
   row under Do-nows and Exit tickets on the folder's timeline. A planned
   check sits on a class day and moves with the folder's schedule; Teach
   shows it that day with its button; once taken, its mark fills in (○ → ●).

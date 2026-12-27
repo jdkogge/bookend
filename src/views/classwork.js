@@ -1189,6 +1189,7 @@ function createView(showDetail, setPanels) {
     }
     if (unit && level === "open" && checkSel) {
       const mark = checkOn(checkSel);
+      const teachLink = () => h("a", { class: "page-link", href: "#/teach" }, "Teach");
       const list = (label, ids) => (ids.length ? [h("dt", {}, label), h("dd", {}, classNames(ids))] : null);
       showDetail(
         h(
@@ -1196,7 +1197,7 @@ function createView(showDetail, setPanels) {
           {},
           h("h3", { class: "summary-title" }, `Class check · day ${checkSel}`),
           h("dl", { class: "summary" }, list("Taken in", mark.taken), mark.planned ? list("Not yet in", mark.waiting) : null),
-          h("p", { class: "muted small" }, mark.planned ? "Teach shows it that day, with its button." : "Not planned; taken in Teach."),
+          h("p", { class: "muted small" }, mark.planned ? [teachLink(), " shows it that day, with its button."] : ["Not planned; taken in ", teachLink(), "."]),
           mark.planned
             ? h(
                 "div",

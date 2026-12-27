@@ -7082,6 +7082,12 @@ button.ftl-mark.is-selected {
   opacity: 0.4;
 }
 
+/* A page's name in a sentence: in the highlight color, and it goes there. */
+a.page-link {
+  font-weight: bold;
+  color: var(--color-accent);
+}
+
 .check-dot {
   display: inline-block;
   width: 0.65rem;

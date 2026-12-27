@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { openGoals } from "./helpers.js";
+import { openGoals, undoKey } from "./helpers.js";
 
 // Thursday Dec 3, 2026. Class 3A (period 1) meets every day, 3 students.
 // The folder "Coil pots" runs one day, today. Its Learning goals: standard
@@ -218,4 +218,82 @@ test("Plans: the folder's cover shows each target's newest Got it %", async ({ p
   await expect(gots.nth(0)).toHaveText("Got it 100% · Dec 3");
   await expect(gots.nth(1)).toHaveText("Got it 50% · Dec 1");
   await expect(gots.nth(0)).toHaveAttribute("title", /last class check: 3A, Dec 3/);
+});
+
+test("class checks on the timeline: plan, move, take off, Undo; Teach shows it that day; the mark fills in as classes take it", async ({ page }) => {
+  await setup(page);
+  // The folder runs three days, in a second class too.
+  await page.evaluate(async () => {
+    const w = await import("/src/data/classwork.js");
+    const s = await import("/src/data/scheduling.js");
+    const c = await import("/src/data/classes.js");
+    const { setSetting } = await import("/src/data/db.js");
+    const [u] = await w.listUnits();
+    const [item] = await w.listItems(u.id);
+    await w.saveItem({ ...item, days: 3 });
+    const b = await c.saveClass({ name: "3B", grade: "3" });
+    await s.scheduleUnit(u.id, [{ classId: b.id, date: "2026-12-03" }]);
+    await setSetting("classworkSelection", { unitId: u.id, level: "open" });
+  });
+  const days = () => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listUnits())[0].checkDays ?? []);
+  const timeline = page.getByRole("group", { name: "Timeline" });
+  const mark = (day) => timeline.getByRole("button", { name: new RegExp(`^Class check, day ${day}:`) });
+  const status = page.locator(".toolbar-status");
+  await page.goto("/#/classwork");
+  await expect(timeline).toBeVisible();
+
+  // Click an empty day; → moves it; past the last day says why not.
+  await timeline.getByRole("button", { name: "Plan a class check on day 2" }).click();
+  await expect(mark(2)).toBeFocused();
+  await expect(page.locator("#right-panel-body").getByRole("link", { name: "Teach" })).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(mark(3)).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(status).toContainText("ends on day 3");
+  await expect.poll(days).toEqual([3]);
+
+  // K plans on the first day without one; there it can't go before day 1.
+  await page.keyboard.press("Escape");
+  await expect(mark(3)).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("k");
+  await expect.poll(days).toEqual([1, 3]);
+  await page.keyboard.press("ArrowLeft");
+  await expect(status).toContainText("Already on day 1");
+
+  // ⌫ takes one off; Undo brings it back.
+  await mark(3).click();
+  await page.keyboard.press("Backspace");
+  await expect.poll(days).toEqual([1]);
+  await page.keyboard.press(undoKey);
+  await expect.poll(days).toEqual([1, 3]);
+  await expect(mark(1)).toHaveAccessibleName(/planned, not taken yet/);
+
+  // Teach on day 1: planned, then taken.
+  await page.goto("/#/teach");
+  const line = page.locator(".t-check");
+  await expect(line).toContainText("Class check planned today");
+  await line.getByRole("button", { name: /^Class check…/ }).click();
+  await page.keyboard.type("3");
+  await page.keyboard.press("Escape");
+  await expect(line).toContainText("Class check taken · 3 hands");
+  await expect(line.getByRole("button", { name: /^Change class check…/ })).toBeVisible();
+
+  // One class of two: half filled. It stays put, and off the plan keeps its counts.
+  await page.goto("/#/classwork");
+  await expect(mark(1)).toHaveAccessibleName(/planned, taken in 3A; not yet in 3B/);
+  await expect(mark(1).locator(".check-dot")).toHaveClass(/is-some/);
+  await mark(1).click();
+  await page.keyboard.press("ArrowRight");
+  await expect(status).toContainText("already counted");
+  await page.keyboard.press("Backspace");
+  await expect(mark(1)).toHaveAccessibleName(/not planned, taken in 3A/);
+  await expect.poll(days).toEqual([3]);
+  expect(await checks(page)).toHaveLength(1);
+
+  // Student view shows the agenda, not the check line.
+  await page.goto("/#/teach");
+  await expect(line).toBeVisible();
+  await page.keyboard.press("Shift+X");
+  await expect(page.locator(".t-agenda")).toBeVisible();
+  await expect(line).toHaveCount(0);
 });
