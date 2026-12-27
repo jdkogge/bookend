@@ -6,15 +6,18 @@
 // Typing saves by itself. Deleting a word, and adding or removing a
 // picture, are each their own Undo step.
 
-import { h, fill, autoGrow, enterSaves, keyCaps } from "../../ui/dom.js";
+import { h, fill, autoGrow, enterSaves, keyCaps, keyText } from "../../ui/dom.js";
 import { keyFor } from "../../ui/keyboard.js";
 import { bindText } from "../../ui/autosave.js";
 import { announce, cantDo } from "../../ui/toolbar.js";
+import { isMac } from "../../ui/selection.js";
 import { pastedImage, fetchImage } from "../../ui/paste-image.js";
 import { readImage } from "../../data/questions.js";
 import { saveUnit } from "../../data/classwork.js";
 import { newWord, vocabularyOf, isBlankWord } from "../../data/vocabulary.js";
 import { openWindow } from "./folder-windows.js";
+
+const mod = isMac ? "Meta" : "Ctrl"; // for copy and paste
 
 // translate: the Translations… button, or null. print(): Print or slide….
 export function openVocabularyWindow({ unit, name, translate, print, control }) {
@@ -67,7 +70,7 @@ export function openVocabularyWindow({ unit, name, translate, print, control }) 
 
   function pictureCell(w) {
     const what = w.word.trim() || "this word";
-    if (!w.image) return h("button", { type: "button", class: "vocab-add-image small muted", title: "Paste or drop a picture on this row, or click to choose a file", "aria-label": `Add an image for ${what}`, onclick: () => choose(w.id) }, "+ Image");
+    if (!w.image) return h("button", { type: "button", class: "vocab-add-image small muted", title: `Paste (${keyText(`${mod}+v`)}) or drop a picture anywhere on this row, or click to choose a file`, "aria-label": `Add an image for ${what}`, onclick: () => choose(w.id) }, "+ Image");
     return h(
       "span",
       { class: "vocab-picture" },
@@ -104,6 +107,8 @@ export function openVocabularyWindow({ unit, name, translate, print, control }) 
       h("span", { class: "vocab-delete" }, deleteButton("Delete this word", () => step("Delete word", () => (unit.vocabulary = vocabularyOf(unit).filter((x) => x.id !== w.id))))),
     );
     row.addEventListener("focusin", () => (last = w.id));
+    // A click beside the boxes counts too: the keyboard goes to the word.
+    row.addEventListener("click", (event) => !event.target.closest("textarea, button") && word.focus());
     return row;
   }
 
@@ -133,7 +138,7 @@ export function openVocabularyWindow({ unit, name, translate, print, control }) 
     id: "u-vocabulary",
     title: "Vocabulary",
     name,
-    hint: "Saves as you type. To add a picture, copy it (or its address), click a word, and paste.",
+    hint: `Saves as you type. For a picture: copy one from any website or app {key:${mod}+c}, click anywhere on its row here, and paste {key:${mod}+v}.`,
     buttons: h("span", { class: "goals-dt-buttons" }, translate, printButton),
     body,
     keyId: "classwork-vocabulary",

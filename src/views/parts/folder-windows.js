@@ -28,7 +28,7 @@ import { GRASPS } from "../../data/classwork.js";
 // bottom line until there's a message.
 export function openWindow({ id, title, name, hint = "Saves as you type", buttons = null, body, keyId, onKey = null, afterOpen, beforeClose, control, reload }) {
   return new Promise((resolve) => {
-    const message = h("span", { class: "muted small", role: "status" }, hint);
+    const message = h("span", { class: "muted small", role: "status" }, keyed(hint));
     // Messages ("Already the first…") usually show in the toolbar, which is
     // behind the window: show them here too.
     const onAnnounce = (e) => fill(message, keyed(e.detail));
