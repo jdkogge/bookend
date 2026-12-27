@@ -6108,7 +6108,7 @@ button.cover-text {
   color: inherit;
   font: inherit;
   text-align: left;
-  white-space: normal;
+  white-space: pre-line; /* line breaks typed in the window show here */
   overflow-wrap: anywhere;
 }
 

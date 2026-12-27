@@ -199,7 +199,7 @@ test("the rubric window shows the folder's product; its button unfolds GRASPS an
 
   // It stays in view while the rubric scrolls to its last box.
   await dialog.getByLabel("I can join coils with score and slip.: Not yet").focus();
-  expect(await dialog.locator(".folder-window-body").evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await expect.poll(() => dialog.locator(".folder-window-body").evaluate((el) => el.scrollTop)).toBeGreaterThan(0); // Safari scrolls a moment later
   await expect(product).toBeInViewport({ ratio: 1 });
   await expect(dialog.getByRole("button", { name: "Done" })).toBeInViewport({ ratio: 1 });
 
@@ -207,6 +207,23 @@ test("the rubric window shows the folder's product; its button unfolds GRASPS an
   await expect(more).toBeHidden();
   await page.keyboard.press("Escape"); // nothing to discard: it's only for reading
   await expect(dialog).toBeHidden();
+});
+
+test("line breaks in GRASPS show on the folder's cover and in the rubric window", async ({ page }) => {
+  await folderWithItem(page, "project-work");
+  await changeFolder(page, { grasps: { goal: "Tell a story.\nUse three scenes.", product: "A coil pot\nA lid\n\nA sketch" } });
+  const lines = (locator) => locator.evaluate((el) => el.innerText.trim().split("\n")); // as shown, not as stored
+  await details(page).getByRole("button", { name: /Edit rubric/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Rubric: Build the pot" });
+  expect(await lines(dialog.getByRole("group", { name: "Product" }))).toEqual(["A coil pot", "A lid", "", "A sketch"]);
+  await dialog.getByRole("button", { name: /All GRASPS and goals/ }).click();
+  expect(await lines(dialog.locator(".product-more dd").first())).toEqual(["Tell a story.", "Use three scenes."]);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+
+  await page.getByRole("button", { name: /^Close folder/ }).click();
+  expect(await lines(page.locator("#cover-grasps-goal"))).toEqual(["Tell a story.", "Use three scenes."]);
+  expect(await lines(page.locator("#cover-grasps-product"))).toEqual(["A coil pot", "A lid", "", "A sketch"]);
 });
 
 test("the product strip: not written yet, and left out when there's nothing to show", async ({ page }) => {
