@@ -85,18 +85,26 @@ async function printPages(pages) {
 const LINE = 1.25;
 const SMALLEST = 40; // px on a 1920-wide slide: still easy to read from the back
 
-// A slide's rows at a type size: picture, word, meaning, side by side.
+// A slide's rows at a type size: picture, word, meaning, side by side. A
+// word alone on its slide gets a big picture, with the meaning under the
+// word. fits: the longest word has room (one word can't wrap).
 function rowsAt(ctx, words, size, { meanings, tr }) {
   const pictures = words.some((w) => w.image);
   const family = fontFamily();
   const width = W - PAD * 2;
-  const picW = pictures ? size * 4 : 0;
+  const alone = words.length === 1;
+  const picW = !pictures ? 0 : alone ? 700 : words.length === 2 ? 420 : size * 4;
+  const picH = picW * 0.75;
   const room = width - (pictures ? picW + size : 0);
   const showMeaning = meanings && words.some((w) => w.meaning.trim());
   ctx.font = `bold ${size}px ${family}`;
-  const longest = Math.max(...words.map((w) => ctx.measureText(w.word.trim()).width));
-  const wordW = showMeaning ? Math.min(room * 0.38, longest) : room;
-  const meaningW = showMeaning ? room - wordW - size : 0;
+  const widest = (texts) => Math.max(0, ...texts.map((t) => ctx.measureText(t).width));
+  const longestWord = widest(words.flatMap((w) => w.word.trim().split(/\s+/)));
+  const beside = showMeaning && !alone;
+  // As wide as the words need, up to 38% of the room (more for one long word).
+  const wordW = beside ? Math.min(widest(words.map((w) => w.word.trim())), Math.max(room * 0.38, longestWord)) : room;
+  const meaningW = beside ? room - wordW - size : showMeaning ? room : 0;
+  const fits = longestWord <= (beside ? room * 0.5 : room);
   const rows = words.map((w) => {
     ctx.font = `bold ${size}px ${family}`;
     const word = wrap(ctx, w.word, wordW);
@@ -106,11 +114,11 @@ function rowsAt(ctx, words, size, { meanings, tr }) {
     const wordTr = trLines(ctx, tr.of(w, "word") ?? "", wordW, tr.code ?? "").filter(Boolean);
     const meaningTr = showMeaning ? trLines(ctx, tr.of(w, "meaning") ?? "", meaningW, tr.code ?? "").filter(Boolean) : [];
     const tall = (lines, small) => (lines.length + small.length * SMALLER) * size * LINE;
-    return { w, word, wordTr, meaning, meaningTr, height: Math.max(tall(word, wordTr), tall(meaning, meaningTr), pictures && w.image ? size * 3 : 0) };
+    return { w, word, wordTr, meaning, meaningTr, below: beside ? 0 : tall(word, wordTr) + size * 0.4, height: Math.max(beside ? Math.max(tall(word, wordTr), tall(meaning, meaningTr)) : tall(word, wordTr) + (meaning.length ? size * 0.4 + tall(meaning, meaningTr) : 0), w.image ? picH : 0) };
   });
   const gap = size * 0.8;
   const total = rows.reduce((n, r) => n + r.height, 0) + gap * (rows.length - 1);
-  return { size, rows, gap, total, wordX: PAD + (pictures ? picW + size : 0), wordW, meaningX: W - PAD - meaningW, meaningW, picW };
+  return { size, rows, gap, total, fits, picH, wordX: PAD + (pictures ? picW + size : 0), wordW, meaningX: W - PAD - meaningW, meaningW, picW };
 }
 
 // Shares the words out evenly: at most 6 on a slide, fewer when they'd be
@@ -121,7 +129,11 @@ function planSlides(ctx, words, options, height) {
     const count = Math.ceil(words.length / most);
     const sets = chunks(words, Math.ceil(words.length / count));
     let size = 84;
-    while (size > 24 && !sets.every((set) => rowsAt(ctx, set, size, options).total <= height)) size -= 2;
+    const allFit = () => sets.every((set) => {
+      const lay = rowsAt(ctx, set, size, options);
+      return lay.fits && lay.total <= height;
+    });
+    while (size > 24 && !allFit()) size -= 2;
     plan = { size, sets };
     if (size >= SMALLEST) break;
   }
@@ -142,10 +154,10 @@ function drawSlide(words, size, options, bitmaps) {
     }
     const picture = r.w.image && bitmaps.get(r.w.image.id);
     if (picture) {
-      const scale = Math.min(lay.picW / picture.width, (size * 3) / picture.height);
+      const scale = Math.min(lay.picW / picture.width, lay.picH / picture.height);
       ctx.drawImage(picture, PAD + (lay.picW - picture.width * scale) / 2, y, picture.width * scale, picture.height * scale);
     }
-    const column = (x, width, lines, small, weight) => {
+    const column = (x, y, width, lines, small, weight) => {
       ctx.fillStyle = INK;
       ctx.font = `${weight}${size}px ${family}`;
       lines.forEach((l, k) => ctx.fillText(l, x, y + k * size * LINE));
@@ -159,8 +171,8 @@ function drawSlide(words, size, options, bitmaps) {
       small.forEach((l, k) => ctx.fillText(l, rtl ? x + width : x, y + lines.length * size * LINE + k * size * SMALLER * LINE));
       ctx.restore();
     };
-    column(lay.wordX, lay.wordW, r.word, r.wordTr, "bold ");
-    column(lay.meaningX, lay.meaningW, r.meaning, r.meaningTr, "");
+    column(lay.wordX, y, lay.wordW, r.word, r.wordTr, "bold ");
+    column(lay.meaningX, y + r.below, lay.meaningW, r.meaning, r.meaningTr, "");
     y += r.height + lay.gap;
   });
   return canvas;
