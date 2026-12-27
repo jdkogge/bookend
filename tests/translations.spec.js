@@ -87,11 +87,56 @@ test("the browser’s translator fills only the empty boxes", async ({ page }) =
   await fakeTranslator(page, true);
   await openTicket(page, ["es"]);
   await page.locator("#i-translate").click();
+  await expect(dialog(page).getByRole("button", { name: "Copy the English" })).toBeHidden();
   await dialog(page).getByLabel("Spanish for: Slip", { exact: true }).fill("Barbotina");
   await dialog(page).getByRole("button", { name: "Translate empty boxes" }).click();
   await expect(dialog(page).getByLabel("Spanish for: What is slip?")).toHaveValue("es: What is slip?");
   await expect(dialog(page).getByLabel("Spanish for: I can score clay.")).toHaveValue("es: I can score clay.");
   await expect(dialog(page).getByLabel("Spanish for: Slip", { exact: true })).toHaveValue("Barbotina");
+});
+
+test("without a translator: copy the English as a list, paste the translations back", async ({ page }) => {
+  await fakeTranslator(page, false);
+  await page.addInitScript(() => {
+    const clipboard = { writeText: async (t) => void (window.clip = t), readText: async () => window.clip };
+    Object.defineProperty(navigator, "clipboard", { value: clipboard, configurable: true });
+  });
+  const id = await openTicket(page, ["es"]);
+  await page.locator("#i-translate").click();
+  const box = (english) => dialog(page).getByLabel(`Spanish for: ${english}`, { exact: true });
+  const status = dialog(page).getByRole("status");
+  await expect(dialog(page)).toContainText("Chrome on a computer translates most languages with one click");
+  await box("Slip").fill("Barbotina");
+  await dialog(page).getByRole("button", { name: "Copy the English" }).click();
+  await expect(status).toContainText("Copied 2");
+  expect(await page.evaluate(() => window.clip)).toBe("[2] What is slip?\n[3] I can score clay.");
+
+  // Not translated yet, or something else copied: says so, fills nothing.
+  const paste = dialog(page).getByRole("button", { name: "Paste translations" });
+  await paste.click();
+  await expect(status).toContainText("still the English");
+  await page.evaluate(() => (window.clip = "Hola"));
+  await paste.click();
+  await expect(status).toContainText("No numbered translations");
+  await expect(box("What is slip?")).toHaveValue("");
+
+  // Changed brackets and digits still work; what was typed is kept.
+  await page.evaluate(() => (window.clip = "Resultado:\n[1] Otra\n【2】 ¿Qué es\nla barbotina?\n\n[ ٣ ] Puedo marcar."));
+  await paste.click();
+  await expect(box("Slip")).toHaveValue("Barbotina");
+  await expect(box("What is slip?")).toHaveValue("¿Qué es\nla barbotina?");
+  await expect(box("I can score clay.")).toHaveValue("Puedo marcar.");
+  await expect(status).toContainText("Filled 2. Kept 1");
+
+  // Pasting the list into one box replaces what the last paste filled.
+  await box("Slip").evaluate((element) => {
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    event.clipboardData = { getData: () => "[2] ¿Qué es la barbotina?" };
+    element.dispatchEvent(event);
+  });
+  await expect(box("What is slip?")).toHaveValue("¿Qué es la barbotina?");
+  await page.keyboard.press("Escape");
+  await expect.poll(() => saved(page, id)).toEqual({ text: "¿Qué es la barbotina?", from: "What is slip?" });
 });
 
 test("a folder’s objectives and targets keep their translations as the goals change", async ({ page }) => {

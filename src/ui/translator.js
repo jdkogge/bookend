@@ -4,7 +4,8 @@
 // uses an online translation service.
 
 const FROM = "en";
-const usable = (code) => "Translator" in globalThis && !code.startsWith("x-");
+export const hasTranslator = () => "Translator" in globalThis;
+const usable = (code) => hasTranslator() && !code.startsWith("x-");
 
 // "ready", "download" (Chrome fetches the language first) or "no".
 export async function translatorState(code) {

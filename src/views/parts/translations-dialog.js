@@ -4,11 +4,15 @@
 // and targets).
 //
 // Any translation can be typed or pasted. Where the browser can translate
-// (see ui/translator.js), buttons fill the boxes in for checking.
+// (see ui/translator.js), buttons fill the boxes in for checking. Where it
+// can't, the English is copied as one numbered list for any translator, and
+// the translated list is pasted back (see data/translation-list.js).
 // Closing it, with Done or Esc, saves everything as one Undo step.
 
-import { h, fill, autoGrow } from "../../ui/dom.js";
-import { translatorState, startTranslator } from "../../ui/translator.js";
+import { h, fill, autoGrow, keyed } from "../../ui/dom.js";
+import { isMac } from "../../ui/selection.js";
+import { translatorState, startTranslator, hasTranslator } from "../../ui/translator.js";
+import { numberedList, readNumberedList } from "../../data/translation-list.js";
 import { isStale, saveTranslations, applyTranslations } from "../../data/translations.js";
 
 let lastCode = null; // the language used last, offered first
@@ -30,11 +34,16 @@ export function openTranslations({ name, rows, languages, records = [] }) {
 
     const picker = h("select", { id: "translation-language" }, languages.map((l) => h("option", { value: l.code, selected: l.code === code }, l.name)));
     const all = h("button", { type: "button", onclick: () => translate(emptyRows()) }, "Translate empty boxes");
+    const copy = h("button", { type: "button", onclick: copyEnglish }, "Copy the English");
+    const paste = h("button", { type: "button", onclick: pasteButton }, "Paste translations");
     const help = h("p", { class: "muted small" });
     const status = h("p", { class: "small translation-status", role: "status" });
     const list = h("ul", { class: "plain-list translation-rows" });
     const done = h("button", { type: "button", class: "button-strong", onclick: () => dialog.close() }, "Done");
     const emptyRows = () => rows.filter((r) => !now(r)?.text.trim());
+    // Empty, or older than its English: what copying takes and pasting fills.
+    const needsText = (r) => !now(r)?.text.trim() || isStale(now(r), r.english);
+    const pasted = new Map(); // "code|row key" → what a paste put there, so pasting again can replace it
     let parts = []; // each row's { refresh } for the language showing
 
     function draw() {
@@ -61,7 +70,7 @@ export function openTranslations({ name, rows, languages, records = [] }) {
         box.addEventListener("input", () => {
           set(row, code, box.value);
           refresh();
-          all.disabled = busy || !emptyRows().length;
+          refreshTop();
         });
         return {
           refresh,
@@ -72,12 +81,26 @@ export function openTranslations({ name, rows, languages, records = [] }) {
       refreshAll();
     }
 
-    function refreshAll() {
+    function refreshTop() {
       all.hidden = state === "no";
       all.disabled = busy || !emptyRows().length;
-      help.textContent = state === "no"
-        ? `This browser can’t translate ${nameOf(code)} by itself. Type or paste the translations.`
-        : "Translated on this computer; nothing is sent anywhere. Check the wording before students see it.";
+      copy.hidden = paste.hidden = state !== "no";
+      copy.disabled = !rows.some(needsText);
+    }
+
+    function refreshAll() {
+      refreshTop();
+      // A language typed in by hand isn't one Chrome knows.
+      const chrome = !hasTranslator() && !code.startsWith("x-");
+      fill(
+        help,
+        state === "no"
+          ? [
+              `This browser can’t translate ${nameOf(code)} by itself. Copy the English, paste it into any translator, then copy the result and paste it back here. Or type in the boxes.`,
+              chrome ? h("span", { class: "translation-chrome" }, "Chrome on a computer translates most languages with one click, and works offline once it has downloaded the language.") : null,
+            ]
+          : "Translated on this computer; nothing is sent anywhere. Check the wording before students see it.",
+      );
       parts.forEach((p) => p.refresh());
     }
 
@@ -90,6 +113,57 @@ export function openTranslations({ name, rows, languages, records = [] }) {
       state = found;
       refreshAll();
     }
+
+    async function copyEnglish() {
+      const which = rows.map((row, i) => ({ row, number: i + 1, text: row.english })).filter((e) => needsText(e.row));
+      try {
+        await navigator.clipboard.writeText(numberedList(which));
+        status.textContent = `Copied ${which.length}. Paste into a translator, and keep the numbers in [ ].`;
+      } catch {
+        status.textContent = "The browser didn’t allow copying. Type the translations in the boxes instead.";
+      }
+    }
+
+    async function pasteButton() {
+      const c = code;
+      let text;
+      try {
+        text = await navigator.clipboard.readText();
+      } catch {
+        if (open) fill(status, keyed(`The browser didn’t allow that. Click in any box and press {key:${isMac ? "Meta" : "Ctrl"}+v} instead.`));
+        return;
+      }
+      if (!open || code !== c) return;
+      if (!pasteList(text)) status.textContent = "No numbered translations to paste. Copy the English, translate it, and copy the whole result with its [1], [2]…";
+    }
+
+    // Puts a translated list in its boxes. False if the text isn't one.
+    function pasteList(text) {
+      const found = readNumberedList(text, rows.length);
+      if (!found.size) return false;
+      if ([...found].every(([number, t]) => t === rows[number - 1].english)) {
+        status.textContent = `That’s still the English. Translate it to ${nameOf(code)} first, then copy the result.`;
+        return true;
+      }
+      let filled = 0;
+      for (const [number, t] of found) {
+        const row = rows[number - 1];
+        const key = `${code}|${row.key}`;
+        // Keep what was typed or corrected.
+        if (!needsText(row) && now(row).text !== pasted.get(key)) continue;
+        set(row, code, t);
+        pasted.set(key, t);
+        filled += 1;
+      }
+      const kept = found.size - filled;
+      status.textContent = `Filled ${filled}.${kept ? ` Kept ${kept} already written.` : ""} Check the wording before students see it.`;
+      refreshAll();
+      return true;
+    }
+    // Pasting the list into any one box fills them all.
+    list.addEventListener("paste", (event) => {
+      if (pasteList(event.clipboardData?.getData("text/plain") ?? "")) event.preventDefault();
+    });
 
     async function translate(which) {
       if (busy) return;
@@ -139,7 +213,7 @@ export function openTranslations({ name, rows, languages, records = [] }) {
       "dialog",
       { "aria-labelledby": "translations-title", class: "translations-dialog" },
       h("h2", { id: "translations-title" }, "Translations ", h("span", { class: "muted" }, name)),
-      h("div", { class: "translation-top" }, h("label", { for: picker.id }, "Language"), picker, all),
+      h("div", { class: "translation-top" }, h("label", { for: picker.id }, "Language"), picker, all, copy, paste),
       help,
       status,
       list,

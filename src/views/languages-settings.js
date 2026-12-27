@@ -19,7 +19,7 @@ export function languagesSection() {
     { class: "panel", id: "languages", "aria-labelledby": "languages-heading" },
     h("h2", { class: "label", id: "languages-heading" }, "Languages"),
     h("p", { class: "small" }, "Optional: languages your students and families read. Once you add one, folders and classwork in Plans get a Translations button for their questions, objectives and targets."),
-    h("p", { class: "muted small" }, "You can always type or paste a translation. Chrome on a computer can also translate for you, on the computer itself: the text isn’t sent anywhere."),
+    h("p", { class: "muted small" }, "You can type translations, or copy the English to any translator and paste the result back. Chrome on a computer can also translate with one click, on the computer itself: the text isn’t sent anywhere, and it works offline once the language has downloaded."),
     list,
     h("div", { class: "form-row" }, h("label", { for: "language-add" }, "Add a language"), choose),
     wordsButton,

@@ -8495,6 +8495,10 @@ dialog.translations-dialog {
   align-items: center;
   gap: var(--space-2);
 }
+.translation-chrome {
+  display: block;
+  margin-top: var(--space-1);
+}
 .translation-status {
   min-height: 1.5em;
 }
