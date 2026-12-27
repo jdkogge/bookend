@@ -250,11 +250,16 @@ test("printed learning goals: a mark before each point, and a clear gap between 
       return {
         marks: items.map((li) => li.querySelector(".goals-mark").textContent).join(""),
         gap: (items[1].getBoundingClientRect().top - items[0].getBoundingClientRect().bottom) / size,
+        title: getComputedStyle(p.querySelector(".goals-label")).fontSize,
+        size,
         cut: p.scrollHeight > p.clientHeight || p.scrollWidth > p.clientWidth,
       };
     });
   });
   expect(pages.map((p) => p.marks)).toEqual(["•••", "••", "✓✓✓"]);
+  // Titles are one size on every page; the points are as large as fits each page.
+  expect(new Set(pages.map((p) => p.title)).size).toBe(1);
+  expect(new Set(pages.map((p) => p.size)).size).toBeGreaterThan(1);
   for (const p of pages) {
     expect(p.gap).toBeGreaterThan(0.6);
     expect(p.cut).toBe(false);

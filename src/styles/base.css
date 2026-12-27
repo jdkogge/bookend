@@ -5847,7 +5847,7 @@ dialog.tour-box {
   margin: 0 0 0.15in;
   padding-bottom: 0.08in;
   border-bottom: 1px solid #000;
-  font-size: clamp(12pt, 0.45em, 24pt);
+  font-size: 22pt; /* the same on every page; only the points change size to fit */
   font-weight: bold;
   text-transform: uppercase;
   letter-spacing: 0.06em;
