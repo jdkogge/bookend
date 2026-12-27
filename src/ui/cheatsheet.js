@@ -58,7 +58,7 @@ function section(title, rows) {
     h(
       "dl",
       { class: "shortcut-list" },
-      rows.flatMap((r) => [h("dt", {}, r.keys), h("dd", {}, r.text)]),
+      rows.flatMap((r) => [h("dt", {}, r.keys), h("dd", {}, keyed(r.text))]),
     ),
   );
 }

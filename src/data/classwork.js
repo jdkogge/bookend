@@ -31,6 +31,8 @@
 //   prompt: the question, for do-nows and exit tickets
 //   notes:  lesson notes ("Day 2: practice rolling coils")
 //   blueprint: for quizzes and tests, see blueprint.js
+//   setupStep: only while new classwork is being set up: the next question
+//     to ask (see views/parts/classwork-setup.js)
 //
 // target: { id, text, standardIds }  an "I can..." statement in the library
 //
@@ -274,7 +276,7 @@ export const getItem = async (id) => oneDay(await get("assignments", id));
 export const saveItem = (item, options) => put("assignments", oneDay(item), options);
 export const deleteItem = (id) => deleteItems([id]);
 
-export function createItem({ unitId = null, type = "lesson", startDay = 1, days = 1, grade = "", title = "" } = {}) {
+export function createItem({ unitId = null, type = "lesson", startDay = 1, days = 1, grade = "", title = "", setupStep = null } = {}) {
   return saveItem({
     unitId,
     title,
@@ -286,6 +288,7 @@ export function createItem({ unitId = null, type = "lesson", startDay = 1, days 
     standardIds: [],
     targetIds: [],
     grade,
+    ...(setupStep ? { setupStep } : {}),
     createdAt: new Date().toISOString(),
   }, { label: "New classwork" });
 }

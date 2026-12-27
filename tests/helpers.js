@@ -142,3 +142,16 @@ export async function showGradeMenus(page) {
   await page.getByTitle("Change the grade level").click();
   await expect(page.locator("#u-grade")).toBeVisible();
 }
+
+// Just-added classwork in an open folder asks its quick questions in the
+// right panel: answer them by clicking (what it covers is skipped).
+export async function setUpClasswork(page, { type = "Lesson / work day", scoring = "Not graded" } = {}) {
+  const panel = page.getByRole("complementary", { name: "Details" });
+  await panel.getByRole("group", { name: "What type of classwork is it?" }).getByRole("button", { name: type }).click();
+  const last = panel.getByRole("group", { name: "How is it graded?" });
+  const skip = panel.getByRole("button", { name: /^Skip/ });
+  await expect(last.or(skip)).toBeVisible();
+  if (await skip.isVisible()) await skip.click();
+  await last.getByRole("button", { name: scoring }).click();
+  await expect(panel.locator("#i-type")).toBeVisible();
+}

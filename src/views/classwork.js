@@ -71,6 +71,7 @@ import { goalsTree } from "./parts/goals-tree.js";
 import { openGraspsWindow, openGoalsWindow } from "./parts/folder-windows.js";
 import { renderFolderTimeline, timelineTarget, ghostDrag } from "./parts/folder-timeline.js";
 import { renderChecklist } from "./parts/checklist.js";
+import { classworkSetup } from "./parts/classwork-setup.js";
 import { openRubricEditor } from "./parts/rubric-editor.js";
 import { openBlueprint } from "./parts/blueprint-dialog.js";
 import { openQuestions } from "./parts/questions-dialog.js";
@@ -1124,6 +1125,10 @@ function createView(showDetail, setPanels) {
   // Toolbar buttons that only make sense for some selections:
   // Print slips (do-nows, exit tickets, Feedback) and Edit rubric (classwork that
   // has a rubric; never a unit). Their shortcuts still say why they can't act.
+  // New classwork still being set up, in the right panel of its folder
+  // (its full page shows every field anyway).
+  const inSetup = (i) => Boolean(i?.setupStep) && level === "open" && Boolean(unit);
+
   function syncToolbar() {
     const latest = (id) => (item?.id === id ? item : unitItems.find((i) => i.id === id));
     const picked = unit && itemSel.size ? itemSel.list().map(latest).filter(Boolean) : item ? [item] : [];
@@ -1144,7 +1149,7 @@ function createView(showDetail, setPanels) {
     show("classwork-print-slips", onCover || (level !== "shelf" && (slipsPicked || picked.some(hasBlueprint))));
     const printButton = document.querySelector('.toolbar [data-action="classwork-print-slips"]');
     if (printButton?.firstChild?.nodeType === Node.TEXT_NODE) printButton.firstChild.textContent = onCover ? "Print learning goals…" : slipsPicked ? "Print slips…" : "Print assessment…";
-    show("classwork-edit-scoring", Boolean(item) && level !== "cover" && scoringFor(item).kind === "rubric");
+    show("classwork-edit-scoring", Boolean(item) && level !== "cover" && !inSetup(item) && scoringFor(item).kind === "rubric");
   }
 
   function renderRight() {
@@ -1288,6 +1293,7 @@ function createView(showDetail, setPanels) {
     const translateRow = languages.length ? h("div", { class: "translate-row" }, translateButton("i-translate")) : null;
     typeSel.addEventListener("change", () => {
       item.type = typeSel.value;
+      delete item.setupStep; // set up by hand (on the full page)
       prompt.hidden = !isQuick(item.type);
       if (isQuick(item.type)) item.days = 1; // a quick check is always one day
       if (daysLine) daysLine.textContent = whenText();
@@ -1356,6 +1362,7 @@ function createView(showDetail, setPanels) {
     const linkableTargets = () => (unit ? unit.targetIds : item.targetIds).map((id) => targets.find((t) => t.id === id)).filter(Boolean);
     const modeOf = scoringMode;
     const editScoring = async () => {
+      if (inSetup(item)) return cantDo("Finish setting up this classwork first: answer the questions in the right panel.");
       const sc = scoringFor(item, coveredTargets());
       if (sc.kind === "none") return cantDo("This classwork isn’t graded. Choose a rubric or quick scale under Scoring first.");
       if (sc.kind === "questions") return cantDo("This assessment is scored by question: each question’s points are set in its Questions window ({key:classwork-questions}).");
@@ -1369,6 +1376,7 @@ function createView(showDetail, setPanels) {
       });
       if (!result) return;
       item.scoring = result;
+      delete item.setupStep;
       autosave.save();
       renderScoring();
       if (unit) refreshTimeline(); // a sheet shows "Rubric ✓"
@@ -1396,6 +1404,7 @@ function createView(showDetail, setPanels) {
           const min = key === "min" ? box.value : sc.min;
           const max = key === "max" ? box.value : sc.max;
           item.scoring = rangeScoring(min, max);
+          delete item.setupStep;
           autosave.save();
           renderScoring();
           scoringBox.querySelector(`#i-range-${key}`)?.focus();
@@ -1405,6 +1414,7 @@ function createView(showDetail, setPanels) {
       select.addEventListener("change", () => {
         const v = select.value;
         item.scoring = chooseScoring(item, v, coveredTargets());
+        delete item.setupStep;
         autosave.save();
         renderScoring();
         if (unit) refreshTimeline();
@@ -1618,7 +1628,32 @@ function createView(showDetail, setPanels) {
     renderFoot();
 
     let element;
-    if (mode === "panel") {
+    let setup = null;
+    if (mode === "panel" && item.setupStep) {
+      // New: a few quick questions first, then everything else.
+      const showChange = () => {
+        title.placeholder = `Untitled ${typeLabel(item.type).split(" /")[0].toLowerCase()}`;
+        syncToolbar();
+        refreshTimeline();
+      };
+      setup = classworkSetup({
+        item,
+        standards: unit.standardIds.map((id) => standards.find((s) => s.id === id)).filter(Boolean),
+        targets: linkableTargets(),
+        onChange: () => {
+          autosave.save();
+          showChange();
+        },
+        onDone: () => {
+          autosave.save();
+          openItemEditor(item.id); // now with every field
+          refreshTimeline();
+          renderRight();
+          restoreItemFocus(); // so the arrow keys and shortcuts act on it
+        },
+      });
+      element = h("div", { class: "item-editor item-panel" }, head, title, setup.element);
+    } else if (mode === "panel") {
       element = h("div", { class: "item-editor item-panel" }, head, title, typeRow, prompt, translateRow, scoringBox, blueprintBox, questionsBox, datesBox, covers, notes, jobs, foot);
     } else {
       element = h(
@@ -1638,6 +1673,7 @@ function createView(showDetail, setPanels) {
     }
     return {
       element,
+      focusSetup: setup?.focus,
       editScoring,
       editBlueprint,
       editQuestions,
@@ -2235,7 +2271,7 @@ function createView(showDetail, setPanels) {
         },
         h("span", { class: `plans-page-when num${onTimeline(i) ? "" : " is-unplaced"}` }, `${dayText(i)} · ${typeLabel(i.type).split(" /")[0]}`),
         h("span", { class: "plans-page-name" }, itemName(i), labelMarks(i, labels)),
-        scoringFor(i).kind === "rubric" ? h("span", { class: "plans-page-when" }, "Rubric ✓") : null,
+        !i.setupStep && scoringFor(i).kind === "rubric" ? h("span", { class: "plans-page-when" }, "Rubric ✓") : null,
         goal.length ? h("span", { class: "plans-page-covers num" }, `Covers ${covered} of ${goal.length}`) : null,
       );
       dragSheet(button, i);
@@ -2299,7 +2335,7 @@ function createView(showDetail, setPanels) {
       if (event.key !== "Enter" || event.isComposing) return;
       event.preventDefault();
       const words = input.value.trim();
-      if (!words) return cantDo("Type a title for the new classwork first, then press {key:Enter}.");
+      if (!words) return startSetup();
       input.value = "";
       addNewClasswork(words);
     });
@@ -2598,6 +2634,21 @@ function createView(showDetail, setPanels) {
   }
 
   // ── Actions ────────────────────────────
+  // Enter again, with nothing typed: on to the new classwork's setup
+  // questions in the right panel (once it's loaded, if it was only just added).
+  let adding = false;
+  let setupWhenLoaded = false;
+  function startSetup() {
+    if (adding || selectAfterLoad) {
+      setupWhenLoaded = true;
+      return;
+    }
+    if (!itemEditor?.focusSetup) return cantDo("Type a title for the new classwork first, then press {key:Enter}.");
+    if (!itemEditor.element.offsetParent) return cantDo("Show the right panel first (press {key:toggle-right}) to set up the new classwork.");
+    announce(""); // its "Type the next title…" is done
+    itemEditor.focusSetup();
+  }
+
   // I: the blank "+ New classwork" sheet, ready for a title. On the cover,
   // the folder opens first.
   function addItem() {
@@ -2617,9 +2668,11 @@ function createView(showDetail, setPanels) {
   async function addNewClasswork(title) {
     if (!unit) return;
     await itemSave?.flush();
-    const created = await createItem({ unitId: unit.id, startDay: nextOpenDay(itemsNow()), title });
+    adding = true;
+    const created = await createItem({ unitId: unit.id, startDay: nextOpenDay(itemsNow()), title, setupStep: "type" });
     selectAfterLoad = created.id;
-    announce(`Added “${title}” on day ${created.startDay}. Type the next title, or press {key:Escape} to leave the box.`);
+    adding = false;
+    announce(`Added “${title}” on day ${created.startDay}. Type the next title, or press {key:Enter} to set this one up.`);
   }
 
   // Shift+I: a copy of classwork you already have (not in a folder, or in
@@ -2997,6 +3050,10 @@ function createView(showDetail, setPanels) {
     itemEditor?.refreshDates(); // e.g. just scheduled or shifted
     renderLeft();
     renderRight();
+    if (setupWhenLoaded && !adding && !selectAfterLoad) {
+      setupWhenLoaded = false;
+      startSetup();
+    }
   }
 
   whileConnected(main, "datachange", refresh);
@@ -3161,7 +3218,7 @@ export const classworkPage = {
       title: "Making",
       rows: [
         { ids: ["classwork-new-unit"], text: "New folder" },
-        { ids: ["classwork-add-item"], text: "New classwork in the open folder (type its title on the blank sheet)" },
+        { ids: ["classwork-add-item"], text: "New classwork in the open folder (type its title on the blank sheet; {key:Enter} again sets it up in the right panel)" },
         { ids: ["classwork-add-existing"], text: "Add a copy of classwork you already have" },
         { ids: ["classwork-add-objective"], text: "Add an objective (under the standard you’re in)" },
         { ids: ["classwork-goals-page"], text: "The folder’s learning goals, in their own window (again: close it)" },

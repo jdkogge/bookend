@@ -406,6 +406,7 @@ export async function openUnitEditor(unitId) {
 export async function openItemGuide(itemId, { allAtOnce = false } = {}) {
   const item = await getItem(itemId);
   if (!item) return;
+  delete item.setupStep; // every field is here, so no questions afterwards
   const unit = item.unitId ? await getUnit(item.unitId) : null;
   const [standards, packs, targets, classes] = await Promise.all([listStandards(), listPacks(), listTargets(), listClasses()]);
   const save = () => saveItem({ ...item });

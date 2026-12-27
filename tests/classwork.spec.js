@@ -1,7 +1,7 @@
 // Plans: folders (a cover with learning goals: standards, objectives and targets; an open
 // folder with a timeline) and classwork, in or out of a folder.
 import { test, expect } from "@playwright/test";
-import { addFolderByHand, openGoals, openGrasps, closeWindow, showGradeMenus, undoKey } from "./helpers.js";
+import { addFolderByHand, openGoals, openGrasps, closeWindow, showGradeMenus, setUpClasswork, undoKey } from "./helpers.js";
 import path from "node:path";
 
 const FIXTURE = path.join(import.meta.dirname, "fixtures", "sample-standards.json");
@@ -54,8 +54,8 @@ async function chooseFolderStandards(page, codes) {
 }
 
 // New classwork in the folder (I, type its title, Enter): it goes on the
-// first open day and stays selected, so its type can be set in the right
-// panel. Its days are set on the timeline, as a teacher would: click it,
+// first open day and stays selected, with its setup questions in the right
+// panel (its type, then how it is graded). Its days are set on the timeline, as a teacher would: click it,
 // then the keys for earlier / later and shorter / longer. Ends in the open
 // folder with it selected.
 async function addItem(page, title, { type, start, days } = {}) {
@@ -66,7 +66,7 @@ async function addItem(page, title, { type, start, days } = {}) {
   await page.keyboard.press("Escape"); // leave the box; the new classwork stays selected
   const editor = details(page);
   await expect(editor.locator("#i-title")).toHaveValue(title);
-  if (type) await editor.getByLabel("Type").selectOption({ label: type });
+  await setUpClasswork(page, { type });
   if (start || days) {
     const now = await page.evaluate(async (title) => {
       const i = (await (await import("/src/data/classwork.js")).listAllItems()).find((x) => x.title === title);
@@ -685,4 +685,90 @@ test("Backspace in an empty target or objective removes it; Undo works inside th
   await page.keyboard.press(undoKey);
   await expect(page.getByRole("dialog").getByRole("status")).toContainText("Nothing more to undo here");
   await expect.poll(all).toEqual(full.slice(0, 1));
+});
+
+const newest = (page, title) =>
+  page.evaluate(async (title) => (await (await import("/src/data/classwork.js")).listAllItems()).find((x) => x.title === title), title);
+
+test("new classwork asks three quick questions in the right panel, all from the keyboard", async ({ page }) => {
+  await page.goto("/#/classwork");
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classwork.js");
+    const db = await import("/src/data/db.js");
+    const t = await db.put("targets", { text: "I can pinch an even wall.", standardIds: [] });
+    const u = await c.createUnit({ grade: "5" });
+    await c.saveUnit({ ...u, title: "Pinch pots", targetIds: [t.id] });
+    await db.setSetting("classworkSelection", { unitId: u.id, itemId: null, level: "open" });
+  });
+  await page.reload();
+  await expect(page.locator(".plans-open")).toBeVisible();
+  const panel = details(page);
+  const question = (name) => panel.getByRole("group", { name });
+
+  // Title, Enter; Enter again goes to the questions.
+  await page.keyboard.press("i");
+  await page.keyboard.type("Wall check");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await expect(question("What type of classwork is it?").getByRole("button", { name: "Lesson / work day" })).toBeFocused();
+  await expect(panel).toContainText("1 of 3");
+  await expect(panel.locator("#i-notes")).toHaveCount(0); // nothing else yet
+  await page.keyboard.press("3"); // Exit ticket
+  await expect(question("What does it cover?").getByRole("checkbox")).toBeFocused();
+  await expect(panel.getByRole("button", { name: /^Skip/ })).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(panel.getByRole("button", { name: /^Next/ })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(question("How is it graded?").getByRole("button", { name: "Not graded" })).toBeFocused();
+
+  // Back shows the answer; it can be changed.
+  await panel.getByRole("button", { name: "‹ Back" }).click();
+  await expect(question("What does it cover?").getByRole("checkbox")).toBeChecked();
+  await page.keyboard.press("Enter");
+  // The rubric key says what to do first.
+  await page.keyboard.press("e");
+  await expect(page.locator(".toolbar-status")).toContainText("Finish setting up this classwork first");
+
+  // Left halfway, it carries on at the same question.
+  await expect.poll(async () => (await newest(page, "Wall check")).setupStep).toBe("scoring");
+  await page.reload();
+  await timeline(page).getByRole("button", { name: /^Wall check, Exit ticket/ }).click();
+  await expect(question("How is it graded?")).toBeVisible();
+  await question("How is it graded?").getByRole("button", { name: "Rubric" }).click();
+
+  // Then everything else, with the keyboard on the classwork.
+  await expect(panel.locator("#i-type")).toHaveValue("exit-ticket");
+  await expect(panel.locator("#i-scoring")).toHaveValue("rubric");
+  await expect(panel.getByLabel("I can pinch an even wall.")).toBeChecked();
+  await expect(panel.locator("#i-notes")).toBeVisible();
+  await expect(page.locator(':focus[data-id]')).toHaveCount(1);
+  await expect.poll(async () => "setupStep" in (await newest(page, "Wall check"))).toBe(false);
+  // The rubric starts from the target ticked.
+  expect((await newest(page, "Wall check")).scoring.criteria.map((c) => c.name)).toEqual(["I can pinch an even wall."]);
+});
+
+test("a folder with no goals asks two questions; several titles in a row can be set up later", async ({ page }) => {
+  await newFolder(page, "Masks");
+  await page.keyboard.press("i");
+  await expect(page.locator("#new-classwork")).toBeFocused();
+  for (const title of ["Sketch", "Paint"]) {
+    await page.keyboard.type(title);
+    await page.keyboard.press("Enter");
+    await expect(details(page).locator("#i-title")).toHaveValue(title);
+    await expect(page.locator("#new-classwork")).toBeFocused();
+  }
+  await page.locator(".plans-sheets").getByRole("button", { name: /Sketch/ }).click();
+  await expect(details(page)).toContainText("1 of 2");
+  await setUpClasswork(page, { type: "Assessment", scoring: "By question" });
+  await expect(details(page).locator("#i-scoring")).toHaveValue("questions");
+  await expect(details(page).locator(".questions-box")).toBeVisible();
+  // Paint still asks. On its full page every field shows, and using one ends the questions.
+  await page.locator(".plans-sheets").getByRole("button", { name: /Paint/ }).click();
+  await expect(details(page)).toContainText("What type of classwork is it?");
+  await page.keyboard.press("Shift+Enter");
+  await page.locator("#i-type").selectOption("project-work");
+  await expect.poll(async () => (await newest(page, "Paint")).type).toBe("project-work");
+  await page.locator("#i-type").blur();
+  await page.keyboard.press("Escape");
+  await expect(details(page).locator("#i-type")).toHaveValue("project-work");
 });

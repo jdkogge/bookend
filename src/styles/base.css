@@ -7075,6 +7075,56 @@ input.plans-page-title-input:focus {
   width: 100%;
 }
 
+/* New classwork: a few quick questions, one at a time */
+.setup {
+  margin-top: var(--space-3);
+}
+
+.setup > p {
+  margin: 0;
+}
+
+.setup-question {
+  margin: var(--space-1) 0 var(--space-3);
+  font-size: 1rem;
+}
+
+.setup-choice {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+  width: 100%;
+  margin-top: -1px; /* neighbors share a border */
+  padding: var(--space-2);
+  text-align: left;
+}
+
+.setup-choice:hover,
+.setup-choice:focus-visible {
+  position: relative; /* its whole border shows, over its neighbors' */
+}
+
+.setup-choice[aria-pressed="true"] {
+  position: relative;
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+/* The number keys work while the keyboard is in the questions */
+.setup-key {
+  visibility: hidden;
+}
+
+.setup:focus-within .setup-key {
+  visibility: visible;
+}
+
+.setup-back {
+  display: block;
+  margin-top: var(--space-3);
+}
+
 .dates-list .date-row {
   display: flex;
   flex-wrap: wrap;
