@@ -14,7 +14,9 @@
 //     matching:   pairs: [{ id, text, match }], extras: [{ id, text }]
 //                 (extras are wrong answers; the matches are mixed up
 //                 when printed)
-//     short, extended: sample (for the answer key), lines (to write on)
+//     short, extended: sample (for the answer key), and room to answer:
+//                 lines (to write on), or with space: "blank", an empty
+//                 area for a sketch, spaceInches tall
 //     label:      labels: [{ id, x, y, text }], numbered spots on the
 //                 image (x, y: 0–1 across and down) and their answers;
 //                 wordBank: true prints the answers mixed up as a word
@@ -43,6 +45,12 @@ export const KINDS = [
 ];
 export const kindLabel = (id) => KINDS.find((k) => k.id === id)?.label ?? "Question";
 export const isWritten = (kind) => kind === "short" || kind === "extended";
+
+// Blank space to sketch in, instead of writing lines (in inches; the most
+// that fits on a page with its question).
+export const SPACE_INCHES = 3;
+export const MAX_SPACE_INCHES = 8;
+export const hasBlankSpace = (q) => isWritten(q.kind) && q.space === "blank";
 
 export const questionsOf = (item) => item?.questions ?? [];
 

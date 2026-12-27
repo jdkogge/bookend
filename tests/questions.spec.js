@@ -197,3 +197,31 @@ test("print a quiz with no questions says what to do", async ({ page }) => {
   await page.keyboard.press("Shift+P");
   await expect(page.locator(".toolbar-status")).toContainText("no questions yet");
 });
+
+test("blank space instead of writing lines: chosen, sized, printed without lines", async ({ page }) => {
+  const id = await openQuiz(page);
+  await page.keyboard.press("q");
+  await dialog(page).getByRole("button", { name: "+ Add question" }).first().click();
+  await dialog(page).getByLabel("Question 1: kind").selectOption("short");
+  await dialog(page).getByLabel("Question 1", { exact: true }).fill("Sketch a coil pot.");
+  await expect(dialog(page).getByLabel("Writing lines", { exact: true })).toHaveValue("3");
+  await dialog(page).getByLabel("Room to answer").selectOption("blank");
+  await expect(dialog(page).getByLabel("Room to answer")).toBeFocused();
+  const inches = dialog(page).getByLabel("Blank space, inches tall");
+  await expect(inches).toHaveValue("3");
+  await inches.fill("4.5");
+  await page.screenshot({ path: test.info().outputPath("window.png") });
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  expect((await saved(page, id))[0]).toMatchObject({ kind: "short", space: "blank", spaceInches: 4.5, lines: 3 });
+
+  await page.evaluate(() => {
+    window.print = () => {
+      const area = document.querySelector(".print-area.quiz-print");
+      window.printed = { height: area.querySelector(".quiz-space")?.style.height, lines: area.querySelectorAll(".quiz-line").length };
+    };
+  });
+  await page.keyboard.press("Shift+P");
+  await page.getByRole("dialog", { name: /^Print · Clay quiz/ }).getByRole("button", { name: "Print…" }).click();
+  await expect.poll(() => page.evaluate(() => window.printed)).toEqual({ height: "4.5in", lines: 0 });
+});

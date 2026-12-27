@@ -19,7 +19,7 @@
 
 import { h, fill, autoGrow, keyCaps } from "../../ui/dom.js";
 import { THINKING, blueprintAreas } from "../../data/blueprint.js";
-import { KINDS, SIZES, asKind, isWritten, newQuestion, newChoice, newPair, newExtra, newLabel, setLabels, readImage, questionsOf, questionLine, blankAnswers, describeQuestions, stillToWrite } from "../../data/questions.js";
+import { KINDS, SIZES, asKind, isWritten, hasBlankSpace, SPACE_INCHES, MAX_SPACE_INCHES, newQuestion, newChoice, newPair, newExtra, newLabel, setLabels, readImage, questionsOf, questionLine, blankAnswers, describeQuestions, stillToWrite } from "../../data/questions.js";
 
 const letter = (n) => String.fromCharCode(65 + n);
 
@@ -374,17 +374,37 @@ export function openQuestions({ item, name: quizName, autosave, saveStep, print 
         edited({ left: false });
       });
       sample.addEventListener("change", () => autosave.flush());
+      const blank = hasBlankSpace(q);
+      const space = h(
+        "select",
+        { id: "question-space", class: "plain-box" },
+        [["lines", "Writing lines"], ["blank", "Blank space (for a sketch)"]].map(([value, label]) => h("option", { value, selected: (value === "blank") === blank }, label)),
+      );
+      space.addEventListener("change", () => {
+        q.space = space.value;
+        if (q.space === "blank") q.spaceInches ??= SPACE_INCHES;
+        edited({ left: false, body: true });
+        editor.querySelector("#question-space")?.focus();
+      });
       return [
         h("label", { class: "label", for: "question-sample" }, "Sample answer, for the answer key"),
         sample,
         h(
           "p",
           { class: "small question-lines" },
-          h("label", { class: "muted", for: "question-lines" }, "Writing lines "),
-          numberBox(q.lines, { max: 40, whole: true }, { id: "question-lines" }, (n) => {
-            q.lines = n ?? 1;
-            edited({ left: false });
-          }),
+          h("label", { class: "muted", for: "question-space" }, "Room to answer "),
+          space,
+          " ",
+          blank
+            ? numberBox(q.spaceInches, { max: MAX_SPACE_INCHES }, { id: "question-inches", "aria-label": "Blank space, inches tall" }, (n) => {
+                q.spaceInches = n || 1;
+                edited({ left: false });
+              })
+            : numberBox(q.lines, { max: 40, whole: true }, { id: "question-lines", "aria-label": "Writing lines" }, (n) => {
+                q.lines = n ?? 1;
+                edited({ left: false });
+              }),
+          h("span", { class: "muted" }, blank ? " inches tall" : " lines"),
         ),
       ];
     }

@@ -8244,7 +8244,8 @@ dialog.questions-dialog {
   text-align: center;
   line-height: 1.2;
 }
-.quiz-lines {
+.quiz-lines,
+.quiz-space {
   margin-top: 6pt;
 }
 .quiz-line {

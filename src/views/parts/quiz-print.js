@@ -14,7 +14,7 @@
 
 import { h } from "../../ui/dom.js";
 import { getSetting, setSetting, write } from "../../data/db.js";
-import { questionsOf, pointsOf, mixedUp } from "../../data/questions.js";
+import { questionsOf, pointsOf, mixedUp, hasBlankSpace, SPACE_INCHES } from "../../data/questions.js";
 import { itemName } from "../../data/classwork.js";
 import { itemRows, questionRows } from "../../data/translations.js";
 import { cantDo } from "../../ui/toolbar.js";
@@ -99,14 +99,16 @@ function printQuestion(q, n, { key, boxes, tr, image }) {
       break;
     }
     default: {
-      // Short answer and extended response: writing lines, or on the key the sample answer.
+      // Short answer and extended response: writing lines or blank space, or on the key the sample answer.
       kids.push(text());
       if (image) kids.push(image);
       const sample = q.sample?.trim();
       kids.push(
         key && sample
           ? h("p", { class: "quiz-sample" }, h("span", { class: "quiz-small-label" }, "Sample answer: "), sample)
-          : h("div", { class: "quiz-lines" }, Array.from({ length: Math.max(1, q.lines ?? 3) }, () => h("div", { class: "quiz-line" }))),
+          : hasBlankSpace(q)
+            ? h("div", { class: "quiz-space", style: `height: ${q.spaceInches || SPACE_INCHES}in` })
+            : h("div", { class: "quiz-lines" }, Array.from({ length: Math.max(1, q.lines ?? 3) }, () => h("div", { class: "quiz-line" }))),
       );
     }
   }
