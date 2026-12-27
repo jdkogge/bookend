@@ -367,7 +367,8 @@ export function openQuestions({ item, name: quizName, autosave, saveStep, print 
       ];
     }
     if (isWritten(q.kind)) {
-      const sample = autoGrow(h("textarea", { id: "question-sample", rows: 2, class: "plain-box", placeholder: "What a good answer says" }));
+      const sketch = q.kind === "sketch";
+      const sample = autoGrow(h("textarea", { id: "question-sample", rows: 2, class: "plain-box", placeholder: sketch ? "What a good sketch shows" : "What a good answer says" }));
       sample.value = q.sample ?? "";
       sample.addEventListener("input", () => {
         q.sample = sample.value;
@@ -378,7 +379,7 @@ export function openQuestions({ item, name: quizName, autosave, saveStep, print 
       const space = h(
         "select",
         { id: "question-space", class: "plain-box" },
-        [["lines", "Writing lines"], ["blank", "Blank space (for a sketch)"]].map(([value, label]) => h("option", { value, selected: (value === "blank") === blank }, label)),
+        [["lines", "Writing lines"], ["blank", "Blank space"]].map(([value, label]) => h("option", { value, selected: (value === "blank") === blank }, label)),
       );
       space.addEventListener("change", () => {
         q.space = space.value;
@@ -392,9 +393,9 @@ export function openQuestions({ item, name: quizName, autosave, saveStep, print 
         h(
           "p",
           { class: "small question-lines" },
-          h("label", { class: "muted", for: "question-space" }, "Room to answer "),
-          space,
-          " ",
+          sketch
+            ? h("label", { class: "muted", for: "question-inches" }, "Space to draw ")
+            : [h("label", { class: "muted", for: "question-space" }, "Room to answer "), space, " "],
           blank
             ? numberBox(q.spaceInches, { max: MAX_SPACE_INCHES }, { id: "question-inches", "aria-label": "Blank space, inches tall" }, (n) => {
                 q.spaceInches = n || 1;

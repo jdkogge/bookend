@@ -225,3 +225,37 @@ test("blank space instead of writing lines: chosen, sized, printed without lines
   await page.getByRole("dialog", { name: /^Print · Clay quiz/ }).getByRole("button", { name: "Print…" }).click();
   await expect.poll(() => page.evaluate(() => window.printed)).toEqual({ height: "4.5in", lines: 0 });
 });
+
+test("a sketch question: space to draw, no lines, what to look for on the key", async ({ page }) => {
+  const id = await openQuiz(page);
+  await page.keyboard.press("q");
+  await dialog(page).getByRole("button", { name: "+ Add question" }).first().click();
+  await dialog(page).getByLabel("Question 1: kind").selectOption("sketch");
+  await dialog(page).getByLabel("Question 1", { exact: true }).fill("Sketch a coil pot.");
+  await expect(dialog(page).getByLabel("Room to answer")).toHaveCount(0);
+  const inches = dialog(page).getByLabel("Blank space, inches tall");
+  await expect(inches).toHaveValue("3");
+  await inches.fill("5");
+  await dialog(page).getByLabel(/^Sample answer/).fill("Stacked coils.");
+  await page.screenshot({ path: test.info().outputPath("window.png") });
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  expect((await saved(page, id))[0]).toMatchObject({ kind: "sketch", spaceInches: 5, sample: "Stacked coils." });
+
+  await page.evaluate(() => {
+    window.print = () => {
+      const [student, key] = document.querySelectorAll(".print-area.quiz-print .quiz-copy");
+      window.printed = {
+        height: student.querySelector(".quiz-space")?.style.height,
+        lines: student.querySelectorAll(".quiz-line").length,
+        shown: student.textContent.includes("Stacked coils."),
+        key: key.textContent.includes("Stacked coils."),
+      };
+    };
+  });
+  await page.keyboard.press("Shift+P");
+  const ask = page.getByRole("dialog", { name: /^Print · Clay quiz/ });
+  await ask.getByLabel("Print", { exact: true }).selectOption("both");
+  await ask.getByRole("button", { name: "Print…" }).click();
+  await expect.poll(() => page.evaluate(() => window.printed)).toEqual({ height: "5in", lines: 0, shown: false, key: true });
+});

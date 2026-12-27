@@ -99,7 +99,7 @@ function printQuestion(q, n, { key, boxes, tr, image }) {
       break;
     }
     default: {
-      // Short answer and extended response: writing lines or blank space, or on the key the sample answer.
+      // Short answer, extended response and sketch: writing lines or blank space, or on the key the sample answer.
       kids.push(text());
       if (image) kids.push(image);
       const sample = q.sample?.trim();

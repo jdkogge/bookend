@@ -16,7 +16,9 @@
 //                 when printed)
 //     short, extended: sample (for the answer key), and room to answer:
 //                 lines (to write on), or with space: "blank", an empty
-//                 area for a sketch, spaceInches tall
+//                 area, spaceInches tall
+//     sketch:     sample (what a good sketch shows), spaceInches: always
+//                 an empty area to draw in
 //     label:      labels: [{ id, x, y, text }], numbered spots on the
 //                 image (x, y: 0–1 across and down) and their answers;
 //                 wordBank: true prints the answers mixed up as a word
@@ -41,16 +43,17 @@ export const KINDS = [
   { id: "blank", label: "Fill in the blank" },
   { id: "short", label: "Short answer", lines: 3 },
   { id: "extended", label: "Extended response", lines: 8 },
+  { id: "sketch", label: "Sketch" },
   { id: "label", label: "Label the image" },
 ];
 export const kindLabel = (id) => KINDS.find((k) => k.id === id)?.label ?? "Question";
-export const isWritten = (kind) => kind === "short" || kind === "extended";
+export const isWritten = (kind) => kind === "short" || kind === "extended" || kind === "sketch";
 
-// Blank space to sketch in, instead of writing lines (in inches; the most
+// Blank space: always for a sketch, or instead of writing lines (in inches; the most
 // that fits on a page with its question).
 export const SPACE_INCHES = 3;
 export const MAX_SPACE_INCHES = 8;
-export const hasBlankSpace = (q) => isWritten(q.kind) && q.space === "blank";
+export const hasBlankSpace = (q) => q.kind === "sketch" || (isWritten(q.kind) && q.space === "blank");
 
 export const questionsOf = (item) => item?.questions ?? [];
 
@@ -86,7 +89,8 @@ export function asKind(question, kind) {
   }
   if (isWritten(kind)) {
     q.sample ??= "";
-    if (!q.lines || question.kind !== kind) q.lines = KINDS.find((k) => k.id === kind).lines;
+    if (kind === "sketch") q.spaceInches ??= SPACE_INCHES;
+    else if (!q.lines || question.kind !== kind) q.lines = KINDS.find((k) => k.id === kind).lines;
   }
   return q;
 }
