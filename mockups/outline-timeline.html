@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mockup: Phases on the timeline</title>
+<title>Mockup: An outline on the timeline</title>
 <!--
   A clickable sketch for review, not app code. Open this file in a browser.
-  Block out a folder's days before its classwork exists. All names and
+  A first draft of where a folder's classwork will go: optional, off by
+  default, and only a guide (it changes nothing else). All names and
   lessons are made up. Nothing here is saved.
 -->
 <style>
@@ -30,6 +31,7 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 0.3em; font: var(--tin
 button { font: inherit; font-size: var(--small); color: var(--text); background: transparent; border: 1px solid var(--strong); padding: 2px 0.5rem; cursor: pointer; white-space: nowrap; }
 button:hover { background: var(--hover); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+[hidden] { display: none !important; }
 .bar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px dashed var(--border); }
 section { margin-bottom: 1.5rem; }
 section > .label { margin-bottom: 0.25rem; }
@@ -45,15 +47,19 @@ section > .label { margin-bottom: 0.25rem; }
 .item { grid-row: 1; margin: 0 2px; padding: 0 3px; border: 1px solid var(--strong); background: var(--bg); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; z-index: 1; }
 
 
-/* Phases: shaded, so a plan doesn't look like real classwork. */
-.phase { position: relative; grid-row: 1; z-index: 1; margin: 0 1px; padding: 0 10px 0 4px; border: 1px dashed var(--strong); background: var(--hover); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: grab; }
+/* The outline: no boxes, just quiet words over a thin line, so it recedes. */
+.phase { position: relative; grid-row: 1; z-index: 1; margin: 0 3px; padding: 0 10px 0 1px; border: 0 solid var(--border); border-bottom: 2px solid var(--border); background: var(--bg); color: var(--muted); font-style: italic; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: grab; }
+.phase:hover { border-color: var(--strong); }
 .phase.sel { border-color: var(--accent); color: var(--accent); }
-.phase .grip { position: absolute; inset: 0 0 0 auto; width: 7px; border-left: 1px solid var(--border); cursor: ew-resize; }
-.phase input { width: 100%; font: inherit; color: inherit; background: var(--bg); border: 0; padding: 0; outline: 0; }
+.phase .grip { position: absolute; inset: 0 0 0 auto; width: 8px; cursor: ew-resize; }
+.phase:hover .grip, .phase.sel .grip { border-right: 2px solid currentColor; }
+.phase input { width: 100%; font: inherit; color: var(--text); background: var(--bg); border: 0; padding: 0; outline: 0; }
 .phase.draw { pointer-events: none; border-color: var(--accent); }
+.head { display: flex; align-items: baseline; gap: 0.75rem; }
+.head button { margin-left: auto; }
+#toggle[aria-pressed="false"] { border-color: transparent; color: var(--muted); }
+#toggle[aria-pressed="false"]:hover { border-color: var(--strong); }
 #ph .cell { cursor: cell; }
-.cal .cell { color: var(--text); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 2px; text-align: left; }
-.cal .plan { font-style: italic; color: var(--muted); }
 #status { min-height: 1.5rem; }
 </style>
 </head>
@@ -62,37 +68,31 @@ section > .label { margin-bottom: 0.25rem; }
   <span class="label">Mockup</span>
   <button id="blank">Empty folder</button>
   <button id="full">With classwork</button>
-  <label><input type="checkbox" id="carry" checked> Classwork moves with its phase</label>
   <button id="theme">Light / dark</button>
 </div>
 <section>
   <p class="label">Plans: the open folder</p>
-  <h1>Getting around the city <span class="small muted" id="len"></span></h1>
+  <div class="head"><h1>Getting around the city</h1><span class="small muted" id="len"></span><button id="toggle" aria-pressed="false">Outline</button></div>
   <div class="ftl" id="ftl"></div>
   <p class="small muted" id="status" role="status"></p>
-  <p class="small muted">Drag across empty days in the Phases row, then type a name and press <kbd>Enter</kbd>. Drag a phase to move it, or its right edge to change its days. Selected: <kbd>←</kbd> <kbd>→</kbd> move, <kbd>Shift</kbd> <kbd>←</kbd> <kbd>→</kbd> days, <kbd>⌫</kbd> delete, double-click to rename.</p>
-</section>
-<section>
-  <p class="label">What the Calendar and Teach say each day</p>
-  <div class="ftl cal" id="cal"></div>
+  <p class="small muted" id="help">Drag across empty days in the Outline row, then type a name and press <kbd>Enter</kbd>. Drag a part to move it, or its right edge to change its days. With one selected: <button id="make">+ Make classwork</button> puts new classwork on those days; <kbd>⌫</kbd> deletes it; double-click renames it.</p>
 </section>
 <script>
 const COLS = 16, $ = (id) => document.getElementById(id);
-let phases, work, sel = null, naming = null, next = 1;
+let phases, work, sel = null, naming = null, next = 1, on = false;
 const end = (x) => x.start + x.days - 1;
 const say = (t) => ($("status").textContent = t);
 const esc = (t) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 function reset(full) {
-  sel = naming = null;
+  sel = naming = null; on = false;
   phases = full ? [{ id: 1, name: "Research", start: 1, days: 3 }, { id: 2, name: "Make the map", start: 4, days: 5 }, { id: 3, name: "Share", start: 9, days: 2 }] : [];
   work = full ? [{ name: "Reading a map", start: 1, days: 2 }, { name: "Draft route", start: 4, days: 2 }] : [];
   next = 9;
-  draw(full ? "" : "Nothing planned yet. Block out the folder’s days in the Phases row.");
+  draw(full ? "" : "An empty folder. Turn on Outline to sketch its days.");
 }
 // Start or length changed: later phases slide along so none overlap.
 function place(p, start, days) {
   start = Math.max(1, start); days = Math.max(1, days);
-  const before = new Map(phases.map((x) => [x, x.start])), holds = new Map(work.map((w) => [w, phases.find((x) => w.start >= x.start && w.start <= end(x))]));
   const others = phases.filter((x) => x !== p).sort((a, b) => a.start - b.start);
   const prev = others.filter((x) => x.start < p.start).pop();
   if (prev && start <= end(prev)) return say(`“${prev.name}” is in the way. Shorten or move it first.`);
@@ -102,24 +102,20 @@ function place(p, start, days) {
   if (last > COLS - 1) return say("(The mockup stops at 15 days.)");
   for (const [x, s] of plan) x.start = s;
   p.days = days;
-  if ($("carry").checked) for (const [w, x] of holds) if (x) w.start += x.start - before.get(x);
   draw(`“${p.name || "Untitled"}”: ${days} ${days === 1 ? "day" : "days"}, day ${start}${days > 1 ? ` to ${end(p)}` : ""}.`);
 }
 const cells = (fn) => Array.from({ length: COLS }, (_, i) => `<span class="cell${i && i % 5 === 0 ? " wk" : ""}" data-day="${i + 1}" style="grid-column:${i + 2}">${fn(i + 1)}</span>`).join("");
 const dayAt = (x) => { const c = [...$("ph").querySelectorAll(".cell")]; const i = c.findIndex((e) => x < e.getBoundingClientRect().right); return i < 0 ? COLS : i + 1; };
 function draw(msg) {
-  const total = Math.max(0, ...phases.map(end), ...work.map(end));
-  $("len").textContent = total ? `${total} class days` : "no days yet";
+  const days = (n) => `${n} class ${n === 1 ? "day" : "days"}`, real = Math.max(0, ...work.map(end)), drafted = Math.max(0, ...phases.map(end));
+  $("len").textContent = `${real ? days(real) : "no classwork yet"}${on && drafted ? ` · ${drafted} outlined` : ""}`;
+  $("toggle").setAttribute("aria-pressed", on); $("help").hidden = !on; $("make").disabled = !sel;
   $("ftl").innerHTML =
     `<div class="row"><span class="name">Day</span>${cells((d) => (d === COLS ? "+" : d))}</div>` +
-    `<div class="row pad" id="ph"><span class="name">Phases</span>${cells(() => "")}${phases.map((p) => `<span class="phase${p.id === sel ? " sel" : ""}" data-id="${p.id}" title="${esc(p.name)} · ${p.days} days" style="grid-column:${p.start + 1} / span ${p.days}">${naming === p.id ? `<input aria-label="Phase name" value="${esc(p.name)}" placeholder="Name">` : `${esc(p.name || "Untitled")} · ${p.days}`}<span class="grip"></span></span>`).join("")}</div>` +
+    (!on ? "" : `<div class="row pad" id="ph"><span class="name">Outline</span>${cells(() => "")}${phases.map((p) => `<span class="phase${p.id === sel ? " sel" : ""}" data-id="${p.id}" title="${esc(p.name)} · ${p.days} days" style="grid-column:${p.start + 1} / span ${p.days}">${naming === p.id ? `<input aria-label="Name" value="${esc(p.name)}" placeholder="Name">` : `${esc(p.name || "Untitled")} · ${p.days}`}<span class="grip"></span></span>`).join("")}</div>`) +
     `<div class="row pad"><span class="name">Classwork</span>${cells(() => "")}${work.map((w) => `<span class="item" style="grid-column:${w.start + 1} / span ${w.days}">${w.name}</span>`).join("")}</div>`;
-  $("cal").innerHTML = `<div class="row"><span class="name">Day</span>${cells((d) => (d === COLS ? "" : d))}</div><div class="row pad"><span class="name">Shows</span>${cells((d) => {
-    const w = work.find((x) => d >= x.start && d <= end(x)), p = phases.find((x) => d >= x.start && d <= end(x));
-    return w ? `<span title="${w.name}">${w.name}</span>` : p ? `<span class="plan" title="${esc(p.name)}, day ${d - p.start + 1} of ${p.days}">${esc(p.name || "Untitled")}</span>` : "";
-  })}</div>`;
   if (msg !== undefined) say(msg);
-  const box = $("ph").querySelector("input");
+  const box = $("ph")?.querySelector("input");
   if (box) {
     const p = phases.find((x) => x.id === naming); let over = false;
     const done = () => { if (over) return; over = true; p.name = box.value.trim(); naming = null; draw(); };
@@ -146,13 +142,19 @@ $("ftl").addEventListener("pointerdown", (e) => {
 });
 $("ftl").addEventListener("dblclick", (e) => { const el = e.target.closest(".phase"); if (el) { naming = Number(el.dataset.id); draw(); } });
 document.addEventListener("keydown", (e) => {
-  const p = phases.find((x) => x.id === sel); if (!p) return;
+  const p = phases.find((x) => x.id === sel); if (!p || e.target.tagName === "BUTTON") return;
   const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
   if (by) e.shiftKey ? place(p, p.start, p.days + by) : place(p, p.start + by, p.days);
-  else if (e.key === "Backspace") { phases = phases.filter((x) => x !== p); sel = null; draw(`Deleted “${p.name || "Untitled"}”. Its classwork stays.`); }
+  else if (e.key === "Backspace") { phases = phases.filter((x) => x !== p); sel = null; draw(`Deleted “${p.name || "Untitled"}”. `); }
   else if (e.key === "Enter") { naming = p.id; draw(); } else return;
   e.preventDefault();
 });
+$("toggle").onclick = () => { on = !on; sel = naming = null; draw(on ? "" : phases.length ? "Outline hidden. It’s kept for when you turn it back on." : ""); };
+$("make").onclick = () => {
+  const p = phases.find((x) => x.id === sel); if (!p) return;
+  if (work.some((w) => w.start <= end(p) && end(w) >= p.start)) return say("There’s already classwork on those days. (The app would stack it below; this mockup has one row.)");
+  work.push({ name: esc(p.name || "Untitled"), start: p.start, days: p.days }); draw(`New classwork “${p.name || "Untitled"}” on day ${p.start}${p.days > 1 ? ` to ${end(p)}` : ""}.`);
+};
 $("blank").onclick = () => reset(false); $("full").onclick = () => reset(true);
 $("theme").onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === "dark" ? "" : "dark"; };
 reset(true);
