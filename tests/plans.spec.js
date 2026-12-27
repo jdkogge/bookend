@@ -3,6 +3,7 @@
 // folder drawings, key caps, the cover's sheets, dragging folders onto
 // and off shelves, and stepping in and out (shelf → cover → open → page).
 import { test, expect } from "@playwright/test";
+import { addFolderByHand } from "./helpers.js";
 
 test.use({ viewport: { width: 1093, height: 520 } });
 
@@ -138,11 +139,7 @@ test("folders are drawn with their tab on the body, also after making a new one"
   // In one row, a short card next to a tall one (Fiber art) still sits under its tab.
   const heights = await cards(page).evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
   expect(new Set(heights.map(Math.round)).size).toBeLessThanOrEqual(2);
-  // A new folder opens with the keyboard in its "first classwork" box.
-  await page.keyboard.press("n");
-  await expect(page.locator(".plans-open")).toBeVisible();
-  await expect(page.locator("#new-classwork")).toBeFocused();
-  await page.keyboard.press("Escape"); // leave the box
+  await addFolderByHand(page, "Untitled folder");
   await page.locator(".plans-path .link-button").first().click(); // the shelf, in the path line
   await expect(cards(page)).toHaveCount(5);
   // Back on the shelf, the new folder has the keyboard; its outline (tab
@@ -300,10 +297,32 @@ test("stepping in and out: shelf → cover → open → full page, Esc back out"
   await expect(card(page, "Masks")).toBeFocused();
 });
 
-test("a new folder: type its first classwork and press Enter", async ({ page }) => {
+test("a new folder asks for its name, grade and shelf, then shows its cover", async ({ page }) => {
   await seed(page);
   await page.keyboard.press("n");
+  const dialog = page.getByRole("dialog", { name: "New folder" });
+  await dialog.getByRole("button", { name: "Cancel" }).click(); // nothing made
+  await expect(cards(page)).toHaveCount(4);
+  await page.keyboard.press("n");
+  await dialog.getByLabel("Folder name").fill("Collage");
+  await dialog.getByLabel("Grade level").selectOption({ label: "3rd grade" });
+  await dialog.getByLabel("Shelf").selectOption({ label: "Fall" });
+  await dialog.getByRole("button", { name: "Make folder" }).click();
+  await expect(path(page)).toHaveText("All folders ▸ Collage");
+  await expect(page.locator(".plans-cover")).toBeVisible();
+  await expect(page.locator("#u-grade")).toHaveValue("3");
+  await expect(page.locator(".cover-written")).toContainText("Fall");
+  // Name, grade and shelf are one Undo step.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(cards(page)).toHaveCount(4);
+});
+
+test("an empty folder: type its first classwork and press Enter", async ({ page }) => {
+  await seed(page);
+  await addFolderByHand(page, "Untitled folder");
+  await page.keyboard.press("Enter"); // the keyboard is on its sheets
   await expect(page.locator(".plans-open")).toContainText("What’s the first classwork in this folder?");
+  await expect(page.locator("#new-classwork")).toBeFocused();
   await page.keyboard.type("Clay slab");
   await page.keyboard.press("Enter");
   await expect(page.locator(".plans-sheets")).toContainText("Clay slab");

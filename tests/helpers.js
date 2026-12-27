@@ -56,6 +56,18 @@ export async function addClassByHand(page, name, grade, room = "") {
   await expect(heading(page)).toHaveText(name);
 }
 
+// Make a folder on the Plans shelf with the New folder box. Afterwards its
+// cover shows.
+export async function addFolderByHand(page, title) {
+  await page.keyboard.press("n");
+  const dialog = page.getByRole("dialog", { name: "New folder" });
+  await dialog.getByLabel("Folder name").fill(title);
+  await dialog.getByLabel("Folder name").press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(".plans-cover")).toBeVisible();
+  await expect(page.locator("#u-title")).toHaveValue(title);
+}
+
 // Click a student in the open class's roster on the Students page.
 export async function openStudent(page, name) {
   await page.locator(".roster").getByRole("button", { name: new RegExp(`^${name}`) }).click();

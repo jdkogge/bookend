@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { addFolderByHand } from "./helpers.js";
 
 const undoButton = (page) => page.getByRole("button", { name: /^Undo/ });
 const redoButton = (page) => page.getByRole("button", { name: /^Redo/ });
@@ -57,18 +58,15 @@ test("typing a title is one undo step, separate from making the folder", async (
   await page.goto("/#/classwork");
   await expect(page.locator("[data-action=classwork-new-unit]")).toBeVisible();
   await expect(undoButton(page)).toBeDisabled();
-  await page.keyboard.press("n");
-  await expect(page.locator("#new-classwork")).toBeFocused();
-  await page.keyboard.press("Escape"); // leave the box
-  await page.keyboard.press("Escape"); // open folder → cover
+  await addFolderByHand(page, "Pots");
   const title = page.locator("#u-title");
   await title.click();
-  await page.keyboard.type("Coil pots");
+  await title.fill("Coil pots");
   await page.keyboard.press("Escape");
   await expect(undoButton(page)).toHaveAccessibleName("Undo: Edit");
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(title).toHaveValue(""); // the folder is still there, untitled
-  await expect(page.locator(".plans-path-line")).toHaveText("All folders ▸ Untitled folder");
+  await expect(title).toHaveValue("Pots"); // the folder is still there, with its first name
+  await expect(page.locator(".plans-path-line")).toHaveText("All folders ▸ Pots");
   await expect(undoButton(page)).toHaveAccessibleName("Undo: New folder");
 });
 
@@ -107,7 +105,8 @@ test("while typing, the toolbar hints that Esc gets back to shortcuts", async ({
   await expect(page.locator("[data-action=classwork-new-unit]")).toBeVisible();
   const hint = page.locator(".typing-hint");
   await expect(hint).toBeHidden();
-  await page.keyboard.press("n");
+  await addFolderByHand(page, "Pots");
+  await page.locator("#u-title").click();
   await expect(hint).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(hint).toBeHidden();

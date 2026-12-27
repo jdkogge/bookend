@@ -1,11 +1,11 @@
-// Guides (wizards) for new units and classwork. They open on their own
-// for every new unit or classwork (unless turned off in Settings), and
-// save as they go, so skipping keeps whatever was entered.
+// The guide (wizard) for new classwork that isn't in a folder. It opens on
+// its own (unless turned off in Settings) and saves as it goes, so skipping
+// keeps whatever was entered. Also the big edit windows (Shift+E, or a
+// double-click in the Plans list) for a folder or a piece of classwork.
 
 import { h, fill } from "../../ui/dom.js";
 import { words } from "../../data/target-words.js";
 import { openWizard, openAllSteps } from "../../ui/wizard.js";
-import { gradeRangeLabel } from "../../data/grades.js";
 import { gradeRangeControl } from "./grade-range.js";
 import { listStandards, listPacks } from "../../data/standards.js";
 import { listClasses } from "../../data/classes.js";
@@ -171,11 +171,10 @@ function scoringRow(item, targetOptions, onChange) {
   return box;
 }
 
-// ── New unit ───────────────────────────────
+// ── Edit a folder ──────────────────────────
 
-// allAtOnce: every step but the last on one page, to edit an existing
-// unit in a big window (double-click it in the Plans list).
-export async function openUnitGuide(unitId, { allAtOnce = false } = {}) {
+// Everything about a folder on one page, in a big window.
+export async function openUnitEditor(unitId) {
   const unit = await getUnit(unitId);
   if (!unit) return;
   const [standards, packs, targets, classes, schedule] = await Promise.all([listStandards(), listPacks(), listTargets(), listClasses(), loadSchedule()]);
@@ -393,22 +392,9 @@ export async function openUnitGuide(unitId, { allAtOnce = false } = {}) {
         box.append(list);
       },
     },
-    {
-      title: "Done",
-      required: true,
-      render(box) {
-        const n = rows.filter((r) => r.id).length;
-        box.append(
-          h("p", {}, h("strong", {}, unitName(unit)), unit.grade ? ` · ${gradeRangeLabel(unit)}` : ""),
-          h("p", { class: "small" }, `${unit.standardIds.length} standards · ${words().count(unit.targetIds.length)} · ${n} pieces of classwork over ${unitLength(rows)} class days.`),
-          h("p", { class: "muted small" }, "Everything is saved. You can change any of it in the Plans tab."),
-        );
-      },
-    },
   ];
 
-  if (allAtOnce) await openAllSteps({ title: `Edit: ${unitName(unit)}`, steps: steps.filter((s) => s.title !== "Done") });
-  else await openWizard({ title: "New folder", steps, finishLabel: "Finish" });
+  await openAllSteps({ title: `Edit: ${unitName(unit)}`, steps });
   announceEdited();
 }
 

@@ -80,10 +80,11 @@ test("toolbar shortcuts only work on their own page", async ({ page }) => {
   await page.keyboard.press("p");
   await waitForPage(page, "classwork");
   await page.keyboard.press("n");
-  await expect(heading(page)).toHaveText("Untitled folder");
-  await expect(page.getByLabel("Title")).toBeFocused();
+  const folder = page.getByRole("dialog", { name: "New folder" });
+  await expect(folder.getByLabel("Folder name")).toBeFocused();
   // In Calendar, N goes to today ("now"); folders are made only in Plans.
   await page.keyboard.press("Escape");
+  await expect(folder).toBeHidden();
   await page.keyboard.press("c");
   await waitForPage(page, "calendar");
   await expect(page.locator(".toolbar").getByRole("button", { name: /Today/ })).toContainText("N");

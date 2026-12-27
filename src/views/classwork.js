@@ -89,7 +89,7 @@ import { listLanguages } from "../data/languages.js";
 import { listTrash, restoreFromTrash, deleteForGood, daysLeft, TRASH_DAYS } from "../data/trash.js";
 import { openSmartFolderDialog } from "./parts/smart-folder-dialog.js";
 import { todayIso } from "../data/dates.js";
-import { openUnitGuide, openItemGuide, guidesOn } from "./parts/guides.js";
+import { openUnitEditor, openItemGuide, guidesOn } from "./parts/guides.js";
 import { listFolders, saveFolder, deleteFolder, addToFolder, removeFromFolder, moveFolder, sortFolders, ruleFields, matchesRules, contentsOf, LIBRARY, EVERYTHING, RECENTLY_DELETED } from "../data/folders.js";
 import { classLabel } from "../data/classes.js";
 import { listLabels, toggleLabel } from "../data/labels.js";
@@ -134,15 +134,42 @@ async function defaultGrade() {
   return (await currentClass(await listClasses()))?.grade ?? "";
 }
 
-// New unit, opened in the editor (and the guide, unless guides are off).
-// Also used by the Calendar.
-export async function startNewUnit() {
-  const unit = await createUnit({ grade: await defaultGrade() });
-  const guide = guidesOn();
-  if (!guide) focusWhenBuilt = "new-classwork"; // a new folder opens, asking for its first classwork
-  await setSetting(SELECTION, { unitId: unit.id, itemId: null, level: "open" });
-  if (guide) openUnitGuide(unit.id); // not awaited: the page carries on behind it
-  return unit;
+// New folder: a small box asks for its name, grade level and shelf, then
+// its cover shows. shelfId: the shelf being looked at, chosen to start with.
+async function startNewUnit(shelfId = null) {
+  const [grade, bands, all] = await Promise.all([defaultGrade(), listBands(), listFolders()]);
+  const shelves = all.filter((f) => f.kind === "folder"); // smart shelves fill themselves
+  const values = await openFormDialog({
+    title: "New folder",
+    fields: [
+      { name: "title", label: "Folder name", required: true },
+      {
+        name: "grade",
+        label: "Grade level",
+        type: "select",
+        value: grade,
+        options: [
+          { value: "", label: "Choose a grade level" },
+          ...bands.map((b) => ({ value: `band:${b.id}`, label: b.name ? `${b.name} (${bandRangeText(b)})` : bandRangeText(b) })),
+          ...GRADES.map((g) => ({ value: g.id, label: g.label })),
+        ],
+      },
+      ...(shelves.length
+        ? [{ name: "shelfId", label: "Shelf", type: "select", value: shelfId ?? "", options: [{ value: "", label: "No shelf" }, ...shelves.map((f) => ({ value: f.id, label: f.name }))] }]
+        : []),
+    ],
+    submitLabel: "Make folder",
+    validate: (v) => (v.title.trim() ? null : "Give the folder a name."),
+  });
+  if (!values) return;
+  const band = bands.find((b) => `band:${b.id}` === values.grade);
+  const unit = await createUnit({
+    title: values.title.trim(),
+    grade: band ? band.from : values.grade,
+    gradeTo: band && band.to !== band.from ? band.to : "",
+    shelfId: values.shelfId,
+  });
+  await setSetting(SELECTION, { unitId: unit.id, itemId: null, level: "cover" });
 }
 
 async function startNewStandalone() {
@@ -2034,6 +2061,8 @@ function createView(showDetail, setPanels) {
     const sheets = mainWork(items);
     const n = Math.min(sheets.length, 8);
     const STEP = 20; // how far each sheet sticks out past the one in front of it
+    // An empty folder opens with the keyboard in its new-classwork box.
+    const open = () => (items.length ? goOpen(unit.id) : addItem());
     const stack = h("button", {
       type: "button",
       class: "plans-stack",
@@ -2044,10 +2073,10 @@ function createView(showDetail, setPanels) {
       onpointerdown: (event) => {
         if (event.button !== 0 || event.shiftKey || event.metaKey || event.ctrlKey) return;
         event.preventDefault();
-        goOpen(unit.id);
+        open();
       },
       onclick: (event) => {
-        if (event.detail === 0) goOpen(unit.id); // keyboard (a mouse press already opened it)
+        if (event.detail === 0) open(); // keyboard (a mouse press already opened it)
       },
     });
     for (let i = Math.max(1, n) - 1; i >= 0; i--) {
@@ -2920,7 +2949,7 @@ function createView(showDetail, setPanels) {
 
   async function editUnitLarge(id) {
     await flushAll();
-    await openUnitGuide(id, { allAtOnce: true });
+    await openUnitEditor(id);
   }
 
   const onPageHide = () => (main.isConnected ? flushAll() : window.removeEventListener("pagehide", onPageHide));
@@ -2933,7 +2962,7 @@ function createView(showDetail, setPanels) {
     flushAll,
     async newUnit() {
       await flushAll();
-      await startNewUnit();
+      await startNewUnit(currentSource().kind === "folder" ? sourceId : null);
     },
     async newStandalone() {
       await flushAll();

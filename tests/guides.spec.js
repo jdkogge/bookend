@@ -2,11 +2,8 @@ import { test, expect } from "@playwright/test";
 import path from "node:path";
 
 const SETUP = path.join(import.meta.dirname, "fixtures", "sample-setup.json");
-const STANDARDS = path.join(import.meta.dirname, "fixtures", "sample-standards.json");
 const wizard = (page) => page.locator("dialog.wizard");
 const nextKey = (page) => page.keyboard.press("ControlOrMeta+Enter");
-// What's typed in each of these boxes, in order.
-const values = (boxes) => boxes.evaluateAll((els) => els.map((el) => el.value));
 const stepTitle = (page) => wizard(page).locator(".wizard-step-title");
 
 // Guides are on for these tests (they're off for the rest).
@@ -21,110 +18,23 @@ async function importFile(page, file) {
   await expect(page.getByText(/^Added/)).toBeVisible();
 }
 
-test("the new-folder guide walks through every step and saves it all", async ({ page }) => {
-  await page.clock.install({ time: new Date("2026-12-01T09:00:00") });
-  await importFile(page, SETUP);
-  await importFile(page, STANDARDS);
-  await page.goto("/#/classwork");
-  await expect(page.getByRole("navigation", { name: "Where you are in Plans" })).toBeVisible();
-  await page.keyboard.press("n");
-  await expect(wizard(page)).toBeVisible();
-  await expect(stepTitle(page)).toHaveText("Step 1 of 6 · Name and grade");
-
-  // 1 · Name and grade
-  await wizard(page).getByLabel("Title").fill("Fractions");
-  await wizard(page).getByLabel(/Grade level/).selectOption({ label: "3rd grade" });
-  await wizard(page).getByLabel(/^Objective/).fill("Compare fractions.");
-  await nextKey(page);
-
-  // 2 · Standards and targets
-  await expect(stepTitle(page)).toContainText("Standards and targets");
-  await wizard(page).getByRole("button", { name: "Choose standards…" }).click();
-  await page.getByRole("dialog", { name: "Choose standards" }).getByLabel(/T:1\.3/).check();
-  await page.getByRole("dialog", { name: "Choose standards" }).getByRole("button", { name: "Done" }).click();
-  await wizard(page).getByLabel(/Write a new target/).fill("I can compare two fractions.");
-  await page.keyboard.press("Enter");
-  await expect(wizard(page).locator(".chip")).toHaveCount(2);
-  await wizard(page).getByRole("button", { name: /^Next/ }).click();
-
-  // 3 · Timeline
-  await wizard(page).getByRole("button", { name: "+ Lesson" }).click();
-  await page.keyboard.type("Intro");
-  await wizard(page).getByRole("button", { name: "+ Do-now" }).click();
-  await page.keyboard.type("Warm-up");
-  await wizard(page).getByRole("button", { name: "+ Project work" }).click();
-  await page.keyboard.type("Fraction poster");
-  await expect(wizard(page)).toContainText("5 class days"); // lesson day 1, do-now day 1, project days 2–5
-  await nextKey(page);
-
-  // 4 · Rubrics: the project's rubric starts from the folder's target.
-  await expect(stepTitle(page)).toContainText("Rubrics");
-  await expect(wizard(page)).toContainText("Rubric · 1 criterion");
-  await expect(wizard(page)).toContainText("Simple range"); // the do-now
-  await nextKey(page);
-
-  // 5 · Schedule
-  await wizard(page).getByRole("button", { name: "Choose classes…" }).click();
-  const sched = page.getByRole("dialog", { name: "Schedule Fractions" });
-  await sched.getByRole("button", { name: "Test Class 06" }).click();
-  await sched.getByRole("button", { name: "Schedule" }).click();
-  await expect(wizard(page)).toContainText("Test Class 06 · Dec 1 – Dec 7");
-  // A class scheduled by mistake can come off again, right in the guide.
-  await wizard(page).getByRole("button", { name: "Unschedule for Test Class 06" }).click();
-  await page.getByRole("dialog", { name: "Unschedule for Test Class 06?" }).getByRole("button", { name: "Remove from calendar" }).click();
-  await expect(wizard(page)).toContainText("Not scheduled yet.");
-  await wizard(page).getByRole("button", { name: "Choose classes…" }).click();
-  await sched.getByRole("button", { name: "Test Class 06" }).click();
-  await sched.getByRole("button", { name: "Schedule" }).click();
-  await expect(wizard(page)).toContainText("Test Class 06 · Dec 1 – Dec 7");
-  await nextKey(page);
-
-  // 6 · Done
-  await expect(wizard(page)).toContainText("1 standards · 1 learning target · 3 pieces of classwork over 5 class days");
-  await wizard(page).getByRole("button", { name: /^Finish/ }).click();
-  await expect(wizard(page)).toBeHidden();
-
-  // The open folder shows it all: two bars and the do-now's square on the
-  // timeline, the classes in the right panel, the objective on the cover.
-  await expect(page.locator(".plans-path-line")).toHaveText("All folders ▸ Fractions");
-  const timeline = page.getByRole("group", { name: "Timeline" });
-  await expect(timeline.locator(".ftl-bar")).toHaveCount(2);
-  await expect(timeline.locator(".ftl-check")).toHaveCount(1);
-  await expect(page.getByRole("complementary", { name: "Details" })).toContainText("Test Class 06");
-  await page.keyboard.press("Escape"); // open folder → cover
-  // The guide's objective has no standard yet, so it waits under "Not placed yet".
-  await expect.poll(() => values(page.locator("#u-goals .goals-unplaced textarea[data-objective]"))).toEqual(["Compare fractions."]);
-});
-
-test("Skip the guide keeps what was entered; a title is required to go on", async ({ page }) => {
-  await page.goto("/#/classwork");
-  await expect(page.getByRole("navigation", { name: "Where you are in Plans" })).toBeVisible();
-  await page.keyboard.press("n");
-  await expect(wizard(page).getByLabel("Title")).toBeFocused();
-  await nextKey(page);
-  await expect(wizard(page).getByRole("alert")).toHaveText("Give the folder a title.");
-  await wizard(page).getByLabel("Title").fill("Masks");
-  await wizard(page).getByRole("button", { name: "Skip the guide" }).click();
-  await expect(wizard(page)).toBeHidden();
-  await expect(page.locator(".plans-path-line")).toHaveText("All folders ▸ Masks");
-});
-
 test("guides can be turned off from a guide and back on in Settings", async ({ page }) => {
   await page.goto("/#/classwork");
   await expect(page.getByRole("navigation", { name: "Where you are in Plans" })).toBeVisible();
-  await page.keyboard.press("n");
+  await page.keyboard.press("Shift+N");
   await wizard(page).getByRole("button", { name: "Don’t show guides" }).click();
   await expect(wizard(page)).toBeHidden();
-  await page.locator("body").click({ position: { x: 1, y: 400 } });
-  await page.keyboard.press("n");
-  await expect(page.locator("#new-classwork")).toBeFocused(); // straight to the open folder
+  await page.keyboard.press("Escape"); // back to the shelf
+  await expect(page.locator(".plans-path-line")).toHaveText("All folders");
+  await page.keyboard.press("Shift+N");
+  await expect(page.locator("#i-title")).toBeFocused(); // straight to its page
   await expect(wizard(page)).toHaveCount(0);
 
   await page.goto("/#/settings/guides");
   await page.getByLabel(/Show a step-by-step guide/).check();
   await page.goto("/#/classwork");
   await expect(page.getByRole("navigation", { name: "Where you are in Plans" })).toBeVisible();
-  await page.keyboard.press("n");
+  await page.keyboard.press("Shift+N");
   await expect(wizard(page)).toBeVisible();
 });
 
@@ -202,9 +112,10 @@ test("classwork in a folder: the big editor lists the folder's targets as checkb
 test("going to the standards library from a guide closes the guide, keeping what was typed", async ({ page }) => {
   await page.goto("/#/classwork");
   await expect(page.getByRole("navigation", { name: "Where you are in Plans" })).toBeVisible();
-  await page.keyboard.press("n");
+  await page.keyboard.press("Shift+N");
   await wizard(page).getByLabel("Title").fill("Coil pots");
   await nextKey(page);
+  await nextKey(page); // question and notes
   await expect(stepTitle(page)).toContainText("Standards and targets");
   // No standards yet: the button offers the library.
   await wizard(page).getByRole("button", { name: "Choose standards…" }).click();
@@ -212,7 +123,7 @@ test("going to the standards library from a guide closes the guide, keeping what
   await expect(page).toHaveURL(/#\/settings\/standards/);
   await expect(wizard(page)).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  // The folder was kept.
-  const titles = await page.evaluate(async () => (await (await import("/src/data/db.js")).getAll("units")).map((u) => u.title));
+  // The classwork was kept.
+  const titles = await page.evaluate(async () => (await (await import("/src/data/db.js")).getAll("assignments")).map((i) => i.title));
   expect(titles).toContain("Coil pots");
 });

@@ -40,6 +40,22 @@ import { words } from "../../data/target-words.js";
 import { chooseStandards } from "./standards-field.js";
 import { chooseTargets } from "./target-library.js";
 
+// Whether the mouse button is down: clicking off a "new target" box adds the
+// target once the click is finished, because adding it redraws the tree and
+// what was being clicked would be lost.
+let pointerDown = false;
+document.addEventListener("pointerdown", () => (pointerDown = true), true);
+for (const name of ["pointerup", "dragend"]) document.addEventListener(name, () => (pointerDown = false), true);
+function afterClick(run) {
+  if (!pointerDown) return setTimeout(run, 0);
+  const events = ["pointerup", "dragend"]; // a drag ends with dragend instead
+  const done = () => {
+    for (const name of events) document.removeEventListener(name, done, true);
+    setTimeout(run, 0);
+  };
+  for (const name of events) document.addEventListener(name, done, true);
+}
+
 // unit: the folder (changed in place). standards, packs, targets: lists
 // (targets is the library, kept up to date by the page). autosave: the
 // folder's. checkFor(targetId): the newest class check on a target,
@@ -206,11 +222,26 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
   function makeNewBox(o) {
     const w = words();
     const box = autoGrow(h("textarea", { id: `goal-new-${o.id}`, rows: 1, class: "goals-new", placeholder: "I can…", "aria-label": `New ${w.short} for this objective (Enter adds it)` }));
-    enterSaves(box, async () => {
-      const text = box.value.trim();
-      if (!text) return;
-      box.value = "";
-      box.fit?.();
+    enterSaves(box, () => addTyped(o));
+    // Clicking off (or Tab, or Esc) adds it too. Not when the box still has
+    // the keyboard: that's a redraw, or another window or tab in front.
+    box.addEventListener("blur", () =>
+      afterClick(() => {
+        if (box.isConnected && document.activeElement !== box) addTyped(o);
+      }),
+    );
+    return box;
+  }
+
+  // Add what's typed in an objective's "new target" box.
+  let adding = Promise.resolve();
+  function addTyped(o) {
+    const box = newBoxes.get(o.id);
+    const text = box?.value.trim();
+    if (!text) return adding;
+    box.value = "";
+    box.fit?.();
+    adding = adding.then(async () => {
       const saved = await saveTarget({ text, standardIds: [...o.standardIds] });
       if (!targets.some((t) => t.id === saved.id)) targets.push(saved);
       unit.targetIds = [...unit.targetIds, saved.id];
@@ -218,7 +249,7 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
       // Ready for the next one, unless the keyboard left the box meanwhile.
       changed(document.activeElement === box ? box.id : null);
     });
-    return box;
+    return adding;
   }
 
   function notPlaced(homeless, strays) {
@@ -246,8 +277,14 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
     if (pending.get(id) === text) pending.delete(id);
   }
 
-  // Before leaving the page: wording still waiting is saved.
-  const flush = () => Promise.all([...pending.keys()].map(saveWording));
+  // Before leaving the page: wording still waiting is saved, and a target
+  // typed but not added yet is added (not when only switching to another tab
+  // or window, which may be in the middle of a sentence).
+  async function flush() {
+    if (document.visibilityState !== "hidden") for (const o of [...unit.objectives]) addTyped(o);
+    await Promise.all([adding, ...[...pending.keys()].map(saveWording)]);
+    await autosave.flush();
+  }
 
   function addStandards() {
     chooseStandards({ record: unit, standards, packs, onChange: () => changed() });
@@ -266,6 +303,7 @@ export function goalsTree({ unit, standards, packs, targets, autosave, checkFor 
   }
 
   async function fromLibrary(o) {
+    await addTyped(o); // what's typed is added first, so it's ticked in the list
     const mine = o.standardIds.map(std).filter(Boolean);
     const picked = await chooseTargets({
       mine,

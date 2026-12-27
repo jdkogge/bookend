@@ -478,7 +478,7 @@ function guidesSection() {
     "section",
     { class: "panel", id: "guides", "aria-labelledby": "guides-heading" },
     h("h2", { class: "label", id: "guides-heading" }, "Guides"),
-    h("label", { for: "guides-on", class: "check-label" }, box, " Show a step-by-step guide when making a new folder or classwork"),
+    h("label", { for: "guides-on", class: "check-label" }, box, " Show a step-by-step guide when making new classwork that isn’t in a folder"),
     h("label", { for: "page-keys-on", class: "check-label" }, keys, " Show page keys (rotate, hide, zoom) beside the page in Grades"),
     h("label", { for: "tours-on", class: "check-label" }, tours, " Show a short tour the first time each page opens"),
     h(
@@ -498,7 +498,7 @@ const GROUPS = [
     title: "This computer",
     sections: [
       ["appearance", "◐", "Appearance", "Theme, font, colors, and page order"],
-      ["guides", "→", "Guides", "Step-by-step help for new plans"],
+      ["guides", "→", "Guides", "Step-by-step help and page tours"],
     ],
   },
   {

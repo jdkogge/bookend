@@ -132,6 +132,9 @@ export function fill(element, ...children) {
 // and when the box's width changes.
 export function autoGrow(box) {
   box.classList.add("auto-grow");
+  // The browser's gray predicted text counts toward the box's height, so it
+  // could add an empty line after a finished sentence. Off in these boxes.
+  box.setAttribute("writingsuggestions", "false");
   if (globalThis.CSS?.supports?.("field-sizing", "content")) return box;
   let width = 0;
   const fit = () => {
@@ -139,6 +142,7 @@ export function autoGrow(box) {
     box.style.height = `${box.scrollHeight + box.offsetHeight - box.clientHeight}px`;
   };
   box.addEventListener("input", fit);
+  box.addEventListener("blur", fit);
   new ResizeObserver(() => {
     if (box.clientWidth === width) return;
     width = box.clientWidth;

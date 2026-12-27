@@ -1,6 +1,7 @@
 // Plans: folders (a cover with learning goals: standards, objectives and targets; an open
 // folder with a timeline) and classwork, in or out of a folder.
 import { test, expect } from "@playwright/test";
+import { addFolderByHand } from "./helpers.js";
 import path from "node:path";
 
 const FIXTURE = path.join(import.meta.dirname, "fixtures", "sample-standards.json");
@@ -23,12 +24,7 @@ async function loadStandards(page) {
 async function newFolder(page, title) {
   await page.goto("/#/classwork");
   await expect(where(page)).toHaveText("All folders");
-  await page.keyboard.press("n");
-  await expect(page.locator("#new-classwork")).toBeFocused();
-  await page.keyboard.press("Escape"); // leave the box
-  await page.keyboard.press("Escape"); // open folder → cover
-  await page.locator("#u-title").fill(title);
-  await page.locator("#u-title").blur();
+  await addFolderByHand(page, title);
   await expect(where(page)).toHaveText(`All folders ▸ ${title}`);
 }
 
@@ -572,4 +568,39 @@ test("Shift+P prints the selected do-now or exit ticket as two slips on a sheet"
   const html = await page.evaluate(() => window.printed);
   expect((html.match(/class="slip-page"/g) ?? []).length).toBe(1);
   expect((html.match(/class="slip"/g) ?? []).length).toBe(2);
+});
+
+test("clicking off a typed learning target adds it, and the click still works", async ({ page }) => {
+  await loadStandards(page);
+  await newFolder(page, "Coil pots");
+  await chooseFolderStandards(page, ["T:1.3"]);
+  await goals(page).getByRole("button", { name: /^\+ Objective/ }).click();
+  await page.keyboard.type("Students will plan a pot.");
+  await page.keyboard.press("Enter");
+  await expect(newTargetBox(goals(page))).toBeFocused();
+
+  // Clicking an empty part of the page.
+  await page.keyboard.type("I can sketch an idea.");
+  await page.locator(".goals-dt").click({ position: { x: 2, y: 2 } });
+  await expect.poll(() => values(targetBoxes(goals(page)))).toEqual(["I can sketch an idea."]);
+  await expect(newTargetBox(goals(page))).toHaveValue("");
+
+  // Clicking a button right after typing: the target is added and the button works.
+  await newTargetBox(goals(page)).click();
+  await page.keyboard.type("I can roll a coil.");
+  await goals(page).getByRole("button", { name: /^\+ Objective/ }).click();
+  await expect(objectiveBoxes(goals(page))).toHaveCount(2);
+  await expect(objectiveBoxes(goals(page)).nth(1)).toBeFocused();
+  await expect.poll(() => values(targetBoxes(goals(page)))).toEqual(["I can sketch an idea.", "I can roll a coil."]);
+
+  // Opening the folder right after typing keeps it too.
+  await newTargetBox(goals(page)).first().click();
+  await page.keyboard.type("I can join coils.");
+  await page.locator(".plans-stack-add").click();
+  await expect(page.locator(".plans-open")).toBeVisible();
+  const saved = await page.evaluate(async () => {
+    const [u] = await (await import("/src/data/classwork.js")).listUnits();
+    return [u.targetIds.length, u.objectives[0].targetIds.length];
+  });
+  expect(saved).toEqual([3, 3]);
 });

@@ -136,17 +136,27 @@ function tidyObjectives(u) {
 // The objective a unit's target is tied to, if any.
 export const objectiveOf = (u, targetId) => u.objectives?.find((o) => o.targetIds.includes(targetId)) ?? null;
 
-export function createUnit({ grade = "" } = {}) {
-  return saveUnit({
-    title: "",
+// shelfId: a hand-made shelf to put the new folder on, in the same step.
+export async function createUnit({ title = "", grade = "", gradeTo = "", shelfId = null } = {}) {
+  const unit = tidyObjectives(withGrasps(withObjectives({
+    id: newId(),
+    title,
     grade,
+    ...(gradeTo ? { gradeTo } : {}),
     objectives: [],
     standardIds: [],
     targetIds: [],
     materials: "",
     links: "",
     createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  })));
+  await write(["units", "folders"], async (tx) => {
+    await tx.objectStore("units").put(unit);
+    const shelf = shelfId ? await tx.objectStore("folders").get(shelfId) : null;
+    if (shelf) await tx.objectStore("folders").put({ ...shelf, members: [...(shelf.members ?? []), unit.id], updatedAt: unit.updatedAt });
   }, { label: "New folder" });
+  return unit;
 }
 
 // Remove scheduled placements that point at deleted units or items
