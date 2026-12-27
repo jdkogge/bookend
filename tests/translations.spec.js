@@ -226,6 +226,41 @@ test("learning goals print in both languages", async ({ page }) => {
   for (const text of ["Pots / Vasijas", "Objetivo", "Van a construir.", "I can coil.", "Meta de aprendizaje"]) expect(html).toContain(text);
 });
 
+test("printed learning goals: a mark before each point, and a clear gap between points", async ({ page }) => {
+  await openPage(page, "classwork");
+  const pages = await page.evaluate(async () => {
+    const g = await import("/src/views/parts/goals-print.js");
+    let html = "";
+    window.print = () => (html = document.querySelector(".print-area.goals-print").innerHTML);
+    const long = "Students will plan and build a coil pot with even walls, joining each coil so that nothing cracks as it dries.";
+    const standards = [1, 2, 3].map((n) => ({ id: `s${n}`, code: `X:${n}`, text: long }));
+    const targets = [1, 2, 3].map((n) => ({ id: `t${n}`, text: `I can explain step ${n} of joining two pieces of clay so that they hold together.` }));
+    const unit = { title: "Pots", standardIds: ["s1", "s2", "s3"], objectives: [{ text: long }, { text: long }], targetIds: ["t1", "t2", "t3"] };
+    g.printGoals(g.goalsFor(unit, { standards, targets }));
+    // The same pages, laid out on screen to measure.
+    const sheet = document.createElement("div");
+    sheet.className = "goals-print";
+    sheet.id = "measure";
+    sheet.style.cssText = "position:absolute;top:0;left:0;z-index:9999;background:#fff;color:#000";
+    sheet.innerHTML = html;
+    document.body.append(sheet);
+    return [...sheet.querySelectorAll(".goals-page")].map((p) => {
+      const items = [...p.querySelectorAll("li")];
+      const size = parseFloat(getComputedStyle(p).fontSize);
+      return {
+        marks: items.map((li) => li.querySelector(".goals-mark").textContent).join(""),
+        gap: (items[1].getBoundingClientRect().top - items[0].getBoundingClientRect().bottom) / size,
+        cut: p.scrollHeight > p.clientHeight || p.scrollWidth > p.clientWidth,
+      };
+    });
+  });
+  expect(pages.map((p) => p.marks)).toEqual(["•••", "••", "✓✓✓"]);
+  for (const p of pages) {
+    expect(p.gap).toBeGreaterThan(0.6);
+    expect(p.cut).toBe(false);
+  }
+});
+
 test("slides: the translation is on the picture, also right-to-left and without spaces", async ({ page }) => {
   await openPage(page, "teach");
   const result = await page.evaluate(async () => {

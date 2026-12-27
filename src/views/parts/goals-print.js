@@ -48,7 +48,8 @@ function fitText(page) {
 }
 
 // One page: the folder's name, the part's name, then its lines.
-// checks: a ✓ before each line (the learning targets or success criteria).
+// Each line has a mark in front: a ✓ for learning targets or success
+// criteria (checks), a • for standards and objectives.
 function page(title, label, items, { checks = false } = {}) {
   if (!items.length) return null;
   return h(
@@ -56,7 +57,7 @@ function page(title, label, items, { checks = false } = {}) {
     { class: "goals-page" },
     title ? h("p", { class: "goals-folder" }, title) : null,
     h("h2", { class: "goals-label" }, label),
-    h("ul", { class: checks ? "goals-list is-checks" : "goals-list" }, items.map((item) => h("li", {}, checks ? h("span", { class: "goals-check", "aria-hidden": "true" }, "✓") : null, item))),
+    h("ul", { class: "goals-list" }, items.map((item) => h("li", {}, h("span", { class: "goals-mark", "aria-hidden": "true" }, checks ? "✓" : "•"), item))),
   );
 }
 
