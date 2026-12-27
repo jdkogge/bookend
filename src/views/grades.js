@@ -16,7 +16,7 @@
 // toggles a flag (flags are set up in Settings → Flags).
 // Without scans (e.g. projects graded in person) only the roster is used.
 
-import { h, fill, keyCaps, keyed, keyText, whileConnected } from "../ui/dom.js";
+import { h, fill, keyCaps, keyed, keyText, numberedChoices, whileConnected } from "../ui/dom.js";
 import { keyFor } from "../ui/keyboard.js";
 import { announce, cantDo } from "../ui/toolbar.js";
 import { createAutosave } from "../ui/autosave.js";
@@ -803,7 +803,7 @@ function createView(showDetail) {
       return;
     }
     flagArmed = true;
-    announce(`Flag: ${flags.map((f, i) => `${i + 1} ${f.name}`).join(" · ")}`);
+    announce(`Flag:\u2003${numberedChoices(flags)}`);
   }
 
   function digit(n) {

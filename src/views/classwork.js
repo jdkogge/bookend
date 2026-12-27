@@ -22,7 +22,7 @@
 //   Delete remove the selected item · Esc back out
 
 import { workJobsField } from "./parts/work-jobs.js";
-import { h, keyCaps, keyed, whileConnected, fill, autoGrow, nameBox } from "../ui/dom.js";
+import { h, keyCaps, keyed, whileConnected, fill, autoGrow, nameBox, numberedChoices } from "../ui/dom.js";
 import { words } from "../data/target-words.js";
 import { keyFor } from "../ui/keyboard.js";
 import { announce, cantDo } from "../ui/toolbar.js";
@@ -3120,7 +3120,7 @@ function createView(showDetail, setPanels) {
     if (!labelTargets().length) {
       return cantDo(unit ? "Select classwork on the timeline first. Color labels go on classwork, not on folders." : "Select classwork first.");
     }
-    announce(`Color label: ${labels.map((l, i) => `${i + 1} ${l.name}`).join(" · ")}`);
+    announce(`Color label:\u2003${numberedChoices(labels)}`);
     waitForDigit((n) => {
       const label = labels[n - 1];
       if (!label) return cantDo(`There’s no color label ${n}. They’re numbered 1–${labels.length} (Setup → Color labels).`);

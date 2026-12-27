@@ -100,6 +100,11 @@ export function keyed(text) {
 // The same text with keys written out, for plain text ("Press Shift+C").
 export const keyedText = (text) => (typeof text === "string" ? text.replace(KEY_TOKEN, (_, id) => keyText(id)) : text);
 
+// The choices after a first key (L for color labels, F for flags): each
+// number as a bordered key beside its name, with a wide gap between them.
+// For announce(): "{key:1} High rigor   {key:2} Non-academic".
+export const numberedChoices = (list) => list.map((x, i) => `{key:${i + 1}}\u00a0${x.name}`).join("\u2003 ");
+
 // Listen for an app-wide event only while `element` is on screen.
 // Pages are rebuilt when you switch tabs; this stops old pages from
 // reacting to events after they're gone.

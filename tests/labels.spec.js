@@ -88,6 +88,9 @@ test("Plans: L then a number puts a label on the selected classwork, or takes it
   // A number with no label, and L after something else, say why.
   await page.getByRole("button", { name: /^Clay quiz,/ }).click();
   await page.keyboard.press("l");
+  // Each number is a bordered key, apart from the names.
+  await expect(status(page).locator("kbd")).toHaveText(["1", "2"]);
+  await expect(status(page)).toHaveText(/Color label:\s*1\s*High rigor\s*2\s*Non-academic/);
   await page.keyboard.press("7");
   await expect(status(page)).toHaveText("There’s no color label 7. They’re numbered 1–2 (Setup → Color labels).");
 
