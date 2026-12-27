@@ -1844,33 +1844,30 @@ export const dataPage = {
   shortcut: "d",
   cheatSheet: [
     {
-      title: "Export and print",
-      rows: [
-        { ids: ["data-export"], text: "Export grades (CSV for a gradebook)" },
-        { ids: ["data-print"], text: "Print this view" },
-        { ids: ["data-curve"], text: "Curve this classwork (Assignment view)" },
-      ],
-    },
-    {
-      title: "Assignment view",
-      rows: [{ ids: ["data-question-order"], text: "By question: as written / most missed first (an assessment scored by question)" }],
-    },
-    {
       title: "Moving around",
       rows: [
-        { ids: ["data-view"], text: "Class overview / Student / Assignment / Progress" },
-        { ids: ["data-up", "data-down"], text: "Previous / next student" },
-        { ids: ["data-prev-task", "data-next-task"], text: "Previous / next classwork (Assignment view) or folder (Progress view)" },
-        { ids: ["data-prev-class", "data-next-class"], text: "Previous / next class" },
-        { ids: ["data-overview"], text: "Back to the class overview (Progress view: let go of a highlighted line first)" },
+        { ids: ["data-view"], text: "Switch view" },
+        { ids: ["data-up", "data-down"], text: "Student" },
+        { ids: ["data-prev-task", "data-next-task"], text: "Classwork or folder" },
+        { ids: ["data-prev-class", "data-next-class"], text: "Class" },
+        { ids: ["data-overview"], text: "Class overview" },
       ],
     },
     {
-      title: "Progress view",
+      title: "This view",
       rows: [
-        { ids: ["data-progress-mode"], text: "Lines by target / by level" },
+        { ids: ["data-export"], text: "Export grades" },
+        { ids: ["data-print"], text: "Print" },
+        { ids: ["data-curve"], text: "Curve" },
+        { ids: ["data-question-order"], text: "Order of questions" },
+      ],
+    },
+    {
+      title: "Progress",
+      rows: [
+        { ids: ["data-progress-mode"], text: "By target / by level" },
         { ids: ["data-progress-graded"], text: "Include graded work" },
-        { ids: ["data-progress-delete"], text: "Delete the hand counts on the line you clicked" },
+        { ids: ["data-progress-delete"], text: "Delete hand counts" },
       ],
     },
   ],

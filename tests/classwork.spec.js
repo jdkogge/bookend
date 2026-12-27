@@ -807,7 +807,7 @@ test("a folder with no goals asks two questions; several titles in a row can be 
   // Paint still asks. On its full page every field shows, and using one ends the questions.
   await page.locator(".plans-sheets").getByRole("button", { name: /Paint/ }).click();
   await expect(details(page)).toContainText("What type of classwork is it?");
-  await page.keyboard.press("Shift+Enter");
+  await details(page).getByRole("button", { name: "Open full page" }).click();
   await page.locator("#i-type").selectOption("project-work");
   await expect.poll(async () => (await newest(page, "Paint")).type).toBe("project-work");
   await page.locator("#i-type").blur();

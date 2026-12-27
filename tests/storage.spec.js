@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { makePdf } from "./fixtures/make-pdf.js";
-import { undoKey } from "./helpers.js";
+import { undoKey, openManageStorage } from "./helpers.js";
 
 const storage = (page) => page.getByRole("region", { name: "Storage" });
 
@@ -70,8 +70,7 @@ test("Manage storage opens with its shortcut anywhere and removes ticked scans i
   await setup(page, { bigScanMB: 50 });
   await addPdf(page);
   await expect(page.getByRole("list", { name: "Pages" }).getByRole("button")).toHaveCount(2);
-  await page.goto("/#/calendar");
-  await page.keyboard.press("Shift+U");
+  await openManageStorage(page);
   const box = page.getByRole("dialog", { name: "Manage storage" });
   const rows = box.getByRole("table").locator("tbody tr");
   await expect(rows).toHaveCount(2);
@@ -116,7 +115,7 @@ test("Manage storage lists question images and Recently deleted, and clears them
     await w.saveItem({ ...old, title: "Old sketch" });
     await w.deleteItem(old.id);
   });
-  await page.keyboard.press("Shift+U");
+  await openManageStorage(page);
   const box = page.getByRole("dialog", { name: "Manage storage" });
   const images = box.getByRole("table", { name: "Question images, largest first" }).locator("tbody tr");
   await expect(images).toHaveCount(1);

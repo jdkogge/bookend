@@ -131,6 +131,11 @@ export async function openGrasps(page) {
   await page.keyboard.press("Shift+O");
   await expect(page.getByRole("dialog", { name: /^GRASPS/ })).toBeVisible();
 }
+// Setup → Storage → Manage storage…
+export async function openManageStorage(page) {
+  await page.goto("/#/settings/storage");
+  await page.getByRole("region", { name: "Storage", exact: true }).getByRole("button", { name: "Manage storage…" }).click();
+}
 export async function closeWindow(page) {
   await page.getByRole("dialog").getByRole("button", { name: /^Done/ }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);

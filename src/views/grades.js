@@ -503,6 +503,7 @@ function createView(showDetail) {
     " · ", keyCaps(keyFor("grades-full")), byQuestion() ? " full points" : " top level",
     " · ", keyCaps(keyFor("grades-clear")), " clear",
     flags.length ? [" · ", keyCaps(keyFor("grades-flag")), " flag"] : null,
+    byQuestion() && pagesMode() ? [" · ", keyCaps(keyFor("grades-place-marker")), " place markers"] : null,
   ];
 
   // Column headings: the criterion's first words, so the grid stays narrow.
@@ -1180,7 +1181,7 @@ function createView(showDetail) {
     markerAt = `${students[row]?.id}|${col}`;
   }
 
-  // Alt+↑ / Alt+↓: move the marker up or down a little (Shift: more).
+  // Alt+↑ / Alt+↓: move the marker up or down a little.
   function nudgeMarker(by) {
     const spec = markerFor();
     if (!spec) {
@@ -1638,51 +1639,36 @@ export const gradesPage = {
     {
       title: "Grading",
       rows: [
-        { keys: "0–9", text: "Set the level (by question: the points), then move on", covers: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `grades-level-${n}`) },
-        { ids: ["grades-full"], text: "Full points (a rubric or scale: the top level)" },
-        { ids: ["grades-clear"], text: "Clear the score" },
-        { ids: ["grades-marker-up", "grades-marker-down"], text: "By question: move the marker on the scan (it’s kept for every student)" },
-        { ids: ["grades-marker-up-more", "grades-marker-down-more"], text: "Move the marker more" },
-        { ids: ["grades-place-marker"], text: "Place question markers by hand (a test made elsewhere): then click where each question is" },
-        { ids: ["grades-missing"], text: "Missing (again to undo)" },
-        { ids: ["grades-absent"], text: "Absent (again to undo)" },
-        { ids: ["grades-note"], text: "Write a note" },
-        { ids: ["grades-flag"], text: "Flag: F, then the flag’s number (again to remove)" },
+        { keys: "0–9", text: "Level or points", covers: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `grades-level-${n}`) },
+        { ids: ["grades-full", "grades-clear"], text: "Full points / clear" },
+        { ids: ["grades-missing", "grades-absent"], text: "Missing / absent" },
+        { ids: ["grades-note"], text: "Note" },
+        { ids: ["grades-flag"], text: "Flag, then its number" },
       ],
     },
     {
       title: "Moving around",
       rows: [
-        { ids: ["grades-up", "grades-down"], text: "Roster: previous / next student · Pages: criterion or question" },
-        { ids: ["grades-left", "grades-right"], text: "Roster: criterion or question · Pages: previous / next page" },
-        { ids: ["grades-prev-task", "grades-next-task"], text: "Previous / next classwork in the list" },
+        { ids: ["grades-up", "grades-down"], text: "Student (Pages: criterion)" },
+        { ids: ["grades-left", "grades-right"], text: "Criterion (Pages: page)" },
+        { ids: ["grades-prev-task", "grades-next-task"], text: "Classwork" },
+        { ids: ["grades-view"], text: "Pages / roster" },
+        { ids: ["grades-add-scans"], text: "Add scans" },
       ],
     },
     {
-      title: "Naming pages",
+      title: "Pages",
       rows: [
-        { ids: ["grades-enter"], text: "Type the student, Enter to pick" },
-        { ids: ["grades-same-student"], text: "Same student as the page before" },
-        { ids: ["grades-clear-name"], text: "Clear the selected pages’ names" },
-      ],
-    },
-    {
-      title: "Page tools",
-      rows: [
+        { ids: ["grades-enter"], text: "Name the page" },
+        { ids: ["grades-same-student"], text: "Same student as before" },
+        { ids: ["grades-clear-name"], text: "Clear the name" },
         { ids: ["grades-rotate", "grades-rotate-left"], text: "Rotate right / left" },
-        { ids: ["grades-hide"], text: "Hide or show (blank pages)" },
-        { ids: ["grades-show-hidden"], text: "Show hidden pages too" },
-        { ids: ["grades-zoom"], text: "Whole page or page width" },
-        { ids: ["grades-focus"], text: "Full screen, just the work" },
-        { ids: ["grades-extend-left", "grades-extend-right"], text: "Select more pages" },
+        { ids: ["grades-hide", "grades-show-hidden"], text: "Hide / show hidden" },
+        { ids: ["grades-zoom", "grades-focus"], text: "Zoom / full screen" },
+        { ids: ["grades-extend-left", "grades-extend-right"], text: "Select more" },
         { ids: ["grades-escape"], text: "Select just this page" },
-      ],
-    },
-    {
-      title: "Views and scans",
-      rows: [
-        { ids: ["grades-view"], text: "Pages or roster" },
-        { ids: ["grades-add-scans"], text: "Add scans (PDFs or photos)" },
+        { ids: ["grades-place-marker"], text: "Place question markers" },
+        { ids: ["grades-marker-up", "grades-marker-down"], text: "Move the marker" },
       ],
     },
   ],
@@ -1718,8 +1704,6 @@ export const gradesPage = {
     { id: "grades-place-marker", key: "q", description: "Pages, by question: place the question markers by hand", run: () => view?.togglePlacing(), toolbar: false },
     { id: "grades-marker-up", key: "Alt+ArrowUp", description: "Pages, by question: move the question marker up", run: () => view?.nudgeMarker(-0.005), toolbar: false },
     { id: "grades-marker-down", key: "Alt+ArrowDown", description: "Pages, by question: move the question marker down", run: () => view?.nudgeMarker(0.005), toolbar: false },
-    { id: "grades-marker-up-more", key: "Alt+Shift+ArrowUp", description: "Pages, by question: move the question marker up more", run: () => view?.nudgeMarker(-0.03), toolbar: false },
-    { id: "grades-marker-down-more", key: "Alt+Shift+ArrowDown", description: "Pages, by question: move the question marker down more", run: () => view?.nudgeMarker(0.03), toolbar: false },
     { id: "grades-clear", key: "Backspace", description: "Clear the score", run: () => view?.clearScore(), toolbar: false },
     ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(digit),
   ],

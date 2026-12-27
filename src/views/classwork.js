@@ -1184,6 +1184,7 @@ function createView(showDetail, setPanels) {
           h("button", { type: "button", onclick: () => nudge({ start: 1 }) }, "Later ", keyCaps(keyFor("classwork-later"))),
           h("button", { type: "button", onclick: () => nudge({ length: -1 }) }, "Shorter ", keyCaps(keyFor("classwork-shorter"))),
           h("button", { type: "button", onclick: () => nudge({ length: 1 }) }, "Longer ", keyCaps(keyFor("classwork-longer"))),
+          labels.length ? h("button", { type: "button", onclick: () => armLabel() }, "Color label… ", keyCaps(keyFor("classwork-label"))) : null,
           h("button", { type: "button", onclick: () => unplaceItems(itemSel.list()) }, "Off the timeline ", keyCaps(keyFor("classwork-delete-item"))),
           h("button", { type: "button", onclick: () => removeItems(itemSel.list()) }, `Delete ${n}…`),
           h("button", { type: "button", onclick: () => itemSel.clear() }, "Clear selection ", keyCaps("Escape")),
@@ -1735,6 +1736,7 @@ function createView(showDetail, setPanels) {
       }
       fill(
         foot,
+        h("button", { type: "button", onclick: () => editLarge(item.id) }, "Edit all at once…"),
         h("button", { type: "button", onclick: () => duplicateSelected() }, "Duplicate"),
         SLIP_TYPES.includes(item.type) ? h("button", { type: "button", onclick: () => view.printSlips() }, "Print slips… ", keyCaps(keyFor("classwork-print-slips"))) : null,
         hasBlueprint(item) ? h("button", { type: "button", onclick: () => view.printSlips() }, "Print assessment… ", keyCaps(keyFor("classwork-print-slips"))) : null,
@@ -2151,6 +2153,7 @@ function createView(showDetail, setPanels) {
         "div",
         { class: "button-row plans-cover-buttons" },
         h("button", { type: "button", onclick: () => reuseTheUnit() }, "Reuse for another grade… ", keyCaps(keyFor("classwork-reuse-unit"))),
+        h("button", { type: "button", onclick: () => editUnitLarge(unit.id) }, "Edit all at once…"),
         h("button", { type: "button", onclick: () => duplicateTheUnit() }, "Duplicate folder"),
         h("button", { type: "button", onclick: () => removeUnit() }, "Delete folder…"),
       ),
@@ -2429,22 +2432,6 @@ function createView(showDetail, setPanels) {
     saveCheckDays([...checkDaysOf(unit), day], "Plan class check");
     selectCheck(day);
     announce(`Class check planned on day ${day}.${folderTargetIds(unit).length ? "" : ` It counts hands on the folder’s ${words().many}: add some under Learning goals ({key:classwork-goals-page}).`}`);
-  }
-
-  // K: on the selected classwork's first day, else the first day without one.
-  function planCheckByKey() {
-    if (!needOpen()) return;
-    const picked = itemSel.list().map(currentOf).find((i) => i && onTimeline(i));
-    if (picked && checkOn(picked.startDay)) {
-      selectCheck(picked.startDay);
-      return announce(`Day ${picked.startDay} already has a class check. {key:classwork-earlier} and {key:classwork-later} move it.`);
-    }
-    if (picked) return planCheck(picked.startDay);
-    if (!itemsNow().some(onTimeline)) return cantDo("Put classwork on the timeline first; class checks go on its days.");
-    const marks = checkMarks();
-    const last = unitLength(itemsNow());
-    for (let day = 1; day <= last; day++) if (!marks.some((m) => m.day === day)) return planCheck(day);
-    return cantDo("Every day of this folder already has a class check.");
   }
 
   function moveCheck(from, to) {
@@ -2847,16 +2834,6 @@ function createView(showDetail, setPanels) {
     announce(`Repeated “${itemName(source)}” on day ${day}. The copy is separate: changing it leaves the first one alone.`);
   }
 
-  // R: repeat the selected classwork on the first open day.
-  function repeatSelected() {
-    if (!needOpen()) return;
-    const ids = itemSel.list();
-    if (!ids.length) return cantDo("Select the classwork to repeat first ({key:classwork-prev-item} {key:classwork-next-item}).");
-    if (ids.length > 1) return cantDo("Select just one piece of classwork to repeat it.");
-    const r = currentOf(ids[0]);
-    repeatItem(r.id, nextOpenDay(itemsNow(), r.type));
-  }
-
   // ── Learning goals: standards → objectives → targets ──
   // Beside each target, its newest class check (any class): "60% · Dec 9",
   // the share of hands that said Got it.
@@ -3042,7 +3019,7 @@ function createView(showDetail, setPanels) {
       return;
     }
     if (!itemEditor?.focusSetup) return cantDo("Type a title for the new classwork first, then press {key:Enter}.");
-    if (!itemEditor.element.offsetParent) return cantDo("Show the right panel first (press {key:toggle-right}) to set up the new classwork.");
+    if (!itemEditor.element.offsetParent) return cantDo("Show the right panel first (the arrow at the right edge) to set up the new classwork.");
     announce(""); // its "Type the next title…" is done
     itemEditor.focusSetup();
   }
@@ -3482,7 +3459,7 @@ function createView(showDetail, setPanels) {
     rebuildNext = true;
     refresh();
   });
-  // Shift+E: every field of the classwork (or the folder) at once, in the
+  // Edit all at once…: every field of the classwork (or the folder) at once, in the
   // guide's big window. Saves what's typed in the side panel first.
   async function editLarge(id) {
     await flushAll();
@@ -3519,8 +3496,6 @@ function createView(showDetail, setPanels) {
     stepItem,
     nudge,
     moveRow,
-    repeatSelected,
-    planCheck: planCheckByKey,
     toggleOutline,
     addPart,
     // ⌫ outside the lists (which handle it themselves): the highlighted
@@ -3563,12 +3538,6 @@ function createView(showDetail, setPanels) {
       return openVocabulary();
     },
     reuseUnit: () => reuseTheUnit(),
-    editLarge: () => (item ? editLarge(item.id) : unit ? editUnitLarge(unit.id) : cantDo("Open a folder or classwork first (click it on the shelf or on the timeline).")),
-    openPage: () => {
-      if (level === "page") return cantDo("This classwork is open full page already. {key:classwork-zoom-out} goes back to the folder.");
-      if (unit && level === "open" && item) return openPage(item.id);
-      return cantDo(unit && level === "open" ? "Select classwork first: click a sheet or a bar on the timeline." : "Open a folder and select its classwork first.");
-    },
     editScoring: () => (itemEditor ? itemEditor.editScoring() : cantDo("Open a classwork item first (click it on the timeline or in the list).")),
     // B: the quiz's blueprint, in its own window.
     blueprint: () => {
@@ -3630,53 +3599,39 @@ export const classworkPage = {
   path: "classwork",
   cheatSheet: [
     {
-      title: "Shelves and folders",
-      rows: [
-        { ids: ["classwork-zoom-out"], text: "Step back out: full page, selected classwork, the folder’s cover, then the shelf" },
-        { ids: ["classwork-add-to-folder"], text: "Put the folder (or selected classwork) on shelves" },
-      ],
-    },
-    {
-      title: "Making",
+      title: "Folders",
       rows: [
         { ids: ["classwork-new-unit"], text: "New folder" },
-        { ids: ["classwork-add-item"], text: "New classwork in the open folder (type its title on the blank sheet; {key:Enter} again sets it up in the right panel)" },
-        { ids: ["classwork-add-existing"], text: "Add a copy of classwork you already have" },
-        { ids: ["classwork-add-objective"], text: "Add an objective (under the standard you’re in)" },
-        { ids: ["classwork-goals-page"], text: "The folder’s learning goals, in their own window (again: close it)" },
-        { ids: ["classwork-grasps"], text: "The folder’s GRASPS, in its own window: goal, role, audience, situation, product, standards (all optional)" },
-        { ids: ["classwork-vocabulary"], text: "The folder’s vocabulary, in its own window: words, what they mean, pictures; print a word wall or make slides from there" },
-        { ids: ["classwork-new-standalone"], text: "New classwork, not in a folder" },
-        { ids: ["classwork-reuse-unit"], text: "Reuse the folder for another grade (a copy that remembers its original)" },
+        { ids: ["classwork-zoom-out"], text: "Back" },
+        { ids: ["classwork-add-to-folder"], text: "Put on shelves" },
+        { ids: ["classwork-goals-page", "classwork-add-objective"], text: "Goals / add objective" },
+        { ids: ["classwork-grasps", "classwork-vocabulary"], text: "GRASPS / vocabulary" },
+        { ids: ["classwork-reuse-unit"], text: "Reuse for another grade" },
       ],
     },
     {
-      title: "The selected item",
+      title: "Classwork",
       rows: [
-        { ids: ["classwork-open-page"], text: "Open the selected classwork full page (or double-click it)" },
-        { ids: ["classwork-edit-large"], text: "Edit everything at once, in the guide’s big window" },
-        { ids: ["classwork-edit-scoring"], text: "Edit its rubric or scale" },
-        { ids: ["classwork-blueprint"], text: "An assessment’s blueprint: content areas and questions at each level of thinking" },
-        { ids: ["classwork-questions"], text: "An assessment’s questions: multiple choice, true / false, matching, fill in the blank, short answer, extended response" },
-        { ids: ["classwork-schedule"], text: "Schedule it for classes" },
-        { ids: ["classwork-print-slips"], text: "Print a do-now, exit ticket or Feedback as slips (two half pages on a sheet); an assessment, with its answer key; on a folder’s cover, its learning goals on one sideways page" },
-        { ids: ["classwork-translate"], text: "Translations: the classwork’s title, question and targets, or on a folder’s cover its title, learning goals and vocabulary (choose languages in Setup → Languages)" },
-        { ids: ["classwork-label"], text: "Color label: L, then the label’s number (several selected: all of them)" },
-        { ids: ["classwork-delete-item"], text: "In an open folder: take it off the timeline (it stays in the folder with no day); with no day, delete it. Elsewhere: delete the highlighted classwork, or with none highlighted, the selected shelf or the whole folder" },
+        { ids: ["classwork-add-item", "classwork-new-standalone"], text: "New / not in a folder" },
+        { ids: ["classwork-add-existing"], text: "Add existing" },
+        { ids: ["classwork-edit-scoring"], text: "Rubric or scale" },
+        { ids: ["classwork-blueprint", "classwork-questions"], text: "Blueprint / questions" },
+        { ids: ["classwork-label"], text: "Label, then its number" },
+        { ids: ["classwork-schedule"], text: "Schedule" },
+        { ids: ["classwork-print-slips"], text: "Print" },
+        { ids: ["classwork-translate"], text: "Translations" },
       ],
     },
     {
       title: "Timeline",
       rows: [
-        { ids: ["classwork-prev-item", "classwork-next-item"], text: "Previous / next item (drag a bar to move it, its right edge to change its length)" },
-        { ids: ["classwork-extend-up", "classwork-extend-down"], text: "Select the previous / next item too" },
-        { ids: ["classwork-earlier", "classwork-later"], text: "Move a day earlier / later (later, on classwork with no day: put it on the first open day)" },
-        { ids: ["classwork-row-up", "classwork-row-down"], text: "Move up / down among classwork starting the same day. In a folder’s learning goals: move the objective or target you’re in (or drag it by its ⠿)" },
-        { ids: ["classwork-shorter", "classwork-longer"], text: "A day shorter / longer" },
-        { ids: ["classwork-class-check"], text: "Plan a class check on the selected classwork’s first day, or with none selected the first day without one (or click a day in the Class checks row). Selected, it moves and comes off like classwork" },
-        { ids: ["classwork-outline"], text: "Show or hide the outline: a rough draft of the folder’s days, above its classwork. Hiding it keeps it" },
-        { ids: ["classwork-outline-add"], text: "Add a part to the outline, after the last one (or drag across empty days in the Outline row). Selected, it moves and changes length like classwork; {key:Enter} renames it, {key:classwork-add-item} makes classwork from it" },
-        { ids: ["classwork-repeat"], text: "Repeat it on the first open day: a separate copy (or drag its sheet onto a day, or Option/Alt-drag its bar)" },
+        { ids: ["classwork-prev-item", "classwork-next-item"], text: "Previous / next" },
+        { ids: ["classwork-extend-up", "classwork-extend-down"], text: "Select more" },
+        { ids: ["classwork-earlier", "classwork-later"], text: "Day earlier / later" },
+        { ids: ["classwork-shorter", "classwork-longer"], text: "Day shorter / longer" },
+        { ids: ["classwork-row-up", "classwork-row-down"], text: "Move up / down" },
+        { ids: ["classwork-delete-item"], text: "Take off, or delete" },
+        { ids: ["classwork-outline", "classwork-outline-add"], text: "Outline / add a part" },
       ],
     },
   ],
@@ -3688,7 +3643,6 @@ export const classworkPage = {
     { id: "classwork-new-unit", key: "n", label: "+ New folder", description: "New folder", run: () => view?.newUnit() },
     { id: "classwork-add-item", key: "i", label: "+ New classwork", description: "New classwork in the open folder", run: () => view?.addItem() },
     { id: "classwork-add-existing", key: "Shift+I", label: "+ Add existing…", description: "Add a copy of classwork you already have", run: () => view?.addExisting() },
-    { id: "classwork-open-page", key: "Shift+Enter", description: "Open the selected classwork full page", run: () => view?.openPage(), toolbar: false },
     { id: "classwork-add-objective", key: "o", label: "+ Add objective", description: "Add an objective to the open folder", run: () => view?.addObjective(), toolbar: false },
     { id: "classwork-goals-page", key: "Shift+G", label: "Learning goals", description: "Open the folder’s learning goals", run: () => view?.goalsPage(), toolbar: false },
     { id: "classwork-grasps", key: "Shift+O", label: "GRASPS", description: "Open the folder’s GRASPS (goal, role, audience, situation, product, standards)", run: () => view?.grasps(), toolbar: false },
@@ -3701,7 +3655,6 @@ export const classworkPage = {
     { id: "classwork-print-slips", key: "Shift+P", label: "Print slips…", description: "Print the selected do-now, exit ticket or Feedback as half-page slips, or an assessment with its answer key (on a folder’s cover: its learning goals)", run: () => view?.printSlips() },
     { id: "classwork-translate", key: "Shift+L", label: "Translations…", description: "Translate the open classwork or folder", run: () => view?.translate(), toolbar: false },
     { id: "classwork-label", key: "l", label: "Color label", description: "Color label: L, then the label’s number", run: () => view?.armLabel(), toolbar: false },
-    { id: "classwork-edit-large", key: "Shift+E", label: "Edit all…", description: "Edit the open classwork (or folder) with every field at once", run: () => view?.editLarge(), toolbar: false },
     { id: "classwork-edit-scoring", key: "e", label: "Edit rubric", description: "Edit the selected classwork’s rubric or scale", run: () => view?.editScoring() },
     { id: "classwork-blueprint", key: "b", label: "Blueprint", description: "Plan the selected assessment’s blueprint", run: () => view?.blueprint(), toolbar: false },
     { id: "classwork-questions", key: "q", label: "Questions", description: "Write the selected assessment’s questions", run: () => view?.questions(), toolbar: false },
@@ -3713,8 +3666,6 @@ export const classworkPage = {
     { id: "classwork-earlier", key: "ArrowLeft", description: "Move the item a day earlier", run: () => view?.nudge({ start: -1 }), toolbar: false },
     { id: "classwork-longer", key: "Shift+ArrowRight", description: "Make the item a day longer", run: () => view?.nudge({ length: 1 }), toolbar: false },
     { id: "classwork-shorter", key: "Shift+ArrowLeft", description: "Make the item a day shorter", run: () => view?.nudge({ length: -1 }), toolbar: false },
-    { id: "classwork-repeat", key: "r", description: "Repeat the selected classwork on the first open day (a separate copy)", run: () => view?.repeatSelected(), toolbar: false },
-    { id: "classwork-class-check", key: "k", label: "Plan class check", description: "Plan a class check on the selected classwork’s first day (none selected: the first day without one)", run: () => view?.planCheck(), toolbar: false },
     { id: "classwork-outline", key: "u", label: "Outline", description: "Show or hide the outline on the open folder’s timeline", run: () => view?.toggleOutline(), toolbar: false },
     { id: "classwork-outline-add", key: "a", label: "Add outline part", description: "Add a part to the open folder’s outline", run: () => view?.addPart(), toolbar: false },
     { id: "classwork-extend-down", key: "Shift+ArrowDown", description: "Add the next item to the selection", run: () => view?.stepItem(1, true), toolbar: false },

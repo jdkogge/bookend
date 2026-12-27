@@ -207,43 +207,6 @@ export function stepPositions(sections) {
   return list;
 }
 
-// Make a step longer or shorter by `by` minutes. Pushing (the default) moves
-// everything after it. With cut, a longer step takes its minutes from the
-// steps after it instead, like a clip dragged over the next one on a video
-// timeline: a step cut down to nothing is deleted (and so is its section if
-// that leaves it empty). Returns { sections, removed: [step/section titles] }.
-export function resizeStep(sections, pos, by, { cut = false } = {}) {
-  const next = copy(sections);
-  const step = next[pos.s]?.steps[pos.t];
-  if (!step) return { sections, removed: [] };
-  const min = Math.max(0, step.min + by);
-  const grew = min - step.min;
-  step.min = min;
-  const removed = [];
-  if (cut && grew > 0) {
-    let left = grew;
-    const cutDown = new Set(); // steps this cut took to nothing (not ones with no minutes yet)
-    const after = stepPositions(next).filter((p) => p.s > pos.s || (p.s === pos.s && p.t > pos.t));
-    for (const p of after) {
-      if (!left) break;
-      const st = next[p.s].steps[p.t];
-      const take = Math.min(left, st.min);
-      st.min -= take;
-      left -= take;
-      if (take && !st.min) cutDown.add(st);
-    }
-    for (const [s, sec] of next.entries()) {
-      const kept = sec.steps.filter((st) => !cutDown.has(st));
-      if (kept.length < sec.steps.length) {
-        if (!kept.length) removed.push(`the section “${sec.title}”`);
-        else removed.push(sec.steps.length - kept.length === 1 ? `a step in “${sec.title}”` : `${sec.steps.length - kept.length} steps in “${sec.title}”`);
-      }
-      next[s] = { ...sec, steps: kept };
-    }
-  }
-  return { sections: next.filter((sec) => sec.steps.length), removed };
-}
-
 // Add a step after pos (or at the end of section s when t is null).
 export function addStep(sections, pos, min = 0) {
   const next = copy(sections);

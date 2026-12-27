@@ -1,6 +1,6 @@
 // The guide (wizard) for new classwork that isn't in a folder. It opens on
 // its own (unless turned off in Settings) and saves as it goes, so skipping
-// keeps whatever was entered. Also the big edit windows (Shift+E, or a
+// keeps whatever was entered. Also the big edit windows (Edit all at once…, or a
 // double-click in the Plans list) for a folder or a piece of classwork.
 
 import { h, fill } from "../../ui/dom.js";

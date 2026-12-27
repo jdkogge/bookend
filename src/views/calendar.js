@@ -15,8 +15,7 @@
 //
 // Keys: ←/→ previous/next week, month or day · N today ("now") ·
 //       V week/month/day · Shift+D sub day · Shift+P Print day… (the
-//       Roadmap) · Shift+W / Shift+M print the week / month · Esc clear
-//       the selection
+//       Roadmap) · Esc clear the selection
 
 import { h, whileConnected, fill } from "../ui/dom.js";
 import { announce, cantDo } from "../ui/toolbar.js";
@@ -789,21 +788,14 @@ export const calendarPage = {
   path: "calendar",
   cheatSheet: [
     {
-      title: "Moving around",
+      title: "Calendar",
       rows: [
-        { ids: ["calendar-prev", "calendar-next"], text: "Previous / next week, month, or day" },
-        { ids: ["calendar-today"], text: "Go to today" },
-        { ids: ["calendar-toggle"], text: "Week, month, or day view" },
-        { ids: ["calendar-print"], text: "Print the day’s Roadmap (full page, two half pages, or receipt paper)" },
-        { ids: ["calendar-print-week"], text: "Print the week: classes × days, landscape" },
-        { ids: ["calendar-print-month"], text: "Print the month, week by week: classes × days, landscape" },
+        { ids: ["calendar-prev", "calendar-next"], text: "Previous / next" },
+        { ids: ["calendar-today"], text: "Today" },
+        { ids: ["calendar-toggle"], text: "Week, month, day" },
+        { ids: ["calendar-print"], text: "Print day" },
+        { ids: ["calendar-sub-day"], text: "Sub day" },
         { ids: ["calendar-clear"], text: "Clear the selection" },
-      ],
-    },
-    {
-      title: "Adding",
-      rows: [
-        { ids: ["calendar-sub-day"], text: "Sub day (you’re out)" },
       ],
     },
   ],
@@ -816,8 +808,6 @@ export const calendarPage = {
     { id: "calendar-next", key: "ArrowRight", label: "Next ›", description: "Next week or month", run: () => view?.step(1) },
     { id: "calendar-toggle", key: "v", label: "Week / Month / Day", description: "Switch between week, month, and day", run: () => view?.toggleMode() },
     { id: "calendar-print", key: "Shift+P", label: "Print day…", description: "Print the day’s Roadmap", run: () => view?.printDays() },
-    { id: "calendar-print-week", key: "Shift+W", label: "Print week…", description: "Print the week as classes × days, landscape", run: () => view?.printWeek(), toolbar: false },
-    { id: "calendar-print-month", key: "Shift+M", label: "Print month…", description: "Print the month week by week as classes × days, landscape", run: () => view?.printMonth(), toolbar: false },
     { id: "calendar-sub-day", key: "Shift+D", label: "+ Sub day", description: "Add a sub day (you’re out)", run: () => editSubDay() },
     { id: "calendar-clear", key: "Escape", description: "Clear the selection", run: () => view?.clear(), toolbar: false },
   ],

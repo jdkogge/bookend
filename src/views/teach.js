@@ -27,8 +27,7 @@
 // Keys: ←/→ previous/next class today · Shift+←/→ this class's other
 //       meetings · Shift+G (Choose date… on the toolbar) any class and
 //       day, or a past script · N now · ↑/↓ step, Shift+↑/↓ section · Enter change it
-//       (Esc done) · A new step, Shift+A new section · = longer, - shorter
-//       (later blocks move), + longer, cutting into the next block ·
+//       (Esc done) · A new step, Shift+A new section · 0–9 its minutes ·
 //       Alt+↑/↓ move · Backspace delete · ⌘C / ⌘V (Ctrl on Windows) copy
 //       the selected step or section and paste it into any script ·
 //       K class check.
@@ -74,7 +73,6 @@ import {
   sectionsFromWork,
   blankSections,
   stepPositions,
-  resizeStep,
   setMinutes,
   addStep,
   addSection,
@@ -415,25 +413,6 @@ function createView(showDetail, setPanels) {
   }
 
   // ── Changing blocks ────────────────────
-  function resize(by, { cut = false } = {}) {
-    const c = needScript();
-    if (!c) return;
-    if (!sel) return cantDo("Select a step first ({key:teach-next-step}).");
-    const L = sectionsNow();
-    const pos = sel.t == null ? { s: sel.s, t: L[sel.s].steps.length - 1 } : sel;
-    const step = L[pos.s].steps[pos.t];
-    if (stepMark(step) != null) return cantDo(MARKED);
-    if (by < 0 && step.min <= 0) return cantDo("This step has no minutes yet.");
-    const { sections, removed } = resizeStep(L, pos, by, { cut });
-    setSections(c, sections, by > 0 ? "Longer step" : "Shorter step");
-    if (removed.length) {
-      // Positions after a deleted block move up; keep the grown step selected.
-      const id = step.id;
-      sections.forEach((sec, s) => sec.steps.forEach((st, t) => st.id === id && (sel = sel.t == null ? { s, t: null } : { s, t })));
-      announce(`Cut ${removed.join(" and ")} (it was covered). {key:undo} brings it back.`);
-    }
-    render();
-  }
   const MARKED = "This step’s minutes come from the number ending its line (“do: Find seats 2m” = takes 2 minutes). {key:teach-edit} to change that number.";
   // Number keys type the selected step's minutes: 1 then 2 quickly makes 12.
   let typed = null; // { id, value, at }
@@ -1540,9 +1519,6 @@ function createView(showDetail, setPanels) {
     edit: startEditing,
     addStep: () => add("step"),
     addSection: () => add("section"),
-    longer: () => resize(1),
-    shorter: () => resize(-1),
-    longerCut: () => resize(1, { cut: true }),
     typeMinute,
     move,
     removeSelected,
@@ -1569,29 +1545,26 @@ export const teachPage = {
     {
       title: "Moving around",
       rows: [
-        { ids: ["teach-prev-class", "teach-next-class"], text: "Previous / next class today" },
-        { ids: ["teach-prev-meeting", "teach-next-meeting"], text: "This class’s previous / next meeting" },
-        { ids: ["teach-go-to"], text: "Other days and past scripts (Choose date…): any class, any day" },
-        { ids: ["teach-now"], text: "The class going on now" },
-        { ids: ["teach-prev-step", "teach-next-step"], text: "Previous / next step" },
-        { ids: ["teach-prev-section", "teach-next-section"], text: "Previous / next section" },
+        { ids: ["teach-prev-class", "teach-next-class"], text: "Class before / after" },
+        { ids: ["teach-prev-meeting", "teach-next-meeting"], text: "Its other meetings" },
+        { ids: ["teach-go-to"], text: "Choose date" },
+        { ids: ["teach-now"], text: "Class going on now" },
+        { ids: ["teach-prev-step", "teach-next-step"], text: "Step" },
+        { ids: ["teach-prev-section", "teach-next-section"], text: "Section" },
       ],
     },
     {
       title: "The script",
       rows: [
-        { ids: ["teach-edit"], text: "Change the selected step or section (Esc: done)" },
-        { ids: ["teach-add-step"], text: "New step after the selected one" },
-        { ids: ["teach-add-section"], text: "New section" },
-        { ids: ["teach-min-0", "teach-min-9"], text: "Type the selected step’s minutes (0 to 9; two numbers quickly for 10 or more)" },
-        { ids: ["teach-longer", "teach-shorter"], text: "A minute longer / shorter (later blocks move)" },
-        { ids: ["teach-longer-cut"], text: "A minute longer, cutting into the next block" },
-        { ids: ["teach-move-up", "teach-move-down"], text: "Move the step or section up / down (or drag a section by its heading or a step)" },
-        { ids: ["teach-delete"], text: "Delete the step or section" },
-        { ids: ["teach-class-check"], text: "Class check (count hands for each of the folder’s targets)" },
-        { ids: ["teach-copy-block", "teach-paste-block"], text: "Copy the selected step or section / paste it after the selected one (any class or day)" },
-        { ids: ["teach-copy"], text: "Copy this script to other classes" },
-        { ids: ["teach-print"], text: "Print the script, make slides, or print slips for this class" },
+        { ids: ["teach-edit"], text: "Change it" },
+        { ids: ["teach-add-step", "teach-add-section"], text: "New step / section" },
+        { keys: "0–9", text: "Step’s minutes", covers: Array.from({ length: 10 }, (_, d) => `teach-min-${d}`) },
+        { ids: ["teach-move-up", "teach-move-down"], text: "Move up / down" },
+        { ids: ["teach-copy-block", "teach-paste-block"], text: "Copy / paste" },
+        { ids: ["teach-delete"], text: "Delete" },
+        { ids: ["teach-copy"], text: "Copy script to other classes" },
+        { ids: ["teach-class-check"], text: "Class check" },
+        { ids: ["teach-print"], text: "Print" },
       ],
     },
   ],
@@ -1621,11 +1594,8 @@ export const teachPage = {
       run: () => view?.typeMinute(d),
       toolbar: false,
       private: true,
-      hidden: d !== 0 && d !== 9,
+      hidden: true, // one line on the ? sheet stands for all ten
     })),
-    { id: "teach-longer", key: "=", description: "A minute longer (later blocks move)", run: () => view?.longer(), toolbar: false, private: true },
-    { id: "teach-shorter", key: "-", description: "A minute shorter (later blocks move)", run: () => view?.shorter(), toolbar: false, private: true },
-    { id: "teach-longer-cut", key: "+", description: "A minute longer, cutting into the next block", run: () => view?.longerCut(), toolbar: false, private: true },
     { id: "teach-move-up", key: "Alt+ArrowUp", description: "Move the step or section up", run: () => view?.move(-1), toolbar: false, private: true },
     { id: "teach-move-down", key: "Alt+ArrowDown", description: "Move the step or section down", run: () => view?.move(1), toolbar: false, private: true },
     { id: "teach-delete", key: "Backspace", description: "Delete the step or section", run: () => view?.removeSelected(), toolbar: false, private: true },

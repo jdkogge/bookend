@@ -252,10 +252,10 @@ test("class checks on the timeline: plan, move, take off, Undo; Teach shows it t
   await expect(status).toContainText("ends on day 3");
   await expect.poll(days).toEqual([3]);
 
-  // K plans on the first day without one; there it can't go before day 1.
+  // On day 1, it can't go earlier.
   await page.keyboard.press("Escape");
   await expect(mark(3)).toHaveAttribute("aria-pressed", "false");
-  await page.keyboard.press("k");
+  await timeline.getByRole("button", { name: "Plan a class check on day 1" }).click();
   await expect.poll(days).toEqual([1, 3]);
   await page.keyboard.press("ArrowLeft");
   await expect(status).toContainText("Already on day 1");

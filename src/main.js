@@ -13,7 +13,7 @@ import "./styles/theme.css";
 import "./styles/base.css";
 
 import { h, fill } from "./ui/dom.js";
-import { initTheme, toggleTheme } from "./ui/theme.js";
+import { initTheme } from "./ui/theme.js";
 import { initKeyboard, registerShortcut, setActiveScope } from "./ui/keyboard.js";
 import { openCheatSheet } from "./ui/cheatsheet.js";
 import { renderHeader, markCurrentPage } from "./ui/header.js";
@@ -28,7 +28,6 @@ import { emptyOldTrash } from "./data/trash.js";
 import { loadTargetWords } from "./data/target-words.js";
 import { createProblemNotices } from "./ui/problems.js";
 import { exportWorkspace } from "./data/backup.js";
-import { openManageStorage } from "./views/parts/storage-dialog.js";
 import { undoNow, redoNow } from "./ui/undo-buttons.js";
 import { isMac } from "./ui/selection.js";
 import { initDropdowns } from "./ui/dropdown.js";
@@ -58,47 +57,31 @@ let currentPath = null; // the page being shown
 // ── Shortcuts ──────────────────────────────
 registerShortcut({ id: "cheatsheet", key: "?", description: "Show keyboard shortcuts", action: openCheatSheet });
 registerShortcut({ id: "student-view", key: "Shift+X", description: "Student view on/off (hides grades and each student’s data)", action: toggleStudentView });
-registerShortcut({ id: "theme", key: "Shift+T", description: "Switch light/dark theme", action: toggleTheme });
 registerShortcut({ id: "backup", key: "Shift+B", description: "Back up now (export everything)", action: exportWorkspace });
-registerShortcut({ id: "manage-storage", key: "Shift+U", description: "Manage storage (clear out large scans)", action: openManageStorage });
 // Undo/redo app changes (inside a text box, the browser undoes typing instead).
 registerShortcut({ id: "undo", key: isMac ? "Meta+z" : "Ctrl+z", description: "Undo the last change", action: undoNow });
 registerShortcut({ id: "redo", key: isMac ? "Meta+Shift+Z" : "Ctrl+y", description: "Redo", action: redoNow });
 if (!isMac) registerShortcut({ id: "redo-2", key: "Ctrl+Shift+Z", description: "Redo", action: redoNow, hidden: true });
-registerShortcut({
-  id: "toggle-left",
-  key: "[",
-  group: "Panels",
-  description: "Hide or show the left panel",
-  action: () => workspace?.togglePanel("left"),
-});
-registerShortcut({
-  id: "toggle-right",
-  key: "]",
-  group: "Panels",
-  description: "Hide or show the right panel",
-  action: () => workspace?.togglePanel("right"),
-});
 
 // How the ? sheet groups the shortcuts that work on every page.
 setEverywhereLayout([
-  { title: "Go to", rows: pages.filter((p) => p.shortcut).map((p) => ({ ids: [`go-${p.path}`], text: p.title })) },
   {
-    title: "General",
     rows: [
+      { ids: pages.filter((p) => p.shortcut).map((p) => `go-${p.path}`), text: "Go to a tab" },
       { ids: ["undo", "redo"], text: "Undo / redo" },
-      { ids: ["cheatsheet"], text: "This list of shortcuts" },
-      { ids: ["student-view"], text: "Student view on / off" },
-      { ids: ["theme"], text: "Light / dark theme" },
-      { ids: ["backup"], text: "Back up now" },
-      { ids: ["manage-storage"], text: "Manage storage" },
     ],
   },
-  { title: "Panels", rows: [{ ids: ["toggle-left", "toggle-right"], text: "Hide or show the left / right panel" }] },
+  {
+    rows: [
+      { ids: ["student-view"], text: "Student view" },
+      { ids: ["backup"], text: "Back up now" },
+      { ids: ["cheatsheet"], text: "This list" },
+    ],
+  },
 ]);
 
 for (const page of pages) {
-  setCheatSheetLayout(page.path, `On this page: ${page.title}`, page.cheatSheet ?? []);
+  setCheatSheetLayout(page.path, page.title, page.cheatSheet ?? []);
   if (page.shortcut) {
     registerShortcut({
       id: `go-${page.path}`,

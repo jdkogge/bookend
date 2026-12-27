@@ -127,9 +127,10 @@ test("simple range: set its ends in the panel; E goes to the first box", async (
   await expect.poll(() => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listAllItems())[0].scoring.levels.length)).toBe(11);
 });
 
-test("Shift+E: every field of the classwork at once, saved on Done", async ({ page }) => {
+test("Edit all at once: every field of the classwork at once, saved on Done", async ({ page }) => {
   await folderWithItem(page, "do-now");
-  await page.keyboard.press("Shift+E");
+  await page.getByRole("button", { name: "Open full page" }).click();
+  await page.getByRole("button", { name: "Edit all at once…" }).click();
   const dialog = page.getByRole("dialog", { name: "Edit: Build the pot" });
   await expect(dialog.getByRole("heading", { name: "What it is" })).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "Scoring" })).toBeVisible();
@@ -137,15 +138,15 @@ test("Shift+E: every field of the classwork at once, saved on Done", async ({ pa
   await dialog.getByLabel("Lesson notes").fill("Demo first.");
   await dialog.getByRole("button", { name: /Done/ }).click();
   await expect(dialog).toBeHidden();
-  await expect(details(page).getByLabel("Title")).toHaveValue("Roll the coils");
+  await expect(page.locator("#i-title")).toHaveValue("Roll the coils");
 });
 
-test("Shift+E on a folder's cover: every field of the folder at once", async ({ page }) => {
+test("Edit all at once on a folder's cover: every field of the folder at once", async ({ page }) => {
   await folderWithItem(page, "do-now");
   await page.keyboard.press("Escape"); // let go of the classwork
   await page.keyboard.press("Escape"); // open folder → cover
   await expect(page.locator(".plans-cover")).toBeVisible();
-  await page.keyboard.press("Shift+E");
+  await page.getByRole("button", { name: "Edit all at once…" }).click();
   const folder = page.getByRole("dialog", { name: "Edit: Coil pots" });
   await expect(folder.getByRole("heading", { name: "Standards and targets" })).toBeVisible();
   await expect(folder.getByRole("heading", { name: "Timeline" })).toBeVisible();
@@ -259,7 +260,7 @@ test("the product shows in a rubric opened from the big edit windows too", async
   await changeFolder(page, { grasps: { product: "A coil pot with a lid." } });
   const product = page.getByRole("dialog", { name: "Rubric: Build the pot" }).getByRole("group", { name: "Product" });
   const openFrom = async (name) => {
-    await page.keyboard.press("Shift+E");
+    await page.getByRole("button", { name: "Edit all at once…" }).click();
     const big = page.getByRole("dialog", { name });
     await big.getByRole("button", { name: /Edit rubric/ }).click();
     await expect(product).toHaveText("A coil pot with a lid.");
@@ -268,7 +269,10 @@ test("the product shows in a rubric opened from the big edit windows too", async
     await page.keyboard.press("Escape");
     await expect(big).toBeHidden();
   };
+  await page.getByRole("button", { name: "Open full page" }).click();
   await openFrom("Edit: Build the pot");
+  await page.keyboard.press("Escape"); // full page → open folder
+  await expect(page.getByRole("button", { name: "Open full page" })).toBeVisible();
   await page.keyboard.press("Escape"); // let go of the classwork
   await page.keyboard.press("Escape"); // open folder → cover
   await expect(page.locator(".plans-cover")).toBeVisible();

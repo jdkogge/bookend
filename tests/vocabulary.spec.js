@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { openPage, undoKey, closeWindow, catchPrint, printedText } from "./helpers.js";
+import { openPage, undoKey, closeWindow, catchPrint, printedText, openManageStorage } from "./helpers.js";
 
 // A folder's Vocabulary: its window, pictures, translations, the word wall
 // and slides; its words on do-now and exit ticket slips, and in a matching
@@ -136,7 +136,7 @@ test("pictures: paste one or its address anywhere on a row; the picture’s × l
     await b.importWorkspace(JSON.parse(JSON.stringify(await b.buildBackup())));
   });
   expect(await has()).toEqual([true, true]);
-  await page.keyboard.press("Shift+U");
+  await openManageStorage(page);
   const images = page.getByRole("dialog", { name: "Manage storage" }).getByRole("table", { name: /^Vocabulary images/ }).locator("tbody tr");
   await expect(images).toHaveCount(2);
   await images.filter({ hasText: "Getting around · Map" }).getByRole("button", { name: /^Remove/ }).click();

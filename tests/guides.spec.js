@@ -101,7 +101,8 @@ test("classwork in a folder: the big editor lists the folder's targets as checkb
   });
   await page.reload();
   await expect(page.locator(".plans-path-line")).toHaveText("All folders ▸ Pinch pots ▸ Wall check");
-  await page.keyboard.press("Shift+E");
+  await page.getByRole("button", { name: "Open full page" }).click();
+  await page.getByRole("button", { name: "Edit all at once…" }).click();
   const editor = page.locator("dialog.all-steps");
   await expect(editor.getByRole("heading", { name: "Edit: Wall check" })).toBeVisible();
   await expect(editor).not.toContainText("[object");

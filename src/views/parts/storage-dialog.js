@@ -415,6 +415,6 @@ export function openManageStorage() {
   refresh();
 }
 
-// "Manage storage…" with its shortcut, for Setup and Grades.
+// "Manage storage…", for Setup and Grades.
 export const manageStorageButton = (attributes = {}) =>
-  h("button", { type: "button", onclick: openManageStorage, ...attributes }, "Manage storage… ", keyCaps(keyFor("manage-storage")));
+  h("button", { type: "button", onclick: openManageStorage, ...attributes }, "Manage storage…");

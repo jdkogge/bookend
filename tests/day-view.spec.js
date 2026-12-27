@@ -116,7 +116,8 @@ test("print week and month: classes × days, landscape", async ({ page }) => {
     };
   });
   // The week shown: classes down the side in bell order, Mon–Fri across.
-  await page.keyboard.press("Shift+W");
+  await page.keyboard.press("v");
+  await page.getByRole("button", { name: "Print week…" }).click();
   await expect.poll(() => page.evaluate(() => window.printed)).toContain("Week of Nov 30");
   let html = await page.evaluate(() => window.printed);
   expect(await page.evaluate(() => window.landscape)).toBe(true);
@@ -126,16 +127,12 @@ test("print week and month: classes × days, landscape", async ({ page }) => {
   expect((html.match(/<th scope="col"/g) ?? []).length).toBe(6);
   // The month, week by week (Nov 30 – Dec 28: five weeks), Nov 30 grayed.
   await page.evaluate(() => (window.printed = ""));
-  await page.keyboard.press("Shift+M");
+  await page.keyboard.press("v");
+  await page.getByRole("button", { name: "Print month…" }).click();
   await expect.poll(() => page.evaluate(() => window.printed)).toContain("December 2026");
   html = await page.evaluate(() => window.printed);
   expect((html.match(/class="gp-week"/g) ?? []).length).toBe(5);
   expect(html).toContain("gp-outside");
-  // The Week and Month views have their own buttons (V: Day → Week → Month).
-  await page.keyboard.press("v");
-  await expect(page.getByRole("button", { name: "Print week…" })).toBeVisible();
-  await page.keyboard.press("v");
-  await expect(page.getByRole("button", { name: "Print month…" })).toBeVisible();
 });
 
 test("classwork is listed in class order (warm-up first, exit ticket last); receipt printing", async ({ page }) => {

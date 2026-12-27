@@ -745,30 +745,22 @@ export const classesPage = {
   private: true, // hidden in student view (src/ui/student-view.js)
   cheatSheet: [
     {
-      title: "Students",
-      rows: [
-        { ids: ["classes-add-students"], text: "Add students" },
-        { ids: ["classes-prev-student", "classes-next-student"], text: "Previous / next student" },
-        { ids: ["classes-remove-student"], text: "Remove the selected students" },
-        { ids: ["classes-jobs"], text: "Change this week’s jobs" },
-      ],
-    },
-    {
-      title: "One student",
-      rows: [
-        { ids: ["classes-open-student"], text: "Open the selected student full page (or double-click them)" },
-        { ids: ["classes-back"], text: "Back to the roster" },
-        { ids: ["classes-new-note"], text: "Write a note" },
-        { ids: ["classes-print-log"], text: "Print their notes as a dated log" },
-      ],
-    },
-    {
       title: "Classes",
       rows: [
-        { ids: ["classes-new"], text: "New class" },
-        { ids: ["classes-edit"], text: "Edit the open class" },
-        { ids: ["classes-remove-student"], text: "Delete the open class (when no student is selected)" },
-        { ids: ["classes-prev-class", "classes-next-class"], text: "Previous / next class" },
+        { ids: ["classes-prev-class", "classes-next-class"], text: "Previous / next" },
+        { ids: ["classes-new", "classes-edit"], text: "New / edit" },
+        { ids: ["classes-jobs"], text: "This week’s jobs" },
+      ],
+    },
+    {
+      title: "Students",
+      rows: [
+        { ids: ["classes-prev-student", "classes-next-student"], text: "Previous / next" },
+        { ids: ["classes-add-students"], text: "Add students" },
+        { ids: ["classes-remove-student"], text: "Remove (none selected: delete the class)" },
+        { ids: ["classes-open-student", "classes-back"], text: "Full page / back" },
+        { ids: ["classes-new-note"], text: "New note" },
+        { ids: ["classes-print-log"], text: "Print notes" },
       ],
     },
   ],

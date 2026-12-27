@@ -604,6 +604,7 @@ dialog::backdrop {
 
 /* The ? sheet: this page's groups, then "Everywhere", each in columns */
 dialog.cheatsheet {
+  max-height: calc(100vh - 2 * var(--space-3));
   width: min(56rem, calc(100vw - 2 * var(--space-3)));
 }
 
@@ -624,8 +625,8 @@ dialog.cheatsheet {
 
 .cheat-columns {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));
-  gap: var(--space-3) var(--space-5);
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-3) var(--space-4);
 }
 
 .shortcut-group {
@@ -638,8 +639,8 @@ dialog.cheatsheet {
 
 .shortcut-list {
   display: grid;
-  /* Key column: at least 7.5rem (so groups line up), wider when needed */
-  grid-template-columns: minmax(7.5rem, max-content) 1fr;
+  /* Key column: at least 5rem (so groups line up), wider when needed */
+  grid-template-columns: minmax(5rem, max-content) 1fr;
   gap: var(--space-1) var(--space-3);
   margin: 0;
   font-size: var(--font-size-small);

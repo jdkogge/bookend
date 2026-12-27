@@ -29,7 +29,8 @@ test("theme follows the system, then remembers the user's choice", async ({ page
   const html = page.locator("html");
   await expect(html).toHaveAttribute("data-theme", "dark");
 
-  await page.keyboard.press("Shift+T"); // light/dark: a shortcut (and Setup → Appearance)
+  await page.goto("/#/settings/appearance");
+  await page.locator("#look-theme").selectOption("light");
   await expect(html).toHaveAttribute("data-theme", "light");
 
   await page.reload();
@@ -41,7 +42,7 @@ test("? opens the shortcut cheat sheet and Esc closes it", async ({ page }) => {
   await page.keyboard.press("?");
   const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });
   await expect(sheet).toBeVisible();
-  await expect(sheet).toContainText("This list of shortcuts");
+  await expect(sheet).toContainText("This list");
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
 });
@@ -91,14 +92,14 @@ test("toolbar shortcuts only work on their own page", async ({ page }) => {
   await expect(page.locator(".toolbar").getByRole("button", { name: /New folder/ })).toHaveCount(0);
 });
 
-test("[ and ] hide panels, and it's remembered", async ({ page }) => {
+test("the arrows hide panels, and it's remembered", async ({ page }) => {
   await page.goto("/#/calendar");
   const leftBody = page.locator("#left-panel-body");
   const rightBody = page.locator("#right-panel-body");
   await expect(leftBody).toBeVisible();
-  await page.keyboard.press("[");
+  await page.getByRole("button", { name: "Hide left panel" }).click();
   await expect(leftBody).toBeHidden();
-  await page.keyboard.press("]");
+  await page.getByRole("button", { name: "Hide right panel" }).click();
   await expect(rightBody).toBeHidden();
   await page.reload();
   await expect(leftBody).toBeHidden();
@@ -123,17 +124,21 @@ test("Esc leaves a text field so shortcuts work again", async ({ page }) => {
 
 test("the cheat sheet groups each page's shortcuts, with nothing left over", async ({ page }) => {
   for (const [path, groups] of [
-    ["calendar", ["Moving around", "Adding"]],
-    ["classwork", ["Shelves and folders", "Making", "The selected item", "Timeline"]],
-    ["classes", ["Students", "One student", "Classes"]],
-    ["grades", ["Grading", "Moving around", "Naming pages", "Page tools", "Views and scans"]],
+    ["calendar", ["Calendar"]],
+    ["classwork", ["Folders", "Classwork", "Timeline"]],
+    ["classes", ["Classes", "Students"]],
+    ["teach", ["Moving around", "The script"]],
+    ["data", ["Moving around", "This view", "Progress"]],
+    ["grades", ["Grading", "Moving around", "Pages"]],
   ]) {
     await page.goto(`/#/${path}`);
     await expect(page.locator(`[data-path="${path}"]`).first()).toHaveAttribute("aria-current", "page");
     await page.keyboard.press("?");
     const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });
     const headings = sheet.locator(".shortcut-group .label");
-    await expect(headings).toHaveText([...groups, "Go to", "General", "Panels"]);
+    await expect(headings).toHaveText(groups);
+    // Short lines, for a quick look.
+    for (const text of await sheet.locator("dd").allTextContents()) expect(text.length, text).toBeLessThanOrEqual(40);
     await page.keyboard.press("Escape");
     await expect(sheet).toBeHidden();
   }

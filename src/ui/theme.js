@@ -22,16 +22,6 @@ function applyTheme(theme) {
   document.dispatchEvent(new CustomEvent("themechange", { detail: theme }));
 }
 
-export function toggleTheme() {
-  const next = currentTheme() === "dark" ? "light" : "dark";
-  try {
-    localStorage.setItem(STORAGE_KEY, next);
-  } catch {
-    // Can't remember the choice, but still switch for this visit.
-  }
-  applyTheme(next);
-}
-
 // "system", "light", or "dark" (for the Settings menu).
 export function getThemeChoice() {
   return savedTheme() ?? "system";

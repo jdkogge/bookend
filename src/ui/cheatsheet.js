@@ -7,8 +7,9 @@
 //       { ids: ["grades-up", "grades-down"], text: "Previous / next student" },
 //       { keys: "0–9", text: "Set the level" },   // keys shown as written
 //   ] }]
-// Rows with two ids show both keys on one line. A shortcut a page doesn't
+// Rows with several ids show their keys on one line. A shortcut a page doesn't
 // mention still appears, under "More", so nothing goes missing.
+// Keep the words few: the sheet is for a quick look (a test checks).
 
 import { h, keyCaps, keyed, fill } from "./dom.js";
 import { activeShortcuts, getActiveScope, displayKeys } from "./keyboard.js";
@@ -54,7 +55,7 @@ function section(title, rows) {
   return h(
     "section",
     { class: "shortcut-group" },
-    h("h4", { class: "label" }, title),
+    title ? h("h4", { class: "label" }, title) : null,
     h(
       "dl",
       { class: "shortcut-list" },
@@ -108,7 +109,7 @@ export function openCheatSheet() {
   globalSections.push(section("More", globalLeft.map((s) => ({ keys: keysFor([s.key]), text: s.description }))));
 
   const pagePart = pageSections.some(Boolean)
-    ? h("div", { class: "cheat-part" }, h("h3", { class: "cheat-heading" }, layout?.title ?? "This page"), h("div", { class: "cheat-columns" }, pageSections))
+    ? h("div", { class: "cheat-part" }, h("div", { class: "cheat-columns" }, pageSections))
     : null;
 
   fill(
@@ -116,7 +117,7 @@ export function openCheatSheet() {
     h(
       "div",
       { class: "dialog-header" },
-      h("h2", { id: "cheatsheet-title" }, "Keyboard shortcuts"),
+      h("h2", { id: "cheatsheet-title" }, layout && pagePart ? `Keyboard shortcuts · ${layout.title}` : "Keyboard shortcuts"),
       h("button", { type: "button", onclick: () => dialog.close() }, "Close ", h("kbd", {}, "Esc")),
     ),
     pagePart,

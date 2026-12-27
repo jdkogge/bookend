@@ -605,6 +605,7 @@ function pageKeysLine() {
     part(["grades-hide"], "hide"),
     part(["grades-show-hidden"], "show hidden"),
     part(["grades-zoom"], "zoom"),
+    part(["grades-clear-name"], "clear name"),
     h("span", { class: "page-keys-part" }, keyCaps("?"), " all keys"),
   ];
   // " · " between the parts, outside them, so the line can wrap there.
@@ -624,6 +625,7 @@ function pageKeyHints(onHide) {
       row(["grades-hide"], "hide page"),
       row(["grades-show-hidden"], "show hidden"),
       row(["grades-zoom"], "zoom"),
+      row(["grades-clear-name"], "clear name"),
     ),
     h(
       "p",
