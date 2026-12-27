@@ -36,7 +36,7 @@ it here, commit. (Earlier reworks are finished; see DECISIONS.md.)
   check sits on a class day and moves with the folder's schedule; Teach
   shows it that day with its button; once taken, its mark fills in (○ → ●).
   Checks that weren't planned can still be taken any time.
-- [ ] **V5. Outline on the timeline** (mockup approved 2026-12-27:
+- [x] **V5. Outline on the timeline** (mockup approved 2026-12-27:
   mockups/outline-timeline.html). An optional first draft of where classwork
   will go and how many days a project might take. A quiet "Outline" button
   at the right above the timeline shows or hides an Outline row above
@@ -52,8 +52,8 @@ it here, commit. (Earlier reworks are finished; see DECISIONS.md.)
   - Only a guide: it never moves classwork, never shows on the Calendar or
     in Teach, and doesn't count toward the folder's days when scheduling.
     With it on, the folder's line says "5 class days · 12 outlined".
-  - To settle while building: a shortcut for the button (O is Add
-    objective), and drawing a part from the keyboard.
+  - Settled while building: U shows or hides it, A adds a part from the
+    keyboard (see DECISIONS.md).
 
 Why:
 - A class check is a mark on the timeline, not a type of classwork: it only
