@@ -5742,36 +5742,46 @@ dialog.tour-box {
   height: 0.33in;
   border-bottom: 1px solid #999;
 }
-/* Vocabulary on a slip: each word, with lines beside it to write on. */
+/* Vocabulary on a slip: a ruled table, each word boxed with its own lines.
+   The word column is as wide as the longest word needs. Plain type, so
+   the words don't look like the question. */
 .slips-print .slip-words {
   flex: 1 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 0.05in;
-  margin-top: 0.08in;
+  display: grid;
+  grid-template-columns: fit-content(2in) minmax(0, 1fr);
+  grid-auto-rows: minmax(0.5in, 1fr);
+  margin-top: 0.12in;
+  border: 1px solid #000;
 }
 .slips-print .slip-word-row {
-  flex: 1 1 0;
-  min-height: 0.36in;
   display: grid;
-  grid-template-columns: 1.9in minmax(0, 1fr);
-  gap: 0.15in;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+.slips-print .slip-word-row + .slip-word-row {
+  border-top: 1px solid #000;
 }
 .slips-print .slip-word {
+  align-self: center;
   margin: 0;
-  padding-top: 0.08in;
-  font-size: calc(13pt * var(--slip-scale, 1));
-  font-weight: bold;
+  padding: 0.03in 0.12in;
+  font-size: calc(12pt * var(--slip-scale, 1));
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
-.slips-print .slip-word-row .slip-lines {
-  height: 0;
-  min-height: 100%;
-  margin-top: 0;
+.slips-print .slip-word .tr-below {
+  font-style: italic;
 }
-.slips-print .slip-word-row .slip-line {
-  height: 0.3in;
+.slips-print .slip-word-lines {
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid #000;
+}
+.slips-print .slip-word-lines > div {
+  flex: 1;
+}
+.slips-print .slip-word-lines > div + div {
+  border-top: 1px solid #aaa;
 }
 /* Feedback worksheet: partners, then Glow, Grow and Change sharing the
    rest of the slip. Partner A is wider: a group of 3 writes two names. */
