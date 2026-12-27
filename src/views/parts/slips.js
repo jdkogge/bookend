@@ -2,7 +2,8 @@
 // on every sheet (cut along the dashed line). Each slip has blanks for the
 // student's name, date and class, the question already typed in, the
 // learning targets in small type under it, and writing lines (or blank
-// space, if the teacher chose that) filling the rest. Always light, like
+// space, or some of the folder's vocabulary words with lines beside each,
+// if the teacher chose that) filling the rest. Always light, like
 // all printing.
 //
 // Success criteria slips (checklists) look the same: the blanks, then the
@@ -21,6 +22,7 @@ import { h } from "../../ui/dom.js";
 import { ENGLISH_ONLY, below, beside } from "./print-language.js";
 import { words } from "../../data/target-words.js";
 import { typeLabel, itemName } from "../../data/classwork.js";
+import { slipWords } from "../../data/vocabulary.js";
 
 export const SLIP_TYPES = ["do-now", "critique", "exit-ticket"]; // printing order
 const LINES = 24; // more than fit; the slip cuts off the rest
@@ -35,7 +37,7 @@ export function slipsForDay(classDays, { students = [], targets = [] }) {
     for (const c of classDays)
       for (const w of c.work) {
         if (w.item.type !== type) continue;
-        const slip = byId.get(w.item.id) ?? slipFor(w.item, targets);
+        const slip = byId.get(w.item.id) ?? slipFor(w.item, targets, c.units.find((u) => u.unit.id === w.item.unitId)?.unit);
         slip.students += students.filter((s) => s.classId === c.classId).length;
         slip.classes += 1;
         byId.set(w.item.id, slip);
@@ -43,14 +45,16 @@ export function slipsForDay(classDays, { students = [], targets = [] }) {
   return [...byId.values()];
 }
 
-// One slip's content: { key, item, question, targets, classes, students }.
-export function slipFor(item, targets = []) {
+// One slip's content: { key, item, question, targets, vocabulary, classes,
+// students }. unit: the classwork's folder, for its vocabulary words.
+export function slipFor(item, targets = [], unit = null) {
   const byId = new Map(targets.map((t) => [t.id, t]));
   return {
     key: item.id,
     item,
     question: item.prompt?.trim() || itemName(item),
     targets: (item.targetIds ?? []).map((id) => byId.get(id)).filter((t) => t?.text?.trim()),
+    vocabulary: slipWords(item, unit),
     classes: 0,
     students: 0,
   };
@@ -160,6 +164,10 @@ const writingLines = () => h("div", { class: "slip-lines", "aria-hidden": "true"
 // Empty paper to sketch, diagram or brainstorm on: the same room, no lines.
 const blankSpace = () => h("div", { class: "slip-lines is-blank", "aria-hidden": "true" });
 
+// Vocabulary: each word with lines beside it, sharing the room evenly.
+const wordLines = (list, tr) =>
+  h("div", { class: "slip-words" }, list.map((w) => h("div", { class: "slip-word-row" }, h("p", { class: "slip-word" }, w.word.trim(), below(tr, tr.of(w, "word"))), writingLines())));
+
 // A Feedback worksheet: partners, then Glow, Grow and Change to write in.
 function feedbackSlip(s, tr) {
   const section = (name, detail) =>
@@ -181,7 +189,8 @@ function feedbackSlip(s, tr) {
 function slip(s, tr) {
   if (s.kind === "criteria") return criteriaSlip(s, tr);
   if (s.item.type === "critique") return feedbackSlip(s, tr);
-  return h("div", { class: "slip" }, blanks(tr), typeLine(tr, typeLabel(s.item.type)), questionLine(tr, s), targetLine(tr, s), s.item.space === "blank" ? blankSpace() : writingLines());
+  const room = s.vocabulary?.length ? wordLines(s.vocabulary, tr) : s.item.space === "blank" ? blankSpace() : writingLines();
+  return h("div", { class: "slip" }, blanks(tr), typeLine(tr, typeLabel(s.item.type)), questionLine(tr, s), targetLine(tr, s), room);
 }
 
 // Make a sheet's type smaller, only as much as needed, when its text

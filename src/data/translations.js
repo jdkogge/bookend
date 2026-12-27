@@ -12,6 +12,7 @@
 import { write } from "./db.js";
 import { typeLabel } from "./classwork.js";
 import { words } from "./target-words.js";
+import { slipWords } from "./vocabulary.js";
 import { PRINT_WORDS, printWords, putPrintWords } from "./print-words.js";
 
 // Saved translation of one field: { text, from } or null.
@@ -55,6 +56,10 @@ export function vocabularyRows(unit) {
     }),
   );
 }
+
+// The vocabulary words on a do-now's or exit ticket's slip (just the words:
+// their meanings aren't printed there).
+export const slipWordRows = (item, unit) => slipWords(item, unit).map((w) => row("Word", "units", unit, "word", [["vocabulary", w.id]], w));
 
 // From a piece of classwork: its title, question and the targets it covers.
 export function itemRows(item, targets) {

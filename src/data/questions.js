@@ -72,6 +72,21 @@ export const newQuestion = ({ areaId = null, level = null } = {}) => ({
   choices: [newChoice(), newChoice(), newChoice(), newChoice()],
 });
 
+// A matching question from vocabulary words (each with a meaning): 1 point
+// a pair, translations brought along. A copy: changing the vocabulary later
+// doesn't change an assessment that may be printed or graded already.
+export function matchingFrom(words) {
+  const pairs = words.map((w) => ({
+    ...newPair(),
+    text: w.word.trim(),
+    match: w.meaning.trim(),
+    translations: Object.fromEntries(
+      Object.entries(w.translations ?? {}).map(([code, t]) => [code, { ...(t.word && { text: t.word }), ...(t.meaning && { match: t.meaning }) }]),
+    ),
+  }));
+  return asKind({ ...newQuestion(), kind: "matching", text: "Match each word to its meaning.", points: pairs.length, pairs }, "matching");
+}
+
 // The question made ready for a kind: anything that kind needs and is
 // missing is added; nothing is taken away.
 export function asKind(question, kind) {

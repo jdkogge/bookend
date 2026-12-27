@@ -14,13 +14,16 @@
 // that calls it; it answers null (nothing changed), { replace: null } (the
 // item is gone) or { replace: newItem } (newItem takes its place).
 //
+// check(ids): optional. Answers a message to show instead of closing (like
+// "Pick 5 at most"), or "" when the choice is fine.
+//
 // Checked items stay checked even when a filter hides them.
 
 import { h, fill } from "./dom.js";
 
 let count = 0;
 
-export function openPickDialog({ title, intro = null, items, selected = [], filter = null, filters = null, searchPlaceholder = "Search", emptyText = "Nothing matches.", onRemoveItem = null, removeLabel = (item) => `Remove ${item.label}` }) {
+export function openPickDialog({ title, intro = null, items, selected = [], filter = null, filters = null, searchPlaceholder = "Search", emptyText = "Nothing matches.", check = null, onRemoveItem = null, removeLabel = (item) => `Remove ${item.label}` }) {
   items = [...items];
   const allFilters = filters ?? (filter ? [filter] : []);
   return new Promise((resolve) => {
@@ -37,6 +40,7 @@ export function openPickDialog({ title, intro = null, items, selected = [], filt
       ),
     );
     const status = h("p", { class: "muted small", role: "status" });
+    const problem = h("p", { class: "form-message form-error", role: "alert" });
     const list = h("div", { class: "pick-list" });
 
     function render() {
@@ -68,6 +72,7 @@ export function openPickDialog({ title, intro = null, items, selected = [], filt
               box.addEventListener("change", () => {
                 if (box.checked) chosen.add(item.id);
                 else chosen.delete(item.id);
+                problem.textContent = "";
                 status.textContent = `${chosen.size} chosen · ${visible.length} shown`;
               });
               return h(
@@ -117,11 +122,14 @@ export function openPickDialog({ title, intro = null, items, selected = [], filt
       ),
       status,
       list,
+      check ? problem : null,
       h("div", { class: "dialog-actions" }, cancel, done),
     );
 
     cancel.addEventListener("click", () => dialog.close());
     done.addEventListener("click", () => {
+      const message = check?.([...chosen]);
+      if (message) return void (problem.textContent = message);
       result = [...chosen];
       resolve(result); // answer right away; the browser reports "close" a moment later
       dialog.close();

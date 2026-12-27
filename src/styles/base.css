@@ -5742,6 +5742,37 @@ dialog.tour-box {
   height: 0.33in;
   border-bottom: 1px solid #999;
 }
+/* Vocabulary on a slip: each word, with lines beside it to write on. */
+.slips-print .slip-words {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.05in;
+  margin-top: 0.08in;
+}
+.slips-print .slip-word-row {
+  flex: 1 1 0;
+  min-height: 0.36in;
+  display: grid;
+  grid-template-columns: 1.9in minmax(0, 1fr);
+  gap: 0.15in;
+}
+.slips-print .slip-word {
+  margin: 0;
+  padding-top: 0.08in;
+  font-size: calc(13pt * var(--slip-scale, 1));
+  font-weight: bold;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.slips-print .slip-word-row .slip-lines {
+  height: 0;
+  min-height: 100%;
+  margin-top: 0;
+}
+.slips-print .slip-word-row .slip-line {
+  height: 0.3in;
+}
 /* Feedback worksheet: partners, then Glow, Grow and Change sharing the
    rest of the slip. Partner A is wider: a group of 3 writes two names. */
 .slips-print .slip-partners {
@@ -8292,6 +8323,13 @@ dialog.translations-dialog {
 /* Under the question of a do-now or exit ticket. */
 .answer-room {
   margin: 0 0 var(--space-3);
+}
+.answer-words {
+  display: block;
+  margin-top: var(--space-1);
+}
+.answer-words[hidden] {
+  display: none;
 }
 
 /* ── Blueprint window (views/parts/blueprint-dialog.js) ──

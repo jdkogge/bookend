@@ -7,6 +7,8 @@
 //   await openQuestions({ item, name, autosave, saveStep, print });
 //     saveStep(label): saves the item now, as its own Undo step
 //     print(): opens the print window (views/parts/quiz-print.js)
+//     vocabulary(): the folder's words, for "Add from vocabulary…"; null
+//       when the assessment isn't in a folder
 //
 // Typing saves as you go (quick edits are one Undo step). Adding, deleting
 // and moving a question are each their own step. Done or Esc closes it.
@@ -19,9 +21,11 @@
 
 import { h, fill, autoGrow, keyCaps } from "../../ui/dom.js";
 import { THINKING, blueprintAreas } from "../../data/blueprint.js";
-import { KINDS, SIZES, asKind, isWritten, hasBlankSpace, SPACE_INCHES, MAX_SPACE_INCHES, newQuestion, newChoice, newPair, newExtra, newLabel, setLabels, readImage, questionsOf, questionLine, blankAnswers, describeQuestions, stillToWrite } from "../../data/questions.js";
+import { openPickDialog } from "../../ui/pick-dialog.js";
+import { KINDS, SIZES, asKind, matchingFrom, isWritten, hasBlankSpace, SPACE_INCHES, MAX_SPACE_INCHES, newQuestion, newChoice, newPair, newExtra, newLabel, setLabels, readImage, questionsOf, questionLine, blankAnswers, describeQuestions, stillToWrite } from "../../data/questions.js";
 
 const letter = (n) => String.fromCharCode(65 + n);
+const MAX_MATCH = 15; // words in one matching question made from vocabulary
 
 // A number typed in a box, kept between 0 and max; null when empty.
 function typed(text, { max, whole = false }) {
@@ -31,7 +35,7 @@ function typed(text, { max, whole = false }) {
   return whole ? Math.floor(kept) : Math.round(kept * 100) / 100;
 }
 
-export function openQuestions({ item, name: quizName, autosave, saveStep, print }) {
+export function openQuestions({ item, name: quizName, autosave, saveStep, print, vocabulary = null }) {
   item.questions = questionsOf(item);
   const list = () => item.questions;
   let current = 0;
@@ -55,6 +59,22 @@ export function openQuestions({ item, name: quizName, autosave, saveStep, print 
   const focusList = () => (listBox.querySelector("[aria-current='true']") ?? listBox.querySelector("button"))?.focus();
   const addQuestion = (preset = {}) =>
     setQuestions((qs) => ({ questions: [...qs, newQuestion(preset)], at: qs.length }), "Add question", () => editor.querySelector(".question-text")?.focus());
+  // A matching question made from the folder's words.
+  async function addFromVocabulary() {
+    const all = vocabulary();
+    const words = all.filter((w) => w.meaning.trim());
+    const without = all.length - words.length;
+    const picked = await openPickDialog({
+      title: "Add from vocabulary",
+      intro: `Makes a matching question: each word and its meaning, 1 point each.${words.length && without ? ` Not listed: ${without} ${without === 1 ? "word" : "words"} with no meaning yet.` : ""}`,
+      items: words.map((w) => ({ id: w.id, label: w.word.trim(), detail: w.meaning.trim() })),
+      emptyText: words.length ? "Nothing matches." : "The folder’s vocabulary has no words with meanings yet. Add them there first.",
+      check: (ids) => (words.length && ids.length < 2 ? "Tick at least two words to match." : ids.length > MAX_MATCH ? `Pick ${MAX_MATCH} at most, so the question fits on a page.` : ""),
+    });
+    if (!picked?.length) return void listBox.querySelector(".questions-from-vocabulary")?.focus();
+    const question = matchingFrom(words.filter((w) => picked.includes(w.id)));
+    return setQuestions((qs) => ({ questions: [...qs, question], at: qs.length }), "Add from vocabulary", () => editor.querySelector(".question-text")?.focus());
+  }
   const removeQuestion = (q) => setQuestions((qs) => ({ questions: qs.filter((x) => x !== q), at: current }), "Delete question", focusList);
   function moveQuestion(step) {
     const to = current + step;
@@ -138,6 +158,7 @@ export function openQuestions({ item, name: quizName, autosave, saveStep, print 
       listBox,
       rows.length ? h("ol", { class: "plain questions-list", "aria-label": "Questions" }, rows) : null,
       h("button", { type: "button", class: "questions-add", onclick: () => addQuestion() }, "+ Add question"),
+      vocabulary ? h("button", { type: "button", class: "questions-add questions-from-vocabulary", onclick: addFromVocabulary }, "+ Add from vocabulary…") : null,
       todo.length
         ? h(
             "div",

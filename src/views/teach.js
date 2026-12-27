@@ -47,7 +47,7 @@ import { chooseTeachPrint, printScript } from "./parts/teach-print.js";
 import { allSlipsForDay, slipLabel, sheetsFor, printSlips } from "./parts/slips.js";
 import { openSlides } from "./parts/slides.js";
 import { languageField, rememberPrintLanguage, loadPrintLanguage } from "./parts/print-language.js";
-import { itemRows, unitRows } from "../data/translations.js";
+import { itemRows, slipWordRows, unitRows } from "../data/translations.js";
 import { openGoToDay } from "./parts/go-to-day.js";
 import { confirmAction } from "../ui/confirm.js";
 import { isSchoolDay } from "../data/schedule.js";
@@ -685,7 +685,7 @@ function createView(showDetail, setPanels) {
     const slips = allSlipsForDay([c], { students: extras.grades.students, standards: extras.standards, targets: extras.targets, classes: ctx.classes });
     const saved = (await getSetting("teachPrint")) ?? {};
     // Slides and slips can have a translation under the English.
-    const language = await languageField([...c.work.flatMap((w) => itemRows(w.item, extras.targets)), ...c.units.filter((u) => !u.paused).flatMap((u) => unitRows(u.unit, extras.targets))]);
+    const language = await languageField([...c.work.flatMap((w) => [...itemRows(w.item, extras.targets), ...slipWordRows(w.item, c.units.find((u) => u.unit.id === w.item.unitId)?.unit)]), ...c.units.filter((u) => !u.paused).flatMap((u) => unitRows(u.unit, extras.targets))]);
     const choice = await chooseTeachPrint({
       heading: `${className(c.classId)} · ${formatShort(date)}`,
       kind: saved.kind ?? "script",

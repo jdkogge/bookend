@@ -71,7 +71,7 @@ import { goalsTree } from "./parts/goals-tree.js";
 import { openGraspsWindow, openGoalsWindow } from "./parts/folder-windows.js";
 import { openVocabularyWindow } from "./parts/vocabulary-window.js";
 import { openVocabularyPrint } from "./parts/vocabulary-print.js";
-import { writtenWords } from "../data/vocabulary.js";
+import { writtenWords, slipWords, MAX_SLIP_WORDS } from "../data/vocabulary.js";
 import { renderFolderTimeline, timelineTarget, ghostDrag } from "./parts/folder-timeline.js";
 import { renderChecklist } from "./parts/checklist.js";
 import { classworkSetup } from "./parts/classwork-setup.js";
@@ -89,7 +89,7 @@ import { SLIP_TYPES, slipFor, printSlips } from "./parts/slips.js";
 import { goalsFor, hasGoals, printGoals } from "./parts/goals-print.js";
 import { askPrintLanguage } from "./parts/print-language.js";
 import { openTranslations } from "./parts/translations-dialog.js";
-import { unitRows, itemRows, questionRows, vocabularyRows } from "../data/translations.js";
+import { unitRows, itemRows, slipWordRows, questionRows, vocabularyRows } from "../data/translations.js";
 import { listLanguages } from "../data/languages.js";
 import { listTrash, restoreFromTrash, deleteForGood, daysLeft, TRASH_DAYS } from "../data/trash.js";
 import { openSmartFolderDialog } from "./parts/smart-folder-dialog.js";
@@ -1292,17 +1292,56 @@ function createView(showDetail, setPanels) {
 
     const typeSel = h("select", { id: "i-type", "aria-label": "Type" }, ITEM_TYPES.map((t) => h("option", { value: t.id, selected: t.id === item.type }, t.label)));
     const prompt = field("i-prompt", "Question", bindText(h("textarea", { id: "i-prompt", rows: 2 }), item, "prompt", { onEdit, autosave }), "what students answer");
-    // Room to answer on the printed slip (views/parts/slips.js).
+    // Room to answer on the printed slip (views/parts/slips.js). Vocabulary
+    // is for classwork in a folder: the words are its folder's.
     const space = h(
       "select",
       { id: "i-space" },
-      [["lines", "Writing lines"], ["blank", "Blank space"]].map(([value, label]) => h("option", { value, selected: value === (item.space ?? "lines") }, label)),
+      [["lines", "Writing lines"], ["blank", "Blank space"], ...(inFolder ? [["vocabulary", "Vocabulary"]] : [])].map(([value, label]) => h("option", { value, selected: value === (item.space ?? "lines") }, label)),
     );
-    space.addEventListener("change", () => {
-      item.space = space.value;
+    const wordsRow = h("span", { class: "answer-words" });
+    function renderSlipWords() {
+      wordsRow.hidden = record.space !== "vocabulary" || !inFolder;
+      if (wordsRow.hidden) return;
+      const picked = slipWords(record, unit);
+      fill(
+        wordsRow,
+        picked.length ? picked.map((w) => w.word.trim()).join(" · ") : h("span", { class: "muted" }, "No words chosen yet: prints writing lines."),
+        " ",
+        h("button", { type: "button", id: "i-words", class: "small-button", onclick: async () => (await chooseSlipWords()) && document.getElementById("i-words")?.focus() }, "Choose words…"),
+      );
+    }
+    // Answers true once words are chosen; false when cancelled.
+    async function chooseSlipWords() {
+      const list = writtenWords(unit);
+      if (!list.length) return cantDo("This folder has no vocabulary yet. Press {key:classwork-vocabulary} to add words, then choose them here.");
+      const had = slipWords(record, unit).map((w) => w.id);
+      const picked = await openPickDialog({
+        title: "Words on the slip",
+        intro: `Pick 3 to ${MAX_SLIP_WORDS}. Each prints with room to write beside it.`,
+        items: list.map((w) => ({ id: w.id, label: w.word.trim(), detail: w.meaning.trim() })),
+        selected: had.length ? had : list.length <= MAX_SLIP_WORDS ? list.map((w) => w.id) : [],
+        check: (ids) => (!ids.length ? "Tick at least one word." : ids.length > MAX_SLIP_WORDS ? `Pick ${MAX_SLIP_WORDS} at most, so each has room to write.` : ""),
+      });
+      if (!picked) return false;
+      record.space = "vocabulary";
+      record.wordIds = picked;
+      renderSlipWords();
+      autosave.save();
+      return true;
+    }
+    space.addEventListener("change", async () => {
+      if (space.value === "vocabulary") {
+        // Chosen once there are words; cancelling goes back to what it was.
+        if (!(await chooseSlipWords())) space.value = record.space ?? "lines";
+        return space.focus();
+      }
+      record.space = space.value;
+      renderSlipWords();
       autosave.save();
     });
-    const spaceRow = h("p", { class: "small answer-room" }, h("label", { class: "muted", for: "i-space" }, "Room to answer "), space);
+    renderSlipWords();
+    const spaceRow = h("div", { class: "small answer-room" }, h("label", { class: "muted", for: "i-space" }, "Room to answer "), space, wordsRow);
     const showQuickFields = () => {
       prompt.hidden = !isQuick(item.type);
       spaceRow.hidden = !isQuick(item.type);
@@ -1508,7 +1547,7 @@ function createView(showDetail, setPanels) {
       );
     }
     async function editQuestions() {
-      await openQuestions({ item: record, name: itemName(record), autosave, saveStep: (label) => saveItem({ ...record }, { label }), print: () => openQuizPrint(record) });
+      await openQuestions({ item: record, name: itemName(record), autosave, saveStep: (label) => saveItem({ ...record }, { label }), print: () => openQuizPrint(record), vocabulary: inFolder ? () => writtenWords(unit) : null });
       if (item === record) {
         renderQuestions();
         renderScoring(); // By question: the points may have changed
@@ -3231,8 +3270,8 @@ function createView(showDetail, setPanels) {
       if (!slips.length && quiz) return openQuizPrint(quiz);
       if (!slips.length)
         return cantDo(picked.length ? "Printing is for do-nows, exit tickets, Feedback and assessments. Select one on the timeline first." : "Select a do-now, exit ticket, Feedback or assessment first (click it on the timeline or in the list).");
-      const tr = await askPrintLanguage("Print slips", slips.flatMap((i) => itemRows(i, targets)));
-      if (tr) printSlips(slips.map((i) => slipFor(i, targets)), tr);
+      const tr = await askPrintLanguage("Print slips", slips.flatMap((i) => [...itemRows(i, targets), ...slipWordRows(i, unit)]));
+      if (tr) printSlips(slips.map((i) => slipFor(i, targets, unit)), tr);
     },
     // Shift+L: the open classwork's question and targets, or on a folder's
     // cover its title, learning goals and vocabulary, in the teacher's
