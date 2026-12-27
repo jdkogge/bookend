@@ -22,7 +22,7 @@
 //   Delete remove the selected item · Esc back out
 
 import { workJobsField } from "./parts/work-jobs.js";
-import { h, keyCaps, keyed, whileConnected, fill, autoGrow } from "../ui/dom.js";
+import { h, keyCaps, keyed, whileConnected, fill, autoGrow, nameBox } from "../ui/dom.js";
 import { words } from "../data/target-words.js";
 import { keyFor } from "../ui/keyboard.js";
 import { announce, cantDo } from "../ui/toolbar.js";
@@ -105,6 +105,7 @@ import { labelMark, labelMarks, labelKeys, waitForDigit } from "../ui/label-mark
 import { loadSchedule } from "../data/schedule.js";
 import { formatRange, formatWithWeekday, formatShort } from "../data/dates.js";
 import { listClassChecks, checksForFolder, latestOnTarget, timelineChecks, checkDaysOf, folderTargetIds } from "../data/class-checks.js";
+import { outlineOf, outlineLength, partEnd, partName, newPart, byStart, placePart } from "../data/outline.js";
 import {
   listPlacements,
   savePlacement,
@@ -242,12 +243,15 @@ function createView(showDetail, setPanels) {
   // timeline item opens its editor; several show a group panel.
   const itemSel = createSelection({ order: () => unitItems.map((i) => i.id), onChange: onTimelineSelection });
   let checkSel = null; // the class day of the selected class check on the timeline (never with classwork selected)
+  let partSel = null; // the id of the selected part of the outline (never with classwork or a class check selected)
+  let naming = null; // the part of the outline being named: { id, box, part }; the timeline isn't redrawn meanwhile
+  let outlineSave = null; // the outline's last save, while it may still be going
   let selectAfterLoad = null; // an item just added or copied, to open once it's loaded
   let leftOrder = []; // ids shown in the left list, in order
   const kindOf = new Map(); // id -> "unit" | "item" (for the left list)
   const listSel = createSelection({ order: () => leftOrder, onChange: onListSelection });
 
-  const flushAll = () => Promise.all([unitSave?.flush(), itemSave?.flush(), folderWindow?.autosave.flush(), goalsTreeNow?.flush()]);
+  const flushAll = () => Promise.all([unitSave?.flush(), itemSave?.flush(), folderWindow?.autosave.flush(), goalsTreeNow?.flush(), outlineSave]);
   const remember = () => setSetting(SELECTION, { unitId: unit?.id ?? null, itemId: item?.id ?? null, level });
 
   // ── Left panel: search and filters, Folders, then the lists ──
@@ -1215,6 +1219,32 @@ function createView(showDetail, setPanels) {
       );
       return;
     }
+    const part = unit && level === "open" ? selectedPart() : null;
+    if (part) {
+      const act = (text, key, run) => h("button", { type: "button", onclick: run }, text, " ", keyCaps(key));
+      showDetail(
+        h(
+          "div",
+          {},
+          h("p", { class: "label" }, "Outline"),
+          h("h3", { class: "summary-title" }, partName(part)),
+          h("p", { class: "small num" }, part.days > 1 ? `Days ${part.start}–${partEnd(part)} · ${part.days} days` : `Day ${part.start} · 1 day`),
+          h("p", { class: "muted small" }, "A rough draft of the days. Classwork and the schedule don’t follow it."),
+          h(
+            "div",
+            { class: "button-row group-actions" },
+            act("+ Make classwork", keyFor("classwork-add-item"), () => classworkFromPart()),
+            act("Earlier", keyFor("classwork-earlier"), () => nudge({ start: -1 })),
+            act("Later", keyFor("classwork-later"), () => nudge({ start: 1 })),
+            act("Shorter", keyFor("classwork-shorter"), () => nudge({ length: -1 })),
+            act("Longer", keyFor("classwork-longer"), () => nudge({ length: 1 })),
+            act("Rename", "Enter", () => namePart(part)),
+            act("Delete", keyFor("classwork-delete-item"), () => removePart()),
+          ),
+        ),
+      );
+      return;
+    }
     // The full page has the classwork itself (the right panel is off).
     if (unit && level === "page") {
       showDetail(h("p", { class: "muted" }, "The classwork is open full page."));
@@ -1805,8 +1835,8 @@ function createView(showDetail, setPanels) {
   function zoomOut() {
     if (level === "page" && unit) return goTo({ unitId: unit.id, itemId: item?.id ?? null, level: "open" });
     if (level === "open" && unit && itemSel.size) return itemSel.clear();
-    if (level === "open" && unit && checkSel) {
-      checkSel = null;
+    if (level === "open" && unit && (checkSel || partSel)) {
+      checkSel = partSel = null;
       return onTimelineSelection();
     }
     if (level === "open" && unit) return goCover(unit.id);
@@ -2315,15 +2345,9 @@ function createView(showDetail, setPanels) {
 
   const dayText = (i) => (!onTimeline(i) ? "No day yet" : i.days > 1 ? `Days ${i.startDay}–${i.startDay + i.days - 1}` : `Day ${i.startDay}`);
 
-  function refreshTimeline() {
-    if (!timelineBox) return;
-    const hadFocus = timelineBox.contains(document.activeElement) || sheetsBox?.contains(document.activeElement);
-    const focusedId = hadFocus ? document.activeElement.dataset.id : null;
-    const items = itemsNow();
-    const marks = checkMarks();
-    if (!marks.some((m) => m.day === checkSel)) checkSel = null;
+  function drawTimeline() {
     renderFolderTimeline(timelineBox, {
-      items,
+      items: itemsNow(),
       isSelected: (id) => itemSel.has(id),
       onClick: (id, event) => itemSel.click(id, event),
       onOpen: (id) => openPage(id),
@@ -2332,10 +2356,31 @@ function createView(showDetail, setPanels) {
       onUnplace: (id) => unplaceItem(id),
       offZone: () => sheetsBox,
       labels,
-      checks: { marks, selected: checkSel, label: checkWords, onClick: selectCheck, onPlan: planCheck, onMove: moveCheck, onRemove: removeCheck },
+      checks: { marks: checkMarks(), selected: checkSel, label: checkWords, onClick: selectCheck, onPlan: planCheck, onMove: moveCheck, onRemove: removeCheck },
+      outline: outlineOn ? outlineRow(outlineOf(unit)) : null,
     });
+  }
+
+  function refreshTimeline() {
+    if (!timelineBox) return;
+    const hadFocus = timelineBox.contains(document.activeElement) || sheetsBox?.contains(document.activeElement);
+    const focusedId = hadFocus ? document.activeElement.dataset.id : null;
+    const items = itemsNow();
+    const marks = checkMarks();
+    if (!marks.some((m) => m.day === checkSel)) checkSel = null;
+    if (!naming && !selectedPart()) partSel = null;
+    const parts = outlineOf(unit);
+    if (!naming) drawTimeline();
     renderSheets(items);
-    if (headInfo) headInfo.textContent = `${unit.grade ? gradeText(unit, bands) : "No grade yet"} · ${days(unitLength(items))} · ${items.length ? countText(items) : "no classwork yet"}`;
+    const outlined = outlineOn ? outlineLength(parts) : 0;
+    if (headInfo)
+      headInfo.textContent = [
+        unit.grade ? gradeText(unit, bands) : "No grade yet",
+        items.length || !outlined ? days(unitLength(items)) : null,
+        outlined ? `${outlined} outlined` : null,
+        items.length ? countText(items) : "no classwork yet",
+      ].filter(Boolean).join(" · ");
+    outlineButton?.setAttribute("aria-pressed", String(outlineOn));
     if (focusedId) (timelineBox.querySelector(`[data-id="${CSS.escape(focusedId)}"]`) ?? sheetsBox?.querySelector(`[data-id="${CSS.escape(focusedId)}"]`))?.focus({ preventScroll: true });
   }
 
@@ -2357,6 +2402,7 @@ function createView(showDetail, setPanels) {
 
   function selectCheck(day) {
     itemSel.only(null, { silent: true });
+    partSel = null;
     checkSel = day;
     onTimelineSelection();
     timelineBox?.querySelector(`[data-id="check-${day}"]`)?.focus({ preventScroll: true });
@@ -2419,6 +2465,148 @@ function createView(showDetail, setPanels) {
     checkSel = null;
     onTimelineSelection();
     announce(mark.taken.length ? "Took the class check off the plan. The counts already taken are kept." : `Took the class check off day ${day}.`);
+  }
+
+  // ── The outline on the timeline ────────
+  // An optional first draft of the folder's days (data/outline.js). Hiding
+  // it keeps it; whether it shows is remembered for every folder.
+  let outlineOn = localStorage.getItem("plansOutline") === "1";
+  let outlineButton = null;
+  const selectedPart = () => (outlineOn && partSel ? outlineOf(unit).find((p) => p.id === partSel) ?? null : null);
+
+  const outlineRow = (parts) => ({
+    // A part just drawn isn't saved until it's named.
+    parts: naming && !parts.some((p) => p.id === naming.id) ? [...parts, naming.part] : parts,
+    selected: partSel,
+    naming,
+    onClick: selectPart,
+    onRename: (id) => namePart(outlineOf(unit).find((p) => p.id === id)),
+    onDraw: ({ start, days: length }) => namePart(newPart(start, length)),
+    onPlace: changePart,
+    onStopNaming: () => naming?.finish(),
+  });
+
+  function showOutline(on) {
+    outlineOn = on;
+    localStorage.setItem("plansOutline", on ? "1" : "0");
+    if (!on) partSel = null;
+    onTimelineSelection();
+  }
+  function toggleOutline() {
+    if (!needOpen()) return;
+    showOutline(!outlineOn);
+    announce(!outlineOn && outlineOf(unit).length ? "Outline hidden. It’s kept for when you turn it back on." : "");
+  }
+
+  // One Undo step each (after anything still being typed).
+  function saveOutline(parts, label) {
+    const [record, autosave] = [unit, unitSave];
+    record.outline = byStart(parts);
+    outlineSave = (async () => {
+      await autosave?.flush();
+      await saveUnit({ ...record }, { label });
+    })();
+    return outlineSave;
+  }
+
+  const focusPart = () => timelineBox?.querySelector(`[data-id="part-${CSS.escape(partSel ?? "")}"]`)?.focus({ preventScroll: true });
+  function selectPart(id) {
+    itemSel.only(null, { silent: true });
+    checkSel = null;
+    partSel = id;
+    onTimelineSelection();
+    focusPart();
+  }
+
+  // Type a part's name in place: a new part's (just drawn), or a new name.
+  // Enter, Esc or clicking away keeps what's typed.
+  function namePart(part) {
+    if (!part || naming) return;
+    const isNew = !outlineOf(unit).some((p) => p.id === part.id);
+    const box = nameBox({ value: part.name, placeholder: "Type what it is", "aria-label": "Outline part" });
+    let pressed = false; // clicking away: the timeline is redrawn after the click, so the click still lands
+    let saved = false;
+    const press = () => (pressed = true);
+    const keep = () => {
+      if (saved) return;
+      saved = true;
+      window.removeEventListener("pointerdown", press, true);
+      const named = { ...part, name: box.value.trim() };
+      if (isNew) saveOutline([...outlineOf(unit), named], "New outline part");
+      else if (named.name !== part.name) saveOutline(outlineOf(unit).map((p) => (p.id === part.id ? named : p)), "Rename outline part");
+    };
+    const redraw = () => {
+      if (naming?.box !== box) return;
+      naming = null;
+      refreshTimeline();
+      renderRight();
+    };
+    const finish = () => {
+      keep();
+      redraw();
+    };
+    naming = null;
+    itemSel.only(null, { silent: true });
+    checkSel = null;
+    partSel = part.id;
+    const state = { id: part.id, part, box, finish };
+    // Drawn once with the box in place, then left alone until it's named.
+    onTimelineSelection();
+    partSel = part.id; // (a new part isn't in the outline yet)
+    naming = state;
+    drawTimeline();
+    window.addEventListener("pointerdown", press, true);
+    box.addEventListener("blur", () => {
+      if (saved) return;
+      const typed = !pressed; // Esc
+      keep();
+      if (typed) {
+        redraw();
+        focusPart();
+      } else window.addEventListener("pointerup", () => setTimeout(redraw), { once: true });
+    });
+    box.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.isComposing) return;
+      event.preventDefault();
+      finish();
+      focusPart();
+    });
+    box.focus();
+    box.select();
+  }
+
+  // A: a new part after the last one (one day long), ready for its name.
+  function addPart() {
+    if (!needOpen()) return;
+    if (!outlineOn) showOutline(true);
+    namePart(newPart(outlineLength(outlineOf(unit)) + 1));
+  }
+
+  function changePart(id, { start, days: length }) {
+    const before = outlineOf(unit).find((p) => p.id === id);
+    if (!before) return;
+    if (start < 1) return cantDo("Already on day 1.");
+    if (length < 1) return cantDo("Already one day long.");
+    const { parts, inTheWay } = placePart(outlineOf(unit), id, { start, days: length });
+    if (inTheWay) return cantDo(`“${partName(inTheWay)}” is in the way. Move it or make it shorter first.`);
+    saveOutline(parts, before.days === length ? "Move outline part" : "Change outline part’s days");
+    selectPart(id);
+    announce(`“${partName(before)}”: ${length === 1 ? `day ${start}` : `days ${start} to ${start + length - 1}`}.`);
+  }
+
+  function removePart() {
+    const part = selectedPart();
+    if (!part) return;
+    partSel = null;
+    saveOutline(outlineOf(unit).filter((p) => p !== part), "Delete outline part");
+    onTimelineSelection();
+    announce(`Deleted “${partName(part)}” from the outline. {key:undo} brings it back.`);
+  }
+
+  // New classwork with the part's name, on its days. The part stays.
+  function classworkFromPart() {
+    const part = selectedPart();
+    if (part) return addNewClasswork(part.name, { startDay: part.start, days: part.days });
   }
 
   function renderSheets(items) {
@@ -2561,6 +2749,12 @@ function createView(showDetail, setPanels) {
     sheetsBox = h("div", { class: "plans-sheets" });
     materialsBox = h("aside", { class: "plans-materials", "aria-label": "Materials and links" });
     headInfo = h("span", { class: "small muted num" });
+    outlineButton = h(
+      "button",
+      { type: "button", class: "outline-toggle", title: "A rough draft of the folder’s days, above its classwork", onclick: toggleOutline },
+      "Outline ",
+      keyCaps(keyFor("classwork-outline")),
+    );
     buildBlankSheet();
     fill(
       main,
@@ -2572,7 +2766,7 @@ function createView(showDetail, setPanels) {
         h(
           "div",
           { class: "plans-folder-body" },
-          h("div", { class: "plans-open-head" }, h("h1", {}, unitName(unit)), headInfo, unitSave.status),
+          h("div", { class: "plans-open-head" }, h("h1", {}, unitName(unit)), headInfo, unitSave.status, outlineButton),
           timelineBox,
           h("div", { class: "plans-inside" }, sheetsBox, materialsBox),
           // Back out to the cover, always in reach at the bottom.
@@ -2751,7 +2945,7 @@ function createView(showDetail, setPanels) {
     builtItemId = unit && level !== "page" ? null : item?.id ?? null;
     builtLevel = level;
     timelineBox = null;
-    checkSel = null;
+    checkSel = partSel = naming = null;
     sheetsBox = null;
     materialsBox = null;
     headInfo = null;
@@ -2826,7 +3020,7 @@ function createView(showDetail, setPanels) {
   }
 
   function onTimelineSelection() {
-    if (itemSel.size) checkSel = null;
+    if (itemSel.size) checkSel = partSel = null;
     const ids = itemSel.list();
     const id = ids.length === 1 ? ids[0] : null;
     if (id !== (item?.id ?? null)) openItemEditor(id);
@@ -2862,6 +3056,7 @@ function createView(showDetail, setPanels) {
     }
     if (unit && level === "page") return cantDo("Press {key:classwork-zoom-out} to go back to the open folder, then {key:classwork-add-item} for new classwork.");
     if (!needOpen()) return;
+    if (selectedPart()) return classworkFromPart();
     const input = blankSheet?.querySelector("input");
     input?.scrollIntoView({ block: "nearest" });
     input?.focus();
@@ -2869,14 +3064,15 @@ function createView(showDetail, setPanels) {
 
   // Typed on the blank sheet: new classwork on the first open day (gaps
   // first). Drag it off the timeline if it has no day yet.
-  async function addNewClasswork(title) {
+  async function addNewClasswork(title, { startDay = nextOpenDay(itemsNow()), days: length = 1 } = {}) {
     if (!unit) return;
     await itemSave?.flush();
     adding = true;
-    const created = await createItem({ unitId: unit.id, startDay: nextOpenDay(itemsNow()), title, setupStep: "type" });
+    const created = await createItem({ unitId: unit.id, startDay, days: length, title, setupStep: "type" });
     selectAfterLoad = created.id;
     adding = false;
-    announce(`Added “${title}” on day ${created.startDay}. Type the next title, or press {key:Enter} to set this one up.`);
+    const on = length > 1 ? `days ${startDay} to ${startDay + length - 1}` : `day ${startDay}`;
+    announce(length > 1 || !blankSheet?.contains(document.activeElement) ? `Added “${itemName(created)}” on ${on}. Set it up on the right.` : `Added “${title}” on ${on}. Type the next title, or press {key:Enter} to set this one up.`);
   }
 
   // Shift+I: a copy of classwork you already have (not in a folder, or in
@@ -3056,6 +3252,13 @@ function createView(showDetail, setPanels) {
   // Keyboard: move through timeline items (Shift grows the selection).
   function stepItem(direction, extend = false) {
     if (!needOpen()) return;
+    // On the outline, or with no classwork yet: from part to part.
+    const parts = outlineOn ? outlineOf(unit) : [];
+    if (parts.length && (partSel || !unitItems.length)) {
+      if (extend) return cantDo("Outline parts are selected one at a time.");
+      const at = parts.findIndex((p) => p.id === partSel);
+      return selectPart(parts[Math.max(0, Math.min(parts.length - 1, at + direction))].id);
+    }
     if (!unitItems.length) return cantDo("This folder has no classwork yet. Press {key:classwork-add-item} to add some.");
     itemSel.step(direction, extend);
     restoreItemFocus();
@@ -3073,6 +3276,8 @@ function createView(showDetail, setPanels) {
     const ids = itemSel.list();
     if (!needOpen()) return;
     if (checkSel) return length ? cantDo("A class check is always on one day.") : moveCheck(checkSel, checkSel + start);
+    const part = selectedPart();
+    if (part) return changePart(part.id, { start: part.start + start, days: part.days + length });
     if (!ids.length) return cantDo("Select classwork on the timeline first (↑ ↓).");
     const records = ids.map((id) => (item?.id === id ? item : unitItems.find((i) => i.id === id))).filter(Boolean);
     if (records.some((r) => !onTimeline(r))) {
@@ -3242,7 +3447,7 @@ function createView(showDetail, setPanels) {
       const toOpen = openId ? unitItems.find((i) => i.id === openId) : null;
       if (toOpen) {
         selectAfterLoad = null;
-        checkSel = null;
+        checkSel = partSel = null;
         itemSel.only(toOpen.id, { silent: true });
         openItemEditor(toOpen.id);
       } else if (item && !unitItems.some((i) => i.id === item.id)) {
@@ -3316,6 +3521,8 @@ function createView(showDetail, setPanels) {
     moveRow,
     repeatSelected,
     planCheck: planCheckByKey,
+    toggleOutline,
+    addPart,
     // ⌫ outside the lists (which handle it themselves): the highlighted
     // classwork on the timeline, wherever the focus is (after a guide
     // closes, the new classwork is highlighted but the focus isn't on it);
@@ -3325,6 +3532,7 @@ function createView(showDetail, setPanels) {
       const inRightPanel = Boolean(document.activeElement?.closest("#right-panel-body"));
       if (level === "shelf" && listSel.size && !isUserFolder(currentSource())) return removeListThings(listSel.list());
       if (unit && level === "open" && checkSel) return removeCheck(checkSel);
+      if (unit && level === "open" && selectedPart()) return removePart();
       // In an open folder: classwork on the timeline comes off it (it stays
       // in the folder); classwork with no day is deleted, after asking.
       if (unit && itemSel.size) {
@@ -3466,6 +3674,8 @@ export const classworkPage = {
         { ids: ["classwork-row-up", "classwork-row-down"], text: "Move up / down among classwork starting the same day. In a folder’s learning goals: move the objective or target you’re in (or drag it by its ⠿)" },
         { ids: ["classwork-shorter", "classwork-longer"], text: "A day shorter / longer" },
         { ids: ["classwork-class-check"], text: "Plan a class check on the selected classwork’s first day, or with none selected the first day without one (or click a day in the Class checks row). Selected, it moves and comes off like classwork" },
+        { ids: ["classwork-outline"], text: "Show or hide the outline: a rough draft of the folder’s days, above its classwork. Hiding it keeps it" },
+        { ids: ["classwork-outline-add"], text: "Add a part to the outline, after the last one (or drag across empty days in the Outline row). Selected, it moves and changes length like classwork; {key:Enter} renames it, {key:classwork-add-item} makes classwork from it" },
         { ids: ["classwork-repeat"], text: "Repeat it on the first open day: a separate copy (or drag its sheet onto a day, or Option/Alt-drag its bar)" },
       ],
     },
@@ -3505,6 +3715,8 @@ export const classworkPage = {
     { id: "classwork-shorter", key: "Shift+ArrowLeft", description: "Make the item a day shorter", run: () => view?.nudge({ length: -1 }), toolbar: false },
     { id: "classwork-repeat", key: "r", description: "Repeat the selected classwork on the first open day (a separate copy)", run: () => view?.repeatSelected(), toolbar: false },
     { id: "classwork-class-check", key: "k", label: "Plan class check", description: "Plan a class check on the selected classwork’s first day (none selected: the first day without one)", run: () => view?.planCheck(), toolbar: false },
+    { id: "classwork-outline", key: "u", label: "Outline", description: "Show or hide the outline on the open folder’s timeline", run: () => view?.toggleOutline(), toolbar: false },
+    { id: "classwork-outline-add", key: "a", label: "Add outline part", description: "Add a part to the open folder’s outline", run: () => view?.addPart(), toolbar: false },
     { id: "classwork-extend-down", key: "Shift+ArrowDown", description: "Add the next item to the selection", run: () => view?.stepItem(1, true), toolbar: false },
     { id: "classwork-extend-up", key: "Shift+ArrowUp", description: "Add the previous item to the selection", run: () => view?.stepItem(-1, true), toolbar: false },
     { id: "classwork-delete-item", key: "Backspace", description: "Take the selected classwork off the timeline (with no day: delete it), or delete the selected shelf or the folder", run: () => view?.removeSelected(), toolbar: false },

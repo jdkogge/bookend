@@ -19,6 +19,7 @@
 //     into the goal.
 //   vocabulary: the folder's words and what they mean (see vocabulary.js)
 //   checkDays: the class days a class check is planned on (see class-checks.js)
+//   outline: an optional first draft of its days (see outline.js)
 //   basedOn: for a copy made for another grade, the master unit's id
 //     (see "Masters and copies")
 //
