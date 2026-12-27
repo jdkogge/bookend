@@ -1289,12 +1289,27 @@ function createView(showDetail, setPanels) {
 
     const typeSel = h("select", { id: "i-type", "aria-label": "Type" }, ITEM_TYPES.map((t) => h("option", { value: t.id, selected: t.id === item.type }, t.label)));
     const prompt = field("i-prompt", "Question", bindText(h("textarea", { id: "i-prompt", rows: 2 }), item, "prompt", { onEdit, autosave }), "what students answer");
-    prompt.hidden = !isQuick(item.type);
+    // Room to answer on the printed slip (views/parts/slips.js).
+    const space = h(
+      "select",
+      { id: "i-space" },
+      [["lines", "Writing lines"], ["blank", "Blank space"]].map(([value, label]) => h("option", { value, selected: value === (item.space ?? "lines") }, label)),
+    );
+    space.addEventListener("change", () => {
+      item.space = space.value;
+      autosave.save();
+    });
+    const spaceRow = h("p", { class: "small answer-room" }, h("label", { class: "muted", for: "i-space" }, "Room to answer "), space);
+    const showQuickFields = () => {
+      prompt.hidden = !isQuick(item.type);
+      spaceRow.hidden = !isQuick(item.type);
+    };
+    showQuickFields();
     const translateRow = languages.length ? h("div", { class: "translate-row" }, translateButton("i-translate")) : null;
     typeSel.addEventListener("change", () => {
       item.type = typeSel.value;
       delete item.setupStep; // set up by hand (on the full page)
-      prompt.hidden = !isQuick(item.type);
+      showQuickFields();
       if (isQuick(item.type)) item.days = 1; // a quick check is always one day
       if (daysLine) daysLine.textContent = whenText();
       title.placeholder = `Untitled ${typeLabel(item.type).split(" /")[0].toLowerCase()}`;
@@ -1654,7 +1669,7 @@ function createView(showDetail, setPanels) {
       });
       element = h("div", { class: "item-editor item-panel" }, head, title, setup.element);
     } else if (mode === "panel") {
-      element = h("div", { class: "item-editor item-panel" }, head, title, typeRow, prompt, translateRow, scoringBox, blueprintBox, questionsBox, datesBox, covers, notes, jobs, foot);
+      element = h("div", { class: "item-editor item-panel" }, head, title, typeRow, prompt, spaceRow, translateRow, scoringBox, blueprintBox, questionsBox, datesBox, covers, notes, jobs, foot);
     } else {
       element = h(
         "div",
@@ -1665,7 +1680,7 @@ function createView(showDetail, setPanels) {
         h(
           "div",
           { class: "full-cols" },
-          h("div", {}, prompt, translateRow, notes, inFolder ? null : [h("h4", { class: "label" }, "Materials"), materialsBox], jobs),
+          h("div", {}, prompt, spaceRow, translateRow, notes, inFolder ? null : [h("h4", { class: "label" }, "Materials"), materialsBox], jobs),
           h("div", {}, blueprintBox, questionsBox, scoringBox, datesBox, covers, labelsBox),
         ),
         foot,

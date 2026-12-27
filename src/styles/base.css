@@ -8003,6 +8003,10 @@ dialog.translations-dialog {
 .translate-row {
   margin-bottom: var(--space-3);
 }
+/* Under the question of a do-now or exit ticket. */
+.answer-room {
+  margin: 0 0 var(--space-3);
+}
 
 /* ── Blueprint window (views/parts/blueprint-dialog.js) ──
    Plain text until used: boxes show their outline on hover and focus. */

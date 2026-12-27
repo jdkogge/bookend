@@ -29,6 +29,8 @@
 //   basedOn: in a unit reused for another grade, the classwork it was
 //   copied from (see "Masters and copies")
 //   prompt: the question, for do-nows and exit tickets
+//   space:  room to answer on their printed slip: "blank" for empty paper;
+//     missing or "lines" for writing lines
 //   notes:  lesson notes ("Day 2: practice rolling coils")
 //   blueprint: for quizzes and tests, see blueprint.js
 //   setupStep: only while new classwork is being set up: the next question

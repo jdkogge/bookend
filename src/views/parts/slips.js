@@ -1,8 +1,9 @@
 // Printed slips for do-nows, exit tickets and Feedback: half a letter page each, two
 // on every sheet (cut along the dashed line). Each slip has blanks for the
 // student's name, date and class, the question already typed in, the
-// learning targets in small type under it, and writing lines filling the
-// rest. Always light, like all printing.
+// learning targets in small type under it, and writing lines (or blank
+// space, if the teacher chose that) filling the rest. Always light, like
+// all printing.
 //
 // Success criteria slips (checklists) look the same: the blanks, then the
 // folder (or classwork) the class is working on, then each standard with
@@ -156,6 +157,9 @@ function criteriaSlip(s, tr) {
 
 const writingLines = () => h("div", { class: "slip-lines", "aria-hidden": "true" }, Array.from({ length: LINES }, () => h("div", { class: "slip-line" })));
 
+// Empty paper to sketch, diagram or brainstorm on: the same room, no lines.
+const blankSpace = () => h("div", { class: "slip-lines is-blank", "aria-hidden": "true" });
+
 // A Feedback worksheet: partners, then Glow, Grow and Change to write in.
 function feedbackSlip(s, tr) {
   const section = (name, detail) =>
@@ -177,7 +181,7 @@ function feedbackSlip(s, tr) {
 function slip(s, tr) {
   if (s.kind === "criteria") return criteriaSlip(s, tr);
   if (s.item.type === "critique") return feedbackSlip(s, tr);
-  return h("div", { class: "slip" }, blanks(tr), typeLine(tr, typeLabel(s.item.type)), questionLine(tr, s), targetLine(tr, s), writingLines());
+  return h("div", { class: "slip" }, blanks(tr), typeLine(tr, typeLabel(s.item.type)), questionLine(tr, s), targetLine(tr, s), s.item.space === "blank" ? blankSpace() : writingLines());
 }
 
 // Make a sheet's type smaller, only as much as needed, when its text
