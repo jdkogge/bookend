@@ -21,8 +21,8 @@ it here, commit. (Earlier reworks are finished; see DECISIONS.md.)
   lines (as now, the default) or Blank space (to sketch, diagram or
   brainstorm), like the one on assessment questions. Shows on the printed
   half-page slip.
-- [ ] **V2. Vocabulary list** on the folder (mockup first). Each entry is a
-  word and a plain definition; a picture maybe later. It opens in its own
+- [x] **V2. Vocabulary list** on the folder (mockup first). Each entry is a
+  word, a plain definition and a picture if wanted. It opens in its own
   window, like GRASPS and Learning goals; the cover shows just the words.
   Uses: a word wall page to print, a slide, and translations through the
   existing translation boxes.
