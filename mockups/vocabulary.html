@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Vocabulary on a folder</title>
+<!--
+  A clickable sketch for review, not app code. Open this file in a browser.
+  Colors, type and the cover are copied from folder-cover.html. All names and
+  lessons are made up. Nothing here is saved.
+-->
+<style>
+:root {
+  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-size-small: 0.875rem;
+  --font-size-label: 0.75rem;
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 1rem; --space-4: 1.5rem; --space-5: 2rem;
+  --color-bg: #f7f5f0;
+  --color-text: #1a1a1a;
+  --color-muted: #595752;
+  --color-border: #b3b0a8;
+  --color-border-strong: #6b6964;
+  --color-accent: #1f4e8c;
+  --color-shade: #eceae4;
+  --color-hover: #e4e1da;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --color-bg: #141414;
+  --color-text: #ecebe6;
+  --color-muted: #a8a6a0;
+  --color-border: #4a4a48;
+  --color-border-strong: #8a8884;
+  --color-accent: #8fb3e8;
+  --color-shade: #1e1e1d;
+  --color-hover: #2a2a29;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: var(--space-3) var(--space-4); background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); line-height: 1.5; }
+h1, h2, p, ul, dl, dd { margin: 0; }
+ul { list-style: none; padding: 0; }
+.muted { color: var(--color-muted); }
+.small { font-size: var(--font-size-small); }
+.label { font-size: var(--font-size-label); text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-muted); font-weight: normal; }
+kbd { display: inline-block; min-width: 1.6em; padding: 0 0.3em; font-family: var(--font-body); font-size: var(--font-size-label); line-height: 1.3; text-align: center; border: 1px solid var(--color-border-strong); color: var(--color-text); }
+button { font: inherit; font-size: var(--font-size-small); color: var(--color-text); background: transparent; border: 1px solid var(--color-border-strong); padding: 2px var(--space-2); cursor: pointer; white-space: nowrap; }
+button:hover { background: var(--color-hover); }
+button.strong { background: var(--color-text); color: var(--color-bg); }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+.mock-bar { display: flex; gap: var(--space-2); align-items: center; margin-bottom: var(--space-3); padding-bottom: var(--space-2); border-bottom: 1px dashed var(--color-border); }
+
+/* The cover: something to read. Each half opens its window. */
+.wrap { position: relative; max-width: 54rem; margin-right: 6rem; }
+.tab { position: relative; z-index: 1; display: inline-block; padding: 0 var(--space-3); border: 1px solid var(--color-border-strong); border-bottom-color: var(--color-bg); margin-bottom: -1px; background: var(--color-bg); font-size: var(--font-size-small); }
+.sheet { position: absolute; top: 2.3rem; bottom: 0.6rem; right: -1.5rem; width: 3rem; border: 1px solid var(--color-border); }
+.sheet:nth-child(1) { right: -3rem; top: 2.8rem; bottom: 1.1rem; }
+.cover { position: relative; border: 1px solid var(--color-border-strong); padding: var(--space-3) var(--space-4); background: var(--color-bg); }
+.cover h1 { font-size: 1.4rem; font-weight: normal; line-height: 1.2; }
+.halves { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: var(--space-5); margin: var(--space-3) 0; padding: var(--space-3) 0; border: solid var(--color-border); border-width: 1px 0; }
+.half-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); margin-bottom: var(--space-2); }
+.half dt { margin-top: var(--space-2); }
+.half dt:first-child { margin-top: 0; }
+.goal-line { margin-top: var(--space-1); }
+.goal-line + .code { margin-top: var(--space-3); }
+.code { font-weight: bold; font-size: var(--font-size-small); }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+
+/* Both windows look the same: a heading, plain boxes, Done. */
+dialog { width: min(46rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); padding: 0; border: 1px solid var(--color-border-strong); background: var(--color-bg); color: var(--color-text); }
+dialog[open] { display: flex; flex-direction: column; }
+dialog::backdrop { background: rgb(0 0 0 / 0.35); }
+dialog.wide { width: min(64rem, calc(100vw - 2rem)); }
+.win-head, .win-foot { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); padding: var(--space-2) var(--space-4); }
+.win-head { border-bottom: 1px solid var(--color-border); }
+.win-foot { border-top: 1px solid var(--color-border); }
+.win-head h2 { font-size: 1.1rem; font-weight: normal; }
+.win-body { overflow: auto; padding: var(--space-2) var(--space-4); }
+textarea { display: block; width: 100%; font: inherit; color: inherit; background: transparent; border: 1px solid transparent; padding: 2px var(--space-2); resize: none; field-sizing: content; }
+textarea:hover, textarea:focus { border-color: var(--color-border-strong); }
+.grasps-row { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: var(--space-2); align-items: baseline; padding: var(--space-1) 0; border-bottom: 1px solid var(--color-border); }
+.grasps-row:last-child { border-bottom: 0; }
+.tree-objective { margin-left: var(--space-3); }
+.tree-target { margin-left: var(--space-5); font-size: var(--font-size-small); }
+.tree-standard { padding: var(--space-2) 0; }
+.tree-standard + .tree-standard { border-top: 1px solid var(--color-border); }
+
+
+/* Vocabulary on the cover: just the words. */
+.cover-words { margin-bottom: var(--space-3); padding-bottom: var(--space-3); border-bottom: 1px solid var(--color-border); }
+.cover-words .halves { border: 0; }
+.halves { margin-bottom: 0; border-bottom-width: 0; }
+.cover-words { border-top: 1px solid var(--color-border); padding-top: var(--space-3); }
+.words-text { border: 0; padding: 0; white-space: normal; text-align: left; }
+
+/* The list: a plain table that reads as text until you click in it. */
+.vocab-row { display: grid; grid-template-columns: 11rem minmax(0, 1fr) 1.75rem; gap: var(--space-2); align-items: start; padding: var(--space-1) 0; border-bottom: 1px solid var(--color-border); }
+.vocab-row.head { padding-left: var(--space-2); }
+.vocab-row:last-child { border-bottom: 0; }
+.vocab-row .word { font-weight: bold; }
+.vocab-row .word::placeholder { font-weight: normal; }
+.remove { border-color: transparent; opacity: 0; padding: 2px 6px; }
+.vocab-row:hover .remove, .vocab-row:focus-within .remove { opacity: 1; }
+.head-buttons { display: flex; gap: var(--space-2); }
+.tr-row { display: grid; grid-template-columns: 6rem minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2); align-items: baseline; padding: var(--space-1) 0; border-bottom: 1px solid var(--color-border); }
+.tr-row textarea { border-color: var(--color-border); }
+
+/* Print or slide: choices on the left, what comes out on the right. */
+#print .win-body { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: var(--space-4); padding: 0 0 0 var(--space-4); overflow: hidden; }
+.choices { overflow: auto; padding: var(--space-3) 2px; display: grid; gap: var(--space-2); align-content: start; font-size: var(--font-size-small); }
+.choices label { display: block; }
+select { font: inherit; color: inherit; background: var(--color-bg); border: 1px solid var(--color-border-strong); width: 100%; }
+.preview { overflow: auto; height: min(30rem, calc(100vh - 8.5rem)); padding: var(--space-3); background: #808080; display: grid; gap: var(--space-3); justify-items: center; align-content: start; }
+.paper { background: #fff; color: #1a1a1a; container-type: size; }
+.wall { width: min(100%, 32rem); aspect-ratio: 11 / 8.5; padding: 3cqw; display: grid; }
+.wall[data-n="1"] { grid-template: 1fr / 1fr; }
+.wall[data-n="2"] { grid-template: 1fr 1fr / 1fr; }
+.wall[data-n="4"] { grid-template: 1fr 1fr / 1fr 1fr; }
+.card { border: 1px dashed #8a8884; margin: -0.5px; padding: 1rem; display: flex; flex-direction: column; justify-content: center; text-align: center; line-height: 1.2; overflow: hidden; }
+.card b { font-size: 1.9rem; } .card p { font-size: 0.85rem; margin-top: 0.4rem; }
+[data-n="2"] .card b { font-size: 2.6rem; } [data-n="2"] .card p { font-size: 1.05rem; }
+[data-n="1"] .card b { font-size: 4rem; } [data-n="1"] .card p { font-size: 1.5rem; }
+.other { color: #595752; font-weight: normal; }
+.card .other { display: block; font-size: 0.6em; }
+.card p .other { font-size: 0.9em; }
+.slide { width: min(100%, 38rem); aspect-ratio: 16 / 9; background: #f7f5f0; padding: 1.5rem 2rem; line-height: 1.25; }
+.slide h3 { margin: 0 0 0.6rem; padding-bottom: 0.4rem; border-bottom: 1px solid #1a1a1a; font-size: 1.5rem; font-weight: normal; }
+.slide-row { display: grid; grid-template-columns: 9rem 1fr; gap: 1rem; padding: 0.25rem 0; }
+.slide-row .other { display: block; font-size: 0.85em; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="mock-bar small">
+  <span class="label">Mockup</span>
+  <span class="muted">Try:</span>
+  <button data-open="vocab">Vocabulary <kbd>Shift</kbd> <kbd>V</kbd></button>
+  <button data-open="print">Print or slide</button>
+  <button id="empty">Empty / filled list</button>
+  <button id="theme">Light / dark</button>
+</div>
+
+<div class="wrap">
+  <div class="sheet"></div><div class="sheet"></div>
+  <span class="tab">Vessels that tell a story</span>
+  <div class="cover">
+    <h1>Vessels that tell a story</h1>
+    <p class="muted small">6th grade · 12 class days · 5 classwork</p>
+    <div class="halves">
+      <section class="half">
+        <div class="half-head"><h2 class="label">GRASPS</h2><button disabled>Open… <kbd>Shift</kbd> <kbd>O</kbd></button></div>
+        <dl class="small"><dt class="label">Goal</dt><dd>Tell a story from your own life through the form and surface of a vessel.</dd><dt class="label">Product</dt><dd>A coil-built vessel with three symbols, and a short artist statement.</dd></dl>
+      </section>
+      <section class="half">
+        <div class="half-head"><h2 class="label">Learning goals</h2><button disabled>Open… <kbd>Shift</kbd> <kbd>G</kbd></button></div>
+        <p class="code">ART.1</p><p class="small goal-line">Plan and build a coil vessel that stands on its own. <span class="muted">· 2 targets</span></p><p class="small goal-line">Use symbols and surface design to tell a personal story. <span class="muted">· 2 targets</span></p>
+      </section>
+    </div>
+    <section class="cover-words">
+      <div class="half-head"><h2 class="label">Vocabulary</h2><button data-open="vocab">Open… <kbd>Shift</kbd> <kbd>V</kbd></button></div>
+      <button class="words-text" data-open="vocab" id="cover-words"></button>
+    </section>
+    <div class="facts small">
+      <div><p class="label">Scheduled</p><p>6A · Jan 12 – Jan 28</p></div>
+      <div><p class="label">Jobs</p><p>Clay helper</p></div>
+      <div><p class="label">Shelves</p><p>Clay</p></div>
+    </div>
+  </div>
+</div>
+
+<dialog id="vocab" aria-labelledby="vocab-h">
+  <div class="win-head"><h2 id="vocab-h">Vocabulary <span class="muted small">Vessels that tell a story</span></h2><span class="head-buttons"><button data-open="translate">Translations…</button><button data-open="print">Print or slide…</button></span></div>
+  <div class="win-body">
+    <div class="vocab-row head label" aria-hidden="true"><span>Word</span><span>What it means, in plain words</span></div>
+    <div id="rows"></div>
+  </div>
+  <div class="win-foot"><span class="muted small">Saves as you type · <kbd>Enter</kbd> goes to the next box</span><button class="strong" data-close>Done <kbd style="color:inherit;border-color:currentColor">Esc</kbd></button></div>
+</dialog>
+
+<dialog id="translate" class="wide" aria-labelledby="translate-h">
+  <div class="win-head"><h2 id="translate-h">Translations <span class="muted small">the app’s window as it is now, with the words added</span></h2><span class="small">Spanish</span></div>
+  <div class="win-body" id="tr-rows"></div>
+  <div class="win-foot"><span></span><button class="strong" data-close>Done</button></div>
+</dialog>
+
+<dialog id="print" class="wide" aria-labelledby="print-h">
+  <div class="win-head"><h2 id="print-h">Print or slide <span class="muted small">Vocabulary</span></h2></div>
+  <div class="win-body">
+    <div class="choices">
+      <div><label class="label" for="kind">Make</label><select id="kind"><option value="wall">Word wall (print)</option><option value="slide">Slide</option></select></div>
+      <div id="size-box"><label class="label" for="size">Words on a page</label><select id="size"><option value="1">1</option><option value="2">2</option><option value="4" selected>4</option></select></div>
+      <div><label class="label" for="lang">Language</label><select id="lang"><option value="">English only</option><option value="es">English and Spanish</option></select></div>
+      <label><input type="checkbox" id="defs" checked> Show what they mean</label>
+      <div><p class="label">Words</p><div id="picks"></div></div>
+    </div>
+    <div class="preview" id="preview" tabindex="0" role="region" aria-label="Preview"></div>
+  </div>
+  <div class="win-foot"><button data-close>Cancel</button><span class="head-buttons" id="actions"></span></div>
+</dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const make = (tag, cls, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids.filter((k) => k != null)); return e; };
+const sample = [
+  { word: "Coil", means: "A long, thin roll of clay. Stack coils to build a wall.", es: ["Rollo", "Una tira larga y delgada de arcilla. Se apilan para formar una pared."] },
+  { word: "Score", means: "To scratch lines into clay so another piece will stick to it.", es: ["Rayar", "Hacer líneas en la arcilla para que se pegue otra pieza."] },
+  { word: "Slip", means: "Clay mixed with water. It works like glue.", es: ["Barbotina", "Arcilla mezclada con agua. Funciona como pegamento."] },
+  { word: "Vessel", means: "A container, such as a bowl, cup or vase.", es: ["Vasija", "Un recipiente, como un tazón, una taza o un florero."] },
+  { word: "Symbol", means: "A picture or shape that stands for an idea.", es: ["Símbolo", "Una imagen o forma que representa una idea."] },
+  { word: "Kiln", means: "A very hot oven that makes clay hard.", es: ["Horno", "Un horno muy caliente que endurece la arcilla."] },
+];
+let words = structuredClone(sample);
+const written = () => words.filter((w) => w.word.trim());
+const box = (value, label, save) => {
+  const t = make("textarea"); t.rows = 1; t.value = value; t.setAttribute("aria-label", label);
+  t.addEventListener("input", () => save(t.value)); return t;
+};
+function drawCover() {
+  const some = written();
+  $("cover-words").textContent = some.length ? some.map((w) => w.word).join(" · ") : "Optional: the words students need for this work.";
+  $("cover-words").classList.toggle("muted", !some.length);
+}
+function drawRows(focusAt = null) {
+  const rows = [...words, { word: "", means: "", blank: true }].map((w, i) => {
+    const change = (key) => (v) => { w[key] = v; if (w.blank && v.trim()) { delete w.blank; words.push(w); const el = document.activeElement; row.after(...newBlank()); el.focus(); } drawCover(); };
+    const word = box(w.word, "Word", change("word")); word.classList.add("word"); if (w.blank) word.placeholder = "Add a word";
+    const means = box(w.means, "What it means", change("means")); if (!w.blank) means.placeholder = "What it means";
+    const x = make("button", "remove", "×"); x.setAttribute("aria-label", "Delete " + (w.word || "word")); x.hidden = Boolean(w.blank);
+    x.onclick = () => { words = words.filter((o) => o !== w); drawRows(); drawCover(); };
+    const row = make("div", "vocab-row", word, means, x);
+    const newBlank = () => { x.hidden = false; means.placeholder = "What it means"; const all = drawnBlank(); return [all]; };
+    return row;
+  });
+  $("rows").replaceChildren(...rows);
+  if (focusAt != null) $("rows").querySelectorAll("textarea")[focusAt]?.focus();
+}
+// A fresh blank row at the end, once the last one is used.
+function drawnBlank() {
+  const holder = $("rows"), before = [...holder.children]; drawRows(); const blank = holder.lastElementChild; holder.replaceChildren(...before); return blank;
+}
+$("rows").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.shiftKey || !e.target.matches("textarea")) return;
+  e.preventDefault(); const all = [...$("rows").querySelectorAll("textarea")]; all[all.indexOf(e.target) + 1]?.focus();
+});
+function drawTranslations() {
+  $("tr-rows").replaceChildren(...written().flatMap((w) => [["Word", w.word, 0], ["Meaning", w.means, 1]].filter((r) => r[1]).map(([label, english, n]) => {
+    w.es ??= ["", ""];
+    return make("div", "tr-row", make("span", "label", label), make("span", "small", english), box(w.es[n], "Spanish for " + english, (v) => (w.es[n] = v)));
+  })));
+}
+const off = new Set();
+function drawPicks() {
+  $("picks").replaceChildren(...written().map((w) => { const c = make("input"); c.type = "checkbox"; c.checked = !off.has(w); c.onchange = () => { c.checked ? off.delete(w) : off.add(w); drawPreview(); }; return make("label", "", c, " " + w.word); }));
+}
+const chunks = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
+function drawPreview() {
+  const slide = $("kind").value === "slide", es = $("lang").value === "es", defs = $("defs").checked, n = Number($("size").value);
+  const some = written().filter((w) => !off.has(w));
+  const other = (w, i) => (es && w.es?.[i] ? make("span", "other", w.es[i]) : null);
+  $("size-box").hidden = slide;
+  const pages = slide
+    ? chunks(some, es && defs ? 4 : 6).map((set) => make("div", "paper slide", make("h3", "", "Vocabulary" + (es ? " / Vocabulario" : "")), ...set.map((w) => make("div", "slide-row", make("b", "", w.word, other(w, 0)), defs ? make("span", "", w.means, other(w, 1)) : null))))
+    : chunks(some, n).map((set) => { const p = make("div", "paper wall", ...set.map((w) => make("div", "card", make("b", "", w.word, other(w, 0)), defs && w.means ? make("p", "", w.means, other(w, 1)) : null))); p.dataset.n = n; return p; });
+  $("preview").replaceChildren(...(pages.length ? pages : [make("p", "paper-none", "Tick at least one word.")]));
+  const count = `${pages.length} ${slide ? "slide" : "page"}${pages.length === 1 ? "" : "s"}`;
+  $("actions").replaceChildren(make("span", "muted small", count), ...(slide ? [make("button", "", "Copy"), make("button", "strong", "Save")] : [make("button", "strong", "Print")]));
+}
+for (const id of ["kind", "size", "lang", "defs"]) $(id).addEventListener("change", drawPreview);
+const before = { vocab: () => drawRows(), translate: drawTranslations, print: () => { drawPicks(); drawPreview(); } };
+const openWindow = (id) => { if ($(id).open) return; before[id](); $(id).showModal(); if (id === "vocab") $("rows").querySelector(words.length ? "textarea" : ".word").focus(); };
+document.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => openWindow(b.dataset.open)));
+document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
+$("empty").addEventListener("click", () => { words = words.length ? [] : structuredClone(sample); off.clear(); drawCover(); });
+$("theme").addEventListener("click", () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === "dark" ? "light" : "dark"; });
+document.addEventListener("keydown", (e) => {
+  if (e.target.matches("textarea, select") || e.metaKey || e.ctrlKey || !(e.shiftKey && e.key === "V")) return;
+  e.preventDefault(); $("vocab").open ? $("vocab").close() : !document.querySelector("dialog[open]") && openWindow("vocab");
+});
+drawCover();
+</script>
+</body>
+</html>
