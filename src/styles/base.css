@@ -8490,8 +8490,8 @@ dialog.class-check::backdrop {
 dialog.translations-dialog {
   width: min(60rem, calc(100vw - 2 * var(--space-3)));
 }
-/* The explanation sits to the right of the buttons, or under them when the
-   window is too narrow. */
+/* How to translate is under the buttons; the note about Chrome is to their
+   right, or last when the window is too narrow. */
 .translation-top {
   display: flex;
   flex-wrap: wrap;
@@ -8504,13 +8504,15 @@ dialog.translations-dialog {
   align-items: center;
   gap: var(--space-2);
 }
-.translation-top > p {
-  flex: 1 1 20rem;
-  margin: 0;
+.translation-main {
+  flex: 1 1 28rem;
+}
+.translation-main > p {
+  margin: var(--space-3) 0 0;
 }
 .translation-chrome {
-  display: block;
-  margin-top: var(--space-1);
+  flex: 1 1 16rem;
+  margin: 0;
 }
 .translation-status {
   min-height: 1.5em;

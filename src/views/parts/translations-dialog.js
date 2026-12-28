@@ -37,6 +37,7 @@ export function openTranslations({ name, rows, languages, records = [] }) {
     const copy = h("button", { type: "button", onclick: copyEnglish }, "Copy the English");
     const paste = h("button", { type: "button", onclick: pasteButton }, "Paste translations");
     const help = h("p", { class: "muted small" });
+    const chromeNote = h("p", { class: "muted small translation-chrome" }, "Chrome on a computer translates most languages with one click, and works offline once it has downloaded the language.");
     const status = h("p", { class: "small translation-status", role: "status" });
     const list = h("ul", { class: "plain-list translation-rows" });
     const done = h("button", { type: "button", class: "button-strong", onclick: () => dialog.close() }, "Done");
@@ -91,14 +92,11 @@ export function openTranslations({ name, rows, languages, records = [] }) {
     function refreshAll() {
       refreshTop();
       // A language typed in by hand isn't one Chrome knows.
-      const chrome = !hasTranslator() && !code.startsWith("x-");
+      chromeNote.hidden = state !== "no" || hasTranslator() || code.startsWith("x-");
       fill(
         help,
         state === "no"
-          ? [
-              `This browser can’t translate ${nameOf(code)} by itself. Copy the English, paste it into any translator, then copy the result and paste it back here. Or type in the boxes.`,
-              chrome ? h("span", { class: "translation-chrome" }, "Chrome on a computer translates most languages with one click, and works offline once it has downloaded the language.") : null,
-            ]
+          ? `This browser can’t translate ${nameOf(code)} by itself. Copy the English, paste it into any translator, then copy the result and paste it back here. Or type in the boxes.`
           : "Translated on this computer; nothing is sent anywhere. Check the wording before students see it.",
       );
       parts.forEach((p) => p.refresh());
@@ -213,7 +211,12 @@ export function openTranslations({ name, rows, languages, records = [] }) {
       "dialog",
       { "aria-labelledby": "translations-title", class: "translations-dialog" },
       h("h2", { id: "translations-title" }, "Translations ", h("span", { class: "muted" }, name)),
-      h("div", { class: "translation-top" }, h("div", { class: "translation-tools" }, h("label", { for: picker.id }, "Language"), picker, all, copy, paste), help),
+      h(
+        "div",
+        { class: "translation-top" },
+        h("div", { class: "translation-main" }, h("div", { class: "translation-tools" }, h("label", { for: picker.id }, "Language"), picker, all, copy, paste), help),
+        chromeNote,
+      ),
       status,
       list,
       h("div", { class: "dialog-actions" }, done),
