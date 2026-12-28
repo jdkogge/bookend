@@ -8496,7 +8496,9 @@ dialog.translations-dialog {
   align-items: center;
   gap: var(--space-2);
 }
+/* About as wide as the buttons above it. */
 .translation-top + p {
+  max-width: 27.5rem;
   margin-top: var(--space-3);
 }
 .translation-chrome {
