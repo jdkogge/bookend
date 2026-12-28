@@ -424,7 +424,12 @@ test("Drag a section by its heading or a step to move it; a line shows where it 
   await expect(page.locator('.sec-head[data-sec="0"]')).toHaveClass(/sel/);
   // Grabbed by one of its steps, below the last step: Clean up goes last again, with its step.
   const last = page.locator(".step").last();
-  const box = await last.boundingBox();
+  // The page draws again once the move is saved, so measure until the step is there.
+  let box;
+  await expect(async () => {
+    box = await last.boundingBox();
+    expect(box).not.toBeNull();
+  }).toPass();
   await page.locator('.step[data-s="0"]').dragTo(last, { targetPosition: { x: 10, y: box.height - 2 } });
   await expect(titles).toHaveText(["Do now", "Clay", "Clean up"]);
   await expect(page.locator('.step[data-s="2"]')).toContainText("Tool managers");
