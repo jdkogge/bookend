@@ -8505,8 +8505,10 @@ dialog.translations-dialog {
   display: block;
   margin-top: var(--space-2);
 }
-.translation-status {
-  min-height: 1.5em;
+/* Only a small gap until it has something to say. */
+.translation-status:empty {
+  min-height: var(--space-3);
+  margin: 0;
 }
 .translation-row {
   display: grid;
