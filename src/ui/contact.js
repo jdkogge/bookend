@@ -28,8 +28,8 @@ function openContact() {
     "dialog",
     { "aria-labelledby": "contact-title" },
     h("h2", { id: "contact-title" }, "Contact"),
-    h("p", {}, "Found a bug, have a question, or have an idea? Write to ", address, "."),
-    h("p", {}, "For a bug, say what you were doing, what happened, and whether you use Chrome or Safari."),
+    h("p", {}, "Found a bug, have a question, or want to share an idea? Write to ", address, "!"),
+    h("p", {}, "When reporting a bug, say what you were doing, what happened, and whether you use Chrome or Safari."),
     h("p", {}, "Please leave out student names, grades, and work, in screenshots too. Don’t attach a backup file."),
     h(
       "div",
