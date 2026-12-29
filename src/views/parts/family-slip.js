@@ -11,6 +11,8 @@
 // - spare room becomes more writing lines, then larger type (fitFamily)
 //
 // Students' names print only if a class is chosen, and never in student view.
+// With a class chosen, each student's slip can be in their home language
+// (set on the Students tab): the same English, with that family's language.
 
 import { h, fill, autoGrow, keyCaps } from "../../ui/dom.js";
 import { keyFor } from "../../ui/keyboard.js";
@@ -173,6 +175,8 @@ async function printFamily(slips) {
 }
 
 // ── The window ──
+const HOME = "home"; // the Language menu's choice for each student's own
+
 // getTargets(): every success criterion, as they are now.
 // translate(rows): opens the Translations window; null without languages.
 export async function openFamilySlip({ unit, name, getTargets, translate, control }) {
@@ -196,6 +200,7 @@ export async function openFamilySlip({ unit, name, getTargets, translate, contro
   };
 
   let students = []; // the chosen class's, or none for blank names
+  let byHome = true; // each student's home language, when the class has any
   let at = 0;
   let language = null;
   let url = null;
@@ -228,9 +233,13 @@ export async function openFamilySlip({ unit, name, getTargets, translate, contro
     h("button", { type: "button", class: "small-button", "aria-label": "Next student", onclick: () => step(1) }, "▸"),
   );
   const names = () => (isStudentView() ? [] : students);
+  const isHome = () => language?.value() === HOME;
+  const codeFor = (student) => (isHome() ? student?.home ?? "" : language?.value() ?? "");
+  const languageName = (code) => languages.find((l) => l.code === code)?.name;
   const make = async (list) => {
-    const tr = await loadPrintLanguage(language?.value());
-    const slips = list.map((student) => familySlip({ unit, slip: slipNow(), targets: getTargets(), settings, tr, student, src: src() }));
+    const loaded = new Map();
+    for (const code of new Set(list.map(codeFor))) loaded.set(code, await loadPrintLanguage(code));
+    const slips = list.map((student) => familySlip({ unit, slip: slipNow(), targets: getTargets(), settings, tr: loaded.get(codeFor(student)), student, src: src() }));
     return { slips, fit: fitFamily(slips) };
   };
   let run = 0; // only the newest preview is shown
@@ -242,15 +251,23 @@ export async function openFamilySlip({ unit, name, getTargets, translate, contro
     const slip = slips[list.length ? at : 0];
     fill(paper, slip);
     stepper.hidden = !list.length;
-    who.textContent = list.length ? `${list[at].name} · ${at + 1} of ${list.length}` : "";
+    who.textContent = list.length ? [list[at].name, isHome() ? languageName(codeFor(list[at])) ?? "English" : null, `${at + 1} of ${list.length}`].filter(Boolean).join(" · ") : "";
     scale();
     // What prints in English only, and why.
-    const code = language?.value();
-    const gaps = code ? (await rowsNow()).filter((r) => !r.translations[code]?.text.trim() || isStale(r.translations[code], r.english)) : [];
+    const codes = [...new Set((list.length ? list : [null]).map(codeFor))].filter(Boolean);
+    const rows = codes.length ? await rowsNow() : [];
     if (mine !== run) return;
-    const other = languages.find((l) => l.code === code)?.name;
-    const labels = [...new Set(gaps.map((r) => (r.store === "words" ? "short lines" : r.label.toLowerCase())))];
-    gapNote.textContent = gaps.length ? `English only for now: ${labels.join(", ")}. The ${other} is missing, or older than the English. Translations… fixes this.` : "";
+    const gaps = codes
+      .map((code) => {
+        const missing = rows.filter((r) => !r.translations[code]?.text.trim() || isStale(r.translations[code], r.english));
+        return { name: languageName(code), labels: [...new Set(missing.map((r) => (r.store === "words" ? "short lines" : r.label.toLowerCase())))].join(", ") };
+      })
+      .filter((g) => g.labels);
+    gapNote.textContent = !gaps.length
+      ? ""
+      : isHome()
+        ? `English only for now. ${gaps.map((g) => `${g.name}: ${g.labels}.`).join(" ")} Translations… fixes this.`
+        : `English only for now: ${gaps[0].labels}. The ${gaps[0].name} is missing, or older than the English. Translations… fixes this.`;
     const sheets = Math.ceil(list.length / 2);
     status.textContent = !fit.ok
       ? "This is too much for half a page. Shorten the text or take out a line."
@@ -305,8 +322,10 @@ export async function openFamilySlip({ unit, name, getTargets, translate, contro
     const list = id ? sortStudents(await listStudents(id)) : [];
     if (classMenu.value !== id) return;
     const className = id ? classLabel(classes.find((c) => c.id === id)) : "";
-    students = list.map((s) => ({ name: s.name, className }));
+    // (A language taken out of Setup counts as not set.)
+    students = list.map((s) => ({ name: s.name, className, home: languages.some((l) => l.code === s.homeLanguage) ? s.homeLanguage : "" }));
     at = 0;
+    await drawLanguage();
     await drawSlip();
     if (id && !list.length) status.textContent = "That class has no students yet, so the names are blank.";
   });
@@ -316,12 +335,16 @@ export async function openFamilySlip({ unit, name, getTargets, translate, contro
     language = await languageField([], "family-language");
     if (!language) return fill(languageBox, null);
     const menu = language.element.querySelector("select");
+    if (names().some((s) => s.home)) {
+      menu.append(h("option", { value: HOME }, "Each student’s own"));
+      if (byHome) menu.value = HOME;
+    }
     const option = (value, text) => h("option", { value, selected: settings.first === value }, text);
     const first = h("select", { id: "family-first" });
     const firstRow = h("div", { class: "form-row" }, h("label", { for: first.id }, "Larger, on top"), first);
     const showFirst = () => {
       firstRow.hidden = !language.value();
-      fill(first, option("english", "English"), option("other", languages.find((l) => l.code === language.value())?.name ?? ""));
+      fill(first, option("english", "English"), option("other", isHome() ? "Home language" : languageName(language.value()) ?? ""));
     };
     first.addEventListener("change", async () => {
       settings.first = first.value;
@@ -330,7 +353,10 @@ export async function openFamilySlip({ unit, name, getTargets, translate, contro
     });
     menu.addEventListener("change", async () => {
       showFirst();
-      await rememberPrintLanguage(language.value());
+      // The home languages are the usual choice for a class with any, so
+      // only another choice is remembered.
+      if (menu.querySelector(`[value="${HOME}"]`)) byHome = isHome();
+      if (!isHome()) await rememberPrintLanguage(language.value());
       drawSlip();
     });
     showFirst();
@@ -403,7 +429,12 @@ export async function openFamilySlip({ unit, name, getTargets, translate, contro
 
   await drawLanguage();
   drawChoices();
-  document.addEventListener("studentviewchange", drawSlip);
+  // (Without names there are no home languages either.)
+  const viewChanged = async () => {
+    await drawLanguage();
+    drawSlip();
+  };
+  document.addEventListener("studentviewchange", viewChanged);
   return openWindow({
     id: "u-family",
     title: "Family slip",
@@ -411,7 +442,7 @@ export async function openFamilySlip({ unit, name, getTargets, translate, contro
     hint: "Saves as you type. An empty box leaves that part off. Paste or drop a picture anywhere here.",
     buttons: h("span", { class: "goals-dt-buttons" }, translateButton, printButton),
     body: [
-      h("div", { class: "vocab-choices" }, languageBox, h("div", { class: "form-row private" }, h("label", { for: classMenu.id }, "Names"), classMenu), stepper, textsBox, status, picker),
+      h("div", { class: "vocab-choices" }, h("div", { class: "form-row private" }, h("label", { for: classMenu.id }, "Names"), classMenu), stepper, languageBox, textsBox, status, picker),
       stage,
     ],
     keyId: "classwork-family",
@@ -438,13 +469,13 @@ export async function openFamilySlip({ unit, name, getTargets, translate, contro
       dialog.addEventListener("paste", (event) => take(event, event.clipboardData));
       dialog.addEventListener("dragover", (event) => [...(event.dataTransfer?.types ?? [])].some((t) => ["Files", "text/uri-list"].includes(t)) && event.preventDefault());
       dialog.addEventListener("drop", (event) => take(event, event.dataTransfer));
-      dialog.querySelector("select, textarea").focus();
+      [...dialog.querySelectorAll("select, textarea")].find((el) => el.getClientRects().length)?.focus();
       drawSlip();
     },
     beforeClose: async () => {
       run++;
       resized.disconnect();
-      document.removeEventListener("studentviewchange", drawSlip);
+      document.removeEventListener("studentviewchange", viewChanged);
       await steps;
       await autosave.flush();
       await settingsSave.flush();

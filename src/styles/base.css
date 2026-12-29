@@ -6056,6 +6056,14 @@ dialog.tour-box {
   top: 0;
 }
 
+/* A student's home language: its menu, and its name in the roster */
+.home-language[hidden] {
+  display: none;
+}
+.home-language-mark {
+  padding-left: var(--space-2);
+}
+
 /* Its window: what it says on the left, the slip on the right */
 dialog.folder-window.u-family-window {
   width: min(70rem, calc(100vw - 2 * var(--space-3)));

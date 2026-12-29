@@ -18,7 +18,7 @@ export function languagesSection() {
     "section",
     { class: "panel", id: "languages", "aria-labelledby": "languages-heading" },
     h("h2", { class: "label", id: "languages-heading" }, "Languages"),
-    h("p", { class: "small" }, "Optional: languages your students and families read. Once you add one, folders and classwork in Plans get a Translations button for their questions, objectives and targets."),
+    h("p", { class: "small" }, "Optional: languages your students and families read. Once you add one, folders and classwork in Plans get a Translations button for their questions, objectives and targets, and each student can have a home language on the Students tab, so family slips print in it."),
     h("p", { class: "muted small" }, "You can type translations, or copy the English to any translator and paste the result back. Chrome on a computer can also translate with one click, on the computer itself: the text isn’t sent anywhere, and it works offline once the language has downloaded."),
     list,
     h("div", { class: "form-row" }, h("label", { for: "language-add" }, "Add a language"), choose),
@@ -76,7 +76,7 @@ export function languagesSection() {
   // Nothing is lost (translations stay with their text), so no confirm box.
   async function remove(l) {
     await removeLanguage(l.code);
-    announce(`Removed ${l.name}. Its translations are kept, and show again if you add it back.`);
+    announce(`Removed ${l.name}. Its translations and students’ home languages are kept, and show again if you add it back.`);
   }
 
   whileConnected(section, "datachange", draw);

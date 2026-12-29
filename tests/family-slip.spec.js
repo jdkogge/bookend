@@ -179,3 +179,49 @@ test("a slip for each student in a class; no names in student view", async ({ pa
   await expect(preview(page)).not.toContainText("Ben");
   await expect(slip(page).getByLabel("Names")).toBeHidden();
 });
+
+test("each student’s slip in their home language", async ({ page }) => {
+  await openSlip(page, { languages: ["es", "pl"], students: ["Ana", "Ben", "Cara"], picture: true });
+  await closeWindow(page);
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classes.js");
+    const [klass] = await c.listClasses();
+    const list = await c.listStudents(klass.id);
+    const id = (name) => list.find((s) => s.name === name).id;
+    await c.saveHomeLanguage([id("Ana")], "es");
+    await c.saveHomeLanguage([id("Cara")], "pl");
+  });
+  await page.locator("#cover-family").click();
+  const language = slip(page).getByLabel("Language");
+  await expect(language).toHaveValue("");
+  await expect(language).not.toContainText("Each student");
+
+  await slip(page).getByLabel("Names").selectOption({ label: "5B" });
+  await expect(language).toHaveValue("home");
+  await expect(slip(page)).toContainText("Ana · Spanish · 1 of 3");
+  await expect(preview(page)).toContainText("Cómo nos movemos");
+  await expect(slip(page)).toContainText(/English only for now\. .*Polish: /);
+  await slip(page).getByLabel("Larger, on top").selectOption({ label: "Home language" });
+  await expect(preview(page).locator(".family-message").first()).toContainText("Cómo nos movemos");
+  await slip(page).getByRole("button", { name: "Next student" }).click();
+  await expect(slip(page)).toContainText("Ben · English · 2 of 3");
+  await expect(preview(page)).not.toContainText("Cómo nos movemos");
+
+  await catchPrint(page);
+  await slip(page).getByRole("button", { name: /^Print/ }).click();
+  await expect.poll(async () => (await printedText(page)).split("Cómo nos movemos").length - 1).toBe(1);
+
+  // One language for everyone is still a choice; without names, so is the last one.
+  await language.selectOption("es");
+  await expect(preview(page)).toContainText("Cómo nos movemos");
+  await language.selectOption("home");
+  await slip(page).getByLabel("Names").selectOption({ label: "Blank lines" });
+  await expect(language).toHaveValue("es");
+  await slip(page).getByLabel("Names").selectOption({ label: "5B" });
+  await expect(language).toHaveValue("home");
+  await page.evaluate(() => {
+    document.documentElement.dataset.studentView = "on";
+    document.dispatchEvent(new CustomEvent("studentviewchange"));
+  });
+  await expect(language).toHaveValue("es");
+});

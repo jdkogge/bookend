@@ -202,6 +202,21 @@ export function renameStudent(student, name) {
   return put("students", { ...student, name: cleanName(name) }, { label: "Rename student" });
 }
 
+// What a student's family reads: the code of a language in Setup → Languages,
+// kept as student.homeLanguage. "" (English, or not set) takes it off. For
+// several students at once it's one Undo step.
+export function saveHomeLanguage(ids, code) {
+  return write(["students"], async (tx) => {
+    const store = tx.objectStore("students");
+    for (const id of ids) {
+      const student = await store.get(id);
+      if (!student) continue;
+      const { homeLanguage: _old, ...rest } = student;
+      await store.put(code ? { ...rest, homeLanguage: code } : rest);
+    }
+  }, { label: "Change home language" });
+}
+
 export function removeStudent(studentId) {
   return removeStudents([studentId]);
 }

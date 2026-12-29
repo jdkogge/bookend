@@ -16,6 +16,8 @@ import { keyFor } from "../ui/keyboard.js";
 import { studentNotesPart, notesPart, aboutPart } from "./parts/student-notes.js";
 import { openNotesLogPrint } from "./parts/notes-log-print.js";
 import { studentSummary } from "./parts/student-summary.js";
+import { homeLanguagePart } from "./parts/home-language.js";
+import { listLanguages } from "../data/languages.js";
 import { listNoteTags } from "../data/note-tags.js";
 import { createJobsBox } from "./parts/class-jobs.js";
 import { listClassNotes, openCheckIns, notesFor } from "../data/student-notes.js";
@@ -204,6 +206,8 @@ function createView(showDetail, setPanels) {
   // Notes: the open check-ins mark roster tiles; the panel part is kept
   // while the same student stays selected (see parts/student-notes.js).
   let checkIns = new Set();
+  let languages = []; // Setup → Languages, for home languages
+  const languageName = (student) => languages.find((l) => l.code === student.homeLanguage)?.name;
   let detailBox = null; // { el, top, studentId }
   const jobsBox = createJobsBox();
 
@@ -433,6 +437,7 @@ function createView(showDetail, setPanels) {
               ondblclick: () => openPage(student.id),
             },
             h("span", { class: "student-name" }, student.name),
+            languageName(student) ? h("span", { class: "home-language-mark muted small private" }, languageName(student)) : null,
             checkIns.has(student.id) ? h("span", { class: "check-in-mark private", title: "Check in" }, h("span", { "aria-hidden": "true" }, "●"), h("span", { class: "visually-hidden" }, ", check in")) : null,
             (() => {
               const n = totals().studentTotal(student.id);
@@ -469,7 +474,7 @@ function createView(showDetail, setPanels) {
         "div",
         { class: "student-page" },
         h("div", { class: "student-page-main" }, top, notes.el),
-        h("aside", { class: "student-page-side", "aria-label": "About and grades" }, aboutPart(student, { rows: 4 }), side),
+        h("aside", { class: "student-page-side", "aria-label": "About and grades" }, homeLanguagePart([student]), aboutPart(student, { rows: 4 }), side),
       );
       pageView = { el, studentId: student.id, top, side, notes, summaries: 0 };
       fill(pageBox, el);
@@ -535,6 +540,15 @@ function createView(showDetail, setPanels) {
     return cantDo("Select a student first (click a name, or use ↑ ↓).");
   }
 
+  // The Home language menu, for the selected students (or the full page's).
+  function focusLanguage() {
+    if (!klass) return cantDo(NO_CLASS);
+    if (!sel.size) return cantDo("Select one or more students first (click a name, or use ↑ ↓).");
+    const menu = document.getElementById("home-language");
+    if (!menu || menu.closest("[hidden]")) return cantDo("No languages yet. Add the ones your families read in Setup → Languages.");
+    menu.focus();
+  }
+
   async function printLog() {
     const student = pageStudent() ?? single();
     if (!student) return cantDo("Select a student first (click a name, or use ↑ ↓).");
@@ -558,6 +572,7 @@ function createView(showDetail, setPanels) {
           {},
           h("h3", { class: "summary-title" }, `${sel.size} students selected`),
           h("p", { class: "muted small" }, "Shift-click selects a range; ⌘-click (Ctrl-click) adds or removes one."),
+          homeLanguagePart(students.filter((s) => sel.has(s.id)), { onSaved: focusSelected }),
           h(
             "div",
             { class: "button-row group-actions" },
@@ -587,7 +602,7 @@ function createView(showDetail, setPanels) {
       return;
     }
     const topBox = h("div", {}, top);
-    detailBox = { el: h("div", {}, topBox, h("div", { class: "private" }, studentNotesPart(student, { onOpenPage: () => openPage(student.id) }))), top: topBox, studentId: student.id };
+    detailBox = { el: h("div", {}, topBox, homeLanguagePart([student], { onSaved: focusSelected }), h("div", { class: "private" }, studentNotesPart(student, { onOpenPage: () => openPage(student.id) }))), top: topBox, studentId: student.id };
     showDetail(detailBox.el);
   }
 
@@ -682,6 +697,7 @@ function createView(showDetail, setPanels) {
     students = klass ? sortStudents(await listStudents(klass.id), getAppearance().nameOrder) : [];
     sel.prune();
     const [schedule, savedPeriod, savedPage] = await Promise.all([loadSchedule(), getSetting("heartPeriod"), getSetting("studentPage")]);
+    languages = await listLanguages();
     yearStart = schedule.settings?.yearStart ?? "";
     // The full page stays open across visits (read on the first load only,
     // so a save in progress can't close it), while that student is in the
@@ -725,6 +741,7 @@ function createView(showDetail, setPanels) {
     openPage: () => openPage(),
     closePage,
     newNote,
+    focusLanguage,
     printLog,
     // Move to the previous or next class in the left panel's order.
     async stepClass(direction) {
@@ -760,6 +777,7 @@ export const classesPage = {
         { ids: ["classes-remove-student"], text: "Remove (none selected: delete the class)" },
         { ids: ["classes-open-student", "classes-back"], text: "Full page / back" },
         { ids: ["classes-new-note"], text: "New note" },
+        { ids: ["classes-language"], text: "Home language" },
         { ids: ["classes-print-log"], text: "Print notes" },
       ],
     },
@@ -780,6 +798,7 @@ export const classesPage = {
     { id: "classes-jobs", key: "j", label: "Jobs…", description: "Change this week’s jobs", run: () => view?.editJobs() },
     { id: "classes-open-student", key: "Shift+Enter", label: "Full page", description: "Open the selected student full page", run: () => view?.openPage() },
     { id: "classes-new-note", key: "Shift+N", label: "+ New note", description: "Write a note on the selected student", run: () => view?.newNote() },
+    { id: "classes-language", key: "l", description: "Home language of the selected students", run: () => view?.focusLanguage(), toolbar: false },
     { id: "classes-print-log", key: "Shift+P", label: "Print log…", description: "Print the student’s notes as a dated log", run: () => view?.printLog() },
     { id: "classes-back", key: "Escape", label: "Back", description: "Back to the roster (or let go of the selected students)", run: () => view?.closePage() },
     { id: "classes-next-student", key: "ArrowDown", description: "Next student", run: () => view?.step(1), toolbar: false },

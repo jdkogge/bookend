@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { heading, addClassByHand as addClass, paste, undoKey } from "./helpers.js";
+import { heading, addClassByHand as addClass, paste, undoKey, openPage, openStudent, openStudentPage, seedClass } from "./helpers.js";
 
 const roster = (page) => page.locator(".roster");
 const studentPanel = (page) => page.getByRole("complementary", { name: "Student" });
@@ -161,4 +161,50 @@ test("Setup → Appearance can sort the roster by last name", async ({ page }) =
   await page.getByRole("region", { name: "Appearance" }).getByLabel("Sort students by").selectOption({ label: "Last name" });
   await page.goto("/#/classes");
   await expect(roster(page).getByRole("button")).toHaveText(["Sam Nguyen", "Ben Ortiz", "Nia Simmons"]);
+});
+
+test("home language: for one student or several, only with languages in Setup", async ({ page }) => {
+  await openPage(page, "classes");
+  const { classId } = await seedClass(page, { current: true });
+  await page.reload();
+  const roster = page.locator(".roster");
+  const menu = page.getByLabel(/^Home language/);
+  const codes = () => page.evaluate(async (id) => (await (await import("/src/data/classes.js")).listStudents(id)).sort((a, b) => a.name.localeCompare(b.name)).map((s) => s.homeLanguage ?? ""), classId);
+  await openStudent(page, "Ana");
+  await expect(menu).toBeHidden();
+  await page.keyboard.press("l");
+  await expect(page.locator(".toolbar-status")).toContainText("Setup → Languages");
+
+  await page.evaluate(async () => {
+    const l = await import("/src/data/languages.js");
+    await l.addLanguage({ code: "es" });
+    await l.addLanguage({ code: "pl" });
+  });
+  await expect(menu).toBeVisible();
+  await expect(menu).toHaveValue("");
+  await page.keyboard.press("l");
+  await expect(menu).toBeFocused();
+  await menu.selectOption({ label: "Polish" });
+  await expect(roster.getByRole("button", { name: /^Ana/ })).toContainText("Polish");
+  // Back in the roster, so ↓ goes on to the next student.
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("complementary", { name: "Student" })).toContainText("Ben");
+  await expect(menu).toHaveValue("");
+
+  // Several at once, as one Undo step.
+  await roster.getByRole("button", { name: /^Ana/ }).click();
+  await roster.getByRole("button", { name: /^Cara/ }).click({ modifiers: ["Shift"] });
+  await expect(menu).toHaveValue("mixed");
+  await menu.selectOption({ label: "Spanish" });
+  await expect.poll(codes).toEqual(["es", "es", "es"]);
+  await expect(menu).toHaveValue("es");
+  await page.keyboard.press(undoKey);
+  await expect.poll(codes).toEqual(["pl", "", ""]);
+
+  // On the full page too; taking a language out of Setup keeps what was set.
+  const main = await openStudentPage(page, "Ana");
+  await expect(main.getByLabel(/^Home language/)).toHaveValue("pl");
+  await page.evaluate(async () => (await import("/src/data/languages.js")).removeLanguage("pl"));
+  await expect(main.getByLabel(/^Home language/)).toHaveValue("");
+  expect(await codes()).toEqual(["pl", "", ""]);
 });
