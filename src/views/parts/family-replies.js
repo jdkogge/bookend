@@ -6,7 +6,7 @@
 // around the table; Enter goes to the next student's words.
 // All about single students, so it never opens in student view.
 
-import { h, fill, whileConnected } from "../../ui/dom.js";
+import { h, fill, nameBox, whileConnected } from "../../ui/dom.js";
 import { announce } from "../../ui/toolbar.js";
 import { getAppearance } from "../../ui/appearance.js";
 import { listClasses, listStudents, sortStudents, currentClass, classLabel } from "../../data/classes.js";
@@ -56,7 +56,7 @@ export async function openFamilyReplies({ unit, name, classId = null, control })
       announce(`Took off the reply from ${student.name}, and its note. Undo brings it back.`);
     });
     const ticks = new Map(boxes.map((text) => [text, check(text, (on) => save(student, { tick: { text, on } }))]));
-    const comment = h("input", { type: "text", class: "plain-box", autocomplete: "off", "aria-label": `${student.name}: what they wrote` });
+    const comment = nameBox({ class: "plain-box", "aria-label": `${student.name}: what they wrote` });
     comment.addEventListener("input", () => typed.set(student, comment));
     comment.addEventListener("change", flushTyped);
     const remind = check("check-in reminder", (on) => save(student, { remind: on }));
@@ -115,7 +115,7 @@ export async function openFamilyReplies({ unit, name, classId = null, control })
   // Moving around like a spreadsheet.
   tableBox.addEventListener("keydown", (event) => {
     const box = event.target;
-    const words = box.type === "text";
+    const words = box.type === "search"; // nameBox() is a search box
     const by = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[event.key] ?? (words && event.key === "Enter" && !event.isComposing ? [1, 0] : null);
     if (!by || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return;
     // In the words, ← → move between the letters until they run out.

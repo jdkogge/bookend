@@ -6,7 +6,7 @@ import { openPage, seedClass, undoKey, closeWindow } from "./helpers.js";
 const replies = (page) => page.getByRole("dialog", { name: /^Replies/ });
 const count = (page) => replies(page).locator(".folder-window-head");
 const check = (page, name) => replies(page).getByRole("checkbox", { name });
-const words = (page, who) => replies(page).getByRole("textbox", { name: `${who}: what they wrote` });
+const words = (page, who) => replies(page).getByRole("searchbox", { name: `${who}: what they wrote` });
 const notes = (page) =>
   page.evaluate(async () => {
     const db = await import("/src/data/db.js");

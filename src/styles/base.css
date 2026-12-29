@@ -6091,7 +6091,7 @@ dialog.folder-window.u-replies-window {
 .replies-table .replies-words {
   width: 38%;
 }
-.replies-table input[type="text"] {
+.replies-table .plain-box {
   width: 100%;
 }
 
