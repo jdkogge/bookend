@@ -5317,7 +5317,8 @@ select.flag-filter {
   float: right;
   margin: 0 0 var(--space-3) var(--space-3);
 }
-.about-donate a {
+.about-donate a,
+.button-link {
   display: inline-block;
   font-size: var(--font-size-small);
   color: var(--color-text);
@@ -5325,7 +5326,8 @@ select.flag-filter {
   border: var(--border-width) solid var(--color-border-strong);
   padding: var(--space-1) var(--space-2);
 }
-.about-donate a:hover {
+.about-donate a:hover,
+.button-link:hover {
   background: var(--color-hover);
 }
 

@@ -3,6 +3,7 @@
 // and description (which are open is remembered on this computer).
 
 import { donateButton } from "../ui/donate.js";
+import { contactButton } from "../ui/contact.js";
 import { h, keyCaps, whileConnected, fill } from "../ui/dom.js";
 import { words } from "../data/target-words.js";
 import { keyFor } from "../ui/keyboard.js";
@@ -561,6 +562,7 @@ export const settingsPage = {
         "div",
         {},
         donateButton(),
+        contactButton(),
         h(
           "div",
           { class: "settings-page" },

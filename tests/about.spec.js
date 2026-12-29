@@ -66,3 +66,25 @@ test("About ends with copyright and license; Licenses shows all three license te
   await expect(page.getByRole("region", { name: "pdf.js" })).toContainText("Apache License");
   await expect(page.getByRole("region", { name: "idb" })).toContainText("ISC License");
 });
+
+test("Contact, on About and Setup, gives the email address to write to or copy", async ({ page, browserName }) => {
+  if (browserName === "chromium") await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  for (const path of ["about", "settings"]) {
+    await page.goto(`/#/${path}`);
+    // A first visit to Setup may bring the welcome box; these pages are tested without it.
+    await page.evaluate(() => localStorage.setItem("welcomeSeen", "1"));
+    await page.reload();
+    await page.getByRole("button", { name: "Contact", exact: true }).click();
+    const contact = page.getByRole("dialog", { name: "Contact" });
+    await expect(contact).toContainText("hello@bookended.app");
+    await expect(contact).toContainText("leave out student names");
+    await expect(contact.getByRole("link", { name: "Write an email" })).toHaveAttribute("href", /^mailto:hello@bookended\.app\?/);
+    if (browserName === "chromium") {
+      await contact.getByRole("button", { name: "Copy the address" }).click();
+      await expect(contact.getByRole("button", { name: "Copied ✓" })).toBeVisible();
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("hello@bookended.app");
+    }
+    await contact.getByRole("button", { name: "Close" }).click();
+    await expect(contact).toHaveCount(0);
+  }
+});

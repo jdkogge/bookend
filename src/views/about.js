@@ -11,6 +11,7 @@ import { goTo } from "../ui/navigate.js";
 import { maybeWelcome } from "./welcome.js";
 import { COPYRIGHT } from "./licenses.js";
 import { donateButton } from "../ui/donate.js";
+import { contactButton } from "../ui/contact.js";
 
 // about.md laid out: the opening paragraphs across the top, then each
 // "## section" in its own box, alternating left and right (stacked on
@@ -44,6 +45,7 @@ export const aboutPage = {
       "div",
       { class: "about-page" },
       donateButton(),
+      contactButton(),
       aboutArticle(),
       h("p", { class: "about-open" }, h("button", { type: "button", class: "button-strong", onclick: openApp }, "Open Bookended")),
       creditLine(),
