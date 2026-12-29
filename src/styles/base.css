@@ -2580,6 +2580,7 @@ body.is-typing .toolbar-empty {
   margin: 0 var(--space-3) 0 0;
   white-space: nowrap;
 }
+.grade-progress .stat,
 .grade-progress .scan-progress {
   display: contents;
 }
@@ -2592,13 +2593,9 @@ body.is-typing .toolbar-empty {
   gap: var(--space-3) var(--space-4);
   margin-bottom: var(--space-3);
 }
-.roster-top .page-heading {
+.roster-top .page-heading,
+.roster-top .grade-progress {
   grid-column: 1 / -1;
-}
-.roster-info {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
 }
 .roster-top .flag-filter-row {
   justify-self: end;
@@ -2611,13 +2608,34 @@ body.is-typing .toolbar-empty {
   margin: var(--space-1) 0 0;
 }
 .roster-top .grade-progress,
-.grade-keys p {
+.grade-keys {
   margin: 0;
 }
+/* One line, wrapping between pairs: Done 4 of 7  Average 4.3 / 10 … */
+.roster-top .grade-progress {
+  display: flex;
+  flex-wrap: wrap;
+}
+.roster-top .grade-progress .stat {
+  display: flex;
+  gap: var(--space-2);
+}
+/* The toolbar shows these keys in Roster; in Pages it's hidden, so the
+   right panel shows them. */
+body[data-page="grades"][data-grades-view="roster"] .toolbar-key {
+  display: none;
+}
+.roster-top .grade-progress dd {
+  margin-right: var(--space-2);
+}
+/* Wraps between keys, never between a key and its word. */
 .grade-keys {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+}
+.grade-keys > span {
+  white-space: nowrap;
 }
 .grade-keys .keys {
   margin-right: 2px;
@@ -2793,17 +2811,6 @@ body.is-typing .toolbar-empty {
 }
 
 /* ── Scans: pages view ──────────────────── */
-.scan-tools {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-1);
-}
-
-.scan-tools p {
-  margin: 0;
-}
-
 .view-switch {
   display: flex;
   align-items: center;

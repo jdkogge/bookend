@@ -40,6 +40,11 @@ test("only graded, scheduled classwork is listed, newest first", async ({ page }
   await expect(list.nth(0)).toContainText("Pot critique");
   await expect(list.nth(1)).toContainText("Exit ticket: color");
   await expect(list.nth(0)).toContainText("0/3 done");
+  // The class shows only while the list mixes classes.
+  await expect(list.nth(0)).toContainText("3A");
+  await page.getByLabel("Show classwork for").selectOption({ label: "3A" });
+  await expect(list.nth(0)).toContainText("0/3 done");
+  await expect(list.nth(0)).not.toContainText("3A");
 });
 
 test("quick scale: number keys grade and move to the next student", async ({ page }) => {

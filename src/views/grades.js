@@ -23,8 +23,8 @@ import { createAutosave } from "../ui/autosave.js";
 import { getAll, getSetting, setSetting, newId, write } from "../data/db.js";
 import { beforeUndo } from "../data/undo.js";
 import { classLabel } from "../data/classes.js";
-import { itemName, unitName, typeLabel } from "../data/classwork.js";
-import { sortLevels, slotLevels, describeScoring, levelWord } from "../data/rubrics.js";
+import { itemName } from "../data/classwork.js";
+import { sortLevels, slotLevels, levelWord } from "../data/rubrics.js";
 import { questionLine, answerLine } from "../data/questions.js";
 import { formatWithWeekday, todayIso } from "../data/dates.js";
 import { listTasks, listAllSubmissions, itemScoring, scoreSlots, summarize, saveSubmission, saveSubmissions } from "../data/scores.js";
@@ -113,7 +113,7 @@ function createView(showDetail) {
   });
   // Done / missing / average... as label-value pairs in two columns.
   const progressLine = h("dl", { class: "grade-progress small", "aria-label": "Progress" });
-  const stat = (label, value) => [h("dt", {}, label), h("dd", { class: "num" }, value)];
+  const stat = (label, value) => h("div", { class: "stat" }, h("dt", {}, label), h("dd", { class: "num" }, value));
   // "Mark missing…" sits with the tools, not in the progress grid.
   const markMissingSlot = h("span", { class: "mark-missing-slot" });
   // Messages ("Name this page first") while the toolbar is hidden. Screen
@@ -224,7 +224,8 @@ function createView(showDetail) {
             onclick: () => openTask(t),
           },
           h("span", {}, itemName(t.item)),
-          h("span", { class: "list-detail muted small" }, `${classLabel(classOf(t.classId))} · ${when} · `, h("span", { class: "num" }, `${done}/${of}`), " done"),
+          // The class only when the list mixes classes.
+          h("span", { class: "list-detail muted small" }, classFilter ? "" : `${classLabel(classOf(t.classId))} · `, `${when} · `, h("span", { class: "num" }, `${done}/${of}`), " done"),
         ),
       );
     };
@@ -235,7 +236,6 @@ function createView(showDetail) {
       !list.length
         ? h("p", { class: "muted small" }, "Nothing to grade yet. Graded classwork shows up here once it’s scheduled for a class (Plans → Schedule…).")
         : [
-            h("h3", { class: "label" }, "Ready to grade"),
             ready.length ? h("ul", { class: "plain-list task-list", "aria-label": "Ready to grade" }, ready.map(taskButton)) : h("p", { class: "muted small" }, "Nothing yet."),
             coming.length ? [h("h3", { class: "label" }, "Coming up"), h("ul", { class: "plain-list task-list", "aria-label": "Coming up" }, coming.map(taskButton))] : null,
           ],
@@ -339,9 +339,8 @@ function createView(showDetail) {
         h(
           "p",
           { class: "muted small" },
-          [classLabel(klass), task.unit ? unitName(task.unit) : "No folder", typeLabel(task.item.type), task.date ? `Due ${formatWithWeekday(task.date)}` : "Not scheduled"].join(" · "),
+          [classLabel(klass), task.date ? `due ${formatWithWeekday(task.date)}` : "not scheduled"].join(" · "),
         ),
-        h("p", { class: "muted small" }, describeScoring(scoring)),
       ),
     );
 
@@ -355,7 +354,7 @@ function createView(showDetail) {
     );
     renderMarkMissing();
 
-    head.append(scanTools());
+    if (scan?.pages.length) head.append(viewSwitch());
     const filterControl = flagFilterControl();
 
     if (!students.length) {
@@ -464,47 +463,35 @@ function createView(showDetail) {
     );
     const shownCount = students.filter((st) => isShown(st.id)).length;
 
-    // Two short lines: moving and scoring, then the student's status and note.
+    // Only the keys with no button on the page: the toolbar shows Missing,
+    // Absent, Note and Add scans, and the right panel shows the flags.
+    const pair = (keys, text) => h("span", {}, keys, " ", text);
+    const range = levels().length ? `${levels()[levels().length - 1].value}–${levels()[0].value}` : "0–9";
     const hint = h(
-      "div",
+      "p",
       { class: "muted small grade-keys" },
-      h(
-        "p",
-        {},
-        keyCaps("ArrowUp"), keyCaps("ArrowDown"), " student",
-        quick ? null : [" · ", keyCaps("ArrowLeft"), keyCaps("ArrowRight"), byQuestion() ? " question" : " criterion"],
-        " · ", levelHint(),
-      ),
-      h(
-        "p",
-        {},
-        keyCaps(keyFor("grades-missing")), " missing · ", keyCaps(keyFor("grades-absent")), " absent · ", keyCaps(keyFor("grades-note")), " note",
-      ),
+      pair([keyCaps("ArrowUp"), keyCaps("ArrowDown")], "student"),
+      quick ? null : pair([keyCaps("ArrowLeft"), keyCaps("ArrowRight")], byQuestion() ? "question" : "criterion"),
+      pair(h("kbd", {}, range), byQuestion() ? "points" : "level"),
+      pair(keyCaps(keyFor("grades-full")), byQuestion() ? "full" : "top"),
+      pair(keyCaps(keyFor("grades-clear")), "clear"),
     );
 
     fill(
       main,
-      // Title on top; under it progress and keys on the left, the flag
-      // filter on the right, both sitting on the same bottom line.
+      // Title, then progress, then the keys with the flag filter at their right.
       h(
         "div",
         { class: "roster-top" },
         head,
-        h("div", { class: "roster-info" }, progressLine, hint),
+        progressLine,
+        hint,
         h("div", { class: "flag-filter-row" }, filterControl, filterControl && flagFilter ? h("span", { class: "muted small" }, `Showing ${shownCount} of ${students.length}`) : null),
       ),
       shownCount ? h("div", { class: "grade-grid-wrap" }, table) : h("p", { class: "muted" }, "No students match. Choose “Filter by flag…” to see the whole class."),
     );
     main.querySelector("tr.is-current")?.scrollIntoView({ block: "nearest" });
   }
-
-  const levelHint = () => [
-    h("kbd", {}, levels().length ? `${levels()[levels().length - 1].value}–${levels()[0].value}` : "0–9"), byQuestion() ? " points" : " level",
-    " · ", keyCaps(keyFor("grades-full")), byQuestion() ? " full points" : " top level",
-    " · ", keyCaps(keyFor("grades-clear")), " clear",
-    flags.length ? [" · ", keyCaps(keyFor("grades-flag")), " flag"] : null,
-    byQuestion() && pagesMode() ? [" · ", keyCaps(keyFor("grades-place-marker")), " place markers"] : null,
-  ];
 
   // Column headings: the criterion's first words, so the grid stays narrow.
   function shortName(name, i) {
@@ -616,7 +603,7 @@ function createView(showDetail) {
       h(
         "button",
         { type: "button", class: "small-button", "aria-pressed": String(sum.status === status), onclick: () => toggleStatus(status) },
-        STATUS_WORDS[status], " ", keyCaps(keyFor(keyId)),
+        STATUS_WORDS[status], h("span", { class: "toolbar-key" }, " ", keyCaps(keyFor(keyId))),
       );
 
     fill(
@@ -700,7 +687,7 @@ function createView(showDetail) {
       fill(
         detail,
         detailTop,
-        h("div", { class: "form-row grade-note" }, h("label", { for: "grade-note" }, "Note ", h("span", { class: "muted small" }, "(this work only) "), keyCaps(keyFor("grades-note"))), noteBox, noteAutosave.status),
+        h("div", { class: "form-row grade-note" }, h("label", { for: "grade-note" }, "Note ", h("span", { class: "muted small" }, "(this work only)"), h("span", { class: "toolbar-key" }, " ", keyCaps(keyFor("grades-note")))), noteBox, noteAutosave.status),
       );
     }
     showDetail(detail);
@@ -1234,7 +1221,7 @@ function createView(showDetail) {
       { class: "scan-progress" },
       unnamed ? stat("Not named", `${unnamed} ${unnamed === 1 ? "page" : "pages"}`) : null,
       // Mark missing… sits right after the count it acts on.
-      without.length ? [h("dt", {}, "No work yet"), h("dd", { class: "num" }, String(without.length), " ", markMissingSlot)] : null,
+      without.length ? h("div", { class: "stat" }, h("dt", {}, "No work yet"), h("dd", { class: "num" }, String(without.length), " ", markMissingSlot)) : null,
     );
   }
 
@@ -1266,7 +1253,7 @@ function createView(showDetail) {
     changed();
   }
 
-  // Buttons next to the title: add scans, switch view, remove scans.
+  // Pages | Roster, at the right of the title in both views.
   const viewSwitch = () =>
     h(
       "div",
@@ -1309,18 +1296,6 @@ function createView(showDetail) {
       ),
       pagesView.keysBrief,
     );
-
-  // Next to the title in Roster.
-  function scanTools() {
-    const has = Boolean(scan?.pages.length);
-    return h(
-      "div",
-      { class: "scan-tools" },
-      has ? viewSwitch() : null,
-      h("button", { type: "button", class: "small-button", onclick: () => addScans() }, has ? "Add more scans… " : "Add scans… ", keyCaps(keyFor("grades-add-scans"))),
-      has ? h("p", { class: "muted small" }, scanSummary()) : null,
-    );
-  }
 
   function setMode(next) {
     if (!scan?.pages.length) {
@@ -1681,7 +1656,7 @@ export const gradesPage = {
     { id: "grades-flag", key: "f", label: "Flag", description: "Flag the student: F, then the flag’s number", run: () => view?.armFlag(), toolbar: false },
     { id: "grades-note", key: "n", label: "Note", description: "Write a note about this student’s work", run: () => view?.focusNote() },
     { id: "grades-add-scans", key: "u", label: "Add scans…", description: "Add scans (PDFs or photos) for this classwork", run: () => view?.addScans() },
-    { id: "grades-view", key: "v", label: "Pages / Roster", description: "Switch between pages and the roster", run: () => view?.toggleView() },
+    { id: "grades-view", key: "v", label: "Pages / Roster", description: "Switch between pages and the roster", run: () => view?.toggleView(), toolbar: false },
     { id: "grades-down", key: "ArrowDown", description: "Roster: next student · Pages: next criterion", run: () => view?.arrow("down"), toolbar: false },
     { id: "grades-up", key: "ArrowUp", description: "Roster: previous student · Pages: previous criterion", run: () => view?.arrow("up"), toolbar: false },
     { id: "grades-right", key: "ArrowRight", description: "Roster: next criterion · Pages: next page", run: () => view?.arrow("right"), toolbar: false },
