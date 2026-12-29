@@ -1,12 +1,12 @@
-// A folder's Family slip window: half a page to send home. Choices on the
-// left, the slip itself on the right, as it prints.
+// A folder's Family slip window: half a page to send home. What it says is
+// in a few plain text boxes on the left (an empty one leaves that part
+// off); the slip itself is on the right, as it prints.
 //
-// The slip looks like the other half-page slips (slips.js): the name row,
-// a small heading, then the text. The family keeps the left side; the right
-// side is cut off and sent back, and starts the same way. Rules that keep
-// it looking like one thing:
-// - every section is a small heading and its text
-// - a sentence's translation goes under it; a short label's goes beside it
+// The family keeps the left side; the right side is cut off and sent back.
+// What keeps it calm to read:
+// - no headings: the title, the message, then lines to write on
+// - with two languages, each is a block of its own, not mixed line by line.
+//   The teacher picks which is on top and larger
 // - writing lines run the whole width, the same distance apart
 // - spare room becomes more writing lines, then larger type (fitFamily)
 //
@@ -23,63 +23,73 @@ import { listLanguages } from "../../data/languages.js";
 import { readImage } from "../../data/questions.js";
 import { saveUnit } from "../../data/classwork.js";
 import { familyRows } from "../../data/translations.js";
-import { PARTS, partsIn, newFamilySlip, familySlipSettings, saveFamilySlipSettings } from "../../data/family-slip.js";
-import { languageField, loadPrintLanguage, rememberPrintLanguage, below, beside } from "./print-language.js";
+import { linesOf, newFamilySlip, savedFamilySlip, familySlipSettings, saveFamilySlipSettings } from "../../data/family-slip.js";
+import { languageField, loadPrintLanguage, rememberPrintLanguage } from "./print-language.js";
 import { openWindow } from "./folder-windows.js";
 
 // ── The slip on paper ──
 const line = () => h("div", { class: "family-line", "aria-hidden": "true" });
-const heading = (tr, text) => h("p", { class: "slip-type" }, beside(tr, text));
-const section = (tr, title, ...content) => h("div", { class: "family-section" }, heading(tr, title), content);
-const blank = (tr, label, value) => h("span", { class: "slip-blank" }, h("span", { class: "slip-blank-label" }, beside(tr, label)), h("span", { class: "slip-blank-line" }, value ?? ""));
 
 // student: { name, className }, or null for blank lines.
 function familySlip({ unit, slip, settings, tr, student, src }) {
-  const { parts } = settings;
-  const on = (group) => partsIn(group).filter((p) => parts[p.id]);
-  const writes = on("The student writes");
-  const ticks = on("The family sends back").filter((p) => p.id !== "comment");
-  const reply = ticks.length || parts.comment;
-  const making = parts.making && slip.making.trim();
-  const ask = parts.ask && slip.ask.trim();
-  const contact = parts.contact && settings.contact.trim();
-  const picture = parts.image && slip.image;
+  // Both languages of a text, the chosen one first: [{ text, lang }].
+  const both = (english, other) => {
+    const list = [{ text: english, lang: "en" }];
+    if (other) list[settings.first === "other" ? "unshift" : "push"]({ text: other, lang: tr.code.startsWith("x-") ? null : tr.code });
+    return list;
+  };
+  const words = (english) => both(english, tr.word(english));
+  const second = (t) => t && h("span", { class: "family-second", lang: t.lang, dir: "auto" }, t.text);
+  const first = (t) => h("span", { lang: t.lang, dir: "auto" }, t.text);
+  const beside = (english) => {
+    const [a, b] = words(english);
+    return [first(a), b ? [" ", second(b)] : null];
+  };
+  const blank = (label, value) => h("p", { class: "family-blank" }, h("span", {}, beside(label)), h("span", { class: "family-blank-line" }, value ?? ""));
+
+  // The title and message, a block for each language.
+  const title = unit.title?.trim() ?? "";
+  const making = slip.making.trim();
+  const titles = both(title, tr.of(unit, "title"));
+  const messages = making ? both(making, tr.of(slip, "making")) : [];
+  const langs = [...new Set([...titles, ...messages].map((t) => t.lang))];
+  // Without a translated title, the message can still have both.
+  langs.sort((a, b) => (settings.first === "other" ? (a === "en") - (b === "en") : (b === "en") - (a === "en")));
+  const blocks = langs.map((lang, i) =>
+    h(
+      "div",
+      { class: `family-message${i ? " family-second" : ""}`, lang, dir: "auto" },
+      [["family-title", titles], ["family-text", messages]].map(([cls, list]) => {
+        const text = list.find((t) => t.lang === lang)?.text;
+        return text ? h("p", { class: cls, dir: "auto" }, text) : null;
+      }),
+    ),
+  );
+
+  const prompts = slip.work === "lines" ? linesOf(settings.prompts) : [];
+  const replies = slip.reply ? linesOf(settings.replies) : [];
+  const contact = settings.contact.trim();
+  const { image } = slip;
   return h(
     "div",
-    { class: `family-slip${reply ? " has-reply" : ""}` },
+    { class: `family-slip${replies.length ? " has-reply" : ""}` },
     h(
       "div",
       { class: "family-side" },
-      h("div", { class: "slip-blanks" }, blank(tr, "Name", student?.name), blank(tr, "Class", student?.className)),
-      h(
-        "div",
-        { class: "family-top" },
-        h(
-          "div",
-          {},
-          heading(tr, "For your family"),
-          h("p", { class: "slip-question" }, unit.title?.trim() || "", below(tr, tr.of(unit, "title"))),
-          making ? h("p", { class: "family-text" }, making, below(tr, tr.of(slip, "making"))) : null,
-        ),
-        picture ? h("img", { src, alt: "" }) : null,
-      ),
-      ask ? section(tr, "Ask your child", h("p", { class: "family-text" }, ask, below(tr, tr.of(slip, "ask")))) : null,
-      writes.length
-        ? h("div", { class: "family-section family-writes", style: `--parts: ${writes.length}` }, heading(tr, "From your child"), writes.map((p) => h("div", { class: "family-prompt" }, h("p", { class: "family-line" }, beside(tr, p.text)), line(), line(), line())))
-        : null,
-      parts.note ? h("div", { class: "family-section family-writes", style: "--parts: 1" }, heading(tr, "Teacher’s note"), h("div", { class: "family-prompt is-note" }, line(), line())) : null,
-      contact ? h("div", { class: "family-contact" }, heading(tr, "Contact"), h("p", {}, contact)) : null,
+      h("div", { class: "family-blanks" }, blank("Name", student?.name), blank("Class", student?.className)),
+      h("div", { class: "family-top" }, h("div", { class: "family-messages" }, blocks), image ? h("img", { src, alt: "", width: image.width, height: image.height }) : null),
+      prompts.length ? h("div", { class: "family-writes" }, prompts.map((p) => h("div", { class: "family-prompt" }, h("p", { class: "family-line" }, h("span", {}, beside(p))), line(), line(), line()))) : null,
+      slip.work === "draw" ? h("div", { class: "family-draw" }, beside("My drawing")) : null,
+      contact ? h("p", { class: "family-contact" }, beside("Contact"), "  ", contact) : null,
     ),
-    reply
+    replies.length
       ? h(
           "div",
           { class: "family-side family-reply" },
-          h("div", { class: "slip-blanks" }, blank(tr, "Name", student && `${student.name} · ${student.className}`)),
-          student ? null : h("div", { class: "slip-blanks" }, blank(tr, "Class")),
-          section(tr, "Family reply", h("p", { class: "family-text" }, "Cut here and send back.", below(tr, tr.word("Cut here and send back.")))),
-          ticks.length ? h("ul", { class: "family-ticks" }, ticks.map((p) => h("li", {}, h("span", { class: "family-box", "aria-hidden": "true" }), h("span", {}, p.text, below(tr, tr.word(p.text)))))) : null,
-          parts.comment ? h("p", { class: "family-text" }, "Comments, in any language", below(tr, tr.word("Comments, in any language"))) : null,
-          parts.comment ? h("div", { class: "family-comment", "aria-hidden": "true" }, Array.from({ length: 12 }, line)) : null,
+          h("div", {}, blank("Name", student?.name), blank("Class", student?.className)),
+          h("p", {}, words("Cut here and send back.").map((t, i) => h("span", { class: `family-under${i ? " family-second" : ""}`, lang: t.lang, dir: "auto" }, t.text))),
+          h("ul", { class: "family-ticks" }, replies.map((r) => h("li", {}, h("span", { class: "family-box", "aria-hidden": "true" }), h("span", {}, words(r).map((t, i) => h("span", { class: `family-under${i ? " family-second" : ""}`, lang: t.lang, dir: "auto" }, t.text)))))),
+          h("div", { class: "family-comment" }, h("p", { class: "family-line" }, h("span", {}, beside("Comments"))), Array.from({ length: 12 }, line)),
         )
       : null,
   );
@@ -138,16 +148,26 @@ async function printFamily(slips) {
 }
 
 // ── The window ──
-// translate(slip): opens the Translations window; null without languages.
-export async function openFamilySlip({ unit, name, targets, translate, control }) {
+// translate(rows): opens the Translations window; null without languages.
+export async function openFamilySlip({ unit, name, translate, control }) {
   const { autosave } = control;
   const settings = await familySlipSettings();
   const classes = await listClasses();
   const languages = await listLanguages();
   // Not part of the folder until something is written.
-  let draft = newFamilySlip(unit, targets);
-  const slipNow = () => unit.familySlips?.[0] ?? draft;
+  let draft = newFamilySlip(unit);
+  const slipNow = () => savedFamilySlip(unit) ?? draft;
   const keep = () => (unit.familySlips ??= [draft]);
+  // The settings save when leaving a box, each its own Undo step.
+  let unsaved = false;
+  const settingsSave = {
+    changed: () => (unsaved = true),
+    flush: async () => {
+      if (!unsaved) return;
+      unsaved = false;
+      await saveFamilySlipSettings(settings);
+    },
+  };
 
   let students = []; // the chosen class's, or none for blank names
   let at = 0;
@@ -199,9 +219,9 @@ export async function openFamilySlip({ unit, name, targets, translate, control }
     scale();
     const sheets = Math.ceil(list.length / 2);
     status.textContent = !fit.ok
-      ? "This is too much for half a page. Untick something or shorten the text."
+      ? "This is too much for half a page. Shorten the text or take out a line."
       : fit.small
-        ? "The type is getting small. Untick something or shorten the text."
+        ? "The type is getting small. Shorten the text or take out a line."
         : list.length
           ? `${list.length} ${list.length === 1 ? "slip" : "slips"} on ${sheets} ${sheets === 1 ? "sheet" : "sheets"}.`
           : "Two slips on a sheet. Choose how many copies in the print box.";
@@ -225,10 +245,6 @@ export async function openFamilySlip({ unit, name, targets, translate, control }
       await autosave.flush();
       keep();
       slipNow().image = image;
-      if (image && !settings.parts.image) {
-        settings.parts.image = true;
-        await saveFamilySlipSettings(settings);
-      }
       await saveUnit({ ...unit }, { label });
       drawChoices();
     }));
@@ -260,69 +276,90 @@ export async function openFamilySlip({ unit, name, targets, translate, control }
     await drawSlip();
     if (id && !list.length) status.textContent = "That class has no students yet, so the names are blank.";
   });
-  const languageBox = h("div", {});
+  const languageBox = h("div", { class: "family-language" });
+  const rowsNow = () => familyRows(unit, slipNow(), settings, languages);
   async function drawLanguage() {
-    language = await languageField(await familyRows(unit, slipNow(), languages), "family-language");
-    fill(languageBox, language?.element);
-    language?.element.querySelector("select").addEventListener("change", async () => {
+    language = await languageField(await rowsNow(), "family-language");
+    if (!language) return fill(languageBox, null);
+    const menu = language.element.querySelector("select");
+    const option = (value, text) => h("option", { value, selected: settings.first === value }, text);
+    const first = h("select", { id: "family-first" });
+    const firstRow = h("div", { class: "form-row" }, h("label", { for: first.id }, "Larger, on top"), first);
+    const showFirst = () => {
+      firstRow.hidden = !language.value();
+      fill(first, option("english", "English"), option("other", languages.find((l) => l.code === language.value())?.name ?? ""));
+    };
+    first.addEventListener("change", async () => {
+      settings.first = first.value;
+      drawSlip();
+      await saveFamilySlipSettings(settings);
+    });
+    menu.addEventListener("change", async () => {
+      showFirst();
       await rememberPrintLanguage(language.value());
       drawSlip();
     });
+    showFirst();
+    fill(languageBox, language.element, firstRow);
   }
 
-  const textBox = (id, holder, placeholder, save) => bindText(autoGrow(h("textarea", { id: `family-${id}`, rows: 1, placeholder, "aria-label": PARTS.find((p) => p.id === id).label })), holder, id, { onEdit: drawSlip, autosave: save });
-  // How to reach the teacher is a setting: saved on leaving the box.
-  const contactSave = { changed() {}, flush: () => saveFamilySlipSettings(settings) };
-  const partsBox = h("div", { class: "family-parts" });
+  // The student's part and the part to send back: this folder's own choice.
+  const choose = (field, value) =>
+    (steps = steps.then(async () => {
+      await autosave.flush();
+      keep();
+      slipNow()[field] = value;
+      drawChoices();
+      document.getElementById(`family-${field}`)?.focus();
+      await saveUnit({ ...unit }, { label: "Change family slip" });
+    }));
+  const choice = (label, field, options) => {
+    const menu = h("select", { id: `family-${field}` }, options.map(([value, text]) => h("option", { value: String(value), selected: slipNow()[field] === value }, text)));
+    menu.addEventListener("change", () => choose(field, options.find(([value]) => String(value) === menu.value)[0]));
+    return h("div", { class: "form-row" }, h("label", { for: menu.id }, label), menu);
+  };
+
+  const textBox = (label, holder, field, placeholder, save) => {
+    const id = `family-${field}`;
+    const box = bindText(autoGrow(h("textarea", { id, rows: 1, placeholder })), holder, field, { onEdit: drawSlip, autosave: save });
+    return h("div", { class: "form-row" }, h("label", { for: id }, label), box);
+  };
+  const textsBox = h("div", { class: "family-texts" });
   function drawChoices() {
     const slip = slipNow();
     const written = { changed: () => (keep(), autosave.changed()), flush: () => autosave.flush() };
-    const extra = {
-      making: () => textBox("making", slip, "What students are making and learning", written),
-      ask: () => textBox("ask", slip, "A question to ask at home", written),
-      contact: () => textBox("contact", settings, "Your email or school app", contactSave),
-      image: () =>
-        h(
-          "span",
-          { class: "family-image" },
-          h("button", { type: "button", class: "small-button", onclick: () => picker.click() }, slip.image ? "Replace…" : "+ Image"),
-          slip.image ? h("button", { type: "button", class: "small-button", onclick: () => changeImage("Delete image", null) }, "Delete") : null,
-        ),
-    };
     fill(
-      partsBox,
-      [...new Set(PARTS.map((p) => p.group))].map((group) =>
-        h(
-          "fieldset",
-          {},
-          h("legend", { class: "label" }, group),
-          partsIn(group).map((p) => {
-            const tick = h("input", { type: "checkbox", checked: settings.parts[p.id] });
-            tick.addEventListener("change", async () => {
-              settings.parts[p.id] = tick.checked;
-              drawSlip();
-              await saveFamilySlipSettings(settings);
-            });
-            return h("div", {}, h("label", {}, tick, " ", p.label), extra[p.id]?.());
-          }),
-        ),
+      textsBox,
+      textBox("Message", slip, "making", "What students are making, in a sentence or two", written),
+      h(
+        "div",
+        { class: "family-image" },
+        h("button", { type: "button", class: "small-button", onclick: () => picker.click() }, slip.image ? "Replace picture…" : "+ Picture"),
+        slip.image ? h("button", { type: "button", class: "small-button", "aria-label": "Delete picture", onclick: () => changeImage("Delete image", null) }, "×") : null,
       ),
+      choice("Student’s part", "work", [["lines", "Lines to write on"], ["draw", "Space to draw"], ["none", "None"]]),
+      slip.work === "lines" ? textBox("Starts of their lines, one per line", settings, "prompts", "Nothing: no lines to write on", settingsSave) : null,
+      choice("Part to send back", "reply", [[true, "Yes"], [false, "No"]]),
+      slip.reply ? textBox("Boxes to tick, one per line", settings, "replies", "Nothing: no part to cut off", settingsSave) : null,
+      textBox("How to reach you", settings, "contact", "Your email or school app", settingsSave),
     );
     drawSlip();
   }
 
   const print = async () => {
     await control.flush();
+    await settingsSave.flush();
     const list = names();
     const { slips, fit } = await make(list.length ? list : [null, null]);
-    if (!fit.ok) return cantDo("This is too much for half a page. Untick something or shorten the text.");
+    if (!fit.ok) return cantDo("This is too much for half a page. Shorten the text or take out a line.");
     await printFamily(slips);
   };
   const translateNow = async () => {
     keep(); // the translations are kept on the slip, so it has to be saved
     autosave.changed();
     await control.flush();
-    await translate(slipNow());
+    await settingsSave.flush();
+    await translate(await rowsNow());
     await drawLanguage();
     drawSlip();
   };
@@ -336,10 +373,10 @@ export async function openFamilySlip({ unit, name, targets, translate, control }
     id: "u-family",
     title: "Family slip",
     name,
-    hint: "Saves as you type. Paste or drop a picture anywhere here.",
+    hint: "Saves as you type. An empty box leaves that part off. Paste or drop a picture anywhere here.",
     buttons: h("span", { class: "goals-dt-buttons" }, translateButton, printButton),
     body: [
-      h("div", { class: "vocab-choices" }, languageBox, h("div", { class: "form-row private" }, h("label", { for: classMenu.id }, "Names"), classMenu), stepper, status, partsBox, picker),
+      h("div", { class: "vocab-choices" }, languageBox, h("div", { class: "form-row private" }, h("label", { for: classMenu.id }, "Names"), classMenu), stepper, textsBox, status, picker),
       stage,
     ],
     keyId: "classwork-family",
@@ -351,7 +388,7 @@ export async function openFamilySlip({ unit, name, targets, translate, control }
     control,
     // After Undo: the saved slip and settings, drawn again.
     reload: async () => {
-      draft = newFamilySlip(unit, targets);
+      draft = newFamilySlip(unit);
       Object.assign(settings, await familySlipSettings());
       await drawLanguage();
       drawChoices();
@@ -375,6 +412,7 @@ export async function openFamilySlip({ unit, name, targets, translate, control }
       document.removeEventListener("studentviewchange", drawSlip);
       await steps;
       await autosave.flush();
+      await settingsSave.flush();
       if (url) URL.revokeObjectURL(url);
     },
   });

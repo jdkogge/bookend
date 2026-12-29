@@ -13,7 +13,7 @@ import { write } from "./db.js";
 import { typeLabel } from "./classwork.js";
 import { words } from "./target-words.js";
 import { slipWords } from "./vocabulary.js";
-import { FAMILY_WORDS } from "./family-slip.js";
+import { familyWords } from "./family-slip.js";
 import { PRINT_WORDS, printWords, putPrintWords } from "./print-words.js";
 
 // Saved translation of one field: { text, from } or null.
@@ -106,13 +106,12 @@ export async function wordRows(languages, words = PRINT_WORDS) {
   }));
 }
 
-// A folder's family slip: its title, what's written for it, and the fixed
-// words on it.
-export async function familyRows(unit, slip, languages) {
+// A folder's family slip: its title and message, and the short texts on it.
+export async function familyRows(unit, slip, settings, languages) {
   const at = [["familySlips", slip.id]];
   return [
-    ...written([row("Title", "units", unit, "title"), row("What we’re making", "units", unit, "making", at, slip), row("Ask your child", "units", unit, "ask", at, slip)]),
-    ...(await wordRows(languages, FAMILY_WORDS)),
+    ...written([row("Title", "units", unit, "title"), row("Message", "units", unit, "making", at, slip)]),
+    ...(await wordRows(languages, familyWords(slip, settings))),
   ];
 }
 

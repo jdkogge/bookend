@@ -7,16 +7,16 @@ const slip = (page) => page.getByRole("dialog", { name: /^Family slip/ });
 const preview = (page) => slip(page).getByRole("region", { name: "Preview" });
 const saved = (page) => page.evaluate(async () => (await (await import("/src/data/db.js")).getAll("units"))[0].familySlips?.[0] ?? null);
 
-async function openSlip(page, { languages = [], students = null, picture = false } = {}) {
+async function openSlip(page, { languages = [], students = null, picture = false, grade = "5" } = {}) {
   await openPage(page, "classwork");
   if (students) await seedClass(page, { name: "5B", grade: "5", students });
   await page.evaluate(
-    async ({ languages, picture }) => {
+    async ({ languages, picture, grade }) => {
       const w = await import("/src/data/classwork.js");
       const l = await import("/src/data/languages.js");
       const { setSetting } = await import("/src/data/db.js");
       for (const code of languages) await l.addLanguage({ code });
-      const unit = await w.createUnit({ title: "Getting around", grade: "5" });
+      const unit = await w.createUnit({ title: "Getting around", grade });
       const canvas = Object.assign(document.createElement("canvas"), { width: 400, height: 300 });
       canvas.getContext("2d").fillRect(0, 0, 400, 300);
       const bytes = await (await new Promise((r) => canvas.toBlob(r))).arrayBuffer();
@@ -25,11 +25,11 @@ async function openSlip(page, { languages = [], students = null, picture = false
         await w.saveUnit({
           ...unit,
           translations: { es: { title: es("Cómo nos movemos", "Getting around") } },
-          familySlips: [{ id: "f", making: "We are drawing a map of our neighborhood.", ask: "Which way do you walk to school?", image: { id: "i", bytes, type: "image/png", width: 400, height: 300 }, translations: { es: { making: es("Estamos dibujando un mapa de nuestro barrio.", "We are drawing a map of our neighborhood."), ask: es("¿Por dónde caminas a la escuela?", "Which way do you walk to school?") } } }],
+          familySlips: [{ id: "f", making: "We are drawing a map of our neighborhood.", image: { id: "i", bytes, type: "image/png", width: 400, height: 300 }, translations: { es: { making: es("Estamos dibujando un mapa de nuestro barrio.", "We are drawing a map of our neighborhood.") } } }],
         });
       await setSetting("classworkSelection", { unitId: unit.id, level: "cover" });
     },
-    { languages, picture },
+    { languages, picture, grade },
   );
   await page.reload();
   await expect(page.locator("#u-title")).toHaveValue("Getting around");
@@ -37,53 +37,81 @@ async function openSlip(page, { languages = [], students = null, picture = false
   await expect(slip(page)).toBeVisible();
 }
 
-test("write it, choose its parts, undo; opening it alone saves nothing", async ({ page }) => {
+const box = (page, name) => slip(page).getByRole("textbox", { name });
+
+test("write it, leave parts off, undo; opening it alone saves nothing", async ({ page }) => {
   await openSlip(page);
   await expect(preview(page)).toContainText("Getting around");
   await closeWindow(page);
   expect(await saved(page)).toBeNull();
   await page.locator("#cover-family").click();
 
-  const making = slip(page).getByRole("textbox", { name: "What we’re making" });
-  await making.fill("We are drawing maps.");
+  await box(page, "Message").fill("We are drawing maps.");
   await expect(preview(page)).toContainText("We are drawing maps.");
-  await making.blur();
+  await box(page, "Message").blur();
   await expect.poll(async () => (await saved(page))?.making).toBe("We are drawing maps.");
   await page.keyboard.press(undoKey);
-  await expect(making).toHaveValue("");
+  await expect(box(page, "Message")).toHaveValue("");
 
-  // Without anything to send back, the slip is one side.
-  for (const name of ["We talked about this work", "Please contact me", "A skill or tradition to share", "Comment or question"]) await slip(page).getByRole("checkbox", { name }).uncheck();
-  await expect(preview(page)).not.toContainText("Family reply");
-  // Choices and how to reach the teacher are remembered.
-  await slip(page).getByRole("textbox", { name: "How to reach me" }).fill("teacher@school.example");
+  // Any lines the teacher likes; an empty box leaves its part off.
+  await box(page, /^Starts of their lines/).fill("My favorite street is\nI wonder");
+  await expect(preview(page)).toContainText("I wonder");
+  await expect(preview(page)).not.toContainText("I made");
+  await box(page, /^Boxes to tick/).fill("");
+  await expect(preview(page)).not.toContainText("Cut here");
+  await box(page, "How to reach you").fill("teacher@school.example");
   await closeWindow(page);
+  // Remembered, for every folder.
   await page.keyboard.press("Shift+F");
-  await expect(slip(page).getByRole("checkbox", { name: "Comment or question" })).not.toBeChecked();
+  await expect(box(page, /^Starts of their lines/)).toHaveValue("My favorite street is\nI wonder");
   await expect(preview(page)).toContainText("teacher@school.example");
+  await expect(preview(page)).not.toContainText("Cut here");
 });
 
-test("two languages, with every part, fits half a page", async ({ page }) => {
+test("two languages fit half a page; either can be the larger one", async ({ page }) => {
   await openSlip(page, { languages: ["es"], picture: true });
+  await expect(slip(page).getByLabel("Larger, on top")).toBeHidden();
   await slip(page).getByLabel("Language").selectOption("es");
-  await slip(page).getByRole("checkbox", { name: "Room for a note from me" }).check();
-  await expect(preview(page)).toContainText("Estamos dibujando un mapa de nuestro barrio.");
-  await expect(preview(page)).toContainText("Lo más difícil fue");
-  await expect(slip(page)).not.toContainText("too much for half a page");
+  const messages = preview(page).locator(".family-message");
+  await expect(messages).toHaveText([/^Getting around/, /^Cómo nos movemos/]);
+  await slip(page).getByLabel("Larger, on top").selectOption({ label: "Spanish" });
+  await expect(messages).toHaveText([/^Cómo nos movemos/, /^Getting around/]);
+  await expect(preview(page)).toContainText("Lo más difícil fue The hardest part was");
+  // (Saved before there was a choice of parts: it has them all.)
+  await expect(preview(page)).toContainText("Corte aquí");
   const cut = await preview(page).locator(".family-side").evaluateAll((sides) => sides.some((s) => s.scrollHeight > s.clientHeight + 1));
   expect(cut).toBe(false);
-  // Its texts and fixed words are all in the Translations window.
+
+  // A line of the teacher's own can be translated, with the message.
+  await box(page, /^Starts of their lines/).fill("I wonder");
   await slip(page).getByRole("button", { name: /^Translations/ }).click();
-  const box = page.getByRole("dialog", { name: /^Translations/ });
-  await box.getByLabel("Spanish for: Which way do you walk to school?").fill("¿Qué camino tomas?");
-  await box.getByRole("button", { name: "Done" }).click();
-  await expect(preview(page)).toContainText("¿Qué camino tomas?");
+  const window = page.getByRole("dialog", { name: /^Translations/ });
+  await window.getByLabel("Spanish for: I wonder").fill("Me pregunto");
+  await window.getByLabel("Spanish for: We are drawing a map of our neighborhood.").fill("Dibujamos un mapa.");
+  await window.getByRole("button", { name: "Done" }).click();
+  await expect(preview(page)).toContainText("Me pregunto I wonder");
+  await expect(preview(page)).toContainText("Dibujamos un mapa.");
+});
+
+test("kindergarten starts with space to draw; the part to send back is each folder’s choice", async ({ page }) => {
+  await openSlip(page, { grade: "K" });
+  await expect(preview(page)).toContainText("My drawing");
+  await expect(preview(page)).not.toContainText("I made");
+  await expect(box(page, /^Starts of their lines/)).toBeHidden();
+  await expect(preview(page)).toContainText("Cut here");
+  await slip(page).getByLabel("Part to send back").selectOption({ label: "No" });
+  await expect(preview(page)).not.toContainText("Cut here");
+  await expect.poll(async () => (await saved(page))?.reply).toBe(false);
+  await page.keyboard.press(undoKey);
+  await expect(preview(page)).toContainText("Cut here");
+  await slip(page).getByLabel("Student’s part").selectOption({ label: "Lines to write on" });
+  await expect(preview(page)).toContainText("I made");
 });
 
 test("too much text says so, and doesn’t print", async ({ page }) => {
   await openSlip(page);
   await catchPrint(page);
-  await slip(page).getByRole("textbox", { name: "What we’re making" }).fill("A long description of the work. ".repeat(120));
+  await slip(page).getByRole("textbox", { name: "Message" }).fill("A long description of the work. ".repeat(120));
   await expect(slip(page)).toContainText("too much for half a page");
   await slip(page).getByRole("button", { name: /^Print/ }).click();
   expect(await printedText(page)).toBe("");
@@ -99,6 +127,17 @@ test("a slip for each student in a class; no names in student view", async ({ pa
   await expect(preview(page)).toContainText("Ben");
   await slip(page).getByRole("button", { name: /^Print/ }).click();
   await expect.poll(() => printedText(page)).toContain("Cara");
+  // Safari has 9.56in × 7.2in for a page: taller makes extra blank pages.
+  const sheet = await page.evaluate(() => {
+    const box = document.createElement("div");
+    box.className = "slips-print";
+    box.innerHTML = '<div class="slip-page"></div>';
+    document.body.append(box);
+    const inches = box.firstChild.offsetHeight / 96;
+    box.remove();
+    return inches;
+  });
+  expect(sheet).toBeLessThanOrEqual(9.5);
 
   await page.evaluate(() => {
     document.documentElement.dataset.studentView = "on";

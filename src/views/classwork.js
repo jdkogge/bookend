@@ -90,7 +90,7 @@ import { SLIP_TYPES, slipFor, printSlips } from "./parts/slips.js";
 import { goalsFor, hasGoals, printGoals } from "./parts/goals-print.js";
 import { askPrintLanguage } from "./parts/print-language.js";
 import { openTranslations } from "./parts/translations-dialog.js";
-import { unitRows, itemRows, slipWordRows, questionRows, vocabularyRows, familyRows } from "../data/translations.js";
+import { unitRows, itemRows, slipWordRows, questionRows, vocabularyRows } from "../data/translations.js";
 import { listLanguages } from "../data/languages.js";
 import { listTrash, restoreFromTrash, deleteForGood, daysLeft, TRASH_DAYS } from "../data/trash.js";
 import { openSmartFolderDialog } from "./parts/smart-folder-dialog.js";
@@ -2901,7 +2901,7 @@ function createView(showDetail, setPanels) {
     );
   const openFamily = () =>
     inFolderWindow((control) =>
-      openFamilySlip({ unit, name: unitName(unit), targets, control, translate: languages.length ? (slip) => view.translate({ family: slip }) : null }),
+      openFamilySlip({ unit, name: unitName(unit), control, translate: languages.length ? (rows) => view.translate({ family: rows }) : null }),
     );
   // After Undo, the window's folder is filled in again from the saved one,
   // staying the same object (its boxes write to it).
@@ -3588,13 +3588,13 @@ function createView(showDetail, setPanels) {
     // Shift+L: the open classwork's question and targets, or on a folder's
     // cover its title, learning goals and vocabulary, in the teacher's
     // languages. vocabulary: only its words (from their window).
-    // family: the folder's family slip (from its window).
+    // family: the family slip's texts (from its window).
     translate: async ({ folder = false, vocabulary = false, family = null } = {}) => {
       const item = folder || vocabulary || family ? null : openItem();
       if (!unit && !item) return cantDo("Open a folder or classwork first, then translate it.");
       if (!languages.length) return cantDo("Choose a language first, in Setup → Languages.");
       await flushAll(); // translate what was just typed
-      const rows = family ? await familyRows(unit, family, languages) : item ? [...itemRows(item, targets), ...(hasBlueprint(item) ? questionRows(item) : [])] : [...(vocabulary ? [] : unitRows(unit, targets)), ...vocabularyRows(unit)];
+      const rows = family ? family : item ? [...itemRows(item, targets), ...(hasBlueprint(item) ? questionRows(item) : [])] : [...(vocabulary ? [] : unitRows(unit, targets)), ...vocabularyRows(unit)];
       if (!rows.length) return cantDo(vocabulary ? "Nothing to translate yet. Add a word first." : item ? "Nothing to translate yet. Give this classwork a title or question first." : "Nothing to translate yet. Give the folder a title or learning goals first.");
       const saved = await openTranslations({ name: item ? itemName(item) : unitName(unit), rows, languages, records: [item, unit, ...targets] });
       if (saved) announce("Translations saved.");
