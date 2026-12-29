@@ -26,7 +26,7 @@ Here are the main parts of Bookended. Press {key:ArrowRight} or {key:Enter} for 
 
 ## Your pages
 @ .app-tabs
-Calendar, Plans, Students, Grades, and Data. Each tab has a key: {key:go-calendar} {key:go-classwork} {key:go-classes} {key:go-grades} {key:go-data}. Drag a tab to move it (or use Setup → Appearance).
+Calendar, Teach, Plans, Students, Grades, and Data. Each tab has a key: {key:go-calendar} {key:go-teach} {key:go-classwork} {key:go-classes} {key:go-grades} {key:go-data}. Drag a tab to move it (or use Setup → Appearance).
 
 ## Actions and keys
 @ .toolbar
@@ -41,7 +41,7 @@ Your school year, bell schedule, standards, flags and color labels. **Start here
 Any change can be undone ({key:undo}) until you close the tab.
 
 ## Your data stays here
-**Everything is saved on this computer only**: no account, nothing sent anywhere. Back up now and then with {key:backup} or **Setup → Backup**.
+**Everything is saved in this browser on this computer only**: no account, nothing sent anywhere. Another computer or browser starts empty. Back up now and then with {key:backup} or **Setup → Backup**, and load that file to move your work.
 
 ## That’s it
 Each page has its own short tour the first time you open it. Turn tours off, or take this one again, in **Setup → Guides**.
@@ -50,7 +50,7 @@ Each page has its own short tour the first time you open it. Turn tours off, or 
 
 ## Your classes
 @ .side-panel-left
-Choose which classes to show.
+Click a class to see only that one. ⌘-click (Ctrl on Windows) adds or hides one. **All classes** brings them all back.
 
 ## The calendar
 @ .workspace-center
@@ -76,9 +76,9 @@ Documents and preparation to tick off for this class, its jobs this week, who to
 
 # Plans
 
-## Units and classwork
+## Folders and classwork
 @ .side-panel-left
-Your units and one-off classwork. **Search, filter, and add** classwork to folders ({key:classwork-add-to-folder}). Drag and drop to reorganize folders.
+**A folder holds one unit**: its lessons and other classwork. One-off classwork can stay outside a folder. **Search, filter, and add** classwork to folders ({key:classwork-add-to-folder}). Drag and drop to reorganize folders.
 
 ## The timeline
 @ .timeline-grid
@@ -90,7 +90,7 @@ Edit the selected classwork: notes, standards, scoring and color labels ({key:cl
 
 ## Schedule it
 @ .toolbar
-**Schedule…** ({key:classwork-schedule}) puts a unit on your classes’ real days. Change the unit and every class updates.
+**Schedule…** ({key:classwork-schedule}) puts a folder on your classes’ real days. Change the folder and every class updates.
 
 # Grades
 

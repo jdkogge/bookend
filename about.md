@@ -12,7 +12,7 @@
   Notes like this one (inside the arrow brackets) are not shown on the page.
 -->
 
-Bookended is a free tool for teachers: plan units and classwork in detail, reference and grade student work quickly, and see how each class and student is doing at a glance.
+Bookended is a free tool for teachers: plan units (kept in folders) and classwork in detail, reference and grade student work quickly, and see how each class and student is doing at a glance.
 
 Teaching should be about just that—teaching. Planners, spreadsheets, and gradebooks can quickly feel overwhelming, and that stress can affect our presence in the classroom. I designed Bookended as a simple all-in-one replacement for these tools that works out-of-the-box with the systems you already have in place. I hope this tool can give you a bit of your time back each day to relax, form deeper connections with students, and continue to develop lifelong learning.
 
@@ -25,6 +25,14 @@ Teaching should be about just that—teaching. Planners, spreadsheets, and grade
 ## ⌂ Your data stays with you
 
 Everything you enter stays in this browser on this computer. There's no account, and nothing is sent anywhere. Back up now and then: the app reminds you. This single backup file contains everything - rosters, units, grades, projects, etc. You can either store it on your device or in a cloud folder. Just don’t lose it!
+
+Another computer, or another browser on this one, starts empty. To move your work there, make a backup here and load it there.
+
+## ○ What it doesn't do
+
+- Grade for you. You enter every grade; there's no handwriting recognition.
+- Send grades to your gradebook. It exports a CSV file, which many gradebooks can import.
+- Sync between computers, or share with students and families online.
 
 ## ✎ Who made this
 

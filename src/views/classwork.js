@@ -1980,7 +1980,7 @@ function createView(showDetail, setPanels) {
     if (!units.length && !standalone.length) {
       fill(
         shelfGrid,
-        h("p", {}, "A folder holds classwork laid out over class days. Plan it once, then schedule it for any class."),
+        h("p", {}, "A folder holds one unit: its lessons and other classwork, laid out over class days. Plan it once, then schedule it for any class."),
         h(
           "div",
           { class: "button-row" },

@@ -1067,6 +1067,10 @@ input[type="radio"]:disabled {
   border-bottom: var(--border-width) solid var(--color-border);
 }
 
+.checklist-later {
+  margin-top: var(--space-4);
+}
+
 .check-item:last-child {
   border-bottom: 0;
 }
@@ -4183,8 +4187,15 @@ select.flag-filter {
   padding-top: var(--space-3);
   border-top: var(--border-width) solid var(--color-border);
 }
-.welcome-dialog {
-  width: min(34rem, calc(100vw - 2rem));
+/* Wide and tight enough to show whole on a small laptop */
+dialog.welcome-dialog {
+  width: min(46rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: calc(100vh - 2rem);
+  padding-block: var(--space-3);
+}
+.welcome-dialog > :is(h2, p, ul) {
+  margin-block: 0 var(--space-2);
 }
 .welcome-dialog .dialog-actions {
   flex-wrap: wrap;

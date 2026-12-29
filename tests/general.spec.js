@@ -121,6 +121,9 @@ test("Settings wording follows the schedule kind", async ({ page }) => {
 
 test("Getting started ticks items off as they're done", async ({ page }) => {
   await page.goto("/#/welcome");
+  // What's needed to start comes first; the rest can wait.
+  await expect(page.locator(".checklist").first().locator(".check-item")).toHaveCount(4);
+  await expect(page.locator(".checklist").last().locator(".check-item")).toHaveCount(4);
   const item = page.locator(".check-item", { hasText: "Bell schedule" });
   await expect(item).toContainText("(to do)");
   await page.evaluate(async () => {

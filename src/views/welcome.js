@@ -68,8 +68,8 @@ function openWelcome() {
       // "\uFE0E" asks for the plain text glyph, never a color emoji.
       [
         ["✎", "Plan classwork, quickly grade student work, and see smart insights on how each student is doing."],
-        ["⚙", "Setup takes about ten minutes: your school year, bell schedule, classes, and rosters. The checklist will walk you through."],
-        ["▣", "Everything stays on this computer: there’s no account and nothing is sent anywhere. Make a back up now and then (the app reminds you)."],
+        ["⚙", "Setup takes about ten minutes: your school year, bell schedule, classes, and rosters. The rest can wait."],
+        ["▣", "Everything stays in this browser on this computer: there’s no account, and nothing is sent anywhere. Another computer or browser starts empty: load a backup there to move your work."],
       ].map(([glyph, text]) => h("li", {}, h("span", { class: "welcome-glyph", "aria-hidden": "true" }, glyph + "\uFE0E"), h("span", {}, text))),
     ),
     h(
@@ -92,7 +92,8 @@ function openWelcome() {
   dialog.addEventListener("close", () => dialog.remove());
   document.body.append(dialog);
   dialog.showModal();
-  start.focus();
+  start.focus({ preventScroll: true });
+  dialog.scrollTop = 0; // on a small screen, open at the title
 }
 
 export async function shouldShowWelcome() {
@@ -101,13 +102,15 @@ export async function shouldShowWelcome() {
 }
 
 function welcomeContent() {
-  const list = h("ol", { class: "checklist" });
+  const needed = h("ol", { class: "checklist" });
+  const later = h("ol", { class: "checklist" });
+  const list = h("div", {}, h("h3", { class: "label" }, "To start"), needed, h("h3", { class: "label checklist-later" }, "When you’re ready"), later);
 
   async function refresh() {
     const [schedule, classes, standards, lastBackupAt, grading] = await Promise.all([loadSchedule(), getAll("classes"), getAll("standards"), getSetting("lastBackupAt"), getSetting("grading")]);
     const { settings, periods, groups, noSchoolDays, terms } = schedule;
     const words = scheduleWords(settings.kind);
-    fill(list,
+    fill(needed,
       item(
         Boolean(settings.yearStart && settings.yearEnd),
         "School year and schedule",
@@ -124,10 +127,12 @@ function welcomeContent() {
           : "Which class you teach in each period.",
         link("#/settings/rotation-groups", `Set up ${words.groups.toLowerCase()}`),
       ),
+    );
+    fill(later,
       item(
         noSchoolDays.length > 0 || terms.length > 0,
         "No-school days and grading periods",
-        "Optional, but they make the calendar and student-day counts right.",
+        "These make the calendar and student-day counts right.",
         link("#/settings/no-school", "Add no-school days"),
       ),
       item(
@@ -139,7 +144,7 @@ function welcomeContent() {
       item(
         Boolean(grading),
         "Grading options",
-        "Optional: what missing work counts as, and a minimum score. The usual rules work for most teachers.",
+        "What missing work counts as, and a minimum score. The usual rules work for most teachers.",
         link("#/settings/grading", "Check grading options"),
       ),
       item(
@@ -169,9 +174,9 @@ export const welcomePage = {
         "p",
         {},
         "Bookended helps you plan lessons and assessments, grade student work, and see class data. ",
-        "Everything stays on this computer: nothing is sent anywhere.",
+        "Everything stays in this browser on this computer: nothing is sent anywhere.",
       ),
-      h("section", { class: "panel", "aria-labelledby": "checklist-heading" }, h("h2", { class: "label", id: "checklist-heading" }, "Set up"), welcomeContent()),
+      h("section", { class: "panel", "aria-labelledby": "checklist-heading" }, h("h2", { class: "visually-hidden", id: "checklist-heading" }, "Set up"), welcomeContent()),
       h(
         "section",
         { class: "panel", "aria-labelledby": "setup-file-heading" },
