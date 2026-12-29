@@ -181,10 +181,11 @@ export function clashes(on, apart = cache.apart) {
 // The materials an Out line names that aren't known yet ("Table
 // managers get sponges and water buckets" → ["Sponges", "Water buckets"]
 // when neither is known). text: the line without its job name. The line
-// is split on commas, "and", "&" and "+"; a leading verb ("get", "pass
-// out"), words like "the" or "each", and a phrase after the material
-// ("for each table", "out of the bin") are left off. Pieces longer than
-// four words are skipped, so a whole sentence never becomes a material.
+// is split on commas, "and", "&" and "+"; a leading verb ("get", "gets",
+// "passes out"), words like "the" or "each", and a phrase after the
+// material ("for each table", "out of the bin") are left off. Pieces
+// longer than four words are skipped, so a whole sentence never becomes
+// a material.
 const VERBS = ["pass out", "hand out", "put out", "set out", "lay out", "bring out", "take out", "give out", "get out", "pass around", "grab", "get", "bring", "fetch", "collect", "take", "put", "set", "pass", "hand", "give", "use"];
 const LEADING = /^(the|a|an|some|their|your|our|his|her|each|every|all|more|extra|new|enough|one|two|three|four|five|six|\d+)\s+/i;
 const AFTER = /\s+(out|ready|away|for|to|on|onto|at|from|in|into|by|with|per|so|until|when|while|before|after)\b.*$/i;
@@ -196,7 +197,9 @@ export function newMaterialsIn(text, known) {
   for (let piece of String(text).split(/,|;|\band\b|&|\+/i)) {
     piece = piece.replace(/[.!?:"“”()]+/g, " ").replace(/\s+/g, " ").trim();
     for (const v of VERBS) {
-      const m = piece.match(new RegExp(`^${v}\\b\\s*`, "i"));
+      // "get out" also matches "gets out" ("sets of brushes" isn't a verb).
+      const [verb, ...rest] = v.split(" ");
+      const m = piece.match(new RegExp(`^${[`${verb}(?:e?s)?`, ...rest].join(" ")}\\b(?!\\s+of\\b)\\s*`, "i"));
       if (m) {
         piece = piece.slice(m[0].length);
         break;

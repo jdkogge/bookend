@@ -74,6 +74,15 @@ test("Tab finishes a table job's name and a material on an Out line", async ({ p
   await expect(page.locator(".sec-tables")).toHaveText("On tables: Clay");
 });
 
+test("An Out line's verb is never a material, also as \"gets\" or \"passes out\"", async ({ page }) => {
+  await setup(page, [{ title: "Class", steps: [[["do", ""]]] }]);
+  const found = await page.evaluate(async () => {
+    const { newMaterialsIn } = await import("/src/data/materials.js");
+    return ["gets out sponge", "get out sponge", "gets sponges", "passes out paper towels", "fetches buckets", "puts out the trays and grabs rags", "sets of brushes"].map((t) => newMaterialsIn(t, []));
+  });
+  expect(found).toEqual([["Sponge"], ["Sponge"], ["Sponges"], ["Paper towels"], ["Buckets"], ["Trays", "Rags"], ["Sets of brushes"]]);
+});
+
 test("A new material on an Out line is remembered: in the folder's Main materials, or (no folder) with the material sets", async ({ page }) => {
   // No folder today: remembered with the material sets.
   await setup(page, [{ title: "Class", steps: [[["do", ""]]] }]);
