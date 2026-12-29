@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup: Family slip</title>
+<!--
+  A clickable sketch for review, not app code. Open this file in a browser.
+  Colors and type are copied from vocabulary.html. All names and lessons are
+  made up. Nothing here is saved. Print… really prints, to judge on paper.
+-->
+<style>
+:root {
+  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-size-small: 0.875rem; --font-size-label: 0.75rem;
+  --space-1: 0.25rem; --space-2: 0.5rem; --space-3: 1rem; --space-4: 1.5rem;
+  --color-bg: #f7f5f0; --color-text: #1a1a1a; --color-muted: #595752;
+  --color-border: #b3b0a8; --color-border-strong: #6b6964; --color-accent: #1f4e8c; --color-hover: #e4e1da;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --color-bg: #141414; --color-text: #ecebe6; --color-muted: #a8a6a0;
+  --color-border: #4a4a48; --color-border-strong: #8a8884; --color-accent: #8fb3e8; --color-hover: #2a2a29;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; padding: var(--space-3) var(--space-4); background: var(--color-bg); color: var(--color-text); font-family: var(--font-body); line-height: 1.5; }
+h2, p { margin: 0; }
+.muted { color: var(--color-muted); }
+.small { font-size: var(--font-size-small); }
+.label { font-size: var(--font-size-label); text-transform: uppercase; letter-spacing: 0.08em; color: var(--color-muted); }
+button, select { font: inherit; font-size: var(--font-size-small); color: var(--color-text); background: var(--color-bg); border: 1px solid var(--color-border-strong); padding: 2px var(--space-2); }
+button { cursor: pointer; white-space: nowrap; }
+button:hover { background: var(--color-hover); }
+button.strong { background: var(--color-text); color: var(--color-bg); }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.mock-bar { display: flex; gap: var(--space-2); align-items: center; padding-bottom: var(--space-2); border-bottom: 1px dashed var(--color-border); }
+
+dialog { width: min(68rem, calc(100vw - 2rem)); max-width: none; max-height: calc(100vh - 2rem); padding: 0; border: 1px solid var(--color-border-strong); background: var(--color-bg); color: var(--color-text); }
+dialog[open] { display: flex; flex-direction: column; }
+dialog::backdrop { background: rgb(0 0 0 / 0.35); }
+.win-head, .win-foot { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-4); }
+.win-head { border-bottom: 1px solid var(--color-border); }
+.win-foot { border-top: 1px solid var(--color-border); }
+.win-head h2 { font-size: 1.1rem; font-weight: normal; }
+.buttons { display: flex; gap: var(--space-2); align-items: center; }
+
+.maker { display: grid; grid-template-columns: 17rem minmax(0, 1fr); height: 34rem; min-height: 0; flex: 0 1 auto; }
+.choices { overflow: auto; padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4); font-size: var(--font-size-small); }
+.choices .field { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); align-items: center; margin-bottom: var(--space-2); }
+.choices .label { display: block; margin-top: var(--space-3); padding-bottom: var(--space-1); border-bottom: 1px solid var(--color-border); }
+.choices .part { padding: 3px 0; }
+.choices .part label { display: flex; gap: var(--space-2); align-items: baseline; }
+/* Reads as text until pointed at or typed in. */
+textarea { display: block; width: calc(100% - 1.3rem); margin-left: 1.3rem; font: inherit; color: var(--color-muted); background: transparent; border: 1px solid transparent; padding: 1px 4px; resize: none; field-sizing: content; }
+textarea:hover, textarea:focus { border-color: var(--color-border-strong); color: var(--color-text); }
+.stage { background: #808080; overflow: hidden; display: grid; place-items: center; }
+.sized { background: #fff; overflow: hidden; }
+
+/* The slip, at its real size: half a letter page less the margins. */
+.slip { --s: 1; width: 7.7in; height: 4.9in; padding: 0.14in 0.1in; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.18in; background: #fff; color: #000; font-size: calc(10.5pt * var(--s)); line-height: 1.25; transform-origin: 0 0; overflow: hidden; }
+.slip.has-reply { grid-template-columns: minmax(0, 1fr) 2.45in; }
+.col { min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: calc(0.1in * var(--s)); }
+.reply { border-left: 1px dashed #777; padding-left: 0.18in; }
+.tr { display: block; font-size: 0.88em; font-style: italic; color: #333; }
+.who { display: flex; gap: 0.2in; font-size: 0.9em; }
+.who span { flex: 1; border-bottom: 1px solid #000; }
+.top { display: flex; gap: 0.15in; }
+.top > div { flex: 1; min-width: 0; }
+.top svg { flex: none; width: calc(1.25in * var(--s)); height: calc(1.05in * var(--s)); border: 1px solid #999; }
+.slip h3 { margin: 0 0 0.04in; font-size: 1.25em; line-height: 1.2; }
+.slip h3 .tr { font-size: 0.8em; font-weight: normal; }
+.head { font-size: 0.75em; font-weight: bold; text-transform: uppercase; letter-spacing: 0.06em; }
+.head .tr { display: inline; font-size: 1em; font-weight: normal; text-transform: none; letter-spacing: 0; }
+.write { display: flex; align-items: flex-end; gap: 0.08in; flex: 1 1 0; min-height: 0.29in; }
+.write > i { flex: 1; border-bottom: 1px solid #888; }
+.group { flex: 1 1 auto; display: flex; flex-direction: column; }
+.line { flex: 1 1 0; min-height: 0.27in; border-bottom: 1px solid #888; }
+.tick { display: flex; gap: 0.09in; align-items: flex-start; }
+.tick::before { content: ""; flex: none; width: 0.16in; height: 0.16in; margin-top: 0.01in; border: 1.3px solid #000; }
+.contact { font-size: 0.85em; border-top: 1px solid #999; padding-top: 0.04in; }
+
+/* Checking in replies. */
+#replies { width: min(52rem, calc(100vw - 2rem)); }
+.scroll { overflow: auto; padding: var(--space-2) var(--space-4); }
+table { width: 100%; border-collapse: collapse; font-size: var(--font-size-small); }
+th { text-align: left; font-weight: normal; font-size: var(--font-size-label); color: var(--color-muted); vertical-align: bottom; }
+th, td { padding: 3px var(--space-2) 3px 0; border-bottom: 1px solid var(--color-border); }
+td input[type="text"] { width: 100%; font: inherit; color: inherit; background: transparent; border: 1px solid transparent; }
+td input[type="text"]:hover, td input[type="text"]:focus { border-color: var(--color-border-strong); }
+
+#paper { display: none; }
+@page { size: letter portrait; margin: 0.4in; }
+@media print {
+  body { padding: 0; background: #fff; }
+  body > :not(#paper) { display: none !important; }
+  #paper { display: block; }
+  #paper .slip + .slip { border-top: 1px dashed #777; }
+}
+</style>
+</head>
+<body>
+<div class="mock-bar small">
+  <span class="label">Mockup</span>
+  <button data-open="slip">Family slip</button>
+  <button data-open="replies">Replies</button>
+  <button id="theme">Light / dark</button>
+</div>
+
+<dialog id="slip" aria-labelledby="slip-title">
+  <div class="win-head"><h2 id="slip-title">Family slip <span class="muted">Coil pots</span></h2>
+    <div class="buttons"><button id="translate">Translations…</button><button data-open="replies">Replies…</button></div></div>
+  <div class="maker">
+    <div class="choices" id="choices"></div>
+    <div class="stage" id="stage"><div class="sized" id="sized"></div></div>
+  </div>
+  <div class="win-foot"><span class="small muted" id="note" role="status"></span>
+    <div class="buttons"><button id="prev" aria-label="Previous student">◂</button><span class="small" id="which"></span><button id="next" aria-label="Next student">▸</button>
+    <button data-close>Close</button><button class="strong" id="print">Print…</button></div></div>
+</dialog>
+
+<dialog id="replies" aria-labelledby="replies-title">
+  <div class="win-head"><h2 id="replies-title">Replies <span class="muted">Coil pots · Room 12</span></h2><span class="small muted" id="count"></span></div>
+  <div class="scroll"><table><thead><tr><th>Student</th><th>Came back</th><th>Talked about it</th><th>Contact me</th><th>Something to share</th><th style="width:38%">What they wrote</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="win-foot"><span class="small muted">Each reply is added to the student’s notes, tagged Family contact.</span><button class="strong" data-close>Done</button></div>
+</dialog>
+
+<div id="paper"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (t) => t.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
+
+// The translation, by its English. Changing the English leaves it untranslated here.
+const ES = {
+  "Coil pots": "Vasijas de rollos",
+  "We are building pots by stacking and blending long rolls of clay.": "Estamos haciendo vasijas apilando y uniendo rollos largos de arcilla.",
+  "How do you keep the coils from coming apart?": "¿Cómo evitas que los rollos se separen?",
+  "Name": "Nombre", "Class": "Clase", "Ask your child": "Pregúntele a su hijo/a",
+  "I made": "Hice", "The hardest part was": "Lo más difícil fue", "Ask me about": "Pregúntame sobre",
+  "Teacher’s note": "Nota del docente", "Contact": "Contacto",
+  "Family reply": "Respuesta de la familia", "Please cut here and send back.": "Corte aquí y devuelva esta parte.",
+  "We talked about this project.": "Hablamos de este proyecto.",
+  "Please contact me.": "Por favor, comuníquese conmigo.",
+  "I have a skill or tradition to share.": "Tengo una habilidad o tradición para compartir.",
+  "Comment or question, in any language": "Comentario o pregunta, en cualquier idioma",
+  "Best way to reach me": "La mejor manera de comunicarse conmigo",
+};
+const STUDENTS = [["Ana R.", "Spanish"], ["Theo B.", "English"], ["Luis M.", "Spanish"], ["Priya K.", "English"], ["Marco D.", "Spanish"], ["June S.", "English"]];
+const PARTS = [
+  { group: "For the family" },
+  { id: "making", name: "What we’re making", text: "We are building pots by stacking and blending long rolls of clay.", on: true },
+  { id: "picture", name: "Picture", on: true },
+  { id: "ask", name: "Ask your child", text: "How do you keep the coils from coming apart?", on: true },
+  { id: "note", name: "Teacher’s note, by hand", on: false },
+  { id: "contact", name: "How to reach me", text: "teacher@school.example", on: true },
+  { group: "The student writes" },
+  { id: "made", name: "I made…", on: true },
+  { id: "hard", name: "The hardest part was…", on: true },
+  { id: "about", name: "Ask me about…", on: true },
+  { group: "The family sends back" },
+  { id: "talked", name: "We talked about this project", on: true },
+  { id: "call", name: "Please contact me", on: true },
+  { id: "share", name: "A skill or tradition to share", on: true },
+  { id: "comment", name: "Comment or question", on: true },
+  { id: "reach", name: "Best way to reach me", on: false },
+];
+const state = { language: "Spanish", names: "printed", at: 0 };
+const part = (id) => PARTS.find((p) => p.id === id);
+
+$("choices").innerHTML = `
+  <div class="field"><label for="language">Language</label><select id="language"><option>Spanish</option><option>Home language</option><option>English only</option><option>Polish</option></select></div>
+  <div class="field"><label for="names">Names</label><select id="names"><option value="printed">Printed</option><option value="blank">Blank line</option></select></div>` +
+  PARTS.map((p) => p.group ? `<span class="label">${p.group}</span>` :
+    `<div class="part"><label><input type="checkbox" data-part="${p.id}" ${p.on ? "checked" : ""}>${p.name}</label>${p.text ? `<textarea rows="1" data-text="${p.id}" aria-label="${p.name}">${p.text}</textarea>` : ""}</div>`).join("");
+
+const POT = `<svg viewBox="0 0 125 105" role="img" aria-label="A coil pot"><g fill="#ddd" stroke="#333" stroke-width="1.5">${[[30, 88], [37, 77], [42, 66], [43, 55], [38, 44], [30, 33], [27, 22]].map(([w, y]) => `<rect x="${62.5 - w}" y="${y - 5}" width="${2 * w}" height="11" rx="5.5"/>`).join("")}</g></svg>`;
+
+let missing = 0;
+function slipHtml(index) {
+  const [name, home] = STUDENTS[index % STUDENTS.length];
+  const language = state.language === "Home language" ? home : state.language;
+  const on = (id) => part(id).on;
+  const tr = (text) => {
+    if (language.startsWith("English")) return "";
+    const found = language === "Spanish" ? ES[text] : null;
+    if (!found) { missing++; return ""; }
+    return `<span class="tr" lang="es">${found}</span>`;
+  };
+  const both = (text) => esc(text) + tr(text);
+  const head = (text) => { const t = tr(text); return `<p class="head">${text}${t ? " · " + t : ""}</p>`; };
+  const printed = state.names === "printed";
+  const inline = (text) => { const t = tr(text).replace(/<[^>]+>/g, ""); return t ? `${text} / ${t}` : text; };
+  const who = `<div class="who"><span>${inline("Name")}: ${printed ? `<b>${name}</b>` : ""}</span><span>${inline("Class")}: ${printed ? "Room 12" : ""}</span></div>`;
+  const student = [["made", "I made"], ["hard", "The hardest part was"], ["about", "Ask me about"]].filter(([id]) => on(id));
+  const ticks = [["talked", "We talked about this project."], ["call", "Please contact me."], ["share", "I have a skill or tradition to share."]].filter(([id]) => on(id));
+  const reply = ticks.length || on("comment") || on("reach");
+  return `<div class="slip ${reply ? "has-reply" : ""}"><div class="col">${who}
+    <div class="top"><div><h3>${both("Coil pots")}</h3>${on("making") ? `<p>${both(part("making").text)}</p>` : ""}</div>${on("picture") ? POT : ""}</div>
+    ${on("ask") ? `<div>${head("Ask your child")}<p>${both(part("ask").text)}</p></div>` : ""}
+    ${student.length ? `<div class="group">${student.map(([, t]) => `<div class="write"><span>${both(t)}</span><i></i></div>`).join("")}</div>` : ""}
+    ${on("note") ? `<div class="group">${head("Teacher’s note")}<div class="line"></div><div class="line"></div></div>` : ""}
+    ${on("contact") ? `<p class="contact">${inline("Contact")}: ${esc(part("contact").text)}</p>` : ""}</div>
+    ${reply ? `<div class="col reply"><div>${head("Family reply")}<p style="font-size:.85em">${both("Please cut here and send back.")}</p></div>
+      <p style="border-bottom:1px solid #000;font-size:.9em">${printed ? `<b>${name}</b> · Room 12` : inline("Name") + ":"}</p>
+      ${ticks.map(([, t]) => `<div class="tick"><span>${both(t)}</span></div>`).join("")}
+      ${on("reach") ? `<div>${both("Best way to reach me")}<div class="line"></div></div>` : ""}
+      ${on("comment") ? `<div class="group"><span>${both("Comment or question, in any language")}</span>${'<div class="line"></div>'.repeat(2)}</div>` : ""}</div>` : ""}</div>`;
+}
+
+// Smaller type only when needed, so nothing is cut off.
+function fit(slip) {
+  for (let s = 100; s >= 60; s -= 4) {
+    slip.style.setProperty("--s", s / 100);
+    if ([...slip.querySelectorAll(".col")].every((c) => c.scrollHeight <= c.clientHeight + 1)) return s;
+  }
+  return 0;
+}
+
+function draw() {
+  if (!$("slip").open) return;
+  missing = 0;
+  $("sized").innerHTML = slipHtml(state.at);
+  const slip = $("sized").firstElementChild;
+  const size = fit(slip);
+  const scale = Math.min(1.15, ($("stage").clientWidth - 24) / slip.offsetWidth, ($("stage").clientHeight - 24) / slip.offsetHeight);
+  slip.style.transform = `scale(${scale})`;
+  $("sized").style.width = `${slip.offsetWidth * scale}px`;
+  $("sized").style.height = `${slip.offsetHeight * scale}px`;
+  const each = state.names === "printed" || state.language === "Home language";
+  $("prev").hidden = $("next").hidden = !each;
+  $("which").textContent = each ? `${STUDENTS[state.at][0]} · ${state.at + 1} of ${STUDENTS.length}` : "";
+  $("note").textContent = !size ? "Too much for half a page. Untick something." : missing ? `${missing} texts have no translation yet, so they print in English only.` : size < 80 ? "The type is getting small. Untick something for more room." : "Two slips on each sheet.";
+}
+
+$("choices").addEventListener("input", (e) => {
+  const { part: id, text } = e.target.dataset;
+  if (id) part(id).on = e.target.checked;
+  else if (text) part(text).text = e.target.value;
+  else state[e.target.id] = e.target.value;
+  draw();
+});
+const step = (by) => { state.at = (state.at + by + STUDENTS.length) % STUDENTS.length; draw(); };
+$("prev").onclick = () => step(-1);
+$("next").onclick = () => step(1);
+$("translate").onclick = () => { $("note").textContent = "Opens the Translations window Bookended already has."; };
+$("print").onclick = () => {
+  $("paper").innerHTML = slipHtml(state.at) + slipHtml(state.at + 1);
+  $("paper").style.cssText = "display:block;position:fixed;left:-20in;top:0";
+  [...$("paper").children].forEach(fit);
+  $("paper").style.cssText = "";
+  window.print();
+};
+
+$("rows").innerHTML = STUDENTS.map(([name], i) => {
+  const back = [0, 2, 3].includes(i);
+  const box = (label, on) => `<td><input type="checkbox" aria-label="${name}: ${label}" ${on ? "checked" : ""}></td>`;
+  return `<tr><td>${name}</td>${box("came back", back)}${box("talked about it", back)}${box("contact me", i === 2)}${box("something to share", i === 0)}<td><input type="text" aria-label="${name}: what they wrote" value="${i === 0 ? "Grandmother makes clay pots" : ""}"></td></tr>`;
+}).join("");
+const count = () => { $("count").textContent = `${document.querySelectorAll("#rows td:nth-child(2) input:checked").length} of ${STUDENTS.length} back`; };
+$("rows").addEventListener("change", (e) => {
+  // Ticking an answer means the slip came back.
+  if (e.target.checked && e.target.type === "checkbox") e.target.closest("tr").querySelector("input").checked = true;
+  count();
+});
+count();
+
+document.addEventListener("click", (e) => {
+  const open = e.target.closest("[data-open]");
+  if (open) { $(open.dataset.open).showModal(); draw(); }
+  if (e.target.closest("[data-close]")) e.target.closest("dialog").close();
+});
+$("theme").onclick = () => { const r = document.documentElement; r.dataset.theme = r.dataset.theme === "dark" ? "" : "dark"; };
+window.addEventListener("resize", draw);
+$("slip").showModal();
+draw();
+</script>
+</body>
+</html>
