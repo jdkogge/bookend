@@ -22,11 +22,12 @@ import { announce, cantDo } from "../ui/toolbar.js";
 import { goTo } from "../ui/navigate.js";
 import { openFormDialog } from "../ui/form-dialog.js";
 import { openPickDialog } from "../ui/pick-dialog.js";
+import { isMac, modKey } from "../ui/selection.js";
 import { getSetting, setSetting } from "../data/db.js";
 import { addDays, mondayOf, todayIso, formatShort, formatWithWeekday, toDate, isWeekend } from "../data/dates.js";
 import { loadSchedule, rotationOn, scheduleWords } from "../data/schedule.js";
 import { listClasses, classLabel } from "../data/classes.js";
-import { gradeGroups, coversGrade } from "../data/grades.js";
+import { coversGrade } from "../data/grades.js";
 import { listUnits, listAllItems, onTimeline, unitName, itemName, typeLabel, isQuick, createItem, saveItem } from "../data/classwork.js";
 import { listPlacements, savePlacement, scheduleUnit, scheduleItem, shiftItem, meetingDays } from "../data/scheduling.js";
 import { dayEntries, listDayNotes, setDayNote } from "../data/calendar.js";
@@ -113,41 +114,59 @@ function createView(showDetail, setPanels) {
   }
 
   // ── Left panel: which classes ──────────
+  // Click a class to see only it (again for all of them); ⌘-click (Ctrl)
+  // adds or hides one, Shift-click takes a range, like other lists.
+  let rangeFrom = null; // the last class clicked, where a Shift-range starts
+  function chooseClass(id, event) {
+    const ids = classes.map((c) => c.id);
+    const from = ids.indexOf(rangeFrom);
+    let shown;
+    if (event.shiftKey && from !== -1) {
+      const to = ids.indexOf(id);
+      shown = new Set(ids.slice(Math.min(from, to), Math.max(from, to) + 1));
+    } else {
+      rangeFrom = id;
+      if (modKey(event)) {
+        shown = new Set(onlyClassIds ?? ids);
+        if (!shown.delete(id)) shown.add(id);
+      } else {
+        const onlyThis = onlyClassIds?.size === 1 && onlyClassIds.has(id);
+        shown = onlyThis ? null : new Set([id]);
+      }
+    }
+    showClasses(shown);
+  }
+  // A Set of class ids; null, none or every one means all classes.
+  function showClasses(ids) {
+    onlyClassIds = ids?.size && ids.size < classes.length ? ids : null;
+    setSetting("calendarClasses", onlyClassIds ? [...onlyClassIds] : null);
+    render();
+  }
+
   function renderLeft() {
-    const showing = (id) => !onlyClassIds || onlyClassIds.has(id);
-    const setOnly = (ids) => {
-      onlyClassIds = ids && ids.size < classes.length ? ids : null;
-      setSetting("calendarClasses", onlyClassIds ? [...onlyClassIds] : null);
-      render();
-    };
+    if (!classes.length) return fill(left, h("p", { class: "muted" }, "No classes yet."));
+    const focusId = left.contains(document.activeElement) ? document.activeElement.id : null;
+    const row = (id, pressed, onclick, title, ...name) =>
+      h("li", {}, h("button", { type: "button", class: "list-item", id, title, "aria-pressed": String(pressed), onclick }, ...name));
     fill(
       left,
-      h("p", { class: "muted small" }, "Show these classes:"),
       h(
-        "div",
-        { class: "button-row" },
-        h("button", { type: "button", class: "small-button", onclick: () => setOnly(null) }, "All"),
+        "ul",
+        { class: "plain-list" },
+        row("cal-show-all", !onlyClassIds, () => showClasses(null), null, "All classes"),
+        classes.map((c) =>
+          row(
+            `cal-show-${c.id}`,
+            onlyClassIds?.has(c.id) ?? false,
+            (event) => chooseClass(c.id, event),
+            `Click to show only this class; ${isMac ? "⌘" : "Ctrl"}-click to add or hide it`,
+            c.name,
+            c.room ? h("span", { class: "muted small" }, ` (${c.room})`) : null,
+          ),
+        ),
       ),
-      classes.length
-        ? gradeGroups(classes).map((g) =>
-            h(
-              "fieldset",
-              { class: "plain-fieldset" },
-              h("legend", { class: "label" }, g.label),
-              g.classes.map((c) => {
-                const box = h("input", { type: "checkbox", id: `cal-show-${c.id}`, checked: showing(c.id) });
-                box.addEventListener("change", () => {
-                  const ids = new Set(onlyClassIds ?? classes.map((x) => x.id));
-                  if (box.checked) ids.add(c.id);
-                  else ids.delete(c.id);
-                  setOnly(ids);
-                });
-                return h("label", { for: `cal-show-${c.id}`, class: "check-label small" }, box, " ", classLabel(c));
-              }),
-            ),
-          )
-        : h("p", { class: "muted small" }, "No classes yet."),
     );
+    if (focusId) document.getElementById(focusId)?.focus({ preventScroll: true });
   }
 
   // ── Pieces of a day cell ───────────────

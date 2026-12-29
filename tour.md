@@ -124,7 +124,7 @@ Every student’s scores, insights, and how the class is doing on each standard 
 
 ## Your classes
 @ .side-panel-left
-Grouped by grade. {key:classes-new} adds a class; {key:Backspace} deletes the open one (it asks first).
+In grade order. {key:classes-new} adds a class; {key:Backspace} deletes the open one (it asks first).
 
 **Try using {key:classes-new} to make a new class now.**
 

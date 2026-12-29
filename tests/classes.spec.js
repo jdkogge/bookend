@@ -82,9 +82,9 @@ test("switch classes from the header, keys, and left panel; edit and delete", as
   await addClass(page, "K1", "Kindergarten");
   await page.keyboard.press("Escape");
 
-  // Left panel groups by grade, Kindergarten first.
+  // Left panel is in grade order, Kindergarten first.
   const left = page.getByRole("complementary", { name: "Classes" });
-  await expect(left.getByRole("heading", { level: 3 })).toHaveText(["Kindergarten", "3rd grade"]);
+  await expect(left.getByRole("listitem")).toHaveText(["K1", "3A"]);
 
   await left.getByRole("button", { name: "3A" }).click();
   await expect(heading(page)).toHaveText("3A");

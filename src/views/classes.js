@@ -1,6 +1,6 @@
 // Classes and rosters.
 //
-// Left panel:  your classes, grouped by grade. Click one to open it.
+// Left panel:  your classes, in grade order. Click one to open it.
 // Main view:   the open class: its roster, and a field to add students.
 // Right panel: the selected student's summary, with rename and remove.
 // Full page:   one student (double-click, Shift+Enter or ⤢): their notes
@@ -25,7 +25,7 @@ import { announce, cantDo } from "../ui/toolbar.js";
 import { confirmAction } from "../ui/confirm.js";
 import { openFormDialog } from "../ui/form-dialog.js";
 import { createSelection, attachListKeys, restoreFocus, selectOnClick } from "../ui/selection.js";
-import { GRADES, gradeLabel, gradeGroups } from "../data/grades.js";
+import { GRADES, gradeLabel } from "../data/grades.js";
 import {
   listClasses,
   saveClass,
@@ -273,45 +273,41 @@ function createView(showDetail, setPanels) {
     showDetail(h("p", { class: "muted" }, klass ? "Select a student to see their summary." : "Add a class first."));
   }
 
-  // Left panel: classes grouped by grade.
+  // Left panel: the classes, in grade order.
   function renderClassList() {
     if (!classes.length) {
       fill(classList, h("p", { class: "muted" }, "No classes yet."));
       return;
     }
-    const groups = [];
-    for (const { label, classes: inGrade } of gradeGroups(classes)) {
-      groups.push(
-        h("h3", { class: "label" }, label),
-        h(
-          "ul",
-          { class: "plain-list" },
-          inGrade.map((c) =>
+    fill(
+      classList,
+      h(
+        "ul",
+        { class: "plain-list" },
+        classes.map((c) =>
+          h(
+            "li",
+            {},
             h(
-              "li",
-              {},
-              h(
-                "button",
-                {
-                  type: "button",
-                  class: "list-item",
-                  "aria-pressed": String(c.id === klass?.id),
-                  // Choosing a class lets go of selected students, so ⌫
-                  // then acts on the class.
-                  onclick: () => {
-                    sel.only(null);
-                    setCurrentClassId(c.id);
-                  },
+              "button",
+              {
+                type: "button",
+                class: "list-item",
+                "aria-pressed": String(c.id === klass?.id),
+                // Choosing a class lets go of selected students, so ⌫
+                // then acts on the class.
+                onclick: () => {
+                  sel.only(null);
+                  setCurrentClassId(c.id);
                 },
-                c.name,
-                c.room ? h("span", { class: "muted small" }, ` (${c.room})`) : null,
-              ),
+              },
+              c.name,
+              c.room ? h("span", { class: "muted small" }, ` (${c.room})`) : null,
             ),
           ),
         ),
-      );
-    }
-    fill(classList, ...groups);
+      ),
+    );
   }
 
   // Main view, built once per class.

@@ -111,12 +111,38 @@ test("navigate weeks, jump to today, and switch to month and back", async ({ pag
 
 test("the class filter narrows the calendar and is remembered", async ({ page }) => {
   await withUnit(page);
-  await page.getByRole("checkbox", { name: "Test Class 05" }).uncheck();
-  await expect(page.locator('.cal-cell[data-date="2026-11-30"]')).toHaveCount(3);
+  const cells = page.locator('.cal-cell[data-date="2026-11-30"]');
+  const choose = (name) => page.locator('[id^="cal-show-"]').filter({ hasText: name });
+  const all = choose("All classes");
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+
+  // A click shows only that class; ⌘-click (Ctrl) adds or hides one.
+  await choose("Test Class 05").click();
+  await expect(cells).toHaveCount(1);
+  await choose("Test Class 06").click({ modifiers: ["ControlOrMeta"] });
+  await expect(cells).toHaveCount(2);
+  await expect.poll(() => page.evaluate(async () => (await (await import("/src/data/db.js")).getSetting("calendarClasses"))?.length)).toBe(2); // saved
   await page.reload();
-  await expect(page.locator('.cal-cell[data-date="2026-11-30"]')).toHaveCount(3);
-  await page.getByRole("button", { name: "All" }).click();
-  await expect(page.locator('.cal-cell[data-date="2026-11-30"]')).toHaveCount(4);
+  await expect(cells).toHaveCount(2);
+  await choose("Test Class 05").click({ modifiers: ["ControlOrMeta"] });
+  await expect(cells).toHaveCount(1);
+
+  // Shift-click takes a range from the last class clicked. The list is in
+  // grade order: 08 (4th), 12 (4th, not meeting that day), then 06 (5th).
+  await choose("Test Class 08").click();
+  await expect(cells).toHaveCount(1);
+  await choose("Test Class 06").click({ modifiers: ["Shift"] });
+  await expect(cells).toHaveCount(2);
+  await expect(page.locator('[id^="cal-show-"][aria-pressed="true"]')).toHaveText(["Test Class 08", "Test Class 12", "Test Class 06"]);
+
+  // All classes shows everything; so does clicking the only class again.
+  await all.click();
+  await expect(cells).toHaveCount(4);
+  await choose("Test Class 05").click();
+  await expect(cells).toHaveCount(1);
+  await choose("Test Class 05").click();
+  await expect(cells).toHaveCount(4);
+  await expect(all).toHaveAttribute("aria-pressed", "true");
 });
 
 test("a day note for one class, and a do-now added from the day", async ({ page }) => {
