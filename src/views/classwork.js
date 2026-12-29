@@ -96,7 +96,7 @@ import { listLanguages } from "../data/languages.js";
 import { listTrash, restoreFromTrash, deleteForGood, daysLeft, TRASH_DAYS } from "../data/trash.js";
 import { openSmartFolderDialog } from "./parts/smart-folder-dialog.js";
 import { todayIso } from "../data/dates.js";
-import { openUnitEditor, openItemGuide, guidesOn } from "./parts/guides.js";
+import { openItemGuide, guidesOn } from "./parts/guides.js";
 import { listFolders, saveFolder, deleteFolder, addToFolder, removeFromFolder, moveFolder, sortFolders, ruleFields, matchesRules, contentsOf, LIBRARY, EVERYTHING, RECENTLY_DELETED } from "../data/folders.js";
 import { classLabel } from "../data/classes.js";
 import { listLabels, toggleLabel } from "../data/labels.js";
@@ -2157,7 +2157,6 @@ function createView(showDetail, setPanels) {
         h("button", { type: "button", id: "cover-family", onclick: () => openFamily() }, "Family slip… ", keyCaps(keyFor("classwork-family"))),
         h("button", { type: "button", id: "cover-replies", class: "private", onclick: () => openReplies() }, "Replies… ", keyCaps(keyFor("classwork-replies"))),
         h("button", { type: "button", onclick: () => reuseTheUnit() }, "Reuse for another grade… ", keyCaps(keyFor("classwork-reuse-unit"))),
-        h("button", { type: "button", onclick: () => editUnitLarge(unit.id) }, "Edit all at once…"),
         h("button", { type: "button", onclick: () => duplicateTheUnit() }, "Duplicate folder"),
         h("button", { type: "button", onclick: () => removeUnit() }, "Delete folder…"),
       ),
@@ -3468,16 +3467,11 @@ function createView(showDetail, setPanels) {
     rebuildNext = true;
     refresh();
   });
-  // Edit all at once…: every field of the classwork (or the folder) at once, in the
+  // Edit all at once…: every field of the classwork at once, in the
   // guide's big window. Saves what's typed in the side panel first.
   async function editLarge(id) {
     await flushAll();
     await openItemGuide(id, { allAtOnce: true });
-  }
-
-  async function editUnitLarge(id) {
-    await flushAll();
-    await openUnitEditor(id);
   }
 
   const onPageHide = () => (main.isConnected ? flushAll() : window.removeEventListener("pagehide", onPageHide));

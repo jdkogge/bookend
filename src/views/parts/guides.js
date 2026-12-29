@@ -1,7 +1,7 @@
 // The guide (wizard) for new classwork that isn't in a folder. It opens on
 // its own (unless turned off in Settings) and saves as it goes, so skipping
-// keeps whatever was entered. Also the big edit windows (Edit all at once…, or a
-// double-click in the Plans list) for a folder or a piece of classwork.
+// keeps whatever was entered. Also the big edit window (Edit all at once…)
+// for a piece of classwork.
 
 import { h, fill } from "../../ui/dom.js";
 import { words } from "../../data/target-words.js";
@@ -10,30 +10,22 @@ import { gradeRangeControl } from "./grade-range.js";
 import { listStandards, listPacks } from "../../data/standards.js";
 import { listClasses } from "../../data/classes.js";
 import { loadSchedule } from "../../data/schedule.js";
-import { formatRange } from "../../data/dates.js";
 import {
   ITEM_TYPES,
   isQuick,
   getUnit,
-  saveUnit,
-  newObjective,
   getItem,
   saveItem,
-  createItem,
-  deleteItems,
-  listItems,
   listTargets,
   itemName,
   unitName,
-  unitLength,
 } from "../../data/classwork.js";
 import { hasBlueprint } from "../../data/blueprint.js";
-import { scoringMode, chooseScoring, QUICK_PRESETS, OLD_QUICK_PRESETS, RANGE_LIMIT, quickScoring, rangeScoring, rubricScoring, scoringFor, describeScoring } from "../../data/rubrics.js";
-import { listPlacements, scheduleUnit, scheduleItem, unitDates, defaultStart, removePlacement } from "../../data/scheduling.js";
+import { scoringMode, chooseScoring, QUICK_PRESETS, OLD_QUICK_PRESETS, RANGE_LIMIT, rangeScoring, scoringFor, describeScoring } from "../../data/rubrics.js";
+import { listPlacements, scheduleItem, defaultStart, removePlacement } from "../../data/scheduling.js";
 import { confirmAction } from "../../ui/confirm.js";
 import { renderStandardsField } from "./standards-field.js";
 import { renderTargetsField } from "./targets-field.js";
-import { renderTimeline } from "./timeline.js";
 import { openRubricEditor } from "./rubric-editor.js";
 import { openScheduleDialog } from "./schedule-dialog.js";
 
@@ -170,233 +162,6 @@ function scoringRow(item, targetOptions, folder, onChange) {
   }
   draw();
   return box;
-}
-
-// ── Edit a folder ──────────────────────────
-
-// Everything about a folder on one page, in a big window.
-export async function openUnitEditor(unitId) {
-  const unit = await getUnit(unitId);
-  if (!unit) return;
-  const [standards, packs, targets, classes, schedule] = await Promise.all([listStandards(), listPacks(), listTargets(), listClasses(), loadSchedule()]);
-  const saveUnitNow = () => saveUnit({ ...unit });
-
-  // Timeline rows: existing items plus new ones; saved when leaving the step.
-  let rows = (await listItems(unit.id)).map((i) => ({ ...i }));
-  const removed = [];
-  const GRADED_BY_DEFAULT = ["project-work", "quiz", "critique", "reading-response", "other"];
-
-  const steps = [
-    {
-      title: "Name and grade",
-      hint: "What’s the folder called, who is it for, and what will students learn across it?",
-      render(box) {
-        const title = h("input", { type: "text", id: "g-title", class: "wide-input", value: unit.title, autocomplete: "off", placeholder: "e.g. Coil pots" });
-        const grade = gradeRangeControl("g-grade", unit, () => {});
-        // The unit's first objective; more can be added on the unit page.
-        const objective = h("textarea", { id: "g-objective", rows: 3, placeholder: "Students will…" }, unit.objectives[0]?.text ?? "");
-        title.addEventListener("input", () => (unit.title = title.value));
-        objective.addEventListener("input", () => {
-          if (!unit.objectives.length) unit.objectives.push(newObjective());
-          unit.objectives[0].text = objective.value;
-        });
-        box.append(row("g-title", "Title", title), row("g-grade", "Grade level", grade, "filters the standards"), row("g-objective", "Objective", objective, "add more on the folder’s cover"));
-      },
-      async leave({ check }) {
-        if (check && !unit.title.trim()) return "Give the folder a title.";
-        // A box typed in and then emptied leaves no blank objective behind.
-        const first = unit.objectives[0];
-        if (first && !first.text.trim() && !first.standardIds.length && !first.targetIds.length) unit.objectives.shift();
-        await saveUnitNow();
-      },
-    },
-    {
-      title: `Standards and ${words().shorts}`,
-      hint: `Pick the standards this folder addresses, then write “I can…” ${words().many} for each (or reuse ones from your library).`,
-      render(box) {
-        const std = h("div", {});
-        const tgt = h("div", {});
-        const draw = () => {
-          renderStandardsField(std, { record: unit, standards, packs, onChange: () => { draw(); saveUnitNow(); } });
-          renderTargetsField(tgt, { record: unit, targets, standards, inputId: "g-new-target", onChange: () => { draw(); saveUnitNow(); } });
-        };
-        draw();
-        box.append(h("h4", { class: "label" }, "Standards"), std, h("h4", { class: "label" }, words().Many), tgt);
-      },
-      async leave() {
-        await saveUnitNow();
-      },
-    },
-    {
-      title: "Timeline",
-      hint: "Lay out the classwork in class days. Items can overlap; a do-now and a lesson can share day 1.",
-      render(box) {
-        const list = h("div", { class: "guide-rows" });
-        const preview = h("div", { class: "guide-preview" });
-        const lastDay = () => rows.reduce((m, r) => Math.max(m, r.startDay + r.days - 1), 0);
-        const add = (type) => {
-          const quick = ITEM_TYPES.find((t) => t.id === type)?.quick;
-          const sameDay = quick ? Math.max(lastDay(), 1) : lastDay() + 1;
-          rows.push({ unitId: unit.id, title: "", type, startDay: sameDay, days: type === "project-work" ? 4 : 1, prompt: "", notes: "", standardIds: [], targetIds: [], grade: "" });
-          draw(rows.length - 1);
-        };
-        function draw(focusRow) {
-          fill(
-            list,
-            rows.length
-              ? h(
-                  "div",
-                  { class: "guide-table" },
-                  h("div", { class: "guide-head" }, h("span", {}, "Title"), h("span", {}, "Type"), h("span", {}, "Day"), h("span", {}, "Days"), h("span", {})),
-                  rows.map((r, i) => {
-                    const t = h("input", { type: "text", value: r.title, "aria-label": `Item ${i + 1} title`, placeholder: ITEM_TYPES.find((x) => x.id === r.type)?.label });
-                    const type = h("select", { "aria-label": `Item ${i + 1} type` }, ITEM_TYPES.map((x) => h("option", { value: x.id, selected: x.id === r.type }, x.label)));
-                    const start = h("input", { type: "number", min: 1, value: r.startDay, "aria-label": `Item ${i + 1} first day`, class: "num-input" });
-                    const days = h("input", { type: "number", min: 1, value: r.days, "aria-label": `Item ${i + 1} number of days`, class: "num-input" });
-                    t.addEventListener("input", () => {
-                      r.title = t.value;
-                      drawPreview();
-                    });
-                    type.addEventListener("change", () => {
-                      r.type = type.value;
-                      drawPreview();
-                    });
-                    start.addEventListener("input", () => {
-                      r.startDay = Math.max(1, Number(start.value) || 1);
-                      drawPreview();
-                    });
-                    days.addEventListener("input", () => {
-                      r.days = Math.max(1, Number(days.value) || 1);
-                      drawPreview();
-                    });
-                    const del = h(
-                      "button",
-                      {
-                        type: "button",
-                        class: "chip-remove",
-                        "aria-label": `Remove item ${i + 1}`,
-                        onclick: () => {
-                          if (r.id) removed.push(r.id);
-                          rows.splice(i, 1);
-                          draw();
-                        },
-                      },
-                      "×",
-                    );
-                    return h("div", { class: "guide-row" }, t, type, start, days, del);
-                  }),
-                )
-              : h("p", { class: "muted small" }, "No classwork yet. Add some below."),
-            h(
-              "div",
-              { class: "button-row" },
-              h("button", { type: "button", class: "small-button", onclick: () => add("lesson") }, "+ Lesson"),
-              h("button", { type: "button", class: "small-button", onclick: () => add("do-now") }, "+ Do-now"),
-              h("button", { type: "button", class: "small-button", onclick: () => add("exit-ticket") }, "+ Exit ticket"),
-              h("button", { type: "button", class: "small-button", onclick: () => add("project-work") }, "+ Project work"),
-              h("button", { type: "button", class: "small-button", onclick: () => add("critique") }, "+ Feedback"),
-              h("button", { type: "button", class: "small-button", onclick: () => add("quiz") }, "+ Quiz"),
-            ),
-          );
-          drawPreview();
-          if (focusRow !== undefined) list.querySelectorAll(".guide-row")[focusRow]?.querySelector("input")?.focus();
-        }
-        function drawPreview() {
-          const shown = rows.map((r, i) => ({ ...r, id: r.id ?? `new-${i}` }));
-          renderTimeline(preview, { items: shown, length: unitLength(shown), isSelected: () => false, onClick: () => {} });
-          preview.prepend(h("p", { class: "muted small" }, `${unitLength(shown)} class days`));
-        }
-        draw();
-        box.append(list, preview);
-      },
-      async leave() {
-        // Save the timeline: new rows become classwork; graded work covers
-        // the unit's standards and targets by default (so rubrics start
-        // with one criterion per target).
-        if (removed.length) await deleteItems(removed.splice(0));
-        for (const r of rows) {
-          if (!r.id) {
-            const created = await createItem({ unitId: unit.id, type: r.type, startDay: r.startDay, days: r.days });
-            const covers = GRADED_BY_DEFAULT.includes(r.type) ? { standardIds: [...unit.standardIds], targetIds: [...unit.targetIds] } : {};
-            Object.assign(r, { ...created, ...r, ...covers, id: created.id, createdAt: created.createdAt });
-          }
-          await saveItem({ ...r });
-        }
-      },
-    },
-    {
-      title: "Rubrics",
-      hint: `How is each piece of graded work scored? Do-nows and exit tickets start on a quick scale; project work starts with a rubric built from the folder’s ${words().shorts}.`,
-      render(box) {
-        const graded = rows.filter((r) => r.id && scoringFor(r).kind !== "none");
-        const unitTargets = unit.targetIds.map((id) => targets.find((t) => t.id === id)).filter(Boolean);
-        if (!rows.some((r) => r.id)) {
-          box.append(h("p", { class: "muted" }, "Add classwork in the Timeline step first (or skip this step)."));
-          return;
-        }
-        box.append(
-          ...(graded.length ? graded : rows.filter((r) => r.id)).map((r) => scoringRow(r, unitTargets, { unit, standards, targets }, () => saveItem({ ...r }))),
-          h("p", { class: "muted small" }, "Lessons aren’t graded by default; change any item in the Plans tab later."),
-        );
-      },
-    },
-    {
-      title: "Schedule",
-      hint: "Which classes will do this folder, starting when? Day 1 is each class’s first meeting on or after its start date.",
-      render(box) {
-        const list = h("div", {});
-        async function draw() {
-          const placements = (await listPlacements()).filter((p) => p.kind === "unit" && p.unitId === unit.id);
-          const items = rows.filter((r) => r.id);
-          const fresh = await loadSchedule();
-          fill(
-            list,
-            placements.length
-              ? h(
-                  "ul",
-                  { class: "plain-list" },
-                  placements.map((p) => {
-                    const d = unitDates(p, items, fresh);
-                    const c = classes.find((x) => x.id === p.classId);
-                    return h("li", { class: "small" }, h("strong", {}, c ? (c.room ? `${c.name} (${c.room})` : c.name) : "?"), " · ", d.start ? formatRange(d.start, d.end) : "no dates", " ", unscheduleButton(p, c, unitName(unit), draw));
-                  }),
-                )
-              : h("p", { class: "muted small" }, "Not scheduled yet."),
-            h(
-              "button",
-              {
-                type: "button",
-                onclick: async () => {
-                  const entries = await openScheduleDialog({
-                    title: `Schedule ${unitName(unit)}`,
-                    classes,
-                    already: new Set(placements.map((p) => p.classId)),
-                    defaultDate: (id) => defaultStart(id, fresh),
-                    preview: (id, date) => {
-                      const d = unitDates({ classId: id, startDate: date, shifts: {} }, items, fresh);
-                      return d.start ? `${formatRange(d.start, d.end)} · ${d.days.length} class days` : "No meeting days found";
-                    },
-                    span: (id, date) => unitDates({ classId: id, startDate: date, shifts: {} }, items, fresh).days,
-                    exclude: { unitId: unit.id },
-                  });
-                  if (entries) {
-                    await scheduleUnit(unit.id, entries);
-                    draw();
-                  }
-                },
-              },
-              classes.length ? "Choose classes…" : "Add classes first (Students tab)",
-            ),
-          );
-        }
-        draw();
-        box.append(list);
-      },
-    },
-  ];
-
-  await openAllSteps({ title: `Edit: ${unitName(unit)}`, steps });
-  announceEdited();
 }
 
 // ── New classwork (standalone, or inside a unit) ──

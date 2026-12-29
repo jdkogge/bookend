@@ -141,22 +141,6 @@ test("Edit all at once: every field of the classwork at once, saved on Done", as
   await expect(page.locator("#i-title")).toHaveValue("Roll the coils");
 });
 
-test("Edit all at once on a folder's cover: every field of the folder at once", async ({ page }) => {
-  await folderWithItem(page, "do-now");
-  await page.keyboard.press("Escape"); // let go of the classwork
-  await page.keyboard.press("Escape"); // open folder → cover
-  await expect(page.locator(".plans-cover")).toBeVisible();
-  await page.getByRole("button", { name: "Edit all at once…" }).click();
-  const folder = page.getByRole("dialog", { name: "Edit: Coil pots" });
-  await expect(folder.getByRole("heading", { name: "Standards and targets" })).toBeVisible();
-  await expect(folder.getByRole("heading", { name: "Timeline" })).toBeVisible();
-  await expect(folder.getByRole("heading", { name: "Done" })).toHaveCount(0);
-  await folder.getByLabel("Title", { exact: true }).fill("Coil vessels");
-  await page.keyboard.press("Escape");
-  await expect(folder).toBeHidden();
-  await expect(page.locator(".plans-path-line")).toHaveText("All folders ▸ Coil vessels");
-});
-
 // Change the seeded folder (or take the classwork out of it), then reload.
 async function changeFolder(page, { grasps = {}, objective = false, targets = true, loose = false }) {
   await page.evaluate(async (o) => {
@@ -255,26 +239,17 @@ test("the product strip: not written yet, and left out when there's nothing to s
   }
 });
 
-test("the product shows in a rubric opened from the big edit windows too", async ({ page }) => {
+test("the product shows in a rubric opened from the big edit window too", async ({ page }) => {
   await folderWithItem(page, "project-work");
   await changeFolder(page, { grasps: { product: "A coil pot with a lid." } });
   const product = page.getByRole("dialog", { name: "Rubric: Build the pot" }).getByRole("group", { name: "Product" });
-  const openFrom = async (name) => {
-    await page.getByRole("button", { name: "Edit all at once…" }).click();
-    const big = page.getByRole("dialog", { name });
-    await big.getByRole("button", { name: /Edit rubric/ }).click();
-    await expect(product).toHaveText("A coil pot with a lid.");
-    await page.keyboard.press("Escape");
-    await expect(product).toBeHidden();
-    await page.keyboard.press("Escape");
-    await expect(big).toBeHidden();
-  };
   await page.getByRole("button", { name: "Open full page" }).click();
-  await openFrom("Edit: Build the pot");
-  await page.keyboard.press("Escape"); // full page → open folder
-  await expect(page.getByRole("button", { name: "Open full page" })).toBeVisible();
-  await page.keyboard.press("Escape"); // let go of the classwork
-  await page.keyboard.press("Escape"); // open folder → cover
-  await expect(page.locator(".plans-cover")).toBeVisible();
-  await openFrom("Edit: Coil pots");
+  await page.getByRole("button", { name: "Edit all at once…" }).click();
+  const big = page.getByRole("dialog", { name: "Edit: Build the pot" });
+  await big.getByRole("button", { name: /Edit rubric/ }).click();
+  await expect(product).toHaveText("A coil pot with a lid.");
+  await page.keyboard.press("Escape");
+  await expect(product).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(big).toBeHidden();
 });

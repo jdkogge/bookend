@@ -2495,37 +2495,6 @@ body.is-typing .toolbar-empty {
   margin-top: var(--space-3);
 }
 
-.guide-table {
-  display: grid;
-  gap: var(--space-1);
-  margin-bottom: var(--space-2);
-}
-
-.guide-head,
-.guide-row {
-  display: grid;
-  grid-template-columns: minmax(8rem, 1fr) minmax(8rem, 12rem) 5rem 5rem 2rem;
-  gap: var(--space-2);
-  align-items: center;
-}
-
-.guide-head {
-  font-size: var(--font-size-label);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--color-muted);
-}
-
-.guide-row input,
-.guide-row select {
-  font-size: var(--font-size-small);
-  min-width: 0;
-}
-
-.guide-preview {
-  margin-top: var(--space-3);
-}
-
 .guide-scoring {
   padding: var(--space-2) 0;
   border-bottom: var(--border-width) solid var(--color-border);
