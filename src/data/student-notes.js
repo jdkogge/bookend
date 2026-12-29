@@ -5,6 +5,7 @@
 //           time ("HH:MM", 24-hour; missing on notes from before times),
 //           tags ([note tag id], see note-tags.js), did (what the teacher
 //           did about it, optional),
+//           reply (a family slip that came back; see family-replies.js),
 //           checkIn (true = "check in with this student"), doneAt (ISO or null) }
 // A note marked Check in shows on the Schedule's Day view until it's done.
 

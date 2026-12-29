@@ -29,6 +29,7 @@ import { words as targetWords } from "../../data/target-words.js";
 import { linesOf, familyTargets, newFamilySlip, savedFamilySlip, familySlipSettings, saveFamilySlipSettings } from "../../data/family-slip.js";
 import { languageField, loadPrintLanguage, rememberPrintLanguage } from "./print-language.js";
 import { openWindow } from "./folder-windows.js";
+import { openFamilyReplies } from "./family-replies.js";
 
 // ── The slip on paper ──
 const line = () => h("div", { class: "family-line", "aria-hidden": "true" });
@@ -425,6 +426,15 @@ export async function openFamilySlip({ unit, name, getTargets, translate, contro
     drawSlip();
   };
   const translateButton = translate ? h("button", { type: "button", id: "family-translate", class: "small-button", onclick: translateNow }, "Translations… ", keyCaps(keyFor("classwork-translate"))) : null;
+  // Checking in what came back, starting on the class chosen here.
+  const openReplies = async () => {
+    if (isStudentView()) return cantDo("Replies are hidden in student view.");
+    await control.flush();
+    await settingsSave.flush();
+    await openFamilyReplies({ unit, name, classId: classMenu.value || null, control: {} });
+    repliesButton.focus();
+  };
+  const repliesButton = h("button", { type: "button", id: "family-open-replies", class: "small-button private", onclick: openReplies }, "Replies… ", keyCaps(keyFor("classwork-replies")));
   const printButton = h("button", { type: "button", id: "family-print", class: "small-button", onclick: print }, "Print… ", keyCaps(keyFor("classwork-print-slips")));
 
   await drawLanguage();
@@ -440,13 +450,14 @@ export async function openFamilySlip({ unit, name, getTargets, translate, contro
     title: "Family slip",
     name,
     hint: "Saves as you type. An empty box leaves that part off. Paste or drop a picture anywhere here.",
-    buttons: h("span", { class: "goals-dt-buttons" }, translateButton, printButton),
+    buttons: h("span", { class: "goals-dt-buttons" }, repliesButton, translateButton, printButton),
     body: [
       h("div", { class: "vocab-choices" }, h("div", { class: "form-row private" }, h("label", { for: classMenu.id }, "Names"), classMenu), stepper, languageBox, textsBox, status, picker),
       stage,
     ],
     keyId: "classwork-family",
     onKey: (key) => {
+      if (key === keyFor("classwork-replies")) return openReplies(), true;
       if (key === keyFor("classwork-print-slips")) return printButton.click(), true;
       if (translateButton && key === keyFor("classwork-translate")) return translateButton.click(), true;
       return false;

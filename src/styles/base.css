@@ -6064,6 +6064,42 @@ dialog.tour-box {
   padding-left: var(--space-2);
 }
 
+/* Replies: a plain table to check in what came back */
+dialog.folder-window.u-replies-window {
+  width: min(66rem, calc(100vw - 2 * var(--space-3)));
+  --window-top: var(--space-3);
+}
+.u-replies-window .folder-window-body {
+  padding-top: 0;
+}
+.replies-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.replies-table th,
+.replies-table td {
+  padding: 3px var(--space-3) 3px 0;
+  border-bottom: var(--border-width) solid var(--color-border);
+  text-align: left;
+  font-weight: normal;
+}
+.replies-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-top: var(--space-2);
+  background: var(--color-bg);
+  color: var(--color-muted);
+  font-size: var(--font-size-small);
+  vertical-align: bottom;
+}
+.replies-table .replies-words {
+  width: 38%;
+}
+.replies-table input[type="text"] {
+  width: 100%;
+}
+
 /* Its window: what it says on the left, the slip on the right */
 dialog.folder-window.u-family-window {
   width: min(70rem, calc(100vw - 2 * var(--space-3)));
@@ -8947,10 +8983,12 @@ dialog.questions-dialog {
 .questions-todo li.done {
   color: var(--color-muted);
 }
+.replies-table .plain-box,
 .questions-dialog .plain-box {
   border-color: transparent;
   background: none;
 }
+.replies-table .plain-box:is(:hover, :focus),
 .questions-dialog .plain-box:is(:hover, :focus) {
   border-color: var(--color-border-strong);
 }

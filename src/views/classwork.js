@@ -71,6 +71,7 @@ import { goalsTree } from "./parts/goals-tree.js";
 import { openGraspsWindow, openGoalsWindow } from "./parts/folder-windows.js";
 import { openVocabularyWindow } from "./parts/vocabulary-window.js";
 import { openFamilySlip } from "./parts/family-slip.js";
+import { openFamilyReplies } from "./parts/family-replies.js";
 import { openVocabularyPrint } from "./parts/vocabulary-print.js";
 import { writtenWords, slipWords, MAX_SLIP_WORDS } from "../data/vocabulary.js";
 import { renderFolderTimeline, timelineTarget, ghostDrag } from "./parts/folder-timeline.js";
@@ -2903,6 +2904,7 @@ function createView(showDetail, setPanels) {
     inFolderWindow((control) =>
       openFamilySlip({ unit, name: unitName(unit), getTargets: () => targets, control, translate: languages.length ? (rows) => view.translate({ family: rows }) : null }),
     );
+  const openReplies = () => inFolderWindow((control) => openFamilyReplies({ unit, name: unitName(unit), control }));
   // After Undo, the window's folder is filled in again from the saved one,
   // staying the same object (its boxes write to it).
   function refillUnit(saved) {
@@ -3585,6 +3587,11 @@ function createView(showDetail, setPanels) {
       if (!unit) return cantDo(item ? "Family slips belong to folders; this classwork isn’t in one." : "Go to a folder’s cover first (click the folder on the shelf).");
       return openFamily();
     },
+    // R: check in the slips families sent back.
+    replies: () => {
+      if (!unit) return cantDo(item ? "Family slips belong to folders; this classwork isn’t in one." : "Go to a folder’s cover first (click the folder on the shelf).");
+      return openReplies();
+    },
     // Shift+L: the open classwork's question and targets, or on a folder's
     // cover its title, learning goals and vocabulary, in the teacher's
     // languages. vocabulary: only its words (from their window).
@@ -3618,7 +3625,7 @@ export const classworkPage = {
         { ids: ["classwork-add-to-folder"], text: "Put on shelves" },
         { ids: ["classwork-goals-page", "classwork-add-objective"], text: "Goals / add objective" },
         { ids: ["classwork-grasps", "classwork-vocabulary"], text: "GRASPS / vocabulary" },
-        { ids: ["classwork-family"], text: "Family slip" },
+        { ids: ["classwork-family", "classwork-replies"], text: "Family slip / replies" },
         { ids: ["classwork-reuse-unit"], text: "Reuse for another grade" },
       ],
     },
@@ -3661,6 +3668,7 @@ export const classworkPage = {
     { id: "classwork-grasps", key: "Shift+O", label: "GRASPS", description: "Open the folder’s GRASPS (goal, role, audience, situation, product, standards)", run: () => view?.grasps(), toolbar: false },
     { id: "classwork-vocabulary", key: "Shift+V", label: "Vocabulary", description: "Open the folder’s vocabulary", run: () => view?.vocabulary(), toolbar: false },
     { id: "classwork-family", key: "Shift+F", label: "Family slip…", description: "Make the folder’s half-page slip for families", run: () => view?.family(), toolbar: false },
+    { id: "classwork-replies", key: "r", label: "Replies…", description: "Check in family slips that came back", run: () => view?.replies(), toolbar: false, private: true },
     { id: "classwork-new-standalone", key: "Shift+N", label: "+ Classwork not in a folder", description: "New classwork, not in a folder", run: () => view?.newStandalone() },
     { id: "classwork-reuse-unit", key: "Shift+R", label: "Reuse for another grade…", description: "Copy the folder and its classwork for another grade", run: () => view?.reuseUnit(), toolbar: false },
     { id: "classwork-add-to-folder", key: "f", label: "Shelves…", description: "Put the selected (or open) folder or classwork on shelves", run: () => view?.addToFolder() },

@@ -29,12 +29,13 @@ const SCOPE_TYPING = 8000; // ms of typing in one step
 let scope = null;
 export function openUndoScope() {
   const mine = {};
+  const outer = scope; // a window opened from another window
   scope = mine;
   const onTop = (stack) => stack[stack.length - 1]?.scope === mine;
   return {
     canUndo: () => onTop(undoStack),
     canRedo: () => onTop(redoStack),
-    close: () => scope === mine && (scope = null),
+    close: () => scope === mine && (scope = outer),
   };
 }
 
