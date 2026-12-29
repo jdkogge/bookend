@@ -3842,14 +3842,16 @@ select.flag-filter {
 .progress-left select {
   width: 100%;
 }
+/* One above the other, both as wide as the Folder menu: a long name
+   ("By success criterion") leaves no room for two side by side. */
 .progress-modes {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
 }
 .progress-modes button + button {
-  border-left: none;
+  border-top: none;
 }
 .progress-modes button {
+  text-align: left;
   color: var(--color-muted);
 }
 .progress-modes button[aria-pressed="true"] {

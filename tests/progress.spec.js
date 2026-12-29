@@ -163,6 +163,10 @@ test("Progress: I adds graded work as squares on its due date; L for lines by le
   await expect(main(page)).toContainText("■ graded work (class average)");
   await expect(panel(page)).toContainText("graded work 75%");
 
+  // The two Lines buttons are the same width.
+  const widths = await page.locator(".progress-modes button").evaluateAll((all) => all.map((b) => b.offsetWidth));
+  expect(widths[0]).toBe(widths[1]);
+
   // By level: Got it / Almost / Not yet, the ticked targets added together.
   await page.keyboard.press("l");
   await expect(page.getByRole("button", { name: "By level" })).toHaveAttribute("aria-pressed", "true");
