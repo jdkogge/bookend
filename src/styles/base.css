@@ -5940,25 +5940,50 @@ dialog.tour-box {
   min-height: 1.3em;
   border-bottom: 1px solid #000;
 }
-/* The picture takes nearly half the width; the text wraps beside it. */
+/* The picture takes nearly half the width. The text wraps beside it, then
+   runs the whole width under it. */
 .family-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.2in;
-}
-.family-messages {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  gap: 0.1in;
+  display: flow-root;
 }
 .family-top img {
-  flex: none;
-  width: auto;
+  float: right;
+  width: min(2.2in, 1.75in * var(--slip-scale, 1) * var(--ratio));
   height: auto;
-  max-width: 2.2in;
-  max-height: calc(1.75in * var(--slip-scale, 1));
+  aspect-ratio: var(--ratio);
+  margin: 0 0 0.1in 0.2in;
+}
+.family-message + .family-message {
+  margin-top: 0.18in;
+}
+.family-slip .family-message > * + * {
+  margin-top: 0.07in;
+}
+.family-criteria {
+  font-weight: bold;
+}
+.family-slip .family-criteria {
+  margin-bottom: 0.03in;
+}
+.family-bullets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.family-bullets li + li {
+  margin-top: 0.04in;
+}
+/* The bullet hangs in the indent, so wrapped lines stay lined up. */
+.family-bullets li {
+  position: relative;
+  padding-inline-start: 0.28in;
+}
+.family-bullets li::before {
+  content: "•";
+  position: absolute;
+  inset-inline-start: 0.12in;
+}
+.family-language p:empty {
+  display: none;
 }
 .family-title {
   font-size: 1.35em;
@@ -5967,10 +5992,6 @@ dialog.tour-box {
 }
 .family-second .family-title {
   font-size: 1.1em;
-}
-.family-text {
-  margin-top: 0.03in !important;
-  white-space: pre-line;
 }
 /* Writing lines: the prompt starts the first one, and they share the room. */
 .family-side > .family-writes {

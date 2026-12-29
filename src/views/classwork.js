@@ -2901,7 +2901,7 @@ function createView(showDetail, setPanels) {
     );
   const openFamily = () =>
     inFolderWindow((control) =>
-      openFamilySlip({ unit, name: unitName(unit), control, translate: languages.length ? (rows) => view.translate({ family: rows }) : null }),
+      openFamilySlip({ unit, name: unitName(unit), getTargets: () => targets, control, translate: languages.length ? (rows) => view.translate({ family: rows }) : null }),
     );
   // After Undo, the window's folder is filled in again from the saved one,
   // staying the same object (its boxes write to it).

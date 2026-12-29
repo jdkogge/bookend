@@ -93,6 +93,39 @@ test("two languages fit half a page; either can be the larger one", async ({ pag
   await expect(preview(page)).toContainText("Dibujamos un mapa.");
 });
 
+test("bullets, and success criteria in both languages; outdated Spanish never prints", async ({ page }) => {
+  await openSlip(page, { languages: ["es"], picture: true });
+  await closeWindow(page);
+  await page.evaluate(async () => {
+    const w = await import("/src/data/classwork.js");
+    const { getAll } = await import("/src/data/db.js");
+    const [unit] = await getAll("units");
+    await w.saveTarget({ id: "t1", text: "I can draw a map.", standardIds: [], translations: { es: { text: { text: "Puedo dibujar un mapa.", from: "I can draw a map." } } } });
+    await w.saveUnit({ ...unit, targetIds: ["t1"] });
+  });
+  await page.reload();
+  await expect(page.locator("#u-title")).toHaveValue("Getting around");
+  await page.keyboard.press("Shift+F");
+  await slip(page).getByLabel("Language").selectOption("es");
+  const bullets = preview(page).locator(".family-bullets li");
+  await expect(bullets).toHaveText(["I can draw a map.", "Puedo dibujar un mapa."]);
+  await expect(slip(page)).not.toContainText("English only for now");
+  // Nothing is cut off once the picture has loaded.
+  const last = "teacher@school.example";
+  await box(page, "How to reach you").fill(last);
+  await expect.poll(() => preview(page).locator("img").evaluate((i) => i.complete && i.naturalWidth > 0)).toBe(true);
+  await expect(preview(page).locator(".family-contact")).toContainText(last);
+  const cut = await preview(page).locator(".family-side").evaluateAll((sides) => sides.some((s) => s.scrollHeight > s.clientHeight + 1));
+  expect(cut).toBe(false);
+
+  await box(page, "Message").fill("We are making:\n- a map\n- a key");
+  await expect(bullets).toHaveText(["a map", "a key", "I can draw a map.", "Puedo dibujar un mapa."]);
+  await expect(preview(page)).not.toContainText("Estamos dibujando");
+  await expect(slip(page)).toContainText("English only for now: message.");
+  await slip(page).locator("#family-criteria").selectOption({ label: "Not on the slip" });
+  await expect(bullets).toHaveText(["a map", "a key"]);
+});
+
 test("kindergarten starts with space to draw; the part to send back is each folder’s choice", async ({ page }) => {
   await openSlip(page, { grade: "K" });
   await expect(preview(page)).toContainText("My drawing");

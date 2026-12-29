@@ -22,16 +22,37 @@ import { listClasses, listStudents, sortStudents, classLabel } from "../../data/
 import { listLanguages } from "../../data/languages.js";
 import { readImage } from "../../data/questions.js";
 import { saveUnit } from "../../data/classwork.js";
-import { familyRows } from "../../data/translations.js";
-import { linesOf, newFamilySlip, savedFamilySlip, familySlipSettings, saveFamilySlipSettings } from "../../data/family-slip.js";
+import { familyRows, translationOf, isStale } from "../../data/translations.js";
+import { words as targetWords } from "../../data/target-words.js";
+import { linesOf, familyTargets, newFamilySlip, savedFamilySlip, familySlipSettings, saveFamilySlipSettings } from "../../data/family-slip.js";
 import { languageField, loadPrintLanguage, rememberPrintLanguage } from "./print-language.js";
 import { openWindow } from "./folder-windows.js";
 
 // ── The slip on paper ──
 const line = () => h("div", { class: "family-line", "aria-hidden": "true" });
 
+// A text's translation, unless the English has changed since: families must
+// not read two different things.
+function current(tr, record, field) {
+  const t = tr.code ? translationOf(record, tr.code, field) : null;
+  return t && !isStale(t, record[field]) ? t.text.trim() || null : null;
+}
+
+// The message: a paragraph for each line, and bullets for lines starting
+// with "-" (or a pasted bullet).
+function messageParts(text) {
+  const parts = [];
+  for (const l of linesOf(text)) {
+    const bullet = l.match(/^[-–—•*]\s*(.+)$/)?.[1];
+    if (!bullet) parts.push(h("p", { class: "family-text", dir: "auto" }, l));
+    else if (parts.at(-1)?.tagName === "UL") parts.at(-1).append(h("li", { dir: "auto" }, bullet));
+    else parts.push(h("ul", { class: "family-bullets" }, h("li", { dir: "auto" }, bullet)));
+  }
+  return parts;
+}
+
 // student: { name, className }, or null for blank lines.
-function familySlip({ unit, slip, settings, tr, student, src }) {
+function familySlip({ unit, slip, targets, settings, tr, student, src }) {
   // Both languages of a text, the chosen one first: [{ text, lang }].
   const both = (english, other) => {
     const list = [{ text: english, lang: "en" }];
@@ -47,24 +68,27 @@ function familySlip({ unit, slip, settings, tr, student, src }) {
   };
   const blank = (label, value) => h("p", { class: "family-blank" }, h("span", {}, beside(label)), h("span", { class: "family-blank-line" }, value ?? ""));
 
-  // The title and message, a block for each language.
-  const title = unit.title?.trim() ?? "";
-  const making = slip.making.trim();
-  const titles = both(title, tr.of(unit, "title"));
-  const messages = making ? both(making, tr.of(slip, "making")) : [];
-  const langs = [...new Set([...titles, ...messages].map((t) => t.lang))];
-  // Without a translated title, the message can still have both.
-  langs.sort((a, b) => (settings.first === "other" ? (a === "en") - (b === "en") : (b === "en") - (a === "en")));
-  const blocks = langs.map((lang, i) =>
-    h(
-      "div",
-      { class: `family-message${i ? " family-second" : ""}`, lang, dir: "auto" },
-      [["family-title", titles], ["family-text", messages]].map(([cls, list]) => {
-        const text = list.find((t) => t.lang === lang)?.text;
-        return text ? h("p", { class: cls, dir: "auto" }, text) : null;
-      }),
-    ),
-  );
+  // The title, message and success criteria: a block for each language,
+  // with only what's written in it.
+  const criteria = slip.criteria ? familyTargets(unit, targets) : [];
+  const block = (lang, title, making, heading, list) =>
+    title || making || list.length
+      ? {
+          lang,
+          content: [
+            title ? h("p", { class: "family-title", dir: "auto" }, title) : null,
+            making ? messageParts(making) : null,
+            list.length ? h("div", {}, h("p", { class: "family-criteria" }, heading), h("ul", { class: "family-bullets" }, list.map((t) => h("li", { dir: "auto" }, t)))) : null,
+          ],
+        }
+      : null;
+  const many = targetWords().Many;
+  const blocks = [
+    block("en", unit.title?.trim(), slip.making.trim(), many, criteria.map((t) => t.text.trim())),
+    tr.code ? block(tr.code.startsWith("x-") ? null : tr.code, current(tr, unit, "title"), current(tr, slip, "making"), tr.word(many) ?? many, criteria.map((t) => current(tr, t, "text")).filter(Boolean)) : null,
+  ].filter(Boolean);
+  if (settings.first === "other") blocks.reverse();
+  const messages = blocks.map((b, i) => h("div", { class: `family-message${i ? " family-second" : ""}`, lang: b.lang, dir: "auto" }, b.content));
 
   const prompts = slip.work === "lines" ? linesOf(settings.prompts) : [];
   const replies = slip.reply ? linesOf(settings.replies) : [];
@@ -77,7 +101,8 @@ function familySlip({ unit, slip, settings, tr, student, src }) {
       "div",
       { class: "family-side" },
       h("div", { class: "family-blanks" }, blank("Name", student?.name), blank("Class", student?.className)),
-      h("div", { class: "family-top" }, h("div", { class: "family-messages" }, blocks), image ? h("img", { src, alt: "", width: image.width, height: image.height }) : null),
+      // (Its shape is given, so the slip measures right before the picture loads.)
+      h("div", { class: "family-top" }, image ? h("img", { src, alt: "", style: `--ratio: ${image.width / image.height}` }) : null, messages),
       prompts.length ? h("div", { class: "family-writes" }, prompts.map((p) => h("div", { class: "family-prompt" }, h("p", { class: "family-line" }, h("span", {}, beside(p))), line(), line(), line()))) : null,
       slip.work === "draw" ? h("div", { class: "family-draw" }, beside("My drawing")) : null,
       contact ? h("p", { class: "family-contact" }, beside("Contact"), "  ", contact) : null,
@@ -148,15 +173,16 @@ async function printFamily(slips) {
 }
 
 // ── The window ──
+// getTargets(): every success criterion, as they are now.
 // translate(rows): opens the Translations window; null without languages.
-export async function openFamilySlip({ unit, name, translate, control }) {
+export async function openFamilySlip({ unit, name, getTargets, translate, control }) {
   const { autosave } = control;
   const settings = await familySlipSettings();
   const classes = await listClasses();
   const languages = await listLanguages();
   // Not part of the folder until something is written.
-  let draft = newFamilySlip(unit);
-  const slipNow = () => savedFamilySlip(unit) ?? draft;
+  let draft = newFamilySlip(unit, getTargets());
+  const slipNow = () => savedFamilySlip(unit, getTargets()) ?? draft;
   const keep = () => (unit.familySlips ??= [draft]);
   // The settings save when leaving a box, each its own Undo step.
   let unsaved = false;
@@ -188,6 +214,7 @@ export async function openFamilySlip({ unit, name, translate, control }) {
   const paper = h("div", { class: "family-paper slips-print" });
   const stage = h("div", { class: "family-stage", tabindex: "0", role: "region", "aria-label": "Preview" }, paper);
   const status = h("p", { class: "muted small", role: "status" });
+  const gapNote = h("p", { class: "small", role: "status" });
   const who = h("span", { class: "small" });
   const step = (by) => {
     at = (at + by + students.length) % students.length;
@@ -203,7 +230,7 @@ export async function openFamilySlip({ unit, name, translate, control }) {
   const names = () => (isStudentView() ? [] : students);
   const make = async (list) => {
     const tr = await loadPrintLanguage(language?.value());
-    const slips = list.map((student) => familySlip({ unit, slip: slipNow(), settings, tr, student, src: src() }));
+    const slips = list.map((student) => familySlip({ unit, slip: slipNow(), targets: getTargets(), settings, tr, student, src: src() }));
     return { slips, fit: fitFamily(slips) };
   };
   let run = 0; // only the newest preview is shown
@@ -217,6 +244,13 @@ export async function openFamilySlip({ unit, name, translate, control }) {
     stepper.hidden = !list.length;
     who.textContent = list.length ? `${list[at].name} · ${at + 1} of ${list.length}` : "";
     scale();
+    // What prints in English only, and why.
+    const code = language?.value();
+    const gaps = code ? (await rowsNow()).filter((r) => !r.translations[code]?.text.trim() || isStale(r.translations[code], r.english)) : [];
+    if (mine !== run) return;
+    const other = languages.find((l) => l.code === code)?.name;
+    const labels = [...new Set(gaps.map((r) => (r.store === "words" ? "short lines" : r.label.toLowerCase())))];
+    gapNote.textContent = gaps.length ? `English only for now: ${labels.join(", ")}. The ${other} is missing, or older than the English. Translations… fixes this.` : "";
     const sheets = Math.ceil(list.length / 2);
     status.textContent = !fit.ok
       ? "This is too much for half a page. Shorten the text or take out a line."
@@ -277,9 +311,9 @@ export async function openFamilySlip({ unit, name, translate, control }) {
     if (id && !list.length) status.textContent = "That class has no students yet, so the names are blank.";
   });
   const languageBox = h("div", { class: "family-language" });
-  const rowsNow = () => familyRows(unit, slipNow(), settings, languages);
+  const rowsNow = () => familyRows(unit, slipNow(), settings, getTargets(), languages);
   async function drawLanguage() {
-    language = await languageField(await rowsNow(), "family-language");
+    language = await languageField([], "family-language");
     if (!language) return fill(languageBox, null);
     const menu = language.element.querySelector("select");
     const option = (value, text) => h("option", { value, selected: settings.first === value }, text);
@@ -300,7 +334,7 @@ export async function openFamilySlip({ unit, name, translate, control }) {
       drawSlip();
     });
     showFirst();
-    fill(languageBox, language.element, firstRow);
+    fill(languageBox, language.element, gapNote, firstRow);
   }
 
   // The student's part and the part to send back: this folder's own choice.
@@ -330,7 +364,8 @@ export async function openFamilySlip({ unit, name, translate, control }) {
     const written = { changed: () => (keep(), autosave.changed()), flush: () => autosave.flush() };
     fill(
       textsBox,
-      textBox("Message", slip, "making", "What students are making, in a sentence or two", written),
+      textBox("Message", slip, "making", "What students are making. Start a line with - for a bullet.", written),
+      familyTargets(unit, getTargets()).length ? choice(targetWords().Many, "criteria", [[true, "Listed under the message"], [false, "Not on the slip"]]) : null,
       h(
         "div",
         { class: "family-image" },
@@ -388,7 +423,7 @@ export async function openFamilySlip({ unit, name, translate, control }) {
     control,
     // After Undo: the saved slip and settings, drawn again.
     reload: async () => {
-      draft = newFamilySlip(unit);
+      draft = newFamilySlip(unit, getTargets());
       Object.assign(settings, await familySlipSettings());
       await drawLanguage();
       drawChoices();

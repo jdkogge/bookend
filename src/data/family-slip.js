@@ -1,8 +1,10 @@
 // A folder's family slip: half a page that goes home, with a part the
 // family cuts off and sends back (views/parts/family-slip.js).
 //
-//   unit.familySlips = [{ id, making, image, work, reply, translations }]
-//     making: the message to families, in plain words. image: null, or a
+//   unit.familySlips = [{ id, making, image, criteria, work, reply, translations }]
+//     making: the message to families, in plain words; lines starting with
+//     "-" print as bullets. criteria: whether the folder's success criteria
+//     (learning targets) are listed under it. image: null, or a
 //     picture kept the way an assessment question's is (see questions.js).
 //     work: the student's part: "lines" to write on, space to "draw" (what
 //     pre-K and kindergarten start with), or "none". reply: whether there's
@@ -20,6 +22,7 @@
 // (print-words.js), by their English, so they're ready in every folder.
 
 import { newId, getSetting, setDataSetting } from "./db.js";
+import { words } from "./target-words.js";
 
 const START = {
   prompts: "I made\nThe hardest part was\nAsk me about",
@@ -34,19 +37,28 @@ export const linesOf = (text) => text.split("\n").map((l) => l.trim()).filter(Bo
 export const familyWords = (slip, settings) => [
   ...new Set([
     ...(slip.work === "lines" ? linesOf(settings.prompts) : slip.work === "draw" ? ["My drawing"] : []),
+    ...(slip.criteria ? [words().Many] : []),
     ...(slip.reply ? [...linesOf(settings.replies), "Cut here and send back.", "Comments"] : []),
     "Name", "Class", "Contact",
   ]),
 ];
 
-export const newFamilySlip = (unit) => ({ id: newId(), making: "", image: null, work: ["PK", "K"].includes(unit.grade) ? "draw" : "lines", reply: true });
+// The folder's success criteria, in the order of its learning goals.
+export function familyTargets(unit, targets) {
+  const ids = [...new Set([...unit.objectives.flatMap((o) => o.targetIds), ...unit.targetIds])];
+  return ids.map((id) => targets.find((t) => t.id === id)).filter((t) => t?.text?.trim());
+}
+
+// A long list of success criteria doesn't start on the slip: too much to read.
+export const newFamilySlip = (unit, targets) => ({ id: newId(), making: "", image: null, criteria: familyTargets(unit, targets).length <= 3, work: ["PK", "K"].includes(unit.grade) ? "draw" : "lines", reply: true });
 
 // The folder's saved slip, or null. One saved before a choice existed gets
 // that choice's usual start.
-export function savedFamilySlip(unit) {
+export function savedFamilySlip(unit, targets) {
   const slip = unit.familySlips?.[0];
   if (!slip) return null;
-  const { work, reply } = newFamilySlip(unit);
+  const { criteria, work, reply } = newFamilySlip(unit, targets);
+  slip.criteria ??= criteria;
   slip.work ??= work;
   slip.reply ??= reply;
   return slip;
