@@ -1947,6 +1947,21 @@ body.is-typing .toolbar-empty {
   }
 }
 
+/* What students and families see uses the handouts font (Setup →
+   Appearance), on paper, in previews, and where text is measured. Other
+   printing (the Roadmap, scripts, notes, data) uses the app's font. */
+.slips-print,
+.slips-measure,
+.family-slip,
+.goals-print,
+.goals-measure,
+.quiz-print,
+.wall-print,
+.wall-page {
+  --font-body: var(--font-handouts);
+  font-family: var(--font-body);
+}
+
 /* ── Sub days ───────────────────────────── */
 .sub-dialog {
   width: min(44rem, calc(100vw - 2 * var(--space-3)));

@@ -1,6 +1,6 @@
 // Schedule → Day → Print… → Slides → Jobs: draws one class's jobs for the
 // day as a big, plain 16:9 picture (1920×1080 PNG) to copy or save and put
-// on a slide. Drawn on a canvas, in the app's font, always light (like
+// on a slide. Drawn on a canvas, in the handouts font, always light (like
 // printing), with thin black boxes and the seat colors. The other slides
 // (views/parts/slides.js) share the heading and helpers here.
 
@@ -28,10 +28,10 @@ const SEAT_INK = {
 };
 
 // The font for slides: one picked in the Slides box (setSlideFont), else
-// the app's own font from Setup → Appearance.
+// the handouts font from Setup → Appearance.
 let slideFont = "";
 export const setSlideFont = (family) => (slideFont = family || "");
-export const fontFamily = () => slideFont || getComputedStyle(document.documentElement).getPropertyValue("--font-body").trim() || "Georgia, serif";
+export const fontFamily = () => slideFont || getComputedStyle(document.documentElement).getPropertyValue("--font-handouts").trim() || "Georgia, serif";
 
 // How many columns for n jobs, so the boxes stay wide and readable.
 const columnsFor = (n) => (n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : n <= 8 ? 4 : n === 9 ? 3 : n <= 12 ? 4 : 5);

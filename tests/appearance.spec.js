@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
 
 test("font, background, highlight, and panel contrast apply right away and are remembered", async ({ page }) => {
   const section = page.getByRole("region", { name: "Appearance" });
-  await section.getByLabel("Font").selectOption({ label: "Sans-serif (the system font)" });
+  await section.getByLabel("Font for Bookended").selectOption({ label: "Sans-serif (the system font)" });
   await expect(html(page)).toHaveAttribute("data-font", "sans");
   expect(await cssVar(page, "--font-body")).toContain("system-ui");
 
@@ -62,4 +62,37 @@ test("theme can go back to matching the computer, and defaults reset everything"
   await page.emulateMedia({ colorScheme: "dark" });
   await page.reload();
   await expect(html(page)).toHaveAttribute("data-theme", "dark"); // follows the computer
+});
+
+test("handouts and slides follow Bookended's font until they get their own", async ({ page }) => {
+  const section = page.getByRole("region", { name: "Appearance" });
+  await section.getByLabel("Font for Bookended").selectOption("sans");
+  expect(await cssVar(page, "--font-handouts")).toContain("system-ui");
+
+  await section.getByLabel("Font for handouts and slides").selectOption("comic");
+  await page.reload();
+  expect(await cssVar(page, "--font-body")).toContain("system-ui");
+  expect(await cssVar(page, "--font-handouts")).toContain("Comic Sans MS");
+
+  // Student and family pages use it; the teacher's own printing doesn't.
+  const fontOf = (cls) =>
+    page.evaluate((c) => {
+      const el = document.createElement("div");
+      el.className = c;
+      document.body.append(el);
+      document.body.classList.add("printing");
+      const font = getComputedStyle(el).fontFamily;
+      document.body.classList.remove("printing");
+      el.remove();
+      return font;
+    }, cls);
+  await page.emulateMedia({ media: "print" });
+  for (const cls of ["slips-print", "goals-print", "quiz-print", "wall-print"]) expect(await fontOf(`print-area ${cls}`)).toContain("Comic Sans MS");
+  for (const cls of ["family-slip", "slips-measure", "goals-measure", "wall-page"]) expect(await fontOf(cls)).toContain("Comic Sans MS");
+  for (const cls of ["itinerary-print", "script-print", "notes-log-print"]) expect(await fontOf(`print-area ${cls}`)).toContain("system-ui");
+  await page.emulateMedia({ media: null });
+
+  await section.getByRole("button", { name: "Back to the defaults" }).click();
+  await expect(section.getByLabel("Font for handouts and slides")).toHaveValue("same");
+  expect(await cssVar(page, "--font-handouts")).toContain("Iowan");
 });

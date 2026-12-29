@@ -6,8 +6,23 @@
 */
 
 :root {
-  /* Type. Swap the font by changing this one line. */
-  --font-body: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  /* Type: the fonts to choose from, all already on the computer (nothing
+     is downloaded). */
+  --font-classic: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-charter: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
+  --font-georgia: Georgia, "Times New Roman", serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-typewriter: "American Typewriter", "Courier Prime", "Courier New", Courier, monospace;
+  --font-arial: Arial, Helvetica, sans-serif;
+  --font-verdana: Verdana, Geneva, sans-serif;
+  --font-trebuchet: "Trebuchet MS", sans-serif;
+  --font-times: "Times New Roman", Times, serif;
+  --font-comic: "Comic Sans MS", "Comic Sans", cursive;
+  /* The app's font. */
+  --font-body: var(--font-classic);
+  /* What students and families see (handouts, slides): the app's font
+     unless another is chosen. */
+  --font-handouts: var(--font-body);
   --font-size: 1rem;
   --font-size-small: 0.875rem;
   --font-size-label: 0.75rem;
@@ -81,23 +96,25 @@
 }
 
 /* ── Appearance options (Settings → Appearance) ───────────────
-   Set on <html> as data-font, data-bg, data-accent, data-panels by
+   Set on <html> as data-font, data-handout-font, data-bg, data-accent, data-panels by
    index.html and src/ui/appearance.js. Every combination was checked
    for readable contrast (text 4.5:1 or better) in both themes. */
 
-/* Fonts: all already on the computer; nothing is downloaded. */
-:root[data-font="charter"] {
-  --font-body: Charter, "Bitstream Charter", "Sitka Text", Cambria, Georgia, serif;
-}
-:root[data-font="georgia"] {
-  --font-body: Georgia, "Times New Roman", serif;
-}
-:root[data-font="sans"] {
-  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-}
-:root[data-font="typewriter"] {
-  --font-body: "American Typewriter", "Courier Prime", "Courier New", Courier, monospace;
-}
+/* Fonts (the lists are at the top) */
+:root[data-font="charter"] { --font-body: var(--font-charter); }
+:root[data-font="georgia"] { --font-body: var(--font-georgia); }
+:root[data-font="sans"] { --font-body: var(--font-sans); }
+:root[data-font="typewriter"] { --font-body: var(--font-typewriter); }
+:root[data-handout-font="classic"] { --font-handouts: var(--font-classic); }
+:root[data-handout-font="charter"] { --font-handouts: var(--font-charter); }
+:root[data-handout-font="georgia"] { --font-handouts: var(--font-georgia); }
+:root[data-handout-font="sans"] { --font-handouts: var(--font-sans); }
+:root[data-handout-font="typewriter"] { --font-handouts: var(--font-typewriter); }
+:root[data-handout-font="arial"] { --font-handouts: var(--font-arial); }
+:root[data-handout-font="verdana"] { --font-handouts: var(--font-verdana); }
+:root[data-handout-font="trebuchet"] { --font-handouts: var(--font-trebuchet); }
+:root[data-handout-font="times"] { --font-handouts: var(--font-times); }
+:root[data-handout-font="comic"] { --font-handouts: var(--font-comic); }
 
 /* Backgrounds (warm is the default, defined above) */
 :root[data-bg="neutral"] { --color-bg: #f6f6f5; --color-panel: #f6f6f5; }

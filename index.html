@@ -18,11 +18,12 @@
         try { saved = localStorage.getItem("theme"); } catch (e) {}
         var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
         document.documentElement.dataset.theme = dark ? "dark" : "light";
-        // Font, background, highlight color, panel contrast (Settings → Appearance).
+        // Fonts, background, highlight color, panel contrast (Settings → Appearance).
         var look = {};
         try { look = JSON.parse(localStorage.getItem("appearance")) || {}; } catch (e) {}
         var root = document.documentElement.dataset;
         root.font = look.font || "classic";
+        root.handoutFont = look.handoutFont || "same";
         root.bg = look.bg || "warm";
         root.accent = look.accent || "blue";
         root.panels = look.panels || "subtle";

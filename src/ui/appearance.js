@@ -1,4 +1,4 @@
-// Appearance: font, background, highlight color, panel contrast, and
+// Appearance: fonts, background, highlight color, panel contrast, and
 // the order students are listed in on the Students page.
 // A preference for this computer (like light/dark), kept in localStorage
 // and applied to <html> as data-* attributes that theme.css reads.
@@ -6,16 +6,29 @@
 
 const KEY = "appearance";
 
+const FONTS = [
+  ["classic", "Classic serif (Iowan, Palatino)"],
+  ["charter", "Charter"],
+  ["georgia", "Georgia"],
+  ["sans", "Sans-serif (the system font)"],
+  ["typewriter", "Typewriter"],
+];
+
 export const APPEARANCE = [
+  { key: "font", label: "Font for Bookended", options: FONTS },
   {
-    key: "font",
-    label: "Font",
+    // What students and families see: slips, quizzes, learning goals, word
+    // walls, family slips and slides (--font-handouts in theme.css).
+    key: "handoutFont",
+    label: "Font for handouts and slides",
     options: [
-      ["classic", "Classic serif (Iowan, Palatino)"],
-      ["charter", "Charter"],
-      ["georgia", "Georgia"],
-      ["sans", "Sans-serif (the system font)"],
-      ["typewriter", "Typewriter"],
+      ["same", "Same as Bookended"],
+      ...FONTS,
+      ["arial", "Arial"],
+      ["verdana", "Verdana"],
+      ["trebuchet", "Trebuchet MS"],
+      ["times", "Times New Roman"],
+      ["comic", "Comic Sans MS"],
     ],
   },
   {
@@ -61,7 +74,7 @@ export const APPEARANCE = [
   },
 ];
 
-export const DEFAULTS = { font: "classic", bg: "warm", accent: "blue", panels: "subtle", nameOrder: "first" };
+export const DEFAULTS = { font: "classic", handoutFont: "same", bg: "warm", accent: "blue", panels: "subtle", nameOrder: "first" };
 
 export function getAppearance() {
   try {

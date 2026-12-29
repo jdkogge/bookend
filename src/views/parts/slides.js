@@ -29,9 +29,9 @@ export const SLIDES = [
 
 // Fonts for slides, chosen in the Slides box (setting "slideFont"). Each
 // is on both Macs and Windows computers, so a slide looks the same on
-// either; "" is the app's own font (Setup → Appearance).
+// either; "" is the handouts font (Setup → Appearance).
 export const SLIDE_FONTS = [
-  { id: "", label: "Same as the app" },
+  { id: "", label: "Same as handouts" },
   { id: "arial", label: "Arial", family: "Arial, Helvetica, sans-serif" },
   { id: "verdana", label: "Verdana", family: "Verdana, Geneva, sans-serif" },
   { id: "trebuchet", label: "Trebuchet MS", family: "\"Trebuchet MS\", sans-serif" },

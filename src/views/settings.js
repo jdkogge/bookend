@@ -39,7 +39,7 @@ function appearanceSection() {
     "section",
     { class: "panel", id: "appearance", "aria-labelledby": "appearance-heading" },
     h("h2", { class: "label", id: "appearance-heading" }, "Appearance"),
-    h("p", { class: "muted small" }, "Changes show right away and are saved for this computer. Every color combination keeps text readable."),
+    h("p", { class: "muted small" }, "Changes show right away and are saved for this computer. Every color combination keeps text readable. Handouts are what students and families see: slips, quizzes, learning goals, word walls, and family slips."),
     body,
     pageOrderList(),
     h(
@@ -497,7 +497,7 @@ const GROUPS = [
   {
     title: "This computer",
     sections: [
-      ["appearance", "◐", "Appearance", "Theme, font, colors, and page order"],
+      ["appearance", "◐", "Appearance", "Theme, fonts, colors, and page order"],
       ["guides", "→", "Guides", "Step-by-step help and page tours"],
     ],
   },
