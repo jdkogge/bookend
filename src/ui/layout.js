@@ -11,7 +11,7 @@
 // Plans does on the shelf and on a folder's cover. That's separate from
 // the user's own [ and ] choice, which is kept for when the panel is back.
 
-import { h, fill } from "./dom.js";
+import { h, fill, keyText } from "./dom.js";
 
 const STORAGE_KEY = "panels";
 
@@ -66,7 +66,9 @@ export function createWorkspace(pagePath, { leftTitle, left, main, rightTitle, r
       element.classList.toggle(`${side}-hidden`, isHidden);
       parts.body.hidden = isHidden;
       parts.toggle.setAttribute("aria-expanded", String(!isHidden));
-      parts.toggle.setAttribute("aria-label", `${isHidden ? "Show" : "Hide"} ${side} panel`);
+      const label = `${isHidden ? "Show" : "Hide"} ${side} panel`;
+      parts.toggle.setAttribute("aria-label", label);
+      parts.toggle.title = `${label} (${keyText(`toggle-${side}`)})`;
       // Arrow points the way the panel will move.
       const pointsOut = side === "left" ? "‹" : "›";
       const pointsIn = side === "left" ? "›" : "‹";
@@ -74,10 +76,15 @@ export function createWorkspace(pagePath, { leftTitle, left, main, rightTitle, r
     }
   }
 
+  // Returns false if that panel isn't on the screen right now (turned off
+  // by the page, or covered in full screen), so nothing changes unseen.
   function togglePanel(side) {
+    const { panel } = side === "left" ? leftPanel : rightPanel;
+    if (!panel.getClientRects().length) return false;
     hidden[side] = !hidden[side];
     savePanelState({ ...loadPanelState(), [pagePath]: hidden });
     update();
+    return true;
   }
 
   leftPanel.toggle.addEventListener("click", () => togglePanel("left"));

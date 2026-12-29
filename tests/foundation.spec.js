@@ -107,6 +107,22 @@ test("the arrows hide panels, and it's remembered", async ({ page }) => {
   await expect(leftBody).toBeVisible();
 });
 
+test("[ and ] hide and show the panels, and say so where there are none", async ({ page }) => {
+  await openPage(page, "calendar");
+  for (const [key, side] of [["[", "left"], ["]", "right"]]) {
+    const body = page.locator(`#${side}-panel-body`);
+    await expect(body).toBeVisible();
+    await expect(page.getByRole("button", { name: `Hide ${side} panel` })).toHaveAttribute("title", `Hide ${side} panel (${key})`);
+    await page.keyboard.press(key);
+    await expect(body).toBeHidden();
+    await page.keyboard.press(key);
+    await expect(body).toBeVisible();
+  }
+  await openPage(page, "settings");
+  await page.keyboard.press("[");
+  await expect(page.locator(".toolbar-status")).toHaveText("There’s no left panel to hide here.");
+});
+
 test("Esc leaves a text field so shortcuts work again", async ({ page }) => {
   await openPage(page, "classes");
   await page.keyboard.press("n");

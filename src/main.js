@@ -18,7 +18,7 @@ import { initKeyboard, registerShortcut, setActiveScope } from "./ui/keyboard.js
 import { openCheatSheet } from "./ui/cheatsheet.js";
 import { renderHeader, markCurrentPage } from "./ui/header.js";
 import { setTabPages } from "./ui/page-order.js";
-import { renderToolbar } from "./ui/toolbar.js";
+import { renderToolbar, cantDo } from "./ui/toolbar.js";
 import { createWorkspace } from "./ui/layout.js";
 import { goTo, onNavigate } from "./ui/navigate.js";
 import { createBackupReminder } from "./ui/backup-reminder.js";
@@ -62,6 +62,12 @@ registerShortcut({ id: "backup", key: "Shift+B", description: "Back up now (expo
 registerShortcut({ id: "undo", key: isMac ? "Meta+z" : "Ctrl+z", description: "Undo the last change", action: undoNow });
 registerShortcut({ id: "redo", key: isMac ? "Meta+Shift+Z" : "Ctrl+y", description: "Redo", action: redoNow });
 if (!isMac) registerShortcut({ id: "redo-2", key: "Ctrl+Shift+Z", description: "Redo", action: redoNow, hidden: true });
+// Hide or show a side panel. Some pages have none (Setup), or not right now.
+function togglePanel(side) {
+  if (!workspace?.togglePanel(side)) cantDo(`There’s no ${side} panel to hide here.`);
+}
+registerShortcut({ id: "toggle-left", key: "[", description: "Hide or show the left panel", action: () => togglePanel("left") });
+registerShortcut({ id: "toggle-right", key: "]", description: "Hide or show the right panel", action: () => togglePanel("right") });
 
 // How the ? sheet groups the shortcuts that work on every page.
 setEverywhereLayout([
@@ -69,6 +75,7 @@ setEverywhereLayout([
     rows: [
       { ids: pages.filter((p) => p.shortcut).map((p) => `go-${p.path}`), text: "Go to a tab" },
       { ids: ["undo", "redo"], text: "Undo / redo" },
+      { ids: ["toggle-left", "toggle-right"], text: "Hide or show the left / right panel" },
     ],
   },
   {
