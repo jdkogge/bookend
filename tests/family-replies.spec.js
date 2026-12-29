@@ -32,7 +32,7 @@ async function setup(page) {
 
 test("check in replies: each is one note, changed and undone from here", async ({ page }) => {
   await setup(page);
-  await page.keyboard.press("r");
+  await page.locator("#cover-replies").click();
   // It starts on the class the folder is scheduled for.
   await expect(count(page)).toContainText("0 of 3 back");
   await expect(check(page, "Ana: came back")).toBeFocused();
@@ -113,6 +113,7 @@ test("from the Family slip window, on its class; arrow keys; not in student view
   await closeWindow(page);
 
   await page.evaluate(() => (document.documentElement.dataset.studentView = "on"));
+  await expect(page.locator("#cover-replies")).toBeHidden();
   await page.keyboard.press("r");
   await expect(page.locator(".toolbar-status")).toContainText(/student view/i);
   await expect(replies(page)).toBeHidden();

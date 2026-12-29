@@ -2155,6 +2155,7 @@ function createView(showDetail, setPanels) {
         "div",
         { class: "button-row plans-cover-buttons" },
         h("button", { type: "button", id: "cover-family", onclick: () => openFamily() }, "Family slip… ", keyCaps(keyFor("classwork-family"))),
+        h("button", { type: "button", id: "cover-replies", class: "private", onclick: () => openReplies() }, "Replies… ", keyCaps(keyFor("classwork-replies"))),
         h("button", { type: "button", onclick: () => reuseTheUnit() }, "Reuse for another grade… ", keyCaps(keyFor("classwork-reuse-unit"))),
         h("button", { type: "button", onclick: () => editUnitLarge(unit.id) }, "Edit all at once…"),
         h("button", { type: "button", onclick: () => duplicateTheUnit() }, "Duplicate folder"),
