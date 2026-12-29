@@ -19,6 +19,12 @@ export const PRINT_WORDS = [
   "Agenda", "The week ahead",
   "points", "Choose all that apply.", "True", "False", "Word bank",
   "Vocabulary",
+  // The family slip (data/family-slip.js)
+  "For your family", "Ask your child", "From your child", "Teacher’s note", "Contact",
+  "I made", "The hardest part was", "Ask me about",
+  "Family reply", "Cut here and send back.",
+  "We talked about this work.", "Please contact me.", "I have a skill or tradition to share.",
+  "Comments, in any language",
 ];
 
 const READY = {
@@ -35,6 +41,13 @@ const READY = {
     "points": "puntos", "Choose all that apply.": "Elige todas las que correspondan.",
     "True": "Verdadero", "False": "Falso", "Word bank": "Banco de palabras",
     "Vocabulary": "Vocabulario",
+    "For your family": "Para su familia", "Ask your child": "Pregúntele a su hijo/a", "From your child": "De su hijo/a",
+    "Teacher’s note": "Nota del docente", "Contact": "Contacto",
+    "I made": "Hice", "The hardest part was": "Lo más difícil fue", "Ask me about": "Pregúntame sobre",
+    "Family reply": "Respuesta familiar", "Cut here and send back.": "Corte aquí y devuelva esta parte.",
+    "We talked about this work.": "Hablamos de este trabajo.", "Please contact me.": "Por favor, comuníquese conmigo.",
+    "I have a skill or tradition to share.": "Tengo una habilidad o tradición para compartir.",
+    "Comments, in any language": "Comentarios, en cualquier idioma",
   },
 };
 

@@ -5861,6 +5861,212 @@ dialog.tour-box {
   min-height: 0.7in;
 }
 
+/* The family slip (views/parts/family-slip.js): a half page like the slips
+   above, in two sides. The right one is cut off and sent back. */
+.family-slip {
+  width: 7.6in;
+  height: 4.9in;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0.2in 0.05in;
+  overflow: hidden;
+  background: #fff;
+  color: #000;
+  font-family: var(--font-body);
+  font-size: calc(10.5pt * var(--slip-scale, 1));
+  line-height: 1.3;
+}
+.family-slip.has-reply {
+  grid-template-columns: minmax(0, 1fr) 2.65in;
+}
+.slip-page .family-slip + .family-slip {
+  border-top: 1px dashed #777;
+}
+.family-side {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15in;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.family-slip.has-reply .family-side:first-child {
+  padding-right: 0.2in;
+}
+.family-reply {
+  padding-left: 0.2in;
+  border-left: 1px dashed #777;
+}
+.family-side > * {
+  flex: none;
+}
+.family-slip p {
+  margin: 0;
+}
+.family-slip .slip-type {
+  margin: 0 0 0.03in;
+  line-height: 1.3;
+}
+.family-slip .slip-type .tr-beside {
+  font-weight: normal;
+}
+.family-slip .slip-blank {
+  flex: 1;
+  min-width: 0;
+}
+.family-slip .slip-blank-line {
+  height: auto;
+  min-height: 1.3em;
+  font-weight: bold;
+}
+.family-text {
+  white-space: pre-line;
+}
+.family-slip .tr-below {
+  font-style: italic;
+}
+.family-top {
+  display: flex;
+  gap: 0.15in;
+}
+.family-top > div {
+  flex: 1;
+  min-width: 0;
+}
+.family-top img {
+  flex: none;
+  width: calc(1.5in * var(--slip-scale, 1));
+  height: calc(1.1in * var(--slip-scale, 1));
+  object-fit: contain;
+  object-position: right top;
+}
+/* Writing lines: the prompt starts the first one, and they share the room. */
+.family-side > .family-writes {
+  flex: var(--parts) 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.family-prompt {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+.family-line {
+  flex: 1 0 0.28in;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-end;
+  white-space: pre-wrap;
+  padding-bottom: 0.02in;
+  border-bottom: 1px solid #999;
+}
+.family-slip[data-lines="1"] .family-prompt:not(.is-note) .family-line:nth-child(n + 2),
+.family-slip[data-lines="2"] .family-prompt .family-line:nth-child(n + 3),
+.family-slip[data-lines="3"] .family-prompt .family-line:nth-child(n + 4) {
+  display: none;
+}
+.family-contact {
+  display: flex;
+  align-items: baseline;
+  gap: 0.1in;
+}
+.family-contact .slip-type {
+  flex: none;
+}
+.family-ticks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.09in;
+}
+.family-ticks li {
+  display: flex;
+  gap: 0.1in;
+}
+.family-box {
+  flex: none;
+  width: 0.17in;
+  height: 0.17in;
+  border: 1.5px solid #000;
+}
+.family-side > .family-comment {
+  flex: 1 0 0.65in;
+  height: 0;
+  overflow: hidden;
+}
+.family-comment .family-line {
+  height: var(--pitch, 0.33in);
+}
+.family-measure {
+  position: fixed;
+  left: -20in;
+  top: 0;
+}
+
+/* Its window: choices on the left, the slip on the right */
+dialog.folder-window.u-family-window {
+  width: min(70rem, calc(100vw - 2 * var(--space-3)));
+  --window-top: var(--space-3);
+}
+.u-family-window .folder-window-body {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  padding: 0;
+  overflow: hidden;
+  height: 38rem;
+  min-height: 0;
+}
+.family-stage {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--color-surround);
+}
+.family-paper {
+  box-sizing: content-box;
+  padding: var(--space-2) var(--space-3);
+  overflow: hidden;
+  background: #fff;
+}
+.family-paper .family-slip {
+  transform-origin: 0 0;
+}
+.family-stepper {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+.family-stepper[hidden] {
+  display: none;
+}
+.family-parts fieldset + fieldset {
+  margin-top: var(--space-3);
+}
+.family-parts textarea,
+.family-image {
+  display: block;
+  width: calc(100% - 1.4rem);
+  margin-left: 1.4rem;
+}
+.family-parts textarea {
+  padding: 1px var(--space-1);
+  border-color: transparent;
+  background: none;
+  font-size: inherit;
+}
+.family-parts textarea:is(:hover, :focus) {
+  border-color: var(--color-border-strong);
+}
+.family-image {
+  display: flex;
+  gap: var(--space-2);
+  padding: 2px 0;
+}
+
 /* A folder's learning goals (views/parts/goals-print.js): landscape
    letter pages to put up in the room, one each for standards, objectives
    and learning targets. A page is a little shorter than the 7.7in left

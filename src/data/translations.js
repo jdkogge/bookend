@@ -13,6 +13,7 @@ import { write } from "./db.js";
 import { typeLabel } from "./classwork.js";
 import { words } from "./target-words.js";
 import { slipWords } from "./vocabulary.js";
+import { FAMILY_WORDS } from "./family-slip.js";
 import { PRINT_WORDS, printWords, putPrintWords } from "./print-words.js";
 
 // Saved translation of one field: { text, from } or null.
@@ -94,15 +95,25 @@ export function questionRows(item) {
 }
 
 // The fixed words on printed pages (see print-words.js), as rows.
-export async function wordRows(languages) {
+export async function wordRows(languages, words = PRINT_WORDS) {
   const byCode = await Promise.all(languages.map(async (l) => [l.code, await printWords(l.code)]));
-  return PRINT_WORDS.map((english) => ({
+  return words.map((english) => ({
     key: `words:${english}`,
     label: "On the page",
     store: "words",
     english,
     translations: Object.fromEntries(byCode.filter(([, fixed]) => fixed[english]).map(([code, fixed]) => [code, { text: fixed[english], from: english }])),
   }));
+}
+
+// A folder's family slip: its title, what's written for it, and the fixed
+// words on it.
+export async function familyRows(unit, slip, languages) {
+  const at = [["familySlips", slip.id]];
+  return [
+    ...written([row("Title", "units", unit, "title"), row("What we’re making", "units", unit, "making", at, slip), row("Ask your child", "units", unit, "ask", at, slip)]),
+    ...(await wordRows(languages, FAMILY_WORDS)),
+  ];
 }
 
 // What a path leads to inside a record (see row), or undefined.

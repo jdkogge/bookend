@@ -40,9 +40,9 @@ export async function scanUsage() {
 // each one's bytes on the question itself).
 const imageBytes = (item) => (item.questions ?? []).reduce((n, q) => n + (q.image?.bytes?.byteLength ?? 0), 0);
 
-// Pictures on a folder's vocabulary (kept on each word).
-const wordImageBytes = (unit) => (unit.vocabulary ?? []).reduce((n, w) => n + (w.image?.bytes?.byteLength ?? 0), 0);
-const picturesIn = (store, record) => (store === "assignments" ? imageBytes(record) : store === "units" ? wordImageBytes(record) : 0);
+// Pictures on a folder's vocabulary (kept on each word) and family slip.
+const unitImageBytes = (unit) => [...(unit.vocabulary ?? []), ...(unit.familySlips ?? [])].reduce((n, w) => n + (w.image?.bytes?.byteLength ?? 0), 0);
+const picturesIn = (store, record) => (store === "assignments" ? imageBytes(record) : store === "units" ? unitImageBytes(record) : 0);
 
 // Everything else (classes, plans, grades...), roughly: its size as text,
 // plus question and vocabulary pictures (which don't count as text). Scans in Recently
