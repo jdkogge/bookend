@@ -165,17 +165,17 @@ async function changeFolder(page, { grasps = {}, objective = false, targets = tr
   await expect(page.locator("#i-title")).toHaveValue("Build the pot");
 }
 
-test("the rubric window shows the folder's product; its button unfolds GRASPS and goals", async ({ page }) => {
+test("the rubric window shows the folder's product; its button unfolds the overview and goals", async ({ page }) => {
   await page.setViewportSize({ width: 1093, height: 520 }); // a small laptop at 125%
   await folderWithItem(page, "project-work");
   await changeFolder(page, { grasps: { product: "A coil pot with a lid.", goal: "Tell a story." }, objective: true });
   await details(page).getByRole("button", { name: /Edit rubric/ }).click();
   const dialog = page.getByRole("dialog", { name: "Rubric: Build the pot" });
-  const product = dialog.getByRole("group", { name: "Product" });
+  const product = dialog.getByRole("group", { name: "Final work" });
   await expect(product).toHaveText("A coil pot with a lid.");
 
-  const more = dialog.getByRole("region", { name: "GRASPS and learning goals" });
-  const button = dialog.getByRole("button", { name: /All GRASPS and goals/ });
+  const more = dialog.getByRole("region", { name: "Overview and learning goals" });
+  const button = dialog.getByRole("button", { name: /All overview and goals/ });
   await expect(more).toBeHidden();
   await button.click();
   await expect(button).toHaveAttribute("aria-expanded", "true");
@@ -194,14 +194,14 @@ test("the rubric window shows the folder's product; its button unfolds GRASPS an
   await expect(dialog).toBeHidden();
 });
 
-test("line breaks in GRASPS show on the folder's cover and in the rubric window", async ({ page }) => {
+test("line breaks in the overview show on the folder's cover and in the rubric window", async ({ page }) => {
   await folderWithItem(page, "project-work");
   await changeFolder(page, { grasps: { goal: "Tell a story.\nUse three scenes.", product: "A coil pot\nA lid\n\nA sketch" } });
   const lines = (locator) => locator.evaluate((el) => el.innerText.trim().split("\n")); // as shown, not as stored
   await details(page).getByRole("button", { name: /Edit rubric/ }).click();
   const dialog = page.getByRole("dialog", { name: "Rubric: Build the pot" });
-  expect(await lines(dialog.getByRole("group", { name: "Product" }))).toEqual(["A coil pot", "A lid", "", "A sketch"]);
-  await dialog.getByRole("button", { name: /All GRASPS and goals/ }).click();
+  expect(await lines(dialog.getByRole("group", { name: "Final work" }))).toEqual(["A coil pot", "A lid", "", "A sketch"]);
+  await dialog.getByRole("button", { name: /All overview and goals/ }).click();
   expect(await lines(dialog.locator(".product-more dd").first())).toEqual(["Tell a story.", "Use three scenes."]);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
@@ -212,12 +212,12 @@ test("line breaks in GRASPS show on the folder's cover and in the rubric window"
 });
 
 test("the product strip: not written yet, and left out when there's nothing to show", async ({ page }) => {
-  await folderWithItem(page, "project-work"); // targets, but no GRASPS
+  await folderWithItem(page, "project-work"); // targets, but no overview
   const dialog = page.getByRole("dialog");
   const strip = dialog.locator(".product-strip");
   const edit = page.getByRole("button", { name: /Edit (rubric|scale)…/ }); // not the toolbar’s
   await edit.click();
-  await expect(dialog.getByRole("group", { name: "Product" })).toHaveText("Not written yet");
+  await expect(dialog.getByRole("group", { name: "Final work" })).toHaveText("Not written yet");
   await page.keyboard.press("Escape");
 
   // A quick scale
@@ -229,7 +229,7 @@ test("the product strip: not written yet, and left out when there's nothing to s
   await details(page).locator("#i-scoring").selectOption({ label: "Rubric" });
   await expect(details(page).getByRole("button", { name: /Edit rubric/ })).toBeVisible();
 
-  // A folder with no GRASPS and no goals, then classwork not in a folder
+  // A folder with no overview and no goals, then classwork not in a folder
   for (const change of [{ targets: false }, { grasps: { product: "A pot." }, loose: true }]) {
     await changeFolder(page, change);
     await edit.click();
@@ -242,7 +242,7 @@ test("the product strip: not written yet, and left out when there's nothing to s
 test("the product shows in a rubric opened from the big edit window too", async ({ page }) => {
   await folderWithItem(page, "project-work");
   await changeFolder(page, { grasps: { product: "A coil pot with a lid." } });
-  const product = page.getByRole("dialog", { name: "Rubric: Build the pot" }).getByRole("group", { name: "Product" });
+  const product = page.getByRole("dialog", { name: "Rubric: Build the pot" }).getByRole("group", { name: "Final work" });
   await page.getByRole("button", { name: "Open full page" }).click();
   await page.getByRole("button", { name: "Edit all at once…" }).click();
   const big = page.getByRole("dialog", { name: "Edit: Build the pot" });

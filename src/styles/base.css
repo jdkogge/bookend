@@ -6434,7 +6434,7 @@ input.plans-cover-title:focus {
 }
 
 /* The cover is a summary to read (2026-12-26): grade and length on a line,
-   GRASPS and learning goals side by side, then a row of facts. */
+   Overview and learning goals side by side, then a row of facts. */
 .cover-line {
   display: flex;
   flex-wrap: wrap;
@@ -6526,7 +6526,7 @@ button.cover-text:hover {
   }
 }
 
-/* ── GRASPS and Learning goals windows (views/parts/folder-windows.js) ──
+/* ── Overview and Learning goals windows (views/parts/folder-windows.js) ──
    Near the top rather than centered, so the window doesn't jump as the
    text in it grows. The middle scrolls; Done stays in view. */
 dialog.folder-window {
@@ -6542,7 +6542,7 @@ dialog.folder-window[open] {
   max-height: calc(100vh - var(--window-top) - var(--space-3));
 }
 
-/* GRASPS sits mid-screen and is always the same size, so it doesn't move
+/* Overview sits mid-screen and is always the same size, so it doesn't move
    from part to part: long text scrolls in its own box (below). Learning
    goals can be long and keeps the room. */
 dialog.u-grasps-window {
@@ -6611,19 +6611,23 @@ dialog.u-grasps-window {
   font-size: inherit;
 }
 
-/* One GRASPS part: shrunk to one line until it's the one you're on. The
+/* One Overview part: shrunk to one line until it's the one you're on. The
    box stays in place, unseen, so a click or Tab lands in it. */
 .grasps-row {
   display: grid;
-  grid-template-columns: 6.5rem minmax(0, 1fr);
+  grid-template-columns: 7.5rem minmax(0, 1fr);
   gap: var(--space-2);
   align-items: baseline;
   padding: var(--space-2) 0;
   border-bottom: var(--border-width) solid var(--color-border);
 }
 
-.grasps-row:last-child {
+.grasps-row:last-of-type {
   border-bottom: 0;
+}
+
+.grasps-note {
+  margin: var(--space-2) 0 0;
 }
 
 .grasps-row .label {
@@ -6681,7 +6685,7 @@ dialog.u-grasps-window {
 }
 
 /* ── Vocabulary (views/parts/vocabulary-window.js, vocabulary-print.js) ── */
-/* On the cover: a strip under GRASPS and Learning goals, just the words */
+/* On the cover: a strip under Overview and Learning goals, just the words */
 .cover-words {
   margin-bottom: var(--space-3);
   padding-bottom: var(--space-3);

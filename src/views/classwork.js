@@ -230,7 +230,7 @@ function createView(showDetail, setPanels) {
   let builtUnitId; // which unit/standalone item the main view was built for
   let builtItemId;
   let unitSave = null;
-  let folderWindow = null; // the GRASPS, Learning goals or Vocabulary window, while open (see inFolderWindow)
+  let folderWindow = null; // the Overview, Learning goals or Vocabulary window, while open (see inFolderWindow)
   let goalsTreeNow = null; // the learning goals tree on screen (in the Learning goals window)
   let itemSave = null;
   let timelineBox = null;
@@ -2055,7 +2055,7 @@ function createView(showDetail, setPanels) {
 
   // ── The cover: the folder's info written on it ──
   // A summary to read: click anything written on it to change it. The title
-  // and grade change in place; GRASPS and the learning goals open in their
+  // and grade change in place; the Overview and learning goals open in their
   // own windows (views/parts/folder-windows.js). Its classwork sticks out to
   // the right.
   let cover = null; // { refresh() }
@@ -2146,7 +2146,7 @@ function createView(showDetail, setPanels) {
           h(
             "div",
             { class: "cover-halves" },
-            half("cover-grasps-label", "GRASPS", graspsBox, () => openGrasps(), "classwork-grasps"),
+            half("cover-grasps-label", "Overview", graspsBox, () => openGrasps(), "classwork-grasps"),
             half("cover-goals-label", "Learning goals", goalsBox, () => openGoals(), "classwork-goals-page"),
           ),
           strip("cover-words-label", "Vocabulary", wordsBox, () => openVocabulary(), "classwork-vocabulary"),
@@ -2213,9 +2213,9 @@ function createView(showDetail, setPanels) {
   // Written on the cover: reads as text, opens its window right there.
   const coverText = (id, onclick, ...text) => h("button", { type: "button", class: "cover-text", id, onclick }, text);
 
-  // GRASPS on the cover: only the goal and the product.
+  // Overview on the cover: only the big idea and the final work.
   function graspsSummary() {
-    if (!GRASPS.some((g) => unit.grasps[g.key]?.trim())) return h("p", { class: "muted small" }, "Optional: plan a performance task by its goal, role, audience, situation, product and standards.");
+    if (!GRASPS.some((g) => unit.grasps[g.key]?.trim())) return h("p", { class: "muted small" }, "Optional: the big idea, the final work, and what success looks like.");
     return h(
       "dl",
       {},
@@ -2862,7 +2862,7 @@ function createView(showDetail, setPanels) {
   const translateButton = (id, options) =>
     languages.length ? h("button", { type: "button", id, class: "small-button", onclick: () => view.translate(options) }, "Translations… ", keyCaps(keyFor("classwork-translate"))) : null;
 
-  // ── The folder's windows: GRASPS, Learning goals and Vocabulary ──
+  // ── The folder's windows: Overview, Learning goals and Vocabulary ──
   // They open from the cover, or by key anywhere in the folder.
   let redrawUnitFields = null; // redraws the tree after a background refresh
   async function inFolderWindow(open) {
@@ -3538,9 +3538,9 @@ function createView(showDetail, setPanels) {
       if (!unit) return cantDo(item ? "Learning goals belong to folders; this classwork isn’t in one." : "Go to a folder’s cover first (click the folder on the shelf).");
       return openGoals();
     },
-    // Shift+O: the folder's GRASPS, in its window.
+    // Shift+O: the folder's Overview, in its window.
     grasps: () => {
-      if (!unit) return cantDo(item ? "GRASPS belong to folders; this classwork isn’t in one." : "Go to a folder’s cover first (click the folder on the shelf).");
+      if (!unit) return cantDo(item ? "Only folders have an overview; this classwork isn’t in one." : "Go to a folder’s cover first (click the folder on the shelf).");
       return openGrasps();
     },
     // Shift+V: the folder's vocabulary, in its window.
@@ -3627,7 +3627,7 @@ export const classworkPage = {
         { ids: ["classwork-zoom-out"], text: "Back" },
         { ids: ["classwork-add-to-folder"], text: "Put on shelves" },
         { ids: ["classwork-goals-page", "classwork-add-objective"], text: "Goals / add objective" },
-        { ids: ["classwork-grasps", "classwork-vocabulary"], text: "GRASPS / vocabulary" },
+        { ids: ["classwork-grasps", "classwork-vocabulary"], text: "Overview / vocabulary" },
         { ids: ["classwork-family", "classwork-replies"], text: "Family slip / replies" },
         { ids: ["classwork-reuse-unit"], text: "Reuse for another grade" },
       ],
@@ -3668,7 +3668,7 @@ export const classworkPage = {
     { id: "classwork-add-existing", key: "Shift+I", label: "+ Add existing…", description: "Add a copy of classwork you already have", run: () => view?.addExisting() },
     { id: "classwork-add-objective", key: "o", label: "+ Add objective", description: "Add an objective to the open folder", run: () => view?.addObjective(), toolbar: false },
     { id: "classwork-goals-page", key: "Shift+G", label: "Learning goals", description: "Open the folder’s learning goals", run: () => view?.goalsPage(), toolbar: false },
-    { id: "classwork-grasps", key: "Shift+O", label: "GRASPS", description: "Open the folder’s GRASPS (goal, role, audience, situation, product, standards)", run: () => view?.grasps(), toolbar: false },
+    { id: "classwork-grasps", key: "Shift+O", label: "Overview", description: "Open the folder’s overview (big idea, final work, success, context, audience, student role)", run: () => view?.grasps(), toolbar: false },
     { id: "classwork-vocabulary", key: "Shift+V", label: "Vocabulary", description: "Open the folder’s vocabulary", run: () => view?.vocabulary(), toolbar: false },
     { id: "classwork-family", key: "Shift+F", label: "Family slip…", description: "Make the folder’s half-page slip for families", run: () => view?.family(), toolbar: false },
     { id: "classwork-replies", key: "r", label: "Replies…", description: "Check in family slips that came back", run: () => view?.replies(), toolbar: false, private: true },

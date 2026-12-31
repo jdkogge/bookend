@@ -14,7 +14,7 @@
 //     has these too; classwork in a folder doesn't (its folder's list is
 //     the one list, see fold-materials.js).
 //   grasps: { goal, role, audience, situation, product, standards }, an
-//     optional GRASPS plan opened from the folder's cover (2026-12-13).
+//     optional Overview (once called GRASPS) opened from the folder's cover.
 //     Older folders had a one-line `idea` (big idea); withGrasps moves it
 //     into the goal.
 //   vocabulary: the folder's words and what they mean (see vocabulary.js)
@@ -99,15 +99,16 @@ export const getUnit = async (id) => {
 };
 export const saveUnit = (u, options) => put("units", tidyObjectives(withGrasps(withObjectives(u))), options);
 
-// GRASPS: the parts of a performance task (goal, role, audience,
-// situation, product, standards), each with the question it answers.
+// A folder's Overview, in the order shown, each part with the question it
+// answers. Called GRASPS until 2026-12-31; the code and the saved keys (goal,
+// product, standards, situation…) keep the old names so old data still works.
 export const GRASPS = [
-  { key: "goal", label: "Goal", question: "What is the goal?" },
-  { key: "role", label: "Role", question: "What role do students take on?" },
-  { key: "audience", label: "Audience", question: "Who is the audience?" },
-  { key: "situation", label: "Situation", question: "What is the real-world context?" },
-  { key: "product", label: "Product", question: "What will students make or do?" },
-  { key: "standards", label: "Standards", question: "How will success be measured?" },
+  { key: "goal", label: "Big idea", question: "What is this unit about, and why does it matter?" },
+  { key: "product", label: "Final work", question: "What will students make, do, or show by the end?" },
+  { key: "standards", label: "Success", question: "How will you know students got there?" },
+  { key: "situation", label: "Context", question: "What real-life or course connection does it have?" },
+  { key: "audience", label: "Audience", question: "Who will see or use the work?" },
+  { key: "role", label: "Student role", question: "Are students taking on a role (scientist, critic, designer)?" },
 ];
 
 // A unit with its own GRASPS record. An older unit's big idea becomes the goal.

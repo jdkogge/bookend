@@ -190,9 +190,9 @@ test("pressing the sheets sticking out of a cover opens the folder, even right a
   await expect(page.locator("#u-title")).toHaveValue("Fiber arts");
 });
 
-test("GRASPS: the cover shows goal and product; the window shows one part in full and never moves", async ({ page }) => {
+test("Overview: the cover shows big idea and final work; the window shows one part in full and never moves", async ({ page }) => {
   await seed(page);
-  // A folder saved before GRASPS, with only a big idea: it becomes the goal.
+  // A folder from before the overview, with only a one-line idea: it becomes the big idea.
   await page.evaluate(async () => {
     const db = await import("/src/data/db.js");
     const c = await import("/src/data/classwork.js");
@@ -214,6 +214,10 @@ test("GRASPS: the cover shows goal and product; the window shows one part in ful
   await openGrasps(page);
   await expect(page.locator("#u-grasps-goal")).toBeFocused();
   await expect(page.locator("#u-grasps-goal")).toHaveValue("Faces that tell a story");
+  await expect(page.locator(".grasps-row .label")).toHaveText(["Big idea", "Final work", "Success", "Context", "Audience", "Student role"]);
+  // Every label fits on one line.
+  const heights = await page.locator(".grasps-row .label").evaluateAll((all) => all.map((l) => l.getBoundingClientRect().height));
+  expect(Math.max(...heights)).toBeLessThan(Math.min(...heights) * 1.5);
 
   // Only the part with the keyboard is open; long text scrolls in its box.
   const dialog = page.getByRole("dialog");

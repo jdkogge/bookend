@@ -129,7 +129,7 @@ export async function openGoals(page) {
 }
 export async function openGrasps(page) {
   await page.keyboard.press("Shift+O");
-  await expect(page.getByRole("dialog", { name: /^GRASPS/ })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: /^Overview/ })).toBeVisible();
 }
 // Setup → Storage → Manage storage…
 export async function openManageStorage(page) {

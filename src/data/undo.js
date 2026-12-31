@@ -21,7 +21,7 @@ function announce() {
 const sameSingleRecord = (a, b) =>
   a.changes.length === 1 && b.changes.length === 1 && a.changes[0].store === b.changes[0].store && a.changes[0].key === b.changes[0].key;
 
-// A window with its own Undo (a folder's GRASPS and Learning goals): while
+// A window with its own Undo (a folder's Overview and Learning goals): while
 // it's open, its steps are marked, so ⌘Z there never reaches back to changes
 // made before it, which can't be seen from it. Long typing is undone in
 // pieces (about a sentence), not all at once.

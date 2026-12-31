@@ -1,4 +1,4 @@
-// The windows opened from a folder's cover: GRASPS and Learning goals (and
+// The windows opened from a folder's cover: Overview and Learning goals (and
 // Vocabulary, in vocabulary-window.js, which is built with openWindow here)
 // (Jesse, 2026-12-26; mockups/folder-cover.html). The cover is a summary to
 // read; the writing happens here. Both look the same: the name on top, the
@@ -104,9 +104,9 @@ export function openGraspsWindow({ unit, name, autosave, control, start = null }
   });
   return openWindow({
     id: "u-grasps",
-    title: "GRASPS",
+    title: "Overview",
     name,
-    body: rows.map((r) => r.row),
+    body: [rows.map((r) => r.row), h("p", { class: "muted small grasps-note" }, "Planning a performance task? These six parts cover GRASPS.")],
     keyId: "classwork-grasps",
     control,
     // Undo changed the parts: show them, and go to the one that changed.

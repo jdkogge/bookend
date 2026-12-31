@@ -1,6 +1,6 @@
 // The strip at the top of the rubric window: what students are making, to
 // look at while writing criteria (Jesse, 2026-12-26; mockups/folder-cover.html).
-// Its button unfolds the rest of the folder's GRASPS and its learning goals.
+// Its button unfolds the rest of the folder's Overview and its learning goals.
 // Only for reading: the writing happens in the folder's own windows
 // (folder-windows.js).
 //
@@ -23,25 +23,25 @@ export function productStrip({ unit, standards, targets }) {
   // A scrolling box takes the keyboard, so the arrow keys can scroll it.
   const more = h(
     "div",
-    { class: "product-more", id, hidden: true, tabindex: "0", role: "region", "aria-label": "GRASPS and learning goals" },
+    { class: "product-more", id, hidden: true, tabindex: "0", role: "region", "aria-label": "Overview and learning goals" },
     h("dl", {}, GRASPS.filter((g) => g.key !== "product").map((g) => [h("dt", { class: "label" }, g.label), h("dd", {}, written(g.key))])),
     h("div", {}, h("h3", { class: "label" }, "Learning goals"), goals.length ? goals : h("p", { class: "muted" }, "Not written yet")),
   );
-  const button = h("button", { type: "button", class: "small-button", "aria-expanded": "false", "aria-controls": id }, "▸ All GRASPS and goals");
+  const button = h("button", { type: "button", class: "small-button", "aria-expanded": "false", "aria-controls": id }, "▸ All overview and goals");
   button.addEventListener("click", () => {
     more.hidden = !more.hidden;
-    button.textContent = `${more.hidden ? "▸" : "▾"} All GRASPS and goals`;
+    button.textContent = `${more.hidden ? "▸" : "▾"} All overview and goals`;
     button.setAttribute("aria-expanded", String(!more.hidden));
   });
 
-  const product = h("div", { class: "product-text", role: "group", "aria-label": "Product" }, written("product"));
+  const product = h("div", { class: "product-text", role: "group", "aria-label": "Final work" }, written("product"));
   // A long product scrolls in its own box; only then does Tab stop on it.
   new ResizeObserver(() => {
     if (product.scrollHeight > product.clientHeight) product.tabIndex = 0;
     else product.removeAttribute("tabindex");
   }).observe(product);
 
-  return h("div", { class: "product-strip" }, h("div", { class: "product-line" }, h("span", { class: "label", "aria-hidden": "true" }, "Product"), product, button), more);
+  return h("div", { class: "product-strip" }, h("div", { class: "product-line" }, h("span", { class: "label", "aria-hidden": "true" }, "Final work"), product, button), more);
 }
 
 // Each standard's code, its objectives, and their targets; then whatever
