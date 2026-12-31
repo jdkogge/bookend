@@ -1943,7 +1943,15 @@ function createView(showDetail, setPanels) {
             "span",
             { class: "plans-card-foot small muted" },
             h("span", { class: "num" }, items.length ? countText(items) : "No classwork yet"),
-            copies || scheduled ? h("span", {}, [scheduled ? "● scheduled" : "", copies ? `${copies} ${copies === 1 ? "copy" : "copies"} for other grades` : ""].filter(Boolean).join(" · ")) : null,
+            copies || scheduled
+              ? h(
+                  "span",
+                  {},
+                  scheduled ? [h("span", { class: "scheduled-mark" }, "●"), " scheduled"] : null,
+                  scheduled && copies ? " · " : null,
+                  copies ? `${copies} ${copies === 1 ? "copy" : "copies"} for other grades` : null,
+                )
+              : null,
           ),
         ),
       );

@@ -57,7 +57,17 @@ test("All folders and the filter chips narrow the list and the shelf", async ({ 
   await expect(cards(page)).toHaveCount(3);
   await expect(page.locator(".plans-loose")).toContainText("Not in a folder (1)");
   // The coil pots folder is scheduled this week; the shelf says so.
-  await expect(cards(page).filter({ hasText: "Coil pots" })).toContainText("● scheduled");
+  const coil = cards(page).filter({ hasText: "Coil pots" });
+  await expect(coil).toContainText("● scheduled");
+  // Its dot is in the highlight color.
+  const accent = await page.evaluate(() => {
+    const probe = document.body.appendChild(document.createElement("span"));
+    probe.style.color = "var(--color-accent)";
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+  await expect(coil.locator(".scheduled-mark")).toHaveCSS("color", accent);
 
   await filterBy(page, "grade").selectOption({ label: "5th grade" });
   await expect(unitsList(page)).toHaveText([/Coil pots|Masks/, /Coil pots|Masks/]);

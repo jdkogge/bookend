@@ -6374,6 +6374,11 @@ button.plans-folder-card:hover {
   background: var(--color-drop);
 }
 
+/* The ● before "scheduled" on a folder. */
+.scheduled-mark {
+  color: var(--color-accent);
+}
+
 .plans-card-idea {
   display: -webkit-box;
   -webkit-line-clamp: 2;
