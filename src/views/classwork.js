@@ -38,6 +38,7 @@ import {
   ITEM_TYPES,
   typeLabel,
   isQuick,
+  asksQuestion,
   listUnits,
   saveUnit,
   createUnit,
@@ -1407,26 +1408,43 @@ function createView(showDetail, setPanels) {
     renderSlipWords();
     const spaceRow = h("div", { class: "small answer-room" }, h("label", { class: "muted", for: "i-space" }, "Room to answer "), space, wordsRow);
     const showQuickFields = () => {
-      prompt.hidden = !isQuick(item.type);
-      spaceRow.hidden = !isQuick(item.type);
+      prompt.hidden = !asksQuestion(item.type);
+      spaceRow.hidden = !asksQuestion(item.type);
     };
     showQuickFields();
     const translateRow = languages.length ? h("div", { class: "translate-row" }, translateButton("i-translate")) : null;
-    typeSel.addEventListener("change", () => {
-      item.type = typeSel.value;
+    typeSel.addEventListener("change", async () => {
+      // Its repeats in this folder can change with it, as one Undo step.
+      const type = typeSel.value;
+      const repeats = inFolder ? unitItems.filter((i) => i.id !== record.id && repeatKey(i) === repeatKey(record)) : [];
+      const together =
+        repeats.length > 0 &&
+        (await confirmAction({
+          title: `Change every “${itemName(record)}”?`,
+          message: `This folder has ${repeats.length + 1} of them. Change them all to ${typeLabel(type)}, or only this one?`,
+          confirmLabel: `Change all ${repeats.length + 1}`,
+          cancelLabel: "Only this one",
+        }));
+      if (together) await autosave.flush(); // typing still unsaved is its own step
+      item.type = type;
       delete item.setupStep; // set up by hand (on the full page)
       showQuickFields();
-      if (isQuick(item.type)) item.days = 1; // a quick check is always one day
+      if (isQuick(item.type)) item.days = 1; // quick classwork is always one day
       if (daysLine) daysLine.textContent = whenText();
       title.placeholder = `Untitled ${typeLabel(item.type).split(" /")[0].toLowerCase()}`;
       renderScoring(); // a type's default scoring may differ
       renderBlueprint();
       renderQuestions();
       renderFoot();
+      if (together) {
+        const changed = repeats.map((i) => ({ ...i, type, days: isQuick(type) ? 1 : i.days }));
+        unitItems = unitItems.map((i) => changed.find((c) => c.id === i.id) ?? i);
+        saveItems([record, ...changed], { label: "Change type" });
+      } else autosave.save();
       if (unit) refreshTimeline();
       renderLeft();
       renderPath();
-      autosave.save();
+      if (repeats.length) typeSel.focus({ preventScroll: true });
     });
 
     // In a folder: which class days it's on, shown but not typed here
@@ -1816,11 +1834,12 @@ function createView(showDetail, setPanels) {
     const main = sorted.filter((i) => !isQuick(i.type));
     return groupRepeats(main.length ? main : sorted).map((g) => g[0]);
   };
-  // Repeated main classwork counts once, as it shows on the sheets.
+  // Repeated main classwork and routines count once, as it shows on the sheets.
   function countText(items) {
-    const q = items.filter((i) => isQuick(i.type)).length;
+    const q = items.filter((i) => asksQuestion(i.type)).length;
+    const r = groupRepeats(items.filter((i) => i.type === "routine")).length;
     const m = groupRepeats(items.filter((i) => !isQuick(i.type))).length;
-    return q ? `${m} classwork · ${q} quick ${q === 1 ? "check" : "checks"}` : `${m} classwork`;
+    return [`${m} classwork`, q ? `${q} quick ${q === 1 ? "check" : "checks"}` : null, r ? `${r} ${r === 1 ? "routine" : "routines"}` : null].filter(Boolean).join(" · ");
   }
 
   // Going in and out. Each remembers where it is, and the page redraws
@@ -2356,8 +2375,8 @@ function createView(showDetail, setPanels) {
   let headInfo = null;
   let materialsBox = null;
   let blankSheet = null; // the "+ New classwork" sheet, kept so typing in it survives redraws
-  // Which sheets show: "main" (all but do-nows and exit tickets, which have
-  // their own timeline rows), "all", or one type's id. Each folder opens on
+  // Which sheets show: "main" (all but do-nows, routines and exit
+  // tickets, which have their own timeline rows), "all", or one type's id. Each folder opens on
   // "main" with its repeats folded; a choice lasts until the folder closes.
   let sheetKind = "main";
   const openRepeats = new Set(); // repeatKey of each unfolded group
@@ -3340,7 +3359,7 @@ function createView(showDetail, setPanels) {
       return cantDo("Not on the timeline yet. {key:classwork-later} puts it on the first open day, or drag it onto a day.");
     }
     if (start < 0 && records.some((r) => r.startDay + start < 1)) return cantDo("Already on day 1.");
-    if (length && records.every((r) => isQuick(r.type))) return cantDo("Quick checks are always one day long.");
+    if (length && records.every((r) => isQuick(r.type))) return cantDo(records.every((r) => r.type === "routine") ? "Routines are always one day long." : "Quick checks are always one day long.");
     if (length < 0 && records.every((r) => r.days <= 1)) return cantDo("Already one day long.");
     for (const r of records) {
       if (start) delete r.row; // its place among the new day's classwork goes back to class order
@@ -3365,8 +3384,8 @@ function createView(showDetail, setPanels) {
   // (item.row on each), in one Undo step.
   const currentOf = (id) => (item?.id === id ? item : unitItems.find((i) => i.id === id));
   // Classwork starting on a day in the same timeline row as `like`: main
-  // classwork with main classwork, do-nows with do-nows, exit tickets with
-  // exit tickets (they have their own rows).
+  // classwork with main classwork, do-nows with do-nows, and so on for
+  // routines and exit tickets (they have their own rows).
   const sameRow = (a, b) => (isQuick(a.type) || isQuick(b.type) ? a.type === b.type : true);
   const sameDayRows = (day, like) => unitItems.map((i) => currentOf(i.id)).filter((i) => i.startDay === day && sameRow(i, like)).sort(timelineOrder);
   function setRowOrder(rows) {

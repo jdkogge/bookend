@@ -1,7 +1,7 @@
 // An open folder's timeline (2026-12-08): a column per class day, with
 // "Week N" every 5 days. Main classwork are bars; bars that overlap stack
-// into lanes. Do-nows and exit tickets get their own rows below (do-nows,
-// then exit tickets), each check filling its day, so a month of daily
+// into lanes. Do-nows, routines and exit tickets get their own rows below
+// (in that order), each check filling its day, so a month of daily
 // checks doesn't crowd the bars.
 // Below those, Class checks: a small circle on each day one is planned or
 // was taken (empty, half or full: no, some or all classes took it).
@@ -44,8 +44,9 @@ import { drawSpan, outlineLength, partEnd, partName } from "../../data/outline.j
 
 const WEEK = 5; // class days in a week, for the week lines
 const OUTLINE_DAYS = 15; // at least this many show with the outline on, for room to draw
-const quickLetter = (type) => (type === "exit-ticket" ? "E" : "D");
-const quickPrefix = (type) => (type === "exit-ticket" ? "Exit ticket" : "Do-now");
+const QUICK = { "do-now": ["D", "Do-now"], routine: ["R", "Routine"], "exit-ticket": ["E", "Exit ticket"] };
+const quickLetter = (type) => QUICK[type][0];
+const quickPrefix = (type) => QUICK[type][1];
 
 export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, onMove, onCopy, onUnplace, offZone = () => null, labels = [], checks, outline = null }) {
   if (!items.length && !outline) {
@@ -109,7 +110,7 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
   }
   track.prepend(h("span", { class: "ftl-name", style: `grid-row: 1 / span ${Math.max(1, lanes.length)}` }, "Classwork"));
 
-  // Quick checks: two rows under the bars, do-nows then exit tickets. Each
+  // Quick classwork: rows under the bars, do-nows, routines, exit tickets. Each
   // check fills its whole day ("Do-now: title"), since it's what happens
   // that day, not something that starts or ends partway through. A row
   // shows while the folder has any of its kind (placed or not), so there's
@@ -251,6 +252,7 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
     outline ? outlineRow() : null,
     track,
     quickRow("do-now", "Do-nows"),
+    quickRow("routine", "Routines"),
     quickRow("exit-ticket", "Exit tickets"),
     items.length ? checkRow() : null,
   );

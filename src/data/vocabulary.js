@@ -9,7 +9,7 @@
 // Folders from before 2026-12-27 have no list (the same as an empty one).
 
 import { get, newId } from "./db.js";
-import { saveUnit, isQuick } from "./classwork.js";
+import { saveUnit, asksQuestion } from "./classwork.js";
 
 export const newWord = () => ({ id: newId(), word: "", meaning: "", image: null });
 export const vocabularyOf = (unit) => unit.vocabulary ?? [];
@@ -19,7 +19,7 @@ export const writtenWords = (unit) => vocabularyOf(unit).filter((w) => w.word.tr
 // item.wordIds, in the list's own order. Looked up when shown or printed, so
 // a corrected word is right on the slip too. Empty in another folder.
 export const MAX_SLIP_WORDS = 5; // each needs room to write on a half page
-export const slipWords = (item, unit) => (unit && isQuick(item.type) && item.space === "vocabulary" ? writtenWords(unit).filter((w) => item.wordIds?.includes(w.id)) : []);
+export const slipWords = (item, unit) => (unit && asksQuestion(item.type) && item.space === "vocabulary" ? writtenWords(unit).filter((w) => item.wordIds?.includes(w.id)) : []);
 export const isBlankWord = (w) => !w.word.trim() && !w.meaning.trim() && !w.image;
 
 // Take the picture off one word (Manage storage). One Undo step.

@@ -12,7 +12,7 @@ import { listClasses } from "../../data/classes.js";
 import { loadSchedule } from "../../data/schedule.js";
 import {
   ITEM_TYPES,
-  isQuick,
+  asksQuestion,
   getUnit,
   getItem,
   saveItem,
@@ -216,7 +216,7 @@ export async function openItemGuide(itemId, { allAtOnce = false } = {}) {
         prompt.addEventListener("input", () => (item.prompt = prompt.value));
         notes.addEventListener("input", () => (item.notes = notes.value));
         materials.addEventListener("input", () => (item.materials = materials.value));
-        if (isQuick(item.type)) box.append(row("gi-prompt", "Question", prompt, "what students answer"));
+        if (asksQuestion(item.type)) box.append(row("gi-prompt", "Question", prompt, "what students answer"));
         box.append(row("gi-notes", "Lesson notes", notes));
         // Classwork in a folder uses the folder's materials list.
         if (!item.unitId) box.append(row("gi-materials", "Materials and prep", materials, "prints on the day’s Roadmap"));

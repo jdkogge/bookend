@@ -51,7 +51,7 @@ import { openGoToDay } from "./parts/go-to-day.js";
 import { confirmAction } from "../ui/confirm.js";
 import { isSchoolDay } from "../data/schedule.js";
 import { classLabel } from "../data/classes.js";
-import { unitName, itemName, typeLabel, isQuick } from "../data/classwork.js";
+import { unitName, itemName, typeLabel, asksQuestion } from "../data/classwork.js";
 import { dayEntries, loadCalendarContext, listDayNotes, setDayNote } from "../data/calendar.js";
 import { loadItineraryExtras, classDay, byPeriod } from "../data/itinerary.js";
 import { listClassChecks, findCheck, folderTargetIds, checkDaysOf, mostHands } from "../data/class-checks.js";
@@ -628,7 +628,7 @@ function createView(showDetail, setPanels) {
     const u = runningUnit(c.units);
     const done = doneOn(script, date);
     const tables = tablesOf(L, c);
-    const docs = [...c.work.filter((w) => isQuick(w.item.type)).map((w) => `${typeLabel(w.item.type)} slip (${itemName(w.item)})`), ...linesOf(script.docs)];
+    const docs = [...c.work.filter((w) => asksQuestion(w.item.type)).map((w) => `${typeLabel(w.item.type)} slip (${itemName(w.item)})`), ...linesOf(script.docs)];
     return {
       title: script.title || "Untitled day",
       sub: [className(c.classId), c.period?.name, formatWithWeekday(date), c.period ? `${formatTime(c.period.start)}–${formatTime(c.period.end)}` : null, `${lengthOf(c)} min`, u ? `${unitName(u.unit)}, day ${u.day} of ${u.total}` : null]
@@ -1338,7 +1338,7 @@ function createView(showDetail, setPanels) {
   function renderPanel(c, script) {
     if (!c) return showDetail(h("p", { class: "muted" }, "Nothing here for this day."));
     const docs = [
-      ...c.work.filter((w) => isQuick(w.item.type)).map((w) => ({ text: `${typeLabel(w.item.type)} slip (${itemName(w.item)})` })),
+      ...c.work.filter((w) => asksQuestion(w.item.type)).map((w) => ({ text: `${typeLabel(w.item.type)} slip (${itemName(w.item)})` })),
       ...linesOf(script?.docs).map((text) => ({ text, own: true })),
     ];
     // Things to do ahead (lay out the trays…). Materials stay in Plans and Setup.

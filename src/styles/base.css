@@ -7324,7 +7324,7 @@ button.ftl-bar {
   border-left-color: var(--color-accent);
 }
 
-/* Quick checks: a row of do-nows, then a row of exit tickets. Each check
+/* Quick classwork: a row each of do-nows, routines and exit tickets. Each
    fills its whole day, since it's what happens that day. The day lines
    show behind them. */
 .ftl-quick {

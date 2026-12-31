@@ -97,7 +97,7 @@ export function rubricScoring(targets = []) {
 // What a type of classwork starts with if no scoring was chosen yet.
 export function defaultScoring(type, targets = []) {
   if (type === "do-now" || type === "exit-ticket") return rangeScoring(0, 4);
-  if (type === "lesson") return { kind: "none" };
+  if (type === "lesson" || type === "routine") return { kind: "none" };
   return rubricScoring(targets);
 }
 

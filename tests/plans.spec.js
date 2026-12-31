@@ -486,6 +486,58 @@ test("repeated classwork shares one sheet that unfolds, and counts once", async 
   await expect(sheets).toHaveCount(5);
 });
 
+test("routines: repeats change type together, get their own row, stay out of Main work and block no days", async ({ page }) => {
+  await seed(page);
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classwork.js");
+    const u = (await c.listUnits()).find((x) => x.title === "Masks");
+    for (const day of [2, 6, 7]) {
+      const i = await c.createItem({ unitId: u.id, type: "other", startDay: day });
+      await c.saveItem({ ...i, title: "Movement break", scoring: { kind: "none" } });
+    }
+  });
+  const types = () => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listAllItems()).filter((i) => i.title === "Movement break").map((i) => i.type));
+  await card(page, "Masks").click();
+  await page.locator(".plans-stack").press("Enter");
+  await page.locator(".ftl-bar", { hasText: "Movement break" }).first().click();
+  // Only this one is what Enter does; then all of them.
+  const type = page.locator("#i-type");
+  await type.selectOption("critique");
+  const ask = page.getByRole("dialog");
+  await expect(ask.getByRole("button", { name: "Only this one" })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await types()).sort()).toEqual(["critique", "other", "other"]);
+  await page.getByRole("button", { name: /^Undo/ }).click();
+  await expect.poll(types).toEqual(["other", "other", "other"]);
+  await page.locator(".ftl-bar", { hasText: "Movement break" }).first().click();
+  await type.selectOption("routine");
+  await ask.getByRole("button", { name: "Change all 3" }).click();
+  await expect.poll(types).toEqual(["routine", "routine", "routine"]);
+  await page.getByRole("button", { name: /^Undo/ }).click(); // all three in one step
+  await expect.poll(types).toEqual(["other", "other", "other"]);
+  await page.getByRole("button", { name: /^Redo/ }).click();
+  await expect.poll(types).toEqual(["routine", "routine", "routine"]);
+  await expect(page.locator('.ftl-quick[data-type="routine"] .ftl-check')).toHaveCount(3);
+  await page.locator(".ftl-check").first().click();
+  await expect(page.locator("#i-prompt")).toBeHidden(); // no question to answer
+  await page.keyboard.press("Shift+ArrowRight");
+  await expect(page.locator(".toolbar-status")).toContainText("Routines are always one day long.");
+  await page.keyboard.press("Escape");
+  const kinds = page.getByRole("group", { name: "Show classwork of type" });
+  await expect(kinds.getByRole("button")).toHaveText(["Main work 2", "Lessons 1", "Projects 1", "Routines 1", "All 3"]);
+  await expect(page.locator(".plans-pages button.plans-page")).toHaveCount(2);
+  await expect(page.locator(".plans-open-head")).toContainText("2 classwork · 1 routine");
+  // New classwork takes day 6, though a routine is on it.
+  await page.locator("#new-classwork").fill("Mask show");
+  await page.locator("#new-classwork").press("Enter");
+  await expect(page.locator(".ftl-bar", { hasText: "Mask show" })).toHaveAccessibleName(/day 6/);
+  // New classwork set up as a routine has nothing more to answer.
+  await page.locator("#new-classwork").press("Enter");
+  await page.locator(".setup-choice", { hasText: "Routine / break" }).click();
+  await expect(page.locator(".setup")).toHaveCount(0);
+  await expect(page.locator('.ftl-quick[data-type="routine"] .ftl-check')).toHaveCount(4);
+});
+
 test("pressing the sheets while they fan out still opens the folder", async ({ page }) => {
   await seed(page);
   await card(page, "Fiber art").click();

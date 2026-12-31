@@ -62,17 +62,20 @@ export const ITEM_TYPES = [
   { id: "project-work", label: "Project work", many: "Projects" },
   { id: "critique", label: "Feedback", many: "Feedback" }, // stored as "critique" (its first name)
   { id: "reading-response", label: "Reading response", many: "Reading responses" },
+  { id: "routine", label: "Routine / break", many: "Routines", quick: true }, // movement breaks, clean-up
   { id: "other", label: "Other", many: "Other" },
 ];
 
 export const typeLabel = (id) => ITEM_TYPES.find((t) => t.id === id)?.label ?? "Other";
 export const isQuick = (type) => Boolean(ITEM_TYPES.find((t) => t.id === type)?.quick);
-// A quick check (do-now, exit ticket) is always one class day. Saving and
+// Do-nows and exit tickets ask a question, answered on a printed slip.
+export const asksQuestion = (type) => type === "do-now" || type === "exit-ticket";
+// Quick classwork (do-now, exit ticket, routine) is always one class day. Saving and
 // reading both apply this, so older multi-day ones show as one day.
 export const oneDay = (item) => (item && isQuick(item.type) && item.days !== 1 ? { ...item, days: 1 } : item);
 
 // The order things happen in a class period: warm-up first, exit ticket last.
-const CLASS_ORDER = ["do-now", "lesson", "reading-response", "project-work", "critique", "quiz", "other", "exit-ticket"];
+const CLASS_ORDER = ["do-now", "lesson", "reading-response", "project-work", "critique", "quiz", "other", "routine", "exit-ticket"];
 export const classOrder = (type) => {
   const i = CLASS_ORDER.indexOf(type);
   return i === -1 ? CLASS_ORDER.indexOf("other") : i;
@@ -254,7 +257,7 @@ export function unitLength(items) {
 
 // The first open day for new (or repeated) classwork of this type: for
 // main classwork, the first day no main classwork is on; for a quick
-// check, the first day without one of its kind. Gaps fill first.
+// check or routine, the first day without one of its kind. Gaps fill first.
 export function nextOpenDay(items, type = "lesson") {
   const taken = new Set();
   for (const i of items.filter(onTimeline)) {
@@ -461,11 +464,11 @@ export async function deleteUnits(ids) {
 }
 
 // Save several items at once (e.g. after moving a group on the timeline).
-export async function saveItems(items) {
+export async function saveItems(items, { label = "Move classwork" } = {}) {
   const now = new Date().toISOString();
   await write(["assignments"], async (tx) => {
     for (const item of items) await tx.objectStore("assignments").put(oneDay({ ...item, updatedAt: now }));
-  }, { label: "Move classwork" });
+  }, { label });
 }
 
 // ── Reusing classwork ──────────────────────

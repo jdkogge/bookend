@@ -4,6 +4,7 @@
 //   covers   What does it cover? (can be skipped; left out while the folder
 //            has no standards or targets)
 //   scoring  How is it graded?
+// (A routine, like a movement break, is done after the first.)
 // Then the panel shows everything else (rubric, dates, notes, jobs...).
 //
 // item.setupStep says which question is next, so classwork left halfway
@@ -56,7 +57,13 @@ export function classworkSetup({ item, standards, targets, onChange, onDone }) {
         choices(ITEM_TYPES, answered.has("type") ? item.type : null, (id) => {
           answered.add("type");
           item.type = id;
-          if (isQuick(id)) item.days = 1; // a quick check is always one day
+          if (isQuick(id)) item.days = 1; // quick classwork is always one day
+          if (id === "routine") {
+            // Nothing else to ask: it covers nothing and isn't graded.
+            item.scoring = { kind: "none" };
+            delete item.setupStep;
+            return onDone();
+          }
           goTo(nextStep());
         }),
     },
