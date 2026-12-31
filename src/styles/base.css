@@ -6298,12 +6298,10 @@ dialog.folder-window.u-family-window {
   border: var(--border-width) solid var(--color-border-strong);
 }
 
-/* The shelf: a grid of folder outlines, three across (fewer when there
-   isn't room for 14rem each), big enough to read the title and description. */
+/* The shelf: a grid of folder outlines */
 .plans-shelf {
-  --folder-tab: 2rem;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(max(14rem, (100% - 2 * var(--space-3)) / 3), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
   gap: var(--space-4) var(--space-3);
 }
 
@@ -6315,17 +6313,10 @@ button.plans-folder-card {
   align-items: stretch;
   border: 0;
   background: none;
-  padding: var(--folder-tab) 0 0;
+  padding: 1.5rem 0 0;
   font: inherit;
   color: inherit;
   cursor: pointer;
-}
-
-.plans-folder-card .plans-folder-tab {
-  max-width: 90%;
-  height: calc(var(--folder-tab) + 2px);
-  line-height: var(--folder-tab);
-  font-size: 1.1rem;
 }
 
 button.plans-folder-card:hover {
@@ -6336,8 +6327,8 @@ button.plans-folder-card:hover {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  min-height: 11rem;
+  gap: 2px;
+  min-height: 6.5rem;
   padding: var(--space-2) var(--space-3);
 }
 
@@ -6366,7 +6357,7 @@ button.plans-folder-card:hover {
 .plans-folder-card.is-selected .plans-folder-tab {
   border-width: 2px;
   border-bottom: 0;
-  height: calc(var(--folder-tab) + 3px);
+  height: calc(1.5rem + 3px);
   padding: 0 calc(var(--space-3) - 1px);
 }
 
@@ -6390,7 +6381,7 @@ button.plans-folder-card:hover {
 
 .plans-card-idea {
   display: -webkit-box;
-  -webkit-line-clamp: 5;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
