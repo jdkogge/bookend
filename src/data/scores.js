@@ -18,6 +18,7 @@
 
 import { getAll, getAllByIndex, write, newId } from "./db.js";
 import { scoringFor, maxScore } from "./rubrics.js";
+import { putWithRepeats } from "./repeats.js";
 import { listPlacements, unitDates, effectiveDate } from "./scheduling.js";
 import { loadSchedule } from "./schedule.js";
 
@@ -47,7 +48,7 @@ export async function saveSubmission(submission, { item, scoring, label = "Grade
     async (tx) => {
       if (!item.scoring) {
         item.scoring = scoring;
-        await tx.objectStore("assignments").put({ ...item, scoring, updatedAt: record.updatedAt });
+        await putWithRepeats(tx, { ...item, scoring, updatedAt: record.updatedAt });
       }
       await tx.objectStore("submissions").put(record);
     },
@@ -63,7 +64,7 @@ export async function saveSubmissions(records, { item, scoring, label }) {
   await write(item.scoring ? ["submissions"] : ["submissions", "assignments"], async (tx) => {
     if (!item.scoring) {
       item.scoring = scoring;
-      await tx.objectStore("assignments").put({ ...item, scoring, updatedAt: now });
+      await putWithRepeats(tx, { ...item, scoring, updatedAt: now });
     }
     for (const r of saved) await tx.objectStore("submissions").put(r);
   }, { label });

@@ -449,74 +449,138 @@ test("quick checks are one day long and drag to another day on the timeline", as
   await expect(kind("Main work 3")).toHaveAttribute("aria-pressed", "true");
 });
 
-test("repeated classwork shares one sheet that unfolds, and counts once", async ({ page }) => {
-  await seed(page);
-  await page.evaluate(async () => {
-    const c = await import("/src/data/classwork.js");
-    const u = (await c.listUnits()).find((x) => x.title === "Fiber art" && !x.basedOn);
-    for (const day of [1, 3, 5, 7]) {
-      const i = await c.createItem({ unitId: u.id, type: "other", startDay: day });
-      await c.saveItem({ ...i, title: day === 7 ? "movement break " : "Movement break" });
-    }
-  });
-  await card(page, "Fiber art").click();
-  await expect(page.locator(".plans-stack")).toHaveAccessibleName(/4 classwork · 1 quick check/);
-  await expect(page.locator(".plans-sheet")).toHaveCount(4);
-  await page.locator(".plans-stack").press("Enter");
-  const sheets = page.locator(".plans-pages button.plans-page");
-  await expect(sheets).toHaveCount(4);
-  const repeats = page.locator(".plans-page.is-repeats");
-  await expect(repeats).toContainText("4 times · Other");
-  await expect(repeats).toContainText("Days 1, 3, 5, 7");
-  await expect(page.getByRole("button", { name: "Main work 4" })).toBeVisible();
-  await repeats.click();
-  await expect(repeats).toHaveAttribute("aria-expanded", "true");
-  await expect(repeats).toBeFocused();
-  await expect(sheets).toHaveCount(8);
-  // One of them opens on the right as before; folded again, the shared
-  // sheet stays marked.
-  await sheets.filter({ hasText: "Day 3 · Other" }).click();
-  await expect(page.getByRole("complementary", { name: "Details" }).locator(".days-fields")).toContainText("Day 3");
-  await repeats.click();
-  await expect(sheets).toHaveCount(4);
-  await expect(repeats).toHaveClass(/is-selected/);
-  // A new name takes one out of the group.
-  await page.locator("#i-title").fill("Stretching");
-  await expect(repeats).toContainText("3 times · Other");
-  await expect(sheets).toHaveCount(5);
-});
-
-test("routines: repeats change type together, get their own row, stay out of Main work and block no days", async ({ page }) => {
-  await seed(page);
-  await page.evaluate(async () => {
+// Movement breaks in the Masks folder (day 1 a lesson, days 2–5 a project).
+async function seedBreaks(page, days = [1, 3, 5, 7], change = {}) {
+  await page.evaluate(async ({ days, change }) => {
     const c = await import("/src/data/classwork.js");
     const u = (await c.listUnits()).find((x) => x.title === "Masks");
-    for (const day of [2, 6, 7]) {
+    for (const day of days) {
       const i = await c.createItem({ unitId: u.id, type: "other", startDay: day });
-      await c.saveItem({ ...i, title: "Movement break", scoring: { kind: "none" } });
+      await c.saveItem({ ...i, title: "Movement break", scoring: { kind: "none" }, ...change[day] });
     }
-  });
-  const types = () => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listAllItems()).filter((i) => i.title === "Movement break").map((i) => i.type));
+  }, { days, change });
   await card(page, "Masks").click();
   await page.locator(".plans-stack").press("Enter");
-  await page.locator(".ftl-bar", { hasText: "Movement break" }).first().click();
-  // Only this one is what Enter does; then all of them.
-  const type = page.locator("#i-type");
-  await type.selectOption("critique");
-  const ask = page.getByRole("dialog");
-  await expect(ask.getByRole("button", { name: "Only this one" })).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect.poll(async () => (await types()).sort()).toEqual(["critique", "other", "other"]);
+}
+const breaks = (page) => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listAllItems()).filter((i) => /^(Movement|Dance) break$/.test(i.title)).sort((a, b) => a.startDay - b.startDay).map((i) => `${i.startDay} ${i.title} ${i.type} ${i.notes}`.trim()));
+const daysOf = async (page) => (await breaks(page)).map((t) => Number(t.split(" ")[0]));
+const details = (page) => page.getByRole("complementary", { name: "Details" });
+const bars = (page, text = "Movement break") => page.locator(".ftl-bar, .ftl-check").filter({ hasText: text });
+
+test("identical repeats are one page: edited once, counted once", async ({ page }) => {
+  await seed(page);
+  await seedBreaks(page);
+  const sheets = page.locator(".plans-pages button.plans-page");
+  await expect(sheets).toHaveCount(3);
+  await expect(page.locator(".plans-open-head")).toContainText("3 classwork");
+  const sheet = sheets.filter({ hasText: "break" });
+  await expect(sheet).toContainText("Repeats 4 times · Other");
+  await expect(sheet).toContainText("Days 1, 3, 5, 7");
+  await sheet.click();
+  await expect(page.locator(".ftl-bar.is-selected")).toHaveCount(4);
+  await expect(details(page)).toContainText("Repeats 4 times");
+  // Every day changes, in one Undo step each.
+  await page.locator("#i-notes").fill("Stand up and stretch");
+  await page.locator("#i-title").fill("Dance break");
+  await expect.poll(() => breaks(page)).toEqual([1, 3, 5, 7].map((d) => `${d} Dance break other Stand up and stretch`));
+  await page.locator("#i-type").selectOption("routine");
+  await expect.poll(() => breaks(page)).toEqual([1, 3, 5, 7].map((d) => `${d} Dance break routine Stand up and stretch`));
   await page.getByRole("button", { name: /^Undo/ }).click();
-  await expect.poll(types).toEqual(["other", "other", "other"]);
-  await page.locator(".ftl-bar", { hasText: "Movement break" }).first().click();
-  await type.selectOption("routine");
-  await ask.getByRole("button", { name: "Change all 3" }).click();
-  await expect.poll(types).toEqual(["routine", "routine", "routine"]);
-  await page.getByRole("button", { name: /^Undo/ }).click(); // all three in one step
-  await expect.poll(types).toEqual(["other", "other", "other"]);
-  await page.getByRole("button", { name: /^Redo/ }).click();
-  await expect.poll(types).toEqual(["routine", "routine", "routine"]);
+  await expect.poll(() => breaks(page)).toEqual([1, 3, 5, 7].map((d) => `${d} Dance break other Stand up and stretch`));
+});
+
+test("clearing a repeated title while typing keeps its days together", async ({ page }) => {
+  await seed(page);
+  await seedBreaks(page);
+  await page.locator(".plans-pages button.plans-page", { hasText: "break" }).click();
+  await page.locator("#i-title").fill("");
+  await page.waitForTimeout(700); // long enough to save
+  await expect(page.locator(".plans-pages button.plans-page")).toHaveCount(3);
+  await page.locator("#i-title").fill("Dance break");
+  await expect.poll(() => breaks(page)).toEqual([1, 3, 5, 7].map((d) => `${d} Dance break other`));
+});
+
+test("deleting repeats: one day at once with nothing left over, all days from the sheet, never the folder", async ({ page }) => {
+  await seed(page);
+  await seedBreaks(page);
+  // One day, on the timeline: gone for good, the rest stay. Undo brings it back.
+  await bars(page).nth(1).click();
+  await expect(page.locator(".ftl-bar.is-selected")).toHaveCount(1);
+  await page.keyboard.press("Backspace");
+  await expect.poll(() => daysOf(page)).toEqual([1, 5, 7]);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(details(page)).toContainText("Repeats 3 times");
+  await page.getByRole("button", { name: /^Undo/ }).click();
+  await expect.poll(() => daysOf(page)).toEqual([1, 3, 5, 7]);
+  // The × beside a day, then a day added.
+  await page.locator(".plans-pages button.plans-page", { hasText: "break" }).click();
+  await details(page).getByRole("button", { name: "Remove Day 7" }).click();
+  await expect.poll(() => daysOf(page)).toEqual([1, 3, 5]);
+  await expect(details(page)).toContainText("Repeats 3 times");
+  await details(page).getByRole("button", { name: /Add a day/ }).click();
+  await expect.poll(() => daysOf(page)).toEqual([1, 3, 5, 6]);
+  // From the sheet: all of them, after asking, starting on Cancel.
+  await page.locator(".plans-pages button.plans-page", { hasText: "break" }).click();
+  await page.keyboard.press("Backspace");
+  const ask = page.getByRole("dialog");
+  await expect(ask).toContainText("Delete Movement break and all 4 days?");
+  await expect(ask.getByRole("button", { name: "Cancel" })).toBeFocused();
+  await ask.getByRole("button", { name: "Delete" }).click();
+  await expect.poll(() => daysOf(page)).toEqual([]);
+  await expect(page.locator(".plans-pages button.plans-page")).toHaveCount(2);
+});
+
+test("a repeated day with grades asks before it's removed; the last day left comes off the timeline", async ({ page }) => {
+  await seed(page);
+  await seedBreaks(page, [1, 3]);
+  await page.evaluate(async () => {
+    const db = await import("/src/data/db.js");
+    const i = (await db.getAll("assignments")).find((x) => x.title === "Movement break" && x.startDay === 3);
+    await db.put("submissions", { itemId: i.id, classId: "x", studentId: "y", status: null, scores: {} });
+  });
+  await bars(page).nth(1).click();
+  await page.keyboard.press("Backspace");
+  const ask = page.getByRole("dialog");
+  await expect(ask).toContainText("student work");
+  await ask.getByRole("button", { name: "Remove" }).click();
+  await expect.poll(() => daysOf(page)).toEqual([1]);
+  await expect(details(page).locator(".repeat-box")).toBeHidden();
+  await page.keyboard.press("Backspace");
+  await expect(page.locator(".toolbar-status")).toContainText("off the timeline");
+  await expect(page.locator(".plans-pages")).toContainText("No day yet");
+});
+
+test("one day made separate; same title but not identical share a sheet that unfolds", async ({ page }) => {
+  await seed(page);
+  await seedBreaks(page);
+  await bars(page).nth(1).click();
+  await details(page).getByRole("button", { name: "Make day 3 separate" }).click();
+  await page.locator("#i-notes").fill("Quiet one");
+  await expect.poll(() => breaks(page)).toEqual(["1 Movement break other", "3 Movement break other Quiet one", "5 Movement break other", "7 Movement break other"]);
+  const sheets = page.locator(".plans-pages button.plans-page");
+  const shared = page.locator(".plans-page.is-repeats");
+  await expect(shared).toContainText("4 times, 2 versions");
+  await expect(sheets).toHaveCount(3);
+  await shared.click();
+  await expect(shared).toBeFocused();
+  await expect(sheets).toHaveCount(5);
+  await expect(sheets.filter({ hasText: "Repeats 3 times" })).toHaveCount(1);
+  // ⌫ on it asks about its classwork, not the folder.
+  await page.keyboard.press("Backspace");
+  await expect(page.getByRole("dialog")).toContainText("Delete Movement break and all 4 days?");
+  await page.keyboard.press("Escape");
+  // Matching again joins them.
+  await sheets.filter({ hasText: "Day 3 · Other" }).click();
+  await page.locator("#i-notes").fill("");
+  await page.locator("#i-notes").blur();
+  await details(page).getByRole("button", { name: "Join the other days again" }).click();
+  await expect(shared).toHaveCount(0);
+  await expect(sheets.filter({ hasText: "Repeats 4 times" })).toHaveCount(1);
+});
+
+test("routines: own row, out of Main work, block no days", async ({ page }) => {
+  await seed(page);
+  await seedBreaks(page, [2, 6, 7], { 2: { type: "routine" }, 6: { type: "routine" }, 7: { type: "routine" } });
   await expect(page.locator('.ftl-quick[data-type="routine"] .ftl-check')).toHaveCount(3);
   await page.locator(".ftl-check").first().click();
   await expect(page.locator("#i-prompt")).toBeHidden(); // no question to answer

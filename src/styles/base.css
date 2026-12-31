@@ -7614,6 +7614,10 @@ body.is-ghost-dragging {
   pointer-events: none;
 }
 
+.plans-sheets.is-drop-day::after {
+  content: "Drop here to remove this day (the other days stay)";
+}
+
 .plans-sheets.is-drop-check::after {
   content: "Drop here to take the class check off the timeline";
 }
@@ -7741,10 +7745,54 @@ button.plans-page:focus-visible {
   margin-top: auto;
 }
 
-/* Repeats sharing one sheet: a double left edge, like a small stack */
+/* One title in several versions, sharing a sheet: a double left edge, like a small stack */
 button.plans-page.is-repeats {
   border-left-style: double;
   border-left-width: 4px;
+}
+
+.plans-page-covers.is-after {
+  margin-top: 0;
+}
+
+/* The days repeated classwork is on */
+.repeat-box {
+  margin: var(--space-2) 0;
+}
+
+.repeat-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-1);
+  margin: 0 0 var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+
+.repeat-days li {
+  display: inline-flex;
+  align-items: center;
+}
+
+.repeat-day {
+  padding: 0 var(--space-1);
+  font-size: var(--font-size-small);
+  background: none;
+  border-color: var(--color-border);
+}
+
+.repeat-day[aria-pressed="true"] {
+  color: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.repeat-days .note-delete {
+  position: static;
+  padding: 0 3px;
+}
+
+.repeat-days li:is(:hover, :focus-within) .note-delete {
+  opacity: 1;
 }
 
 .plans-page-dates {

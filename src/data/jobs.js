@@ -380,8 +380,9 @@ export function jobsForWork(workId, data) {
 
 // Make exactly these folders and jobs used on days with this unit or
 // classwork (adding or taking it out of each one's Days), in one Undo step.
-export async function setJobsForWork(workId, { folders, jobIds }) {
-  const toggle = (list = [], on) => (on ? [...new Set([...list, workId])] : list.filter((id) => id !== workId));
+// workIds: more than one for classwork repeated on several days.
+export async function setJobsForWork(workIds, { folders, jobIds }) {
+  const toggle = (list = [], on) => (on ? [...new Set([...list, ...workIds])] : list.filter((id) => !workIds.includes(id)));
   const scopes = await listFolderScopes();
   const names = new Set([...Object.keys(scopes), ...folders]);
   const nextScopes = Object.fromEntries(
@@ -393,8 +394,8 @@ export async function setJobsForWork(workId, { folders, jobIds }) {
   await write(["jobs"], async (tx) => {
     const store = tx.objectStore("jobs");
     for (const job of await store.getAll()) {
-      const has = job.duringWork?.includes(workId) ?? false;
-      if (has !== jobIds.includes(job.id)) await store.put({ ...job, duringWork: toggle(job.duringWork, !has) });
+      const on = jobIds.includes(job.id);
+      if (workIds.some((id) => (job.duringWork?.includes(id) ?? false) !== on)) await store.put({ ...job, duringWork: toggle(job.duringWork, on) });
     }
     await tx.objectStore(SETTINGS_STORE).put(nextScopes, "jobFolders");
   }, { label: "Change jobs" });

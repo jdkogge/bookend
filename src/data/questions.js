@@ -33,7 +33,8 @@
 //
 // Kept on the classwork itself, so copies and backups bring them along.
 
-import { newId, get, put } from "./db.js";
+import { newId, get } from "./db.js";
+import { saveItem } from "./classwork.js";
 import { THINKING, blueprintAreas } from "./blueprint.js";
 
 export const KINDS = [
@@ -197,7 +198,7 @@ export async function removeQuestionImage(itemId, questionId) {
   const question = item?.questions?.find((q) => q.id === questionId);
   if (!question?.image) return;
   question.image = null;
-  await put("assignments", item, { label: "Delete image" });
+  await saveItem(item, { label: "Delete image" });
 }
 
 // ── A mixed-up order that is always the same for the same question ──

@@ -23,7 +23,8 @@
 //   renderFolderTimeline(box, { items, isSelected, onClick(id, event),
 //     onOpen(id), onMove(id, { startDay, days }), onCopy(id, startDay),
 //     onUnplace(id), offZone: () => element lit while a drop would take
-//     classwork off, labels, checks, outline })
+//     classwork off, staysOff(id): it waits in the folder then (a day of
+//     repeated classwork is removed instead), labels, checks, outline })
 //     checks: { marks (timelineChecks), selected: day or null, label(mark),
 //       onClick(day), onPlan(day), onMove(from, to), onRemove(day) }
 //     outline: null while hidden, or { parts, selected: id or null,
@@ -48,7 +49,7 @@ const QUICK = { "do-now": ["D", "Do-now"], routine: ["R", "Routine"], "exit-tick
 const quickLetter = (type) => QUICK[type][0];
 const quickPrefix = (type) => QUICK[type][1];
 
-export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, onMove, onCopy, onUnplace, offZone = () => null, labels = [], checks, outline = null }) {
+export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, onMove, onCopy, onUnplace, offZone = () => null, staysOff = () => true, labels = [], checks, outline = null }) {
   if (!items.length && !outline) {
     fill(box);
     return;
@@ -273,6 +274,7 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
       // Once the drag starts, the sheets wash with the drop color.
       const lit = (on) => {
         offZone()?.classList.add("is-drop-zone");
+        offZone()?.classList.toggle("is-drop-day", !staysOff(item.id));
         offZone()?.classList.toggle("is-drop-off", on);
       };
       ghostDrag(bar, event, {
@@ -298,7 +300,7 @@ export function renderFolderTimeline(box, { items, isSelected, onClick, onOpen, 
         },
         onEnd: () => {
           target.hide();
-          offZone()?.classList.remove("is-drop-zone", "is-drop-off");
+          offZone()?.classList.remove("is-drop-zone", "is-drop-off", "is-drop-day");
         },
       });
     });

@@ -28,10 +28,10 @@ import { keyFor } from "../ui/keyboard.js";
 import { announce, cantDo } from "../ui/toolbar.js";
 import { confirmAction } from "../ui/confirm.js";
 import { createAutosave, bindText } from "../ui/autosave.js";
-import { createSelection, attachListKeys, restoreFocus, selectOnClick } from "../ui/selection.js";
+import { createSelection, attachListKeys, restoreFocus, selectOnClick, modKey } from "../ui/selection.js";
 import { GRADES, gradeRangeLabel, coversGrade } from "../data/grades.js";
 import { gradeRangeControl } from "./parts/grade-range.js";
-import { getSetting, setSetting } from "../data/db.js";
+import { getSetting, setSetting, newId } from "../data/db.js";
 import { listClasses, currentClass } from "../data/classes.js";
 import { listStandards, listPacks } from "../data/standards.js";
 import {
@@ -68,6 +68,7 @@ import {
   timelineOrder,
   GRASPS,
 } from "../data/classwork.js";
+import { samePage, withContent, addRepeat, withStudentWork } from "../data/repeats.js";
 import { renderStandardsField } from "./parts/standards-field.js";
 import { renderTargetsField } from "./parts/targets-field.js";
 import { goalsTree } from "./parts/goals-tree.js";
@@ -1008,7 +1009,43 @@ function createView(showDetail, setPanels) {
   // ── Scheduling ─────────────────────────
   const classOf = (id) => classes.find((c) => c.id === id);
   const classText = (id) => (classOf(id) ? classLabel(classOf(id)) : "A deleted class");
-  const itemsNow = () => unitItems.map((i) => (i.id === item?.id ? item : i));
+  // The folder's classwork as it is on screen, unsaved typing included (on
+  // every day of the open page).
+  const itemsNow = () => {
+    const mates = matesOf(item);
+    return unitItems.map((i) => (i.id === item?.id ? item : mates.has(i.id) ? withContent(i, item) : i));
+  };
+
+  // ── Repeats: identical days are one page (data/repeats.js) ──
+  // The other days of the page being edited, by its record. Set when the
+  // page or a field is entered, not while typing: a half-typed title that
+  // happens to match other classwork mustn't join it.
+  const pageMates = new WeakMap();
+  const NONE = new Set();
+  const matesOf = (record) => (record && pageMates.get(record)) || NONE;
+  // (The days being edited stay together while their title is empty.)
+  const viewRepeatKey = (i) => repeatKey(item && matesOf(item).has(i.id) ? item : i);
+  const pageKey = (i) => samePage(item && matesOf(item).has(i.id) ? item : i);
+  function findMates() {
+    if (!item?.unitId) return;
+    const key = samePage(item);
+    pageMates.set(item, new Set(itemsNow().filter((i) => i.id !== item.id && samePage(i) === key).map((i) => i.id)));
+  }
+  // Every day of the page this classwork is on, in timeline order.
+  function pageOf(id) {
+    const all = itemsNow();
+    const one = all.find((i) => i.id === id);
+    if (!one) return [];
+    const key = pageKey(one);
+    return all.filter((i) => pageKey(i) === key).sort(timelineOrder);
+  }
+  // Chosen by its sheet (every day of it), not by one day on the timeline.
+  let wholePages = new Set();
+  const isWhole = (id) => wholePages.has(id);
+  const allDays = (ids) => [...new Set(ids.flatMap((id) => pageOf(id).map((i) => i.id)))];
+  const selectedDays = () => [...new Set(itemSel.list().flatMap((id) => (isWhole(id) ? allDays([id]) : [id])))];
+  let groupSel = null; // repeatKey of the unfolding sheet last clicked
+  const groupDays = () => itemsNow().filter((i) => viewRepeatKey(i) === groupSel);
   const unitPlacements = () => placements.filter((p) => p.kind === "unit" && p.unitId === unit?.id);
   const itemPlacements = (id) => placements.filter((p) => p.kind === "item" && p.itemId === id);
   const days = (n) => `${n} class ${n === 1 ? "day" : "days"}`;
@@ -1190,12 +1227,30 @@ function createView(showDetail, setPanels) {
           h("button", { type: "button", onclick: () => nudge({ length: -1 }) }, "Shorter ", keyCaps(keyFor("classwork-shorter"))),
           h("button", { type: "button", onclick: () => nudge({ length: 1 }) }, "Longer ", keyCaps(keyFor("classwork-longer"))),
           labels.length ? h("button", { type: "button", onclick: () => armLabel() }, "Color label… ", keyCaps(keyFor("classwork-label"))) : null,
-          h("button", { type: "button", onclick: () => unplaceItems(itemSel.list()) }, "Off the timeline ", keyCaps(keyFor("classwork-delete-item"))),
-          h("button", { type: "button", onclick: () => removeItems(itemSel.list()) }, `Delete ${n}…`),
+          h("button", { type: "button", onclick: () => takeOff(selectedDays()) }, "Off the timeline ", keyCaps(keyFor("classwork-delete-item"))),
+          h("button", { type: "button", onclick: () => removeItems(selectedDays()) }, `Delete ${n}…`),
           h("button", { type: "button", onclick: () => itemSel.clear() }, "Clear selection ", keyCaps("Escape")),
         ]),
       );
       return;
+    }
+    // An unfolding sheet: classwork with one title in several versions.
+    if (unit && level === "open" && groupSel) {
+      const group = groupDays();
+      if (group.length) {
+        showDetail(
+          h(
+            "div",
+            {},
+            h("p", { class: "label" }, "Same title, not identical"),
+            h("h3", { class: "summary-title" }, itemName(group[0])),
+            h("p", { class: "small num" }, `${group.length} times, ${groupRepeats(group, pageKey).length} versions`),
+            h("p", { class: "muted small" }, "Click a version to see it. Versions with the same notes, scoring and everything else become one page."),
+            h("div", { class: "button-row group-actions" }, h("button", { type: "button", onclick: () => removeItems(group.map((i) => i.id)) }, `Delete all ${group.length}… `, keyCaps(keyFor("classwork-delete-item")))),
+          ),
+        );
+        return;
+      }
     }
     if (unit && level === "open" && checkSel) {
       const mark = checkOn(checkSel);
@@ -1316,7 +1371,9 @@ function createView(showDetail, setPanels) {
     const full = mode !== "panel";
     // Save this item specifically, even if another is selected by then.
     const record = item;
-    itemSave = createAutosave(() => saveItem({ ...record }));
+    if (inFolder && !pageMates.has(record)) findMates();
+    const saveRecord = (label) => saveItem({ ...record }, { label, ...(inFolder ? { repeats: [...matesOf(record)] } : {}) });
+    itemSave = createAutosave(() => saveRecord());
     const autosave = itemSave;
     const onEdit = (prop) => {
       if (prop === "title") {
@@ -1413,20 +1470,8 @@ function createView(showDetail, setPanels) {
     };
     showQuickFields();
     const translateRow = languages.length ? h("div", { class: "translate-row" }, translateButton("i-translate")) : null;
-    typeSel.addEventListener("change", async () => {
-      // Its repeats in this folder can change with it, as one Undo step.
-      const type = typeSel.value;
-      const repeats = inFolder ? unitItems.filter((i) => i.id !== record.id && repeatKey(i) === repeatKey(record)) : [];
-      const together =
-        repeats.length > 0 &&
-        (await confirmAction({
-          title: `Change every “${itemName(record)}”?`,
-          message: `This folder has ${repeats.length + 1} of them. Change them all to ${typeLabel(type)}, or only this one?`,
-          confirmLabel: `Change all ${repeats.length + 1}`,
-          cancelLabel: "Only this one",
-        }));
-      if (together) await autosave.flush(); // typing still unsaved is its own step
-      item.type = type;
+    typeSel.addEventListener("change", () => {
+      item.type = typeSel.value;
       delete item.setupStep; // set up by hand (on the full page)
       showQuickFields();
       if (isQuick(item.type)) item.days = 1; // quick classwork is always one day
@@ -1436,15 +1481,10 @@ function createView(showDetail, setPanels) {
       renderBlueprint();
       renderQuestions();
       renderFoot();
-      if (together) {
-        const changed = repeats.map((i) => ({ ...i, type, days: isQuick(type) ? 1 : i.days }));
-        unitItems = unitItems.map((i) => changed.find((c) => c.id === i.id) ?? i);
-        saveItems([record, ...changed], { label: "Change type" });
-      } else autosave.save();
       if (unit) refreshTimeline();
       renderLeft();
       renderPath();
-      if (repeats.length) typeSel.focus({ preventScroll: true });
+      autosave.save();
     });
 
     // In a folder: which class days it's on, shown but not typed here
@@ -1458,6 +1498,51 @@ function createView(showDetail, setPanels) {
     };
     const daysLine = inFolder ? h("span", { class: "small days-fields num" }, whenText()) : null;
     const typeRow = h("div", { class: "type-row" }, typeSel, daysLine);
+
+    // Done on several days: which ones, each with a × to remove just it.
+    const repeatBox = h("div", { class: "repeat-box", hidden: true });
+    let repeatsShown = "";
+    function renderRepeats() {
+      if (!inFolder) return;
+      const pageDays = pageOf(record.id);
+      const whole = isWhole(record.id);
+      const many = pageDays.length > 1;
+      daysLine.hidden = many && whole;
+      const now = JSON.stringify([whole, many, record.separate ?? null, pageDays.map((i) => [i.id, i.startDay, i.days])]);
+      if (now === repeatsShown) return;
+      repeatsShown = now;
+      repeatBox.hidden = !many && !record.separate;
+      const button = (label, onclick, key) => h("button", { type: "button", class: "small-button", onclick }, label, key ? [" ", keyCaps(keyFor(key))] : null);
+      fill(
+        repeatBox,
+        many
+          ? [
+              h("h4", { class: "label" }, `Repeats ${pageDays.length} times`),
+              h(
+                "ul",
+                { class: "repeat-days", "aria-label": "Days" },
+                pageDays.map((i) =>
+                  h(
+                    "li",
+                    {},
+                    h("button", { type: "button", class: "repeat-day num", "aria-pressed": String(!whole && i.id === record.id), title: "Show just this day", onclick: () => showDay(i.id) }, dayText(i)),
+                    h("button", { type: "button", class: "note-delete", "aria-label": `Remove ${dayText(i)}`, title: "Remove this day", onclick: () => removeDays([i.id]) }, h("span", { "aria-hidden": "true" }, "×")),
+                  ),
+                ),
+              ),
+            ]
+          : null,
+        h(
+          "div",
+          { class: "button-row" },
+          many ? button("+ Add a day", () => addDay(), "classwork-repeat") : null,
+          many && !whole ? button(`Make ${onTimeline(record) ? dayText(record).toLowerCase() : "this one"} separate`, () => makeSeparate()) : null,
+          many ? button(`Delete all ${pageDays.length}…`, () => removeItems(allDays([record.id]))) : null,
+          !many && record.separate ? button("Join the other days again", () => joinAgain()) : null,
+        ),
+      );
+      refreshDates();
+    }
 
     // Color labels: one toggle button per label (L, then its number).
     const labelsBox = h("div", { class: "item-labels" });
@@ -1473,7 +1558,7 @@ function createView(showDetail, setPanels) {
                 labels.map((l, i) =>
                   h(
                     "button",
-                    { type: "button", class: "small-button flag-button", "aria-pressed": String(Boolean(item.labels?.includes(l.id))), onclick: () => applyLabel(l, [item.id]) },
+                    { type: "button", class: "small-button flag-button", "aria-pressed": String(Boolean(item.labels?.includes(l.id))), onclick: () => applyLabel(l, inFolder ? allDays([item.id]) : [item.id]) },
                     labelMark(l),
                     h("span", { class: "flag-name" }, ` ${l.name} `),
                     labelKeys(i),
@@ -1612,7 +1697,7 @@ function createView(showDetail, setPanels) {
       );
     }
     async function editBlueprint() {
-      await openBlueprint({ item: record, name: itemName(record), autosave, saveStep: (label) => saveItem({ ...record }, { label }), linkable: linkableTargets(), covered: coveredTargets() });
+      await openBlueprint({ item: record, name: itemName(record), autosave, saveStep: saveRecord, linkable: linkableTargets(), covered: coveredTargets() });
       if (item === record) renderBlueprint();
     }
     renderBlueprint();
@@ -1629,7 +1714,7 @@ function createView(showDetail, setPanels) {
       );
     }
     async function editQuestions() {
-      await openQuestions({ item: record, name: itemName(record), autosave, saveStep: (label) => saveItem({ ...record }, { label }), print: () => openQuizPrint(record), vocabulary: inFolder ? () => writtenWords(unit) : null });
+      await openQuestions({ item: record, name: itemName(record), autosave, saveStep: saveRecord, print: () => openQuizPrint(record), vocabulary: inFolder ? () => writtenWords(unit) : null });
       if (item === record) {
         renderQuestions();
         renderScoring(); // By question: the points may have changed
@@ -1689,6 +1774,13 @@ function createView(showDetail, setPanels) {
               ps.map((p) => {
                 const info = unitDates(p, itemsNow(), schedule).items.get(item.id);
                 const dates = info?.dates ?? [];
+                const pageDays = isWhole(item.id) ? pageOf(item.id) : [];
+                if (pageDays.length > 1) {
+                  // The whole page: every date, moved one at a time from its day.
+                  const all = unitDates(p, itemsNow(), schedule).items;
+                  const starts = pageDays.map((i) => all.get(i.id)?.dates?.[0]).filter(Boolean).sort();
+                  return h("li", { class: "date-row small" }, h("span", {}, h("strong", {}, classText(p.classId)), " · ", h("span", { class: "num" }, starts.length ? starts.map((d) => formatShort(d)).join(", ") : "No date")));
+                }
                 const when = dates.length ? (dates.length > 1 ? formatRange(dates[0], dates[dates.length - 1]) : formatWithWeekday(dates[0])) : "No date";
                 const moved = info?.shift ? ` (${Math.abs(info.shift)} ${Math.abs(info.shift) === 1 ? "day" : "days"} ${info.shift > 0 ? "later" : "earlier"} for this class)` : "";
                 const name = classText(p.classId);
@@ -1747,7 +1839,7 @@ function createView(showDetail, setPanels) {
       covers = h("div", {}, field("i-grade", "Grade level", grade, "for the standards list"), h("h4", { class: "label" }, "Standards"), stdBox, h("h4", { class: "label" }, words().Many), tgtBox);
     }
 
-    const jobs = h("div", { class: "jobs-box" }, h("h4", { class: "label" }, "Jobs"), workJobsField(item.id, "classwork", { bare: true }));
+    const jobs = h("div", { class: "jobs-box" }, h("h4", { class: "label" }, "Jobs"), workJobsField(item.id, "classwork", { bare: true, allIds: () => (inFolder ? allDays([record.id]) : [record.id]) }));
 
     // ── Buttons at the bottom ──
     const foot = h("div", { class: "button-row full-foot" });
@@ -1762,7 +1854,7 @@ function createView(showDetail, setPanels) {
         h("button", { type: "button", onclick: () => duplicateSelected() }, "Duplicate"),
         SLIP_TYPES.includes(item.type) ? h("button", { type: "button", onclick: () => view.printSlips() }, "Print slips… ", keyCaps(keyFor("classwork-print-slips"))) : null,
         hasBlueprint(item) ? h("button", { type: "button", onclick: () => view.printSlips() }, "Print assessment… ", keyCaps(keyFor("classwork-print-slips"))) : null,
-        h("button", { type: "button", onclick: () => removeItems([item.id]) }, "Delete… ", keyCaps(keyFor("classwork-delete-item"))),
+        h("button", { type: "button", onclick: () => (inFolder && pageOf(item.id).length > 1 ? view.removeSelected() : removeItems([item.id])) }, "Delete… ", keyCaps(keyFor("classwork-delete-item"))),
       );
     }
     renderFoot();
@@ -1794,7 +1886,7 @@ function createView(showDetail, setPanels) {
       });
       element = h("div", { class: "item-editor item-panel" }, head, title, setup.element);
     } else if (mode === "panel") {
-      element = h("div", { class: "item-editor item-panel" }, head, title, typeRow, prompt, spaceRow, translateRow, scoringBox, blueprintBox, questionsBox, datesBox, covers, notes, jobs, foot);
+      element = h("div", { class: "item-editor item-panel" }, head, title, typeRow, repeatBox, prompt, spaceRow, translateRow, scoringBox, blueprintBox, questionsBox, datesBox, covers, notes, jobs, foot);
     } else {
       element = h(
         "div",
@@ -1802,6 +1894,7 @@ function createView(showDetail, setPanels) {
         head,
         title,
         typeRow,
+        repeatBox,
         h(
           "div",
           { class: "full-cols" },
@@ -1810,6 +1903,11 @@ function createView(showDetail, setPanels) {
         ),
         foot,
       );
+    }
+    if (inFolder) {
+      renderRepeats();
+      // Entering a field: which other days it changes (see pageMates).
+      for (const name of ["focusin", "pointerdown"]) element.addEventListener(name, () => record === item && findMates());
     }
     return {
       element,
@@ -1821,6 +1919,7 @@ function createView(showDetail, setPanels) {
       renderLabels,
       syncPosition() {
         if (daysLine) daysLine.textContent = whenText();
+        renderRepeats();
       },
     };
   }
@@ -1861,6 +1960,7 @@ function createView(showDetail, setPanels) {
   function zoomOut() {
     if (level === "page" && unit) return goTo({ unitId: unit.id, itemId: item?.id ?? null, level: "open" });
     if (level === "open" && unit && itemSel.size) return itemSel.clear();
+    if (level === "open" && unit && groupSel) return onTimelineSelection();
     if (level === "open" && unit && (checkSel || partSel)) {
       checkSel = partSel = null;
       return onTimelineSelection();
@@ -2394,15 +2494,21 @@ function createView(showDetail, setPanels) {
   const dayText = (i) => (!onTimeline(i) ? "No day yet" : i.days > 1 ? `Days ${i.startDay}–${i.startDay + i.days - 1}` : `Day ${i.startDay}`);
 
   function drawTimeline() {
+    const lit = new Set(selectedDays());
     renderFolderTimeline(timelineBox, {
       items: itemsNow(),
-      isSelected: (id) => itemSel.has(id),
-      onClick: (id, event) => itemSel.click(id, event),
+      isSelected: (id) => lit.has(id),
+      onClick: (id, event) => {
+        if (event.shiftKey || modKey(event)) wholePages.delete(id);
+        else wholePages.clear();
+        itemSel.click(id, event);
+      },
       onOpen: (id) => openPage(id),
       onMove: (id, change) => moveItem(id, change),
       onCopy: (id, day) => repeatItem(id, day),
-      onUnplace: (id) => unplaceItem(id),
+      onUnplace: (id) => takeOff([id]),
       offZone: () => sheetsBox,
+      staysOff: (id) => pageOf(id).length < 2,
       labels,
       checks: { marks: checkMarks(), selected: checkSel, label: checkWords, onClick: selectCheck, onPlan: planCheck, onMove: moveCheck, onRemove: removeCheck },
       outline: outlineOn ? outlineRow(outlineOf(unit)) : null,
@@ -2410,6 +2516,7 @@ function createView(showDetail, setPanels) {
   }
 
   function refreshTimeline() {
+    itemEditor?.syncPosition();
     if (!timelineBox) return;
     const hadFocus = timelineBox.contains(document.activeElement) || sheetsBox?.contains(document.activeElement);
     const focusedId = hadFocus ? document.activeElement.dataset.id : null;
@@ -2657,69 +2764,86 @@ function createView(showDetail, setPanels) {
     ].filter((k) => inKind(k.id).length);
     // Nothing of the chosen kind (left): Main work, or All if there is none.
     const kind = [sheetKind, "main", "all"].find((id) => kinds.some((k) => k.id === id)) ?? "main";
-    const shown = kind === "main" ? sorted.filter((i) => isMain(i) || itemSel.has(i.id)) : inKind(kind);
+    const shown = kind === "main" ? sorted.filter((i) => isMain(i) || itemSel.has(i.id) || (item && matesOf(item).has(i.id) && itemSel.has(item.id))) : inKind(kind);
     const goal = [...unit.standardIds, ...unit.targetIds];
-    const sheet = (i) => {
+    // One page: a sheet for all its days.
+    const sheet = (page) => {
+      const i = page[0];
+      const many = page.length > 1;
+      const waiting = page.find((x) => !onTimeline(x));
+      const selected = page.some((x) => itemSel.has(x.id));
       const covered = goal.filter((id) => i.standardIds?.includes(id) || i.targetIds?.includes(id)).length;
       const button = h(
         "button",
         {
           type: "button",
-          class: `plans-page${itemSel.has(i.id) ? " is-selected" : ""}`,
+          class: `plans-page${selected ? " is-selected" : ""}`,
           "data-id": i.id,
-          "aria-pressed": String(itemSel.has(i.id)),
-          title: onTimeline(i)
-            ? "Click to see it on the right; double-click (or Enter) to open it full page. Drag onto the timeline to repeat it on another day."
-            : "Click to see it on the right; double-click (or Enter) to open it full page. Drag onto the timeline to give it a day.",
+          "aria-pressed": String(selected),
+          title: `Click to see it on the right; double-click (or Enter) to open it full page. Drag onto the timeline to ${waiting ? "give it a day" : "repeat it on another day"}.`,
           onclick: (event) => {
             if (event.currentTarget.dataset.dragged) return; // the end of a drag isn't a click
             event.currentTarget.focus({ preventScroll: true });
+            // By its sheet, every day of it is chosen.
+            if (event.shiftKey) wholePages = new Set(unitItems.map((x) => x.id));
+            else if (modKey(event)) wholePages.add(i.id);
+            else wholePages = new Set([i.id]);
             itemSel.click(i.id, event);
           },
           ondblclick: () => openPage(i.id),
           onkeydown: (event) => {
             if (event.key !== "Enter" || event.shiftKey || event.metaKey || event.ctrlKey || event.altKey) return;
             event.preventDefault();
+            wholePages = new Set([i.id]);
             openPage(i.id);
           },
         },
-        h("span", { class: `plans-page-when num${onTimeline(i) ? "" : " is-unplaced"}` }, `${dayText(i)} · ${typeLabel(i.type).split(" /")[0]}`),
+        h("span", { class: `plans-page-when num${onTimeline(i) ? "" : " is-unplaced"}` }, `${many ? `Repeats ${page.length} times` : dayText(i)} · ${typeLabel(i.type).split(" /")[0]}`),
         h("span", { class: "plans-page-name" }, itemName(i), labelMarks(i, labels)),
         !i.setupStep && scoringFor(i).kind === "rubric" ? h("span", { class: "plans-page-when" }, "Rubric ✓") : null,
         goal.length ? h("span", { class: "plans-page-covers num" }, `Covers ${covered} of ${goal.length}`) : null,
+        many ? h("span", { class: `plans-page-covers${goal.length ? " is-after" : ""} plans-page-dates num` }, daysText(page)) : null,
       );
-      dragSheet(button, i);
+      dragSheet(button, waiting ?? i);
       return button;
     };
-    // Repeats share one sheet, which unfolds into a sheet for each.
-    const repeatSheet = (group) => {
-      const key = repeatKey(group[0]);
+    // "Days 1, 3, 5–6 · 1 with no day yet"
+    const daysText = (group) => {
+      const when = group.filter(onTimeline).map((i) => (i.days > 1 ? `${i.startDay}–${i.startDay + i.days - 1}` : String(i.startDay)));
+      const waiting = group.length - when.length;
+      return [when.length ? `${when.length === 1 && !when[0].includes("–") ? "Day" : "Days"} ${when.join(", ")}` : null, waiting ? `${waiting} with no day yet` : null].filter(Boolean).join(" · ");
+    };
+    // Same type and title but not identical: one sheet, which unfolds into
+    // each version.
+    const groupSheet = (group, pages) => {
+      const key = viewRepeatKey(group[0]);
       const open = openRepeats.has(key);
-      const waiting = group.filter((i) => !onTimeline(i)).length;
-      const when = group.filter(onTimeline).map((i) => (i.days > 1 ? `${i.startDay}–${i.startDay + i.days - 1}` : i.startDay));
-      const dates = [when.length ? `${when.length === 1 && !String(when[0]).includes("–") ? "Day" : "Days"} ${when.join(", ")}` : null, waiting ? `${waiting} with no day yet` : null].filter(Boolean).join(" · ");
       const button = h(
         "button",
         {
           type: "button",
-          class: `plans-page is-repeats${group.some((i) => itemSel.has(i.id)) ? " is-selected" : ""}`,
+          class: `plans-page is-repeats${groupSel === key || group.some((i) => itemSel.has(i.id)) ? " is-selected" : ""}`,
           "data-id": `repeats-${key}`,
           "aria-expanded": String(open),
-          title: `${dates}. Click to ${open ? "fold these together" : "see each one"}. Drag onto the timeline to ${waiting ? "give one a day" : "repeat it on another day"}.`,
-          onclick: (event) => {
-            if (event.currentTarget.dataset.dragged) return;
+          title: `${daysText(group)}. These have the same title but aren’t identical. Click to ${open ? "fold them together" : "see each one"}.`,
+          onclick: () => {
             if (open) openRepeats.delete(key);
             else openRepeats.add(key);
-            renderSheets(itemsNow());
+            itemSel.only(null, { silent: true });
+            checkSel = partSel = null;
+            onTimelineSelection(key);
             focusSheet(`repeats-${key}`);
           },
         },
-        h("span", { class: "plans-page-when num" }, `${group.length} times · ${typeLabel(group[0].type).split(" /")[0]}`),
+        h("span", { class: "plans-page-when num" }, `${group.length} times, ${pages.length} versions · ${typeLabel(group[0].type).split(" /")[0]}`),
         h("span", { class: "plans-page-name" }, h("span", { "aria-hidden": "true" }, open ? "▾ " : "▸ "), itemName(group[0])),
-        h("span", { class: "plans-page-covers plans-page-dates num" }, dates),
+        h("span", { class: "plans-page-covers plans-page-dates num" }, daysText(group)),
       );
-      dragSheet(button, group.find((i) => !onTimeline(i)) ?? group[0]);
-      return [button, open ? group.map(sheet) : null];
+      return [button, open ? pages.map(sheet) : null];
+    };
+    const sheetsOf = (group) => {
+      const pages = groupRepeats(group, pageKey);
+      return pages.length > 1 ? groupSheet(group, pages) : sheet(pages[0]);
     };
     const kindRow =
       types.length > 1
@@ -2740,7 +2864,7 @@ function createView(showDetail, setPanels) {
                   },
                 },
                 `${k.label} `,
-                h("span", { class: "num" }, String(groupRepeats(inKind(k.id)).length)),
+                h("span", { class: "num" }, String(groupRepeats(inKind(k.id), viewRepeatKey).length)),
               ),
             ),
           )
@@ -2750,7 +2874,7 @@ function createView(showDetail, setPanels) {
     fill(
       sheetsBox,
       kindRow,
-      h("div", { class: "plans-pages" }, groupRepeats(shown).map((g) => (g.length > 1 ? repeatSheet(g) : sheet(g[0]))), blankSheet),
+      h("div", { class: "plans-pages" }, groupRepeats(shown, viewRepeatKey).map(sheetsOf), blankSheet),
     );
     if (blankHadFocus) blankSheet.querySelector("input")?.focus();
   }
@@ -2902,7 +3026,6 @@ function createView(showDetail, setPanels) {
     const what = records.length === 1 ? `“${itemName(records[0])}”` : `${records.length} classwork`;
     announce(`Took ${what} off the timeline. ${records.length === 1 ? "It stays" : "They stay"} in the folder with no day: drag back onto a day, or press {key:classwork-later}. {key:classwork-delete-item} again deletes.`);
   }
-  const unplaceItem = (id) => unplaceItems([id]);
 
   // → on classwork with no day: the first open day.
   function placeSelected(records) {
@@ -2913,16 +3036,94 @@ function createView(showDetail, setPanels) {
     restoreItemFocus();
   }
 
-  // A repeat (a feedback protocol done three times): an unlinked copy of
-  // classwork in this folder, on the chosen day. Its own title, standards
-  // and grades from then on; the folder's cover doesn't change.
+  // The same classwork on one more day of this folder: one page, with its
+  // own grades each day (data/repeats.js).
   async function repeatItem(id, day) {
     const source = currentOf(id);
     if (!source || !unit) return;
     await flushAll();
-    const { copies } = await copyItems([id], unit.id, { startDay: day, standards: "keep" });
-    selectAfterLoad = copies[0]?.id ?? null;
-    announce(`Repeated “${itemName(source)}” on day ${day}. The copy is separate: changing it leaves the first one alone.`);
+    const made = await addRepeat(id, day);
+    if (!(itemSel.has(id) && isWhole(id))) selectAfterLoad = made.id; // (a page chosen by its sheet stays chosen)
+    announce(source.title?.trim() ? `“${itemName(source)}” is on day ${day} too. Changing it changes every day.` : `Repeated on day ${day}. Give it a title first if you want its days to stay together.`);
+  }
+
+  // D: the selected classwork on one more day, the first open one.
+  function addDay() {
+    if (!unit || !["open", "page"].includes(level)) return needOpen();
+    if (itemSel.size !== 1) return cantDo(itemSel.size ? "Select just one piece of classwork to repeat it." : "Select classwork first, then repeat it on another day.");
+    const id = itemSel.list()[0];
+    const one = currentOf(id);
+    const taken = new Set(pageOf(id).filter(onTimeline).flatMap((i) => Array.from({ length: i.days ?? 1 }, (_, n) => i.startDay + n)));
+    let day = nextOpenDay(itemsNow(), one.type);
+    while (taken.has(day)) day++;
+    return repeatItem(id, day);
+  }
+
+  // One day of a page, on its own (from the list of days).
+  function showDay(id) {
+    if (level === "page") {
+      wholePages.clear();
+      if (id === item?.id) return itemEditor?.syncPosition();
+      return openPage(id);
+    }
+    wholePages.clear();
+    itemSel.only(id);
+  }
+
+  // One day with its own notes and scoring from now on.
+  async function makeSeparate() {
+    await flushAll();
+    item.separate = newId();
+    pageMates.set(item, new Set());
+    itemSave.save();
+    refreshTimeline();
+    announce(`${dayText(item)} is separate now: changing it leaves the other days alone.`);
+  }
+  async function joinAgain() {
+    await flushAll();
+    delete item.separate;
+    itemSave.save();
+    findMates();
+    refreshTimeline();
+    announce(matesOf(item).size ? "Joined with the other days again." : "It isn’t the same as the other days yet. It joins them once its notes, scoring and the rest match.");
+  }
+
+  // Days of repeated classwork removed for good (the other days stay).
+  // Asks only when a day has grades or scans.
+  async function removeDays(ids) {
+    await flushAll();
+    const name = itemName(currentOf(ids[0]));
+    const what = ids.length === 1 ? dayText(currentOf(ids[0])).replace("No day yet", "The one with no day") : `${ids.length} days`;
+    const graded = await withStudentWork(ids);
+    if (graded.length) {
+      const ok = await confirmAction({
+        title: `Remove ${what.toLowerCase()} of “${name}”?`,
+        message: [`${ids.length === 1 ? "It has" : `${graded.length} of them have`} student work: its grades and scans go too. The other days stay.`, KEPT],
+        confirmLabel: "Remove",
+      });
+      if (!ok) return;
+    }
+    // The page stays open on one of its other days.
+    const next = item && ids.includes(item.id) ? pageOf(item.id).find((i) => !ids.includes(i.id))?.id ?? null : null;
+    if (next) {
+      wholePages = new Set([next]);
+      if (level === "page") await openPage(next);
+      else selectAfterLoad = next;
+    }
+    await deleteItems(ids);
+    announce(`Removed ${what.toLowerCase()} of “${name}”. The other days stay. {key:undo} brings it back.`);
+  }
+
+  // Off the timeline: ⌫, or dragged off. A day of repeated classwork is
+  // removed (nothing waits in the folder); all its days are deleted, after
+  // asking; other classwork stays in the folder with no day.
+  function takeOff(ids) {
+    const repeated = ids.filter((id) => pageOf(id).length > 1);
+    const rest = ids.filter((id) => !repeated.includes(id));
+    if (rest.length) unplaceItems(rest);
+    if (!repeated.length) return;
+    const every = repeated.some((id) => pageOf(id).every((i) => repeated.includes(i.id)));
+    return every ? removeItems(repeated) : removeDays(repeated);
   }
 
   // ── Learning goals: standards → objectives → targets ──
@@ -3080,7 +3281,7 @@ function createView(showDetail, setPanels) {
   function openItemEditor(id) {
     // Keep the list up to date with the item being left, so coming back
     // to it shows its latest values even before the save has finished.
-    if (item?.unitId) unitItems = unitItems.map((i) => (i.id === item.id ? { ...item } : i));
+    if (item?.unitId) unitItems = itemsNow().map((i) => (i === item ? { ...item } : i));
     itemSave?.flush(); // finishes in the background; switching happens now
     item = id ? { ...(unitItems.find((i) => i.id === id) ?? {}) } : null;
     if (item && !item.id) item = null;
@@ -3093,7 +3294,8 @@ function createView(showDetail, setPanels) {
     }
   }
 
-  function onTimelineSelection() {
+  function onTimelineSelection(group = null) {
+    groupSel = group; // (null for every other selection)
     if (itemSel.size) checkSel = partSel = null;
     const ids = itemSel.list();
     const id = ids.length === 1 ? ids[0] : null;
@@ -3206,7 +3408,7 @@ function createView(showDetail, setPanels) {
   // L, then a number: put that label on the selected classwork (or take it
   // off, if all of it has it already).
   function labelTargets() {
-    if (unit && itemSel.size) return itemSel.list();
+    if (unit && itemSel.size) return allDays(itemSel.list());
     if (listSel.size > 1) return listSel.list().filter((id) => kindOf.get(id) === "item");
     if (!unit && item) return [item.id];
     return [];
@@ -3235,7 +3437,7 @@ function createView(showDetail, setPanels) {
       item.labels = on ? [...rest, label.id] : rest;
       itemEditor?.renderLabels();
     }
-    const what = ids.length === 1 ? itemName(item?.id === ids[0] ? item : allItems.find((i) => i.id === ids[0]) ?? {}) : `${ids.length} items`;
+    const what = ids.length === 1 || (unit && pageOf(ids[0]).length === ids.length) ? itemName(item?.id === ids[0] ? item : allItems.find((i) => i.id === ids[0]) ?? {}) : `${ids.length} items`;
     announce(on ? `${what}: ${label.name}.` : `${what}: no longer “${label.name}”.`);
   }
 
@@ -3243,7 +3445,9 @@ function createView(showDetail, setPanels) {
   async function removeItems(ids) {
     if (!ids.length) return;
     const one = ids.length === 1 ? (item?.id === ids[0] ? item : unitItems.find((i) => i.id === ids[0])) : null;
-    const name = one ? itemName(one) : `${ids.length} items`;
+    // All the days of one title, however many versions.
+    const days = !one && unit && new Set(ids.map((id) => viewRepeatKey(currentOf(id)))).size === 1;
+    const name = one ? itemName(one) : days ? `${itemName(currentOf(ids[0]))} and all ${ids.length} days` : `${ids.length} items`;
     const ok = await confirmAction({
       title: `Delete ${name}?`,
       message: [`This removes ${one ? "it" : "them"} from the ${unit ? "folder." : "classwork list."}`, KEPT],
@@ -3334,6 +3538,7 @@ function createView(showDetail, setPanels) {
       return selectPart(parts[Math.max(0, Math.min(parts.length - 1, at + direction))].id);
     }
     if (!unitItems.length) return cantDo("This folder has no classwork yet. Press {key:classwork-add-item} to add some.");
+    wholePages.clear();
     itemSel.step(direction, extend);
     restoreItemFocus();
   }
@@ -3347,13 +3552,13 @@ function createView(showDetail, setPanels) {
   // Move or resize every selected item. A group moving earlier stops
   // when its first item reaches day 1, so the items keep their spacing.
   function nudge({ start = 0, length = 0 }) {
-    const ids = itemSel.list();
+    const ids = selectedDays();
     if (!needOpen()) return;
     if (checkSel) return length ? cantDo("A class check is always on one day.") : moveCheck(checkSel, checkSel + start);
     const part = selectedPart();
     if (part) return changePart(part.id, { start: part.start + start, days: part.days + length });
     if (!ids.length) return cantDo("Select classwork on the timeline first (↑ ↓).");
-    const records = ids.map((id) => (item?.id === id ? item : unitItems.find((i) => i.id === id))).filter(Boolean);
+    const records = ids.map(currentOf).filter(Boolean);
     if (records.some((r) => !onTimeline(r))) {
       if (start > 0 && !length && records.every((r) => !onTimeline(r))) return placeSelected(records);
       return cantDo("Not on the timeline yet. {key:classwork-later} puts it on the first open day, or drag it onto a day.");
@@ -3382,7 +3587,7 @@ function createView(showDetail, setPanels) {
   // Change the order of classwork that starts on the same day, by dragging
   // a row up or down or with Alt+↑/↓. The day's whole order is saved
   // (item.row on each), in one Undo step.
-  const currentOf = (id) => (item?.id === id ? item : unitItems.find((i) => i.id === id));
+  const currentOf = (id) => (item?.id === id ? item : itemsNow().find((i) => i.id === id));
   // Classwork starting on a day in the same timeline row as `like`: main
   // classwork with main classwork, do-nows with do-nows, and so on for
   // routines and exit tickets (they have their own rows).
@@ -3390,7 +3595,7 @@ function createView(showDetail, setPanels) {
   const sameDayRows = (day, like) => unitItems.map((i) => currentOf(i.id)).filter((i) => i.startDay === day && sameRow(i, like)).sort(timelineOrder);
   function setRowOrder(rows) {
     rows.forEach((r, i) => (r.row = i));
-    unitItems = unitItems.map((i) => currentOf(i.id)).sort(timelineOrder);
+    unitItems = unitItems.map((i) => rows.find((r) => r.id === i.id) ?? currentOf(i.id)).sort(timelineOrder);
     saveItems(rows.map((r) => ({ ...r })));
     refreshTimeline();
     restoreItemFocus();
@@ -3517,6 +3722,8 @@ function createView(showDetail, setPanels) {
       // is used only when the unit is first shown (e.g. reopening the app),
       // and an item just added or copied is opened once it has loaded.
       itemSel.prune();
+      // Days added, removed or changed elsewhere (not in the middle of typing).
+      if (item && !(itemEditor?.element.contains(document.activeElement) && document.activeElement.matches("input, textarea"))) findMates();
       const openId = mainChanged ? wanted.itemId : selectAfterLoad;
       const toOpen = openId ? unitItems.find((i) => i.id === openId) : null;
       if (toOpen) {
@@ -3587,6 +3794,7 @@ function createView(showDetail, setPanels) {
     },
     stepItem,
     nudge,
+    addDay,
     moveRow,
     toggleOutline,
     addPart,
@@ -3599,11 +3807,15 @@ function createView(showDetail, setPanels) {
       const inRightPanel = Boolean(document.activeElement?.closest("#right-panel-body"));
       if (level === "shelf" && listSel.size && !isUserFolder(currentSource())) return removeListThings(listSel.list());
       if (unit && level === "open" && checkSel) return removeCheck(checkSel);
+      if (unit && level === "open" && groupSel && groupDays().length) return removeItems(groupDays().map((i) => i.id));
       if (unit && level === "open" && selectedPart()) return removePart();
       // In an open folder: classwork on the timeline comes off it (it stays
       // in the folder); classwork with no day is deleted, after asking.
       if (unit && itemSel.size) {
-        const placed = itemSel.list().filter((id) => onTimeline(currentOf(id) ?? {}));
+        const chosen = selectedDays();
+        // Repeated classwork: just that day, or all of them from its sheet.
+        if (chosen.some((id) => pageOf(id).length > 1)) return takeOff(chosen);
+        const placed = chosen.filter((id) => onTimeline(currentOf(id) ?? {}));
         if (level === "open" && placed.length) return unplaceItems(placed);
         return removeItems(itemSel.list());
       }
@@ -3734,6 +3946,7 @@ export const classworkPage = {
         { ids: ["classwork-earlier", "classwork-later"], text: "Day earlier / later" },
         { ids: ["classwork-shorter", "classwork-longer"], text: "Day shorter / longer" },
         { ids: ["classwork-row-up", "classwork-row-down"], text: "Move up / down" },
+        { ids: ["classwork-repeat"], text: "Repeat on another day" },
         { ids: ["classwork-delete-item"], text: "Take off, or delete" },
         { ids: ["classwork-outline", "classwork-outline-add"], text: "Outline / add a part" },
       ],
@@ -3776,7 +3989,8 @@ export const classworkPage = {
     { id: "classwork-outline-add", key: "a", label: "Add outline part", description: "Add a part to the open folder’s outline", run: () => view?.addPart(), toolbar: false },
     { id: "classwork-extend-down", key: "Shift+ArrowDown", description: "Add the next item to the selection", run: () => view?.stepItem(1, true), toolbar: false },
     { id: "classwork-extend-up", key: "Shift+ArrowUp", description: "Add the previous item to the selection", run: () => view?.stepItem(-1, true), toolbar: false },
-    { id: "classwork-delete-item", key: "Backspace", description: "Take the selected classwork off the timeline (with no day: delete it), or delete the selected shelf or the folder", run: () => view?.removeSelected(), toolbar: false },
+    { id: "classwork-repeat", key: "d", description: "Repeat the selected classwork on another day", run: () => view?.addDay(), toolbar: false },
+    { id: "classwork-delete-item", key: "Backspace", description: "Take the selected classwork off the timeline (repeated: remove that day; with no day: delete it), or delete the selected shelf or the folder", run: () => view?.removeSelected(), toolbar: false },
   ],
   render: ({ showDetail, setPanels }) => {
     view?.flushAll(); // save anything left from a previous visit

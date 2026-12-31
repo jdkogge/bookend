@@ -52,6 +52,7 @@ import { removeScansWhere } from "./scans.js";
 import { removeChecksWhere } from "./class-checks.js";
 import { deleteToTrash, TRASH_STORE } from "./trash.js";
 import { foldItemMaterials } from "./fold-materials.js";
+import { putWithRepeats } from "./repeats.js";
 
 // many: the type's name above an open folder's sheets ("Do-nows 12").
 export const ITEM_TYPES = [
@@ -284,7 +285,13 @@ export async function listItems(unitId = null) {
 }
 
 export const getItem = async (id) => oneDay(await get("assignments", id));
-export const saveItem = (item, options) => put("assignments", oneDay(item), options);
+// Days identical to it (repeats.js) change with it. repeats: their ids, if
+// the page being edited already knows them ([] for none).
+export async function saveItem(item, { label = "Edit", repeats = null } = {}) {
+  const record = { ...oneDay(item), id: item.id ?? newId(), updatedAt: new Date().toISOString() };
+  await write(["assignments"], (tx) => putWithRepeats(tx, record, repeats), { label });
+  return record;
+}
 export const deleteItem = (id) => deleteItems([id]);
 
 export function createItem({ unitId = null, type = "lesson", startDay = 1, days = 1, grade = "", title = "", setupStep = null } = {}) {
@@ -315,15 +322,16 @@ export function itemName(item) {
 }
 
 // Classwork done several times in a folder (a movement break on eight days)
-// is a separate record each time. Plans shows them together: repeats have
-// the same type and the same title. Untitled classwork is never a repeat.
+// is a separate record each time. Plans shows them together: identical ones
+// as one page (repeats.js), others with the same type and title under one
+// sheet that unfolds. Untitled classwork is never a repeat.
 export const repeatKey = (item) => (item.title?.trim() ? `${item.type}|${item.title.trim().toLowerCase()}` : `id|${item.id}`);
 
 // [[item, its repeats...], ...], in the order given.
-export function groupRepeats(items) {
+export function groupRepeats(items, keyOf = repeatKey) {
   const groups = new Map();
   for (const i of items) {
-    const key = repeatKey(i);
+    const key = keyOf(i);
     if (groups.has(key)) groups.get(key).push(i);
     else groups.set(key, [i]);
   }

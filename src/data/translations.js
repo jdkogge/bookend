@@ -11,6 +11,7 @@
 
 import { write } from "./db.js";
 import { typeLabel } from "./classwork.js";
+import { putWithRepeats } from "./repeats.js";
 import { words } from "./target-words.js";
 import { slipWords } from "./vocabulary.js";
 import { familyWords, familyTargets } from "./family-slip.js";
@@ -156,7 +157,10 @@ export async function saveTranslations(changes) {
     for (const c of onRecords) {
       const store = tx.objectStore(c.row.store);
       const record = await store.get(c.row.id);
-      if (record) await store.put({ ...withChange(record, c), updatedAt: new Date().toISOString() });
+      if (!record) continue;
+      const changed = { ...withChange(record, c), updatedAt: new Date().toISOString() };
+      if (c.row.store === "assignments") await putWithRepeats(tx, changed);
+      else await store.put(changed);
     }
   }, { label: "Translate" });
   if (fixed.length) document.dispatchEvent(new CustomEvent("settingschange", { detail: { name: "printWords" } }));

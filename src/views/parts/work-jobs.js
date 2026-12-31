@@ -8,8 +8,8 @@ import { cantDo } from "../../ui/toolbar.js";
 import { loadJobData, jobsForWork, setJobsForWork, folderOf, jobFolders, liveScope, cleanScope } from "../../data/jobs.js";
 
 // what: "folder" or "classwork", for the wording. bare: just the list
-// and its button, for a folder's cover (which labels it itself).
-export function workJobsField(workId, what, { bare = false } = {}) {
+// and its button (allIds: every day of repeated classwork, changed together), for a folder's cover (which labels it itself).
+export function workJobsField(workId, what, { bare = false, allIds = () => [workId] } = {}) {
   const summary = h("span", {});
   const button = h("button", { type: "button", class: "small-button", onclick: () => choose() }, "Choose jobs…");
   const line = h("p", { class: "small" }, summary, " ", button);
@@ -65,7 +65,7 @@ export function workJobsField(workId, what, { bare = false } = {}) {
       selected: [...current.folders.map((f) => `folder:${f}`), ...current.jobIds.map((id) => `job:${id}`)],
     });
     if (!ids) return;
-    await setJobsForWork(workId, {
+    await setJobsForWork(allIds(), {
       folders: ids.filter((id) => id.startsWith("folder:")).map((id) => id.slice(7)),
       jobIds: ids.filter((id) => id.startsWith("job:")).map((id) => id.slice(4)),
     });
