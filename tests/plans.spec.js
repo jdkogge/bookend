@@ -3,7 +3,7 @@
 // folder drawings, key caps, the cover's sheets, dragging folders onto
 // and off shelves, and stepping in and out (shelf → cover → open → page).
 import { test, expect } from "@playwright/test";
-import { addFolderByHand, openGrasps, closeWindow, showGradeMenus } from "./helpers.js";
+import { openPage, addFolderByHand, openGrasps, closeWindow, showGradeMenus } from "./helpers.js";
 
 test.use({ viewport: { width: 1093, height: 520 } });
 
@@ -498,4 +498,24 @@ test("Recently deleted: a deleted folder comes back with its classwork, schedule
   await list.getByRole("button", { name: "Delete Coil pots for good" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete for good" }).click();
   await expect(page.getByRole("main")).toContainText("Nothing deleted recently.");
+});
+
+test("the shelf shows folders three across, big enough to read", async ({ page }) => {
+  await openPage(page, "classwork");
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classwork.js");
+    for (const title of ["Coil pots", "Masks from around the world", "Color mixing", "Paper sculpture", "Printmaking"]) {
+      const u = await c.createUnit({ title, grade: "5" });
+      const goal = "Artists plan, test and change their ideas as they work. Each choice of material and form changes what a viewer notices first, and what they remember about the work afterwards.";
+      await c.saveUnit({ ...u, grasps: { goal } });
+    }
+  });
+  const columns = () => page.locator(".plans-shelf").evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+  for (const size of [{ width: 1093, height: 520 }, { width: 1900, height: 1000 }]) {
+    await page.setViewportSize(size);
+    await page.reload();
+    await expect(cards(page)).toHaveCount(5);
+    expect(await columns()).toBe(3);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${test.info().project.name}-${size.width}.png` });
+  }
 });

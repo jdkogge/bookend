@@ -1938,7 +1938,7 @@ function createView(showDetail, setPanels) {
           "span",
           { class: "plans-folder-body" },
           h("span", { class: "small muted num" }, `${u.grade ? gradeText(u, bands) : "No grade yet"} · ${days(unitLength(items))}`),
-          u.grasps?.goal?.trim() || objective ? h("span", { class: "small plans-card-idea" }, u.grasps?.goal?.trim() || objective) : null,
+          u.grasps?.goal?.trim() || objective ? h("span", { class: "plans-card-idea" }, u.grasps?.goal?.trim() || objective) : null,
           h(
             "span",
             { class: "plans-card-foot small muted" },
