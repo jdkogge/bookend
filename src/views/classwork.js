@@ -60,6 +60,8 @@ import {
   duplicateItem,
   copyItems,
   itemName,
+  repeatKey,
+  groupRepeats,
   listTargets,
   saveTarget,
   timelineOrder,
@@ -1812,11 +1814,12 @@ function createView(showDetail, setPanels) {
   const mainWork = (items) => {
     const sorted = [...items].sort(timelineOrder);
     const main = sorted.filter((i) => !isQuick(i.type));
-    return main.length ? main : sorted;
+    return groupRepeats(main.length ? main : sorted).map((g) => g[0]);
   };
+  // Repeated main classwork counts once, as it shows on the sheets.
   function countText(items) {
     const q = items.filter((i) => isQuick(i.type)).length;
-    const m = items.length - q;
+    const m = groupRepeats(items.filter((i) => !isQuick(i.type))).length;
     return q ? `${m} classwork · ${q} quick ${q === 1 ? "check" : "checks"}` : `${m} classwork`;
   }
 
@@ -2354,8 +2357,20 @@ function createView(showDetail, setPanels) {
   let materialsBox = null;
   let blankSheet = null; // the "+ New classwork" sheet, kept so typing in it survives redraws
   // Which sheets show: "main" (all but do-nows and exit tickets, which have
-  // their own timeline rows), "all", or one type's id. Kept between visits.
-  let sheetType = localStorage.getItem("plansSheetType") ?? (localStorage.getItem("plansShowQuick") === "1" ? "all" : "main");
+  // their own timeline rows), "all", or one type's id. Each folder opens on
+  // "main" with its repeats folded; a choice lasts until the folder closes.
+  let sheetKind = "main";
+  const openRepeats = new Set(); // repeatKey of each unfolded group
+  let sheetsFor = null; // the folder those two are for
+  function keepSheetChoices() {
+    const folder = unit && level !== "cover" ? unit.id : null;
+    if (folder !== sheetsFor) {
+      sheetKind = "main";
+      openRepeats.clear();
+    }
+    sheetsFor = folder;
+  }
+  const focusSheet = (id) => sheetsBox?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
 
   const dayText = (i) => (!onTimeline(i) ? "No day yet" : i.days > 1 ? `Days ${i.startDay}–${i.startDay + i.days - 1}` : `Day ${i.startDay}`);
 
@@ -2610,14 +2625,20 @@ function createView(showDetail, setPanels) {
   function renderSheets(items) {
     if (!sheetsBox) return;
     const sorted = [...items].sort(timelineOrder);
-    const quickCount = sorted.filter((i) => isQuick(i.type)).length;
     const types = ITEM_TYPES.filter((t) => sorted.some((i) => i.type === t.id));
-    // A saved choice this folder can't use (no classwork of that type) falls back.
-    const filter = sheetType === "all" || (sheetType === "main" && quickCount) || types.some((t) => t.id === sheetType) ? sheetType : quickCount ? "main" : "all";
     // In "main", quick checks with no day always show (they're on no
     // timeline to find), and so does selected classwork.
-    const shows = (f) => (i) => f === "all" || (f === "main" ? !isQuick(i.type) || !onTimeline(i) || itemSel.has(i.id) : i.type === f);
-    const shown = sorted.filter(shows(filter));
+    const isMain = (i) => !isQuick(i.type) || !onTimeline(i);
+    const inKind = (kind) => sorted.filter((i) => kind === "all" || (kind === "main" ? isMain(i) : i.type === kind));
+    // Main work first, then each type, then All (when that's any different).
+    const kinds = [
+      { id: "main", label: "Main work" },
+      ...types.map((t) => ({ id: t.id, label: t.many })),
+      ...(sorted.every(isMain) ? [] : [{ id: "all", label: "All" }]),
+    ].filter((k) => inKind(k.id).length);
+    // Nothing of the chosen kind (left): Main work, or All if there is none.
+    const kind = [sheetKind, "main", "all"].find((id) => kinds.some((k) => k.id === id)) ?? "main";
+    const shown = kind === "main" ? sorted.filter((i) => isMain(i) || itemSel.has(i.id)) : inKind(kind);
     const goal = [...unit.standardIds, ...unit.targetIds];
     const sheet = (i) => {
       const covered = goal.filter((id) => i.standardIds?.includes(id) || i.targetIds?.includes(id)).length;
@@ -2651,26 +2672,66 @@ function createView(showDetail, setPanels) {
       dragSheet(button, i);
       return button;
     };
-    const count = (f) => sorted.filter(shows(f)).length;
-    const typeFilter = h(
-      "select",
-      { id: "sheet-type", class: `filter-chip${filter === (quickCount ? "main" : "all") ? "" : " is-on"}`, "aria-label": "Show classwork of type" },
-      h("option", { value: "all", selected: filter === "all" }, `All types (${sorted.length})`),
-      quickCount ? h("option", { value: "main", selected: filter === "main" }, `All but do-nows and exit tickets (${count("main")})`) : null,
-      types.map((t) => h("option", { value: t.id, selected: filter === t.id }, `${t.label} (${count(t.id)})`)),
-    );
-    typeFilter.addEventListener("change", () => {
-      sheetType = typeFilter.value;
-      localStorage.setItem("plansSheetType", sheetType);
-      renderSheets(itemsNow());
-      sheetsBox.querySelector("#sheet-type")?.focus();
-    });
+    // Repeats share one sheet, which unfolds into a sheet for each.
+    const repeatSheet = (group) => {
+      const key = repeatKey(group[0]);
+      const open = openRepeats.has(key);
+      const waiting = group.filter((i) => !onTimeline(i)).length;
+      const when = group.filter(onTimeline).map((i) => (i.days > 1 ? `${i.startDay}–${i.startDay + i.days - 1}` : i.startDay));
+      const dates = [when.length ? `${when.length === 1 && !String(when[0]).includes("–") ? "Day" : "Days"} ${when.join(", ")}` : null, waiting ? `${waiting} with no day yet` : null].filter(Boolean).join(" · ");
+      const button = h(
+        "button",
+        {
+          type: "button",
+          class: `plans-page is-repeats${group.some((i) => itemSel.has(i.id)) ? " is-selected" : ""}`,
+          "data-id": `repeats-${key}`,
+          "aria-expanded": String(open),
+          title: `${dates}. Click to ${open ? "fold these together" : "see each one"}. Drag onto the timeline to ${waiting ? "give one a day" : "repeat it on another day"}.`,
+          onclick: (event) => {
+            if (event.currentTarget.dataset.dragged) return;
+            if (open) openRepeats.delete(key);
+            else openRepeats.add(key);
+            renderSheets(itemsNow());
+            focusSheet(`repeats-${key}`);
+          },
+        },
+        h("span", { class: "plans-page-when num" }, `${group.length} times · ${typeLabel(group[0].type).split(" /")[0]}`),
+        h("span", { class: "plans-page-name" }, h("span", { "aria-hidden": "true" }, open ? "▾ " : "▸ "), itemName(group[0])),
+        h("span", { class: "plans-page-covers plans-page-dates num" }, dates),
+      );
+      dragSheet(button, group.find((i) => !onTimeline(i)) ?? group[0]);
+      return [button, open ? group.map(sheet) : null];
+    };
+    const kindRow =
+      types.length > 1
+        ? h(
+            "div",
+            { class: "sheet-kinds", role: "group", "aria-label": "Show classwork of type" },
+            kinds.map((k) =>
+              h(
+                "button",
+                {
+                  type: "button",
+                  "data-id": `kind-${k.id}`,
+                  "aria-pressed": String(k.id === kind),
+                  onclick: () => {
+                    sheetKind = k.id;
+                    renderSheets(itemsNow());
+                    focusSheet(`kind-${k.id}`);
+                  },
+                },
+                `${k.label} `,
+                h("span", { class: "num" }, String(groupRepeats(inKind(k.id)).length)),
+              ),
+            ),
+          )
+        : null;
     const blankHadFocus = blankSheet?.contains(document.activeElement);
     blankSheet.classList.toggle("is-first", !items.length);
     fill(
       sheetsBox,
-      sorted.length ? h("div", { class: "sheets-head" }, typeFilter) : null,
-      h("div", { class: "plans-pages" }, shown.map(sheet), blankSheet),
+      kindRow,
+      h("div", { class: "plans-pages" }, groupRepeats(shown).map((g) => (g.length > 1 ? repeatSheet(g) : sheet(g[0]))), blankSheet),
     );
     if (blankHadFocus) blankSheet.querySelector("input")?.focus();
   }
@@ -2951,6 +3012,7 @@ function createView(showDetail, setPanels) {
     itemEditor = null;
     itemSave?.flush(); // any typing in it is saved first
     itemSave = null;
+    keepSheetChoices();
     if (unit && level === "cover") {
       buildCover();
     } else if (unit && level === "page" && item) {

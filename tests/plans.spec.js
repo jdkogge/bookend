@@ -426,18 +426,64 @@ test("quick checks are one day long and drag to another day on the timeline", as
   // timeline rows) until the type filter says otherwise; it's remembered.
   await page.keyboard.press("Escape");
   const sheets = page.locator(".plans-pages button.plans-page");
-  const sheetType = page.locator("#sheet-type");
-  await expect(sheetType).toHaveValue("main");
+  const kinds = page.getByRole("group", { name: "Show classwork of type" });
+  const kind = (name) => kinds.getByRole("button", { name });
+  await expect(kinds.getByRole("button")).toHaveText(["Main work 3", "Lessons 1", "Do-nows 1", "Projects 2", "All 4"]);
+  await expect(kind("Main work 3")).toHaveAttribute("aria-pressed", "true");
   await expect(sheets).toHaveCount(3);
-  await sheetType.selectOption("do-now");
+  await kind("Do-nows 1").click();
   await expect(sheets).toHaveCount(1);
   await expect(sheets).toContainText("Yarn warm-up");
-  await sheetType.selectOption("project-work");
-  await expect(sheets).toHaveText([/Sewing/, /Knitting/]);
-  await page.reload();
-  await expect(page.locator("#sheet-type")).toHaveValue("project-work");
-  await page.locator("#sheet-type").selectOption("all");
+  await kind("All 4").click();
   await expect(sheets).toHaveCount(4);
+  await kind("Projects 2").click();
+  await expect(kind("Projects 2")).toBeFocused();
+  await expect(sheets).toHaveText([/Sewing/, /Knitting/]);
+  // Kept on the way back from a full page; closing the folder resets it.
+  await sheets.first().dblclick();
+  await expect(page.locator(".plans-page-title-input")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(kind("Projects 2")).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /^Close folder/ }).click();
+  await page.locator(".plans-stack").press("Enter");
+  await expect(kind("Main work 3")).toHaveAttribute("aria-pressed", "true");
+});
+
+test("repeated classwork shares one sheet that unfolds, and counts once", async ({ page }) => {
+  await seed(page);
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classwork.js");
+    const u = (await c.listUnits()).find((x) => x.title === "Fiber art" && !x.basedOn);
+    for (const day of [1, 3, 5, 7]) {
+      const i = await c.createItem({ unitId: u.id, type: "other", startDay: day });
+      await c.saveItem({ ...i, title: day === 7 ? "movement break " : "Movement break" });
+    }
+  });
+  await card(page, "Fiber art").click();
+  await expect(page.locator(".plans-stack")).toHaveAccessibleName(/4 classwork · 1 quick check/);
+  await expect(page.locator(".plans-sheet")).toHaveCount(4);
+  await page.locator(".plans-stack").press("Enter");
+  const sheets = page.locator(".plans-pages button.plans-page");
+  await expect(sheets).toHaveCount(4);
+  const repeats = page.locator(".plans-page.is-repeats");
+  await expect(repeats).toContainText("4 times · Other");
+  await expect(repeats).toContainText("Days 1, 3, 5, 7");
+  await expect(page.getByRole("button", { name: "Main work 4" })).toBeVisible();
+  await repeats.click();
+  await expect(repeats).toHaveAttribute("aria-expanded", "true");
+  await expect(repeats).toBeFocused();
+  await expect(sheets).toHaveCount(8);
+  // One of them opens on the right as before; folded again, the shared
+  // sheet stays marked.
+  await sheets.filter({ hasText: "Day 3 · Other" }).click();
+  await expect(page.getByRole("complementary", { name: "Details" }).locator(".days-fields")).toContainText("Day 3");
+  await repeats.click();
+  await expect(sheets).toHaveCount(4);
+  await expect(repeats).toHaveClass(/is-selected/);
+  // A new name takes one out of the group.
+  await page.locator("#i-title").fill("Stretching");
+  await expect(repeats).toContainText("3 times · Other");
+  await expect(sheets).toHaveCount(5);
 });
 
 test("pressing the sheets while they fan out still opens the folder", async ({ page }) => {

@@ -7630,13 +7630,30 @@ body.is-ghost-dragging {
   margin-bottom: var(--space-3);
 }
 
-.sheets-head {
-  margin-bottom: var(--space-1);
-  font-size: var(--font-size-small);
+/* Which sheets show: quiet words in a row, the chosen one underlined */
+.sheet-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-3);
+  margin-bottom: var(--space-2);
 }
 
-.sheets-head select.filter-chip {
-  max-width: 100%;
+.sheet-kinds button {
+  padding: 0 1px;
+  font-size: var(--font-size-small);
+  color: var(--color-muted);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+}
+
+.sheet-kinds button:hover {
+  color: var(--color-text);
+}
+
+.sheet-kinds button[aria-pressed="true"] {
+  color: var(--color-accent);
+  border-bottom-color: var(--color-accent);
 }
 
 .plans-pages {
@@ -7722,6 +7739,20 @@ button.plans-page:focus-visible {
 
 .plans-page-covers {
   margin-top: auto;
+}
+
+/* Repeats sharing one sheet: a double left edge, like a small stack */
+button.plans-page.is-repeats {
+  border-left-style: double;
+  border-left-width: 4px;
+}
+
+.plans-page-dates {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
 }
 
 /* The blank "+ New classwork" sheet, always last */

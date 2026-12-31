@@ -53,15 +53,16 @@ import { removeChecksWhere } from "./class-checks.js";
 import { deleteToTrash, TRASH_STORE } from "./trash.js";
 import { foldItemMaterials } from "./fold-materials.js";
 
+// many: the type's name above an open folder's sheets ("Do-nows 12").
 export const ITEM_TYPES = [
-  { id: "lesson", label: "Lesson / work day" },
-  { id: "do-now", label: "Do-now / warm-up", quick: true },
-  { id: "exit-ticket", label: "Exit ticket", quick: true },
-  { id: "quiz", label: "Assessment" },
-  { id: "project-work", label: "Project work" },
-  { id: "critique", label: "Feedback" }, // stored as "critique" (its first name)
-  { id: "reading-response", label: "Reading response" },
-  { id: "other", label: "Other" },
+  { id: "lesson", label: "Lesson / work day", many: "Lessons" },
+  { id: "do-now", label: "Do-now / warm-up", many: "Do-nows", quick: true },
+  { id: "exit-ticket", label: "Exit ticket", many: "Exit tickets", quick: true },
+  { id: "quiz", label: "Assessment", many: "Assessments" },
+  { id: "project-work", label: "Project work", many: "Projects" },
+  { id: "critique", label: "Feedback", many: "Feedback" }, // stored as "critique" (its first name)
+  { id: "reading-response", label: "Reading response", many: "Reading responses" },
+  { id: "other", label: "Other", many: "Other" },
 ];
 
 export const typeLabel = (id) => ITEM_TYPES.find((t) => t.id === id)?.label ?? "Other";
@@ -308,6 +309,22 @@ export async function duplicateItem(item) {
 // "Untitled do-now" when no title yet.
 export function itemName(item) {
   return item.title?.trim() || `Untitled ${typeLabel(item.type).split(" /")[0].toLowerCase()}`;
+}
+
+// Classwork done several times in a folder (a movement break on eight days)
+// is a separate record each time. Plans shows them together: repeats have
+// the same type and the same title. Untitled classwork is never a repeat.
+export const repeatKey = (item) => (item.title?.trim() ? `${item.type}|${item.title.trim().toLowerCase()}` : `id|${item.id}`);
+
+// [[item, its repeats...], ...], in the order given.
+export function groupRepeats(items) {
+  const groups = new Map();
+  for (const i of items) {
+    const key = repeatKey(i);
+    if (groups.has(key)) groups.get(key).push(i);
+    else groups.set(key, [i]);
+  }
+  return [...groups.values()];
 }
 
 // ── Learning targets ───────────────────────
