@@ -83,3 +83,23 @@ test("words in the overview open their window there, and the panel shows the cha
   await body(page).getByRole("button", { name: "Build a pot from coils" }).click();
   await expect(page.getByRole("dialog", { name: /Learning goals/ })).toBeVisible();
 });
+
+test("the headings and their keys each stay on one line, also in a wide font", async ({ page }) => {
+  await seed(page);
+  await page.keyboard.press("Enter");
+  await expect(hint(page)).toBeVisible();
+  await page.keyboard.press("[");
+  await expect(body(page)).toBeVisible();
+  await page.addStyleTag({ content: ":root, body { --font-body: Helvetica, Arial, sans-serif !important; }" });
+  for (const name of ["Overview", "Learning goals"]) {
+    const button = body(page).getByRole("button", { name: `Open ${name}` });
+    const tops = await button.locator("kbd").evaluateAll((keys) => keys.map((k) => Math.round(k.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+    const lines = await body(page).getByRole("heading", { name, exact: true }).evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length;
+    });
+    expect(lines).toBe(1);
+  }
+});

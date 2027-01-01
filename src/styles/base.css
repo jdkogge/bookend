@@ -7177,6 +7177,14 @@ button.plans-stack:focus-visible {
   margin-top: var(--space-2);
 }
 
+/* Just the keys, on one line: the panel is narrow, and some fonts are wide */
+.plans-side .cover-half-head button {
+  flex: none;
+  padding: 0;
+  border-color: transparent;
+  white-space: nowrap;
+}
+
 .plans-side dl + .cover-half-head {
   margin-top: var(--space-3);
   padding-top: var(--space-3);
