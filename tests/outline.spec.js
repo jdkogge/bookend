@@ -184,3 +184,32 @@ test("a part's description: typed in the right panel, kept when it moves, and th
   await page.locator("#right-panel-body").getByRole("button", { name: /Make classwork/ }).click();
   await expect.poll(() => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listAllItems()).map((i) => i.notes))).toEqual(["Look at old maps. Take notes."]);
 });
+
+test("a part's title can be changed in the right panel, and the timeline follows", async ({ page }) => {
+  await setup(page);
+  await page.keyboard.press("a");
+  await nameBox(page).fill("Research");
+  await page.keyboard.press("Enter");
+  const title = page.locator("#right-panel-body").getByRole("searchbox", { name: "Title" });
+  await expect(title).toHaveValue("Research");
+  await title.fill("Map");
+  await expect(part(page, "Map")).toBeVisible();
+  await expect.poll(() => saved(page)).toEqual(["Map 1+1"]);
+  // Saving doesn't take the box away: typing goes on in it.
+  await page.waitForTimeout(300);
+  await expect(title).toBeFocused();
+  await page.keyboard.type(" research");
+  await page.keyboard.press("Enter");
+  await expect(part(page, "Map research")).toBeFocused();
+  await expect.poll(() => saved(page)).toEqual(["Map research 1+1"]);
+  await page.reload();
+  await part(page, "Map research").click();
+  await expect(title).toHaveValue("Map research");
+
+  await title.fill("Old maps");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => saved(page)).toEqual(["Old maps 1+1"]);
+  await page.keyboard.press(undoKey);
+  await expect(part(page, "Map research")).toBeVisible();
+  expect(await saved(page)).toEqual(["Map research 1+1"]);
+});

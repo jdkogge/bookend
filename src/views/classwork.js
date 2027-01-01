@@ -1288,13 +1288,20 @@ function createView(showDetail, setPanels) {
       if (partPanel?.part === part && partPanel.element.isConnected) return;
       const act = (text, key, run) => h("button", { type: "button", onclick: run }, text, " ", keyCaps(key));
       const description = bindText(autoGrow(h("textarea", { id: "outline-description", rows: 3 })), part, "description", { autosave: unitSave });
+      const title = bindText(nameBox({ id: "outline-title", class: "plans-panel-title", "aria-label": "Title", placeholder: "Untitled" }), part, "name", { onEdit: drawTimeline, autosave: unitSave });
+      title.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" || event.isComposing) return;
+        event.preventDefault();
+        unitSave.flush();
+        focusPart();
+      });
       partPanel = {
         part,
         element: h(
           "div",
           {},
           h("p", { class: "label" }, "Outline"),
-          h("h3", { class: "summary-title" }, partName(part)),
+          title,
           h("p", { class: "small num" }, part.days > 1 ? `Days ${part.start}–${partEnd(part)} · ${part.days} days` : `Day ${part.start} · 1 day`),
           h("p", { class: "muted small" }, "A rough draft of the days. Classwork and the schedule don’t follow it."),
           field("outline-description", "Description", description),
@@ -2754,7 +2761,7 @@ function createView(showDetail, setPanels) {
   // lesson notes. The part stays.
   function classworkFromPart() {
     const part = selectedPart();
-    if (part) return addNewClasswork(part.name, { startDay: part.start, days: part.days, notes: part.description });
+    if (part) return addNewClasswork(part.name.trim(), { startDay: part.start, days: part.days, notes: part.description });
   }
 
   function renderSheets(items) {
