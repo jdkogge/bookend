@@ -154,3 +154,33 @@ test("leaving the folder while naming a part keeps it", async ({ page }) => {
   await expect.poll(() => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listUnits())[0].title)).toBe("Maps of the city");
   expect(await saved(page)).toEqual(["Research 1+1"]);
 });
+
+test("a part's description: typed in the right panel, kept when it moves, and the notes of classwork made from it", async ({ page }) => {
+  await setup(page);
+  await page.keyboard.press("a");
+  await nameBox(page).fill("Research");
+  await page.keyboard.press("Enter");
+  const description = page.getByRole("textbox", { name: "Description" });
+  const savedText = () => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listUnits())[0].outline[0].description);
+  await description.click();
+  await page.keyboard.type("Look at old maps.");
+  await expect.poll(savedText).toBe("Look at old maps.");
+  // Saving doesn't take the box away: typing goes on in it.
+  await page.waitForTimeout(300);
+  await expect(description).toBeFocused();
+  await page.keyboard.type(" Take notes.");
+  await page.locator("#right-panel-body").getByRole("button", { name: /^Longer/ }).click();
+  await expect.poll(() => saved(page)).toEqual(["Research 1+2"]);
+  await expect(description).toHaveValue("Look at old maps. Take notes.");
+
+  await page.locator("#right-panel-body").getByRole("button", { name: /^Rename/ }).click();
+  await nameBox(page).fill("Map research");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => saved(page)).toEqual(["Map research 1+2"]);
+  await page.reload();
+  await part(page, "Map research").click();
+  await expect(description).toHaveValue("Look at old maps. Take notes.");
+
+  await page.locator("#right-panel-body").getByRole("button", { name: /Make classwork/ }).click();
+  await expect.poll(() => page.evaluate(async () => (await (await import("/src/data/classwork.js")).listAllItems()).map((i) => i.notes))).toEqual(["Look at old maps. Take notes."]);
+});

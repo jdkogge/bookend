@@ -250,6 +250,7 @@ function createView(showDetail, setPanels) {
   const itemSel = createSelection({ order: () => unitItems.map((i) => i.id), onChange: onTimelineSelection });
   let checkSel = null; // the class day of the selected class check on the timeline (never with classwork selected)
   let partSel = null; // the id of the selected part of the outline (never with classwork or a class check selected)
+  let partPanel = null; // the selected part in the right panel: { part, element }
   let naming = null; // the part of the outline being named: { id, box, part }; the timeline isn't redrawn meanwhile
   let outlineSave = null; // the outline's last save, while it may still be going
   let selectAfterLoad = null; // an item just added or copied, to open once it's loaded
@@ -1282,15 +1283,21 @@ function createView(showDetail, setPanels) {
     }
     const part = unit && level === "open" ? selectedPart() : null;
     if (part) {
+      // Already showing it: left alone, so saving doesn't interrupt typing.
+      // (Any other change to a part makes a new object.)
+      if (partPanel?.part === part && partPanel.element.isConnected) return;
       const act = (text, key, run) => h("button", { type: "button", onclick: run }, text, " ", keyCaps(key));
-      showDetail(
-        h(
+      const description = bindText(autoGrow(h("textarea", { id: "outline-description", rows: 3 })), part, "description", { autosave: unitSave });
+      partPanel = {
+        part,
+        element: h(
           "div",
           {},
           h("p", { class: "label" }, "Outline"),
           h("h3", { class: "summary-title" }, partName(part)),
           h("p", { class: "small num" }, part.days > 1 ? `Days ${part.start}–${partEnd(part)} · ${part.days} days` : `Day ${part.start} · 1 day`),
           h("p", { class: "muted small" }, "A rough draft of the days. Classwork and the schedule don’t follow it."),
+          field("outline-description", "Description", description),
           h(
             "div",
             { class: "button-row group-actions" },
@@ -1303,7 +1310,8 @@ function createView(showDetail, setPanels) {
             act("Delete", keyFor("classwork-delete-item"), () => removePart()),
           ),
         ),
-      );
+      };
+      showDetail(partPanel.element);
       return;
     }
     // The full page has the classwork itself (the right panel is off).
@@ -2742,10 +2750,11 @@ function createView(showDetail, setPanels) {
     announce(`Deleted “${partName(part)}” from the outline. {key:undo} brings it back.`);
   }
 
-  // New classwork with the part's name, on its days. The part stays.
+  // New classwork with the part's name, on its days, its description as the
+  // lesson notes. The part stays.
   function classworkFromPart() {
     const part = selectedPart();
-    if (part) return addNewClasswork(part.name, { startDay: part.start, days: part.days });
+    if (part) return addNewClasswork(part.name, { startDay: part.start, days: part.days, notes: part.description });
   }
 
   function renderSheets(items) {
@@ -3340,11 +3349,11 @@ function createView(showDetail, setPanels) {
 
   // Typed on the blank sheet: new classwork on the first open day (gaps
   // first). Drag it off the timeline if it has no day yet.
-  async function addNewClasswork(title, { startDay = nextOpenDay(itemsNow()), days: length = 1 } = {}) {
+  async function addNewClasswork(title, { startDay = nextOpenDay(itemsNow()), days: length = 1, notes = "" } = {}) {
     if (!unit) return;
     await itemSave?.flush();
     adding = true;
-    const created = await createItem({ unitId: unit.id, startDay, days: length, title, setupStep: "type" });
+    const created = await createItem({ unitId: unit.id, startDay, days: length, title, notes, setupStep: "type" });
     selectAfterLoad = created.id;
     adding = false;
     const on = length > 1 ? `days ${startDay} to ${startDay + length - 1}` : `day ${startDay}`;

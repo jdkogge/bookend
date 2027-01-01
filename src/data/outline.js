@@ -2,8 +2,8 @@
 // of where classwork will go and how many days a project might take. Only a
 // guide: nothing else reads it (not the Calendar, Teach or scheduling).
 //
-// unit.outline: [{ id, name, start, days }], in class days (1 = the
-// folder's first), earliest first. Parts never overlap; gaps are fine.
+// unit.outline: [{ id, name, start, days, description }], in class days
+// (1 = the folder's first), earliest first. description may be missing. Parts never overlap; gaps are fine.
 
 import { newId } from "./db.js";
 

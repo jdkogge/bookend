@@ -294,7 +294,7 @@ export async function saveItem(item, { label = "Edit", repeats = null } = {}) {
 }
 export const deleteItem = (id) => deleteItems([id]);
 
-export function createItem({ unitId = null, type = "lesson", startDay = 1, days = 1, grade = "", title = "", setupStep = null } = {}) {
+export function createItem({ unitId = null, type = "lesson", startDay = 1, days = 1, grade = "", title = "", notes = "", setupStep = null } = {}) {
   return saveItem({
     unitId,
     title,
@@ -302,7 +302,7 @@ export function createItem({ unitId = null, type = "lesson", startDay = 1, days 
     startDay,
     days,
     prompt: "",
-    notes: "",
+    notes,
     standardIds: [],
     targetIds: [],
     grade,
