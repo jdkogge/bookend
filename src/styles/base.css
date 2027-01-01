@@ -7145,7 +7145,7 @@ button.plans-stack:focus-visible {
 .side-panel:has(.plans-side:not([hidden])) .side-panel-body {
   position: sticky;
   top: var(--space-3);
-  max-height: calc(100vh - 2 * var(--space-3));
+  max-height: calc(100vh - var(--side-top, 12rem) - var(--space-3)); /* --side-top: fitSide in views/classwork.js */
   overflow: auto;
   /* Its scrollbar is thin, sits in the panel's margin, and only shows while
      you point at the panel or the keyboard is in it. */
@@ -7158,6 +7158,14 @@ button.plans-stack:focus-visible {
 
 .side-panel:has(.plans-side:not([hidden])) .side-panel-body:is(:hover, :focus-within) {
   scrollbar-color: var(--color-border) transparent;
+}
+
+/* Panels stacked on a narrow screen: the page scrolls, not the panel */
+@media (max-width: 50rem) {
+  .side-panel:has(.plans-side:not([hidden])) .side-panel-body {
+    position: static;
+    max-height: none;
+  }
 }
 
 /* Older Safari */

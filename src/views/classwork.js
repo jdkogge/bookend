@@ -2049,6 +2049,24 @@ function createView(showDetail, setPanels) {
     ]);
   }
 
+  // That panel scrolls inside itself, so its end must always be on screen:
+  // it's as tall as the window has room for below where it starts, which is
+  // lower while the header shows than after scrolling down.
+  function fitSide() {
+    if (!main.isConnected) return stopFitting();
+    const box = sideBox.closest(".side-panel-body");
+    if (!box?.getClientRects().length || sideBox.hidden) return;
+    box.style.setProperty("--side-top", `${Math.max(0, Math.round(box.getBoundingClientRect().top))}px`);
+  }
+  const sideSize = new ResizeObserver(() => fitSide()); // shown, or the page's height changed
+  function stopFitting() {
+    sideSize.disconnect();
+    for (const name of ["scroll", "resize"]) window.removeEventListener(name, fitSide);
+  }
+  sideSize.observe(sideBox);
+  sideSize.observe(document.body);
+  for (const name of ["scroll", "resize"]) window.addEventListener(name, fitSide, { passive: true });
+
   // At the bottom inside a folder: how to show or hide that panel (CSS
   // shows the one that applies).
   const sideHint = () =>

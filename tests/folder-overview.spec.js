@@ -103,3 +103,30 @@ test("the headings and their keys each stay on one line, also in a wide font", a
     expect(lines).toBe(1);
   }
 });
+
+test("a long overview scrolls to its end inside the panel, without scrolling the page", async ({ page }) => {
+  await seed(page);
+  await page.evaluate(async () => {
+    const c = await import("/src/data/classwork.js");
+    const [u] = await c.listUnits();
+    await c.saveUnit({ ...u, grasps: { ...u.grasps, goal: "Clay remembers how it was handled. ".repeat(40) } });
+  });
+  await page.keyboard.press("Enter");
+  await expect(hint(page)).toBeVisible();
+  await page.keyboard.press("[");
+  await expect(body(page)).toBeVisible();
+  const last = body(page).getByRole("button", { name: "Build a pot from coils" });
+  const toEnd = () => body(page).evaluate((el) => (el.scrollTop = el.scrollHeight));
+  const fits = () => last.evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight);
+  await expect.poll(async () => (await toEnd(), fits())).toBe(true);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  // Scrolled down, the panel uses the room the header left.
+  const before = await body(page).evaluate((el) => el.clientHeight);
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await expect.poll(() => body(page).evaluate((el) => el.clientHeight)).toBeGreaterThan(before);
+  await expect.poll(async () => (await toEnd(), fits())).toBe(true);
+  // And a smaller window.
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.setViewportSize({ width: 1093, height: 420 });
+  await expect.poll(async () => (await toEnd(), fits())).toBe(true);
+});
