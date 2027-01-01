@@ -7102,27 +7102,85 @@ button.plans-stack:focus-visible {
   outline-offset: 2px;
 }
 
-/* Close folder: a full-width strip, kept in view at the bottom */
-.plans-close-strip {
+/* The bottom of an open folder or a classwork's full page, kept in view:
+   how to show the overview on the left, and Close folder */
+.plans-foot {
   position: sticky;
   bottom: 0;
   z-index: 3;
-  display: block;
-  width: 100%;
+  display: flex;
+  align-items: center;
   margin-top: var(--space-3);
+  background: var(--color-bg);
+  border-top: var(--border-width) solid var(--color-border-strong);
+}
+
+.plans-side-hint {
+  flex: none;
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+}
+
+.workspace.left-hidden .plans-side-hint .when-shown,
+.workspace:not(.left-hidden) .plans-side-hint .when-hidden {
+  display: none;
+}
+
+.plans-close-strip {
+  flex: 1;
   padding: var(--space-1);
   text-align: center;
   color: var(--color-muted);
-  background: var(--color-bg);
+  background: none;
   border: 0;
-  border-top: var(--border-width) solid var(--color-border-strong);
 }
 
 .plans-close-strip:hover,
 .plans-close-strip:focus-visible {
   color: var(--color-accent);
   background: var(--color-hover);
-  border-top-color: var(--color-accent);
+}
+
+/* The folder's overview in the left panel: stays in view beside a long page */
+.side-panel:has(.plans-side:not([hidden])) .side-panel-body {
+  position: sticky;
+  top: var(--space-3);
+  max-height: calc(100vh - 2 * var(--space-3));
+  overflow: auto;
+}
+
+.plans-side {
+  font-size: var(--font-size-small);
+}
+
+.plans-side p,
+.plans-side dl,
+.plans-side dd,
+.plans-side ul,
+.plans-side li,
+.plans-side .label {
+  margin: 0;
+}
+
+.plans-side li {
+  padding: 0;
+  border: 0;
+}
+
+.plans-side .label::before {
+  content: none;
+}
+
+.plans-side dd + dt.label,
+.plans-side .product-goal + .product-goal,
+.plans-side ul + p {
+  margin-top: var(--space-2);
+}
+
+.plans-side dl + .cover-half-head {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--color-border);
 }
 
 /* Zooming in and out between shelf, cover and open folder */
@@ -7894,9 +7952,8 @@ input.checklist-add {
 }
 
 /* Close folder, with the folder's outline running into it */
-.plans-open .plans-close-strip {
+.plans-open .plans-foot {
   margin: 0 calc(-1 * var(--space-3));
-  width: calc(100% + 2 * var(--space-3));
 }
 
 /* ── The selected classwork: right panel and full page ── */

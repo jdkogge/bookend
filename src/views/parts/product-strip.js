@@ -44,14 +44,17 @@ export function productStrip({ unit, standards, targets }) {
   return h("div", { class: "product-strip" }, h("div", { class: "product-line" }, h("span", { class: "label", "aria-hidden": "true" }, "Final work"), product, button), more);
 }
 
+export const objectiveWords = (o) => o.text.trim() || h("span", { class: "muted" }, "Objective not written yet");
+
 // Each standard's code, its objectives, and their targets; then whatever
-// isn't under a standard or an objective yet.
-function goalsToRead(unit, standards, targets) {
+// isn't under a standard or an objective yet. objectiveText(o): how an
+// objective's words are drawn (Plans' left panel makes them clickable).
+export function goalsToRead(unit, standards, targets, objectiveText = (o) => h("p", {}, objectiveWords(o))) {
   const known = (ids) => ids.map((id) => targets.find((t) => t.id === id)).filter(Boolean);
   const targetList = (list) =>
     list.length ? h("ul", { class: "plain-list muted" }, list.map((t) => h("li", {}, h("span", { "aria-hidden": "true" }, "✓ "), t.text))) : null;
   const objectiveLines = (objectives) =>
-    objectives.map((o) => [h("p", {}, o.text.trim() || h("span", { class: "muted" }, "Objective not written yet")), targetList(known(o.targetIds))]);
+    objectives.map((o) => [objectiveText(o), targetList(known(o.targetIds))]);
 
   const mine = unit.standardIds.map((id) => standards.find((s) => s.id === id)).filter(Boolean);
   const objectives = unit.objectives.filter((o) => o.text.trim() || known(o.targetIds).length); // a blank one is nothing to read

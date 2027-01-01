@@ -73,6 +73,7 @@ import { renderStandardsField } from "./parts/standards-field.js";
 import { renderTargetsField } from "./parts/targets-field.js";
 import { goalsTree } from "./parts/goals-tree.js";
 import { openGraspsWindow, openGoalsWindow } from "./parts/folder-windows.js";
+import { goalsToRead, objectiveWords } from "./parts/product-strip.js";
 import { openVocabularyWindow } from "./parts/vocabulary-window.js";
 import { openFamilySlip } from "./parts/family-slip.js";
 import { openFamilyReplies } from "./parts/family-replies.js";
@@ -210,6 +211,9 @@ function subsetChecklist(idPrefix, options, chosenIds, onToggle) {
 
 function createView(showDetail, setPanels) {
   const leftBox = h("div", { class: "plans-left" });
+  // Inside a folder the left panel holds its overview instead (renderSide).
+  const sideBox = h("div", { class: "plans-side", hidden: true });
+  const leftPanel = h("div", {}, leftBox, sideBox);
   const main = h("div", { class: "builder" });
 
   // Data
@@ -2007,12 +2011,48 @@ function createView(showDetail, setPanels) {
   }
   main.addEventListener("animationend", () => main.classList.remove("zoom-in", "zoom-out"));
 
-  // Only the panels that apply: the left panel (shelves) on the shelf, the
-  // right panel in an open folder (and on the shelf when several are
-  // selected, for what to do with them).
+  // Only the panels that apply: the left panel on the shelf (shelves) and
+  // inside a folder (its overview, hidden until asked for), the right panel
+  // in an open folder (and on the shelf when several are selected, for what
+  // to do with them).
   function applyPanels() {
-    setPanels?.({ left: level === "shelf", right: (level === "open" && Boolean(unit)) || (level === "shelf" && listSel.size > 1) });
+    const inside = Boolean(unit) && (level === "open" || level === "page");
+    leftBox.hidden = inside;
+    sideBox.hidden = !inside;
+    if (inside) renderSide();
+    setPanels?.({
+      left: level === "shelf" || inside,
+      leftAs: inside ? { key: "classwork/overview", title: "Folder overview" } : null,
+      right: (level === "open" && Boolean(unit)) || (level === "shelf" && listSel.size > 1),
+    });
   }
+
+  // The folder's Overview and learning goals, to look at while making its
+  // classwork. Only for reading: a click opens the window to change it.
+  // Big idea and Final work always show, the other parts once written.
+  function renderSide() {
+    const head = (text, id, open, keyId) => h("div", { class: "cover-half-head" }, h("h3", { class: "label" }, text), h("button", { type: "button", class: "small-button", id, "aria-label": `Open ${text}`, onclick: () => open() }, keyCaps(keyFor(keyId))));
+    const parts = GRASPS.filter((g) => ["goal", "product"].includes(g.key) || unit.grasps[g.key]?.trim());
+    const goals = goalsToRead(unit, standards, targets, (o) => h("p", {}, coverText(`side-objective-${o.id}`, () => openGoals({ start: o.id }), objectiveWords(o))));
+    drawKept(sideBox, [
+      head("Overview", "side-overview-open", openGrasps, "classwork-grasps"),
+      h(
+        "dl",
+        {},
+        parts.map((g) => [
+          h("dt", { class: "label" }, g.label),
+          h("dd", {}, coverText(`side-grasps-${g.key}`, () => openGrasps(g.key), unit.grasps[g.key]?.trim() || h("span", { class: "muted" }, "Not written yet"))),
+        ]),
+      ),
+      head("Learning goals", "side-goals-open", openGoals, "classwork-goals-page"),
+      goals.length ? goals : h("p", { class: "muted" }, "Not written yet"),
+    ]);
+  }
+
+  // At the bottom inside a folder: how to show or hide that panel (CSS
+  // shows the one that applies).
+  const sideHint = () =>
+    h("p", { class: "plans-side-hint muted small" }, h("span", { class: "when-hidden" }, keyed("{key:toggle-left} shows the folder’s overview")), h("span", { class: "when-shown" }, keyed("{key:toggle-left} hides the folder’s overview")));
 
   // The path line: Shelf ▸ Folder ▸ Classwork. Each step out is a link.
   function renderPath() {
@@ -2988,7 +3028,7 @@ function createView(showDetail, setPanels) {
           timelineBox,
           h("div", { class: "plans-inside" }, sheetsBox, materialsBox),
           // Back out to the cover, always in reach at the bottom.
-          h("button", { type: "button", class: "plans-close-strip", onclick: () => goCover(unit.id) }, "Close folder ", keyCaps(keyFor("classwork-zoom-out"))),
+          h("div", { class: "plans-foot" }, sideHint(), h("button", { type: "button", class: "plans-close-strip", onclick: () => goCover(unit.id) }, "Close folder ", keyCaps(keyFor("classwork-zoom-out")))),
         ),
       ),
     );
@@ -3181,11 +3221,12 @@ function createView(showDetail, setPanels) {
       nowClosed();
     }
     if (!main.isConnected || unit !== record) return;
-    if (cover) {
-      cover.refresh();
-      // The words clicked to open it may have been drawn again.
-      if (openedFrom && document.activeElement === document.body) document.getElementById(openedFrom)?.focus({ preventScroll: true });
-    } else if (JSON.stringify(record) !== before) {
+    if (cover) cover.refresh();
+    else if (!sideBox.hidden) renderSide();
+    // The words clicked to open it may have been drawn again.
+    if (openedFrom && document.activeElement === document.body) document.getElementById(openedFrom)?.focus({ preventScroll: true });
+    if (cover) return;
+    if (JSON.stringify(record) !== before) {
       rebuildNext = true; // the open folder's panels list its goals
       refresh();
     }
@@ -3253,7 +3294,7 @@ function createView(showDetail, setPanels) {
       buildCover();
     } else if (unit && level === "page" && item) {
       itemEditor = buildItemEditor("page");
-      fill(main, newPathBox(), itemEditor.element);
+      fill(main, newPathBox(), itemEditor.element, h("div", { class: "plans-foot" }, sideHint()));
     } else if (unit) {
       buildOpenFolder();
     } else if (item) {
@@ -3790,7 +3831,7 @@ function createView(showDetail, setPanels) {
   window.addEventListener("pagehide", onPageHide);
 
   return {
-    leftBox,
+    leftPanel,
     main,
     refresh,
     flushAll,
@@ -4014,7 +4055,7 @@ export const classworkPage = {
     view.refresh();
     return {
       leftTitle: "Plans",
-      left: view.leftBox,
+      left: view.leftPanel,
       main: view.main,
       rightTitle: "Details",
       right: h("p", { class: "muted" }, "Select a folder or classwork."),

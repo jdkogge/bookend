@@ -10,6 +10,10 @@
 // A page can also turn a panel off while it doesn't apply (setPanels), as
 // Plans does on the shelf and on a folder's cover. That's separate from
 // the user's own [ and ] choice, which is kept for when the panel is back.
+//
+// And the left panel can hold something else for a while (setPanels with
+// leftAs), as in an open folder in Plans: its own name, and its own
+// remembered hidden or shown, starting hidden.
 
 import { h, fill, keyText } from "./dom.js";
 
@@ -45,12 +49,14 @@ function sidePanel(side, title, content) {
     h("div", { class: "side-panel-header" }, side === "left" ? [heading, toggle] : [toggle, heading]),
     body,
   );
-  return { panel, body, toggle };
+  return { panel, body, toggle, heading };
 }
 
 export function createWorkspace(pagePath, { leftTitle, left, main, rightTitle, right }) {
   const state = loadPanelState();
   const hidden = state[pagePath] ?? { left: false, right: false };
+  let leftAs = null; // { key, title } while the left panel holds something else
+  const leftHidden = () => (leftAs ? (state[leftAs.key]?.left ?? true) : hidden.left);
 
   const leftPanel = sidePanel("left", leftTitle, left);
   const rightPanel = sidePanel("right", rightTitle, right);
@@ -62,7 +68,7 @@ export function createWorkspace(pagePath, { leftTitle, left, main, rightTitle, r
       ["left", leftPanel],
       ["right", rightPanel],
     ]) {
-      const isHidden = hidden[side];
+      const isHidden = side === "left" ? leftHidden() : hidden.right;
       element.classList.toggle(`${side}-hidden`, isHidden);
       parts.body.hidden = isHidden;
       parts.toggle.setAttribute("aria-expanded", String(!isHidden));
@@ -81,8 +87,13 @@ export function createWorkspace(pagePath, { leftTitle, left, main, rightTitle, r
   function togglePanel(side) {
     const { panel } = side === "left" ? leftPanel : rightPanel;
     if (!panel.getClientRects().length) return false;
-    hidden[side] = !hidden[side];
-    savePanelState({ ...loadPanelState(), [pagePath]: hidden });
+    if (side === "left" && leftAs) {
+      state[leftAs.key] = { left: !leftHidden() };
+      savePanelState({ ...loadPanelState(), [leftAs.key]: state[leftAs.key] });
+    } else {
+      hidden[side] = !hidden[side];
+      savePanelState({ ...loadPanelState(), [pagePath]: hidden });
+    }
     update();
     return true;
   }
@@ -95,7 +106,14 @@ export function createWorkspace(pagePath, { leftTitle, left, main, rightTitle, r
     element,
     togglePanel,
     // { left, right }: false = this panel doesn't apply right now (gone, not just narrow).
-    setPanels({ left = true, right = true } = {}) {
+    // leftAs: { key, title }, when the left panel holds something else.
+    setPanels({ left = true, right = true, leftAs: as = null } = {}) {
+      if (as?.key !== leftAs?.key) {
+        leftAs = as;
+        leftPanel.panel.setAttribute("aria-label", as?.title ?? leftTitle);
+        fill(leftPanel.heading, as?.title ?? leftTitle);
+        update();
+      }
       element.classList.toggle("left-off", !left);
       element.classList.toggle("right-off", !right);
     },
