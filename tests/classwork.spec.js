@@ -486,7 +486,8 @@ test("stepping in and out: shelf, cover, open folder; Close folder; where you we
   await addItem(page, "Intro");
   await addItem(page, "Coil practice", { start: 2, days: 2 });
   await expect(where(page)).toHaveText("All folders ▸ Coil pots ▸ Coil practice");
-  // No left panel inside a folder; the right panel shows the classwork.
+  // No shelves panel inside a folder (the folder's overview is there instead,
+  // hidden to start: folder-overview.spec.js); the right panel shows the classwork.
   await expect(page.getByRole("complementary", { name: "Plans" })).toBeHidden();
   // Esc: let go of the classwork, then close the folder (its cover).
   await page.keyboard.press("Escape");

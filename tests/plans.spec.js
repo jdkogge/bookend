@@ -276,7 +276,7 @@ test("drag a folder onto a shelf, then drag it out of the left panel onto the mi
 
 test("stepping in and out: shelf → cover → open → full page, Esc back out", async ({ page }) => {
   await seed(page);
-  // Only the left panel on the shelf.
+  // Only the shelves panel on the shelf (not the right one).
   await expect(left(page)).toBeVisible();
   await card(page, "Masks").focus();
   await page.keyboard.press("Enter");
